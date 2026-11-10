@@ -49,6 +49,8 @@ export const KIND_BADGE: Record<Kind, { text: string; color: string } | undefine
   fork: { text: 'fork', color: 'merged' },
   btw: { text: 'btw', color: 'ide' },
   recap: { text: '回顾', color: 'remember' },
+  // 归组建的母块就是一个普通块，不打记号
+  group: undefined,
 }
 
 // ---------- 字段图标（Phosphor；「需要我做」用 ASCII 的 -，证据用 ↳） ----------
@@ -165,6 +167,35 @@ export const relayout = (list: readonly Block[], parents: Readonly<Record<string
     out[i] = { ...b, parent: at >= 0 && at < i && out[at]!.kind === 'turn' ? clampParent(out, out[at]!.id) : null }
   })
   return out
+}
+
+/**
+ * ⌘G 归组：选中的块挂到一个新的母块下面。新块落在第一个选中块的母块下、排在选中块里最早的那块的位置；
+ * 选中的块连同子孙一起挪（祖先也选中了的只挪祖先）。「需要我做」的条目、「…」不算。
+ * 层级不设上限，挪过的块都算手动改过层级，重新排版不再动。keys 按大纲里从上到下的顺序给；一块都没有就是 undefined
+ */
+export const groupBlocks = (list: readonly Block[], keys: readonly string[], id: string): Block[] | undefined => {
+  const picked = new Set(keys.filter(k => moreRunId(k) === undefined && parseKey(k).index === undefined))
+  const tops = keys.flatMap(k => list.filter(b => b.id === k && picked.has(b.id) && !ancestorsOf(list, b).some(a => picked.has(a.id))))
+  const first = tops[0]
+  if (first === undefined) return undefined
+  const ids = new Set(tops.map(b => b.id))
+  const at = Math.min(...tops.map(b => list.indexOf(b)))
+  const isSettled = tops.every(b => isSettledTree(list, b))
+  const group: Block = {
+    id, kind: 'group', turn: Math.max(...tops.map(b => b.turn)), ask: '', title: `${first.title || UNTITLED} 等 ${tops.length} 块`,
+    status: isSettled ? 'DONE' : 'TODO', did: [], conclusion: '', questions: [], needsMe: [],
+    parent: first.parent, isManual: true, isStatusManual: false, isPending: false, files: [], commands: 0,
+  }
+  const moved = list.map(b => (ids.has(b.id) ? { ...b, parent: id, isManual: true } : b))
+  return [...moved.slice(0, at), group, ...moved.slice(at)]
+}
+
+/** 解散组：组下面的块提到组所在的那一层，组本身删掉。只认归组建的块，别的块是一轮对话，不能删 */
+export const ungroupBlock = (list: readonly Block[], id: string): Block[] | undefined => {
+  const group = list.find(b => b.id === id)
+  if (group?.kind !== 'group') return undefined
+  return list.filter(b => b.id !== id).map(b => (b.parent === id ? { ...b, parent: group.parent, isManual: true } : b))
 }
 
 /**

@@ -8,7 +8,8 @@ import type { ClientModule } from 'claude-code'
 const RowPress: ClientModule<{ id: string }> = (props, surface) => {
   const { Box } = surface.elements
   surface.onPointer(event => {
-    if (event.type === 'down') surface.post({ type: 'row', key: props.id })
+    // 按着 ⇧ 点是多选（界面报得出 ⇧ 才有）
+    if (event.type === 'down') surface.post({ type: 'row', key: props.id, ...(event.shift === true ? { shift: true } : {}) })
   })
   return <Box />
 }

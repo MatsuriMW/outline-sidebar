@@ -12,6 +12,7 @@ import {
   STATUSES,
   STATUS_INFO,
   glyph,
+  groupBlocks,
   hasOpenForMe,
   itemStatus,
   lineText,
@@ -61,6 +62,7 @@ import {
   titleIn,
   toMarkdown,
   toTreeRows,
+  ungroupBlock,
   viewFromArg,
   visibleRows,
   waitingCount,
@@ -91,6 +93,7 @@ const anchor = atom({ plugin: 'outline-sidebar', key: 'anchor' } as const, null)
 const query = atom({ plugin: 'outline-sidebar', key: 'query' } as const, '')
 const searching = atom({ plugin: 'outline-sidebar', key: 'searching' } as const, false)
 const replyTo = atom({ plugin: 'outline-sidebar', key: 'replyTo' } as const, null)
+const naming = atom({ plugin: 'outline-sidebar', key: 'naming' } as const, null)
 const staleSkipped = atom({ plugin: 'outline-sidebar', key: 'staleSkipped' } as const, [])
 const zoom = atom({ plugin: 'outline-sidebar', key: 'zoom' } as const, null)
 const corrections = atom({ plugin: 'outline-sidebar', key: 'corrections' } as const, 0)
@@ -112,7 +115,7 @@ async function isHidingDone($: EngineInterface) {
 }
 
 /** 工具栏：文字按钮（中文输入法下用不了字母快捷键时，点按钮或在树里按回车用菜单） */
-const ACTIONS: { key: string; hotkey: string; label: string }[] = [
+const ACTIONS: { key: string; hotkey: string; label: string; hint?: string }[] = [
   { key: 'down', hotkey: 'j', label: '下' },
   { key: 'up', hotkey: 'k', label: '上' },
   { key: 'fold-up', hotkey: 't', label: '折叠到母块' },
@@ -129,6 +132,10 @@ const ACTIONS: { key: string; hotkey: string; label: string }[] = [
   { key: 'zoom', hotkey: 'z', label: '聚焦' },
   { key: 'fold-done', hotkey: 'f', label: '收起已完成' },
   { key: 'relayout', hotkey: 'm', label: '重新排版' },
+  // 归组用 ⌘ 组合键，不占字母（hotkey 空着）；终端把 ⌘ 报成 meta 时才收得到，收不到就点按钮或走 ⏎ 菜单
+  { key: 'group', hotkey: '', label: '归组', hint: '⌘G' },
+  { key: 'ungroup', hotkey: '', label: '解散组', hint: '⌘⇧G' },
+  { key: 'group-title', hotkey: '', label: '改组标题' },
   { key: 'progress', hotkey: 'p', label: '刷新进度' },
   { key: 'recap', hotkey: 'r', label: '回顾' },
   { key: 'jump', hotkey: 'g', label: '跳到原文' },
@@ -144,12 +151,21 @@ const SEARCH = 'search'
 /** 回复框的 key */
 const REPLY = 'reply-box'
 
+/** 组标题输入框的 key */
+const GROUP_TITLE = 'group-title-box'
+
+/** 终端工具栏上不摆的操作：只对组有用，放在 ⏎ 菜单里 */
+const MENU_ONLY = ['ungroup', 'group-title']
+
+/** 按钮的快捷键：⌘ 组合键不是 Button 的 hotkey，空着就不传 */
+const hotkeyOf = (a: (typeof ACTIONS)[number]) => (a.hotkey === '' ? {} : { hotkey: a.hotkey })
+
 /** 视图名，「需要我做的」后面带还剩几件 */
 const viewLabel = (one: View, waiting: number) => `${VIEW_INFO[one].label}${one === 'me' && waiting > 0 ? ` ${waiting}` : ''}`
 
 /** 聚焦时「聚焦」变「退出聚焦」，收起已完成时「收起已完成」变「恢复已完成」，刚重新排过版「重新排版」变「撤销排版」 */
 const actionLabel = (a: (typeof ACTIONS)[number], isZoomed: boolean, isDoneFolded: boolean, canUndoLayout: boolean) =>
-  a.key === 'zoom' && isZoomed ? '退出聚焦' : a.key === 'fold-done' && isDoneFolded ? '恢复已完成' : a.key === 'relayout' && canUndoLayout ? '撤销排版' : a.label
+  a.key === 'zoom' && isZoomed ? '退出聚焦' : a.key === 'fold-done' && isDoneFolded ? '恢复已完成' : a.key === 'relayout' && canUndoLayout ? '撤销排版' : a.hint === undefined ? a.label : `${a.label} ${a.hint}`
 
 /** 图例里列出的字段 */
 const LEGEND_FIELDS = ['needsMe', 'did', 'proof', 'files', 'conclusion', 'question', 'resolved', 'ask', 'live', 'last', 'note', 'stats', 'tokens', 'cache', 'time', 'model', 'skills', 'mcp', 'slash', 'agents', 'outline', 'coverage', 'verified', 'stale', 'review', 'reopen', 'fix'] as const
@@ -174,7 +190,7 @@ const phosphorSvg = (field: Field, color: string) => {
 const ICON_PX = 14
 
 /** 桌面版工具栏上直接摆出来的几个，其余进「更多操作」下拉框 */
-const DESK_ACTIONS = ['done', 'yes', 'no', 'reply', 'jump', 'search']
+const DESK_ACTIONS = ['done', 'yes', 'no', 'reply', 'jump', 'search', 'group']
 
 /** 桌面版圆点、箭头那一列的宽度（格）：字形居中，2 格时右边空出将近 1 格，和状态图标隔得太远 */
 const DESK_ARROW_COL = 1
@@ -188,6 +204,8 @@ const breakable = (text: string) => text.replace(/([\u2e80-\ua4cf\uac00-\ud7a3\u
 /** 桌面版行的底色：光标所在行、鼠标悬停的行。半透明灰，深浅色主题下都看得出又不抢眼 */
 const DESK_CURSOR_BG = 'rgba(127, 127, 127, 0.16)'
 const DESK_HOVER_BG = 'rgba(127, 127, 127, 0.08)'
+/** 多选（⇧ 点）选中的行：带一点 Claude 的橙红，和光标的灰分得开 */
+const DESK_SELECT_BG = 'rgba(200, 99, 95, 0.14)'
 
 type DesktopEls = Elements['desktop']
 
@@ -738,7 +756,17 @@ let pendingPress: { key: string; at: number; wasFolded?: boolean } | undefined
  * 桌面版点一行（整行都算，见 row-press.tsx）：光标马上挪过去；
  * 单击有子块的块，马上折起或展开子块；双击打开或收起详情，第一下的折叠撤回来（子块会闪一下，换单击不用等）
  */
-async function pressRow($: EngineInterface, key: string) {
+async function pressRow($: EngineInterface, key: string, isShift = false) {
+  // ⇧ 点一行：从光标所在行拉到这一行，照 Logseq 的 ⇧ 点击多选
+  if (isShift) {
+    await update($, scope, () => 'tree')
+    if ((await read($, anchor)) === null) {
+      const at = await read($, cursor)
+      await update($, anchor, () => at ?? key)
+    }
+    await setCursor($, key)
+    return
+  }
   const now = await $.clock.now()
   const first = pendingPress
   const isDouble = first !== undefined && first.key === key && now - first.at < DOUBLE_MS
@@ -923,6 +951,86 @@ async function reparent($: EngineInterface, direction: 'in' | 'out') {
   if (isChanged) await update($, corrections, n => (n ?? 0) + 1)
 }
 
+// ---------- 归组 ----------
+
+/** ⌘G：多选的块（没在多选就是光标那一块）挂到一个新块下面，接着露出标题框：自己写，或者空着回车让 haiku 起 */
+async function groupSelection($: EngineInterface) {
+  const picked = await selectedKeys($)
+  const key = await read($, cursor)
+  const keys = picked.length > 0 ? picked : key === null ? [] : [key]
+  const all = await read($, blocks)
+  const n = 1 + Math.max(0, ...all.map(b => (b.kind === 'group' ? Number(b.id.slice(1)) || 0 : 0)))
+  const id = `g${n}`
+  const grouped = groupBlocks(all, keys, id)
+  if (grouped === undefined) {
+    await $.ui.toast('选中的行里没有块：「需要我做」的条目和「…」不能归组')
+    return
+  }
+  await setBlocks($, () => grouped)
+  await update($, corrections, c => (c ?? 0) + 1)
+  await clearSelection($)
+  await setCursor($, id)
+  await openNaming($, id)
+}
+
+/** 露出标题框，焦点交过去 */
+async function openNaming($: EngineInterface, id: string) {
+  await update($, naming, () => id)
+  restoreInputMethod($)
+  // 焦点没交过去也不要紧：标题框照样露着，点一下就能写
+  $.clock.after(0, () => void $.ui.focus({ requestId: PANE, key: GROUP_TITLE }).catch(() => undefined))
+}
+
+/** 光标所在的组；不在组上就提示一声 */
+async function cursorGroup($: EngineInterface) {
+  const id = await cursorBlockId($)
+  const b = id === null ? undefined : (await read($, blocks)).find(one => one.id === id)
+  if (b?.kind !== 'group') {
+    await $.ui.toast('光标不在组上：只有 ⌘G 归组建出来的块能改标题、解散')
+    return undefined
+  }
+  return b
+}
+
+async function renameGroup($: EngineInterface) {
+  const b = await cursorGroup($)
+  if (b !== undefined) await openNaming($, b.id)
+}
+
+/** ⌘⇧G：解散光标所在的组，组下面的块提到组那一层，光标落到第一块 */
+async function ungroup($: EngineInterface) {
+  const b = await cursorGroup($)
+  if (b === undefined) return
+  const all = await read($, blocks)
+  const first = childrenOf(all, b.id)[0]
+  const rest = ungroupBlock(all, b.id)
+  if (rest === undefined) return
+  await setBlocks($, () => rest)
+  if ((await read($, naming)) === b.id) await update($, naming, () => null)
+  await setCursor($, first?.id ?? null)
+  await keepCursorInView($)
+}
+
+const GROUP_TITLE_SYSTEM = `用户在会话大纲里把几块归成了一组，你给这一组起一个总标题：概括这几块共同的话题或目标，中文，不超过 20 字，不加引号和标点结尾。只输出标题本身。`
+
+/** 标题框里回车：有字就用写的；空着就让 haiku 照组下面几块的标题和结论起一个，起不出来留着原来的 */
+async function submitGroupTitle($: EngineInterface, text: string) {
+  const id = await read($, naming)
+  await update($, naming, () => null)
+  if (id === null) return
+  const setTitle = (title: string) => setBlocks($, all => all.map(b => (b.id === id ? { ...b, title, isPending: false } : b)))
+  if (text.trim() !== '') return setTitle(text.trim())
+  const kids = childrenOf(await read($, blocks), id)
+  if (kids.length === 0) return
+  await setBlocks($, list => list.map(b => (b.id === id ? { ...b, isPending: true } : b)))
+  const prompt = kids.map(b => `- ${b.title || UNTITLED}${b.conclusion === '' ? '' : `（结论：${clip(b.conclusion, 60)}）`}`).join('\n')
+  const reply = await $.model.complete({ model: 'haiku', system: GROUP_TITLE_SYSTEM, prompt, maxTokens: 100, timeoutMs: 30000 })
+  const title = reply.isAnswered ? clip((reply.text.split('\n').find(l => l.trim() !== '') ?? '').trim().replace(/^[「"“']+|[」"”'。]+$/g, ''), 30) : ''
+  const was = (await read($, blocks)).find(b => b.id === id)?.title ?? ''
+  await setTitle(title === '' ? was : title)
+  if (title === '') await $.ui.toast(`没起出标题${reply.isAnswered ? '' : `（${reply.reason}）`}，先用原来的`)
+}
+
 /** 改光标所在那一行的状态：块，或者「需要我做」的某一条；多选时选中的每一行各按自己的状态改 */
 async function changeStatus($: EngineInterface, choose: (current: Status) => Status) {
   const picked = await selectedKeys($)
@@ -1094,6 +1202,9 @@ const menuFor = (lvl: Level, isZoomed: boolean, isDoneFolded: boolean, canUndoLa
   { id: 'zoom', label: isZoomed ? '退出聚焦' : '聚焦这一块' },
   { id: 'fold-done', label: isDoneFolded ? '恢复已完成' : '收起已完成' },
   { id: 'relayout', label: canUndoLayout ? '撤销重新排版' : '按话题重新排版' },
+  { id: 'group', label: '归组（⌘G）：选中的块挂到一个新块下' },
+  { id: 'group-title', label: '改组标题' },
+  { id: 'ungroup', label: '解散组（⌘⇧G）' },
   { id: 'jump', label: '跳到原文' },
   { id: 'next-sibling', label: '下一个同级，跳到原文（]）' },
   { id: 'prev-sibling', label: '上一个同级，跳到原文（[）' },
@@ -1287,6 +1398,9 @@ async function runAction($: EngineInterface, action: string) {
   if (action === 'zoom') return toggleZoom($)
   if (action === 'fold-done') return toggleDoneFold($)
   if (action === 'relayout') return toggleLayout($)
+  if (action === 'group') return groupSelection($)
+  if (action === 'ungroup') return ungroup($)
+  if (action === 'group-title') return renameGroup($)
   if (action === 'jump') return jump($)
   if (action === 'next-sibling' || action === 'prev-sibling') return stepLevel($, action === 'next-sibling' ? 1 : -1)
   if (action === 'export') {
@@ -1319,6 +1433,8 @@ async function handleKey($: EngineInterface, k: KeyMessage, keys: readonly View[
   // ⇧ 或 ⌥ 加 1～3：终端可能报成 ! @ #、¡ ™ £，也可能报成数字带 shift / meta
   const depth = DEPTH_KEYS[k.key] ?? ((k.meta || k.shift) && /^[1-3]$/.test(k.key) ? Number(k.key) : undefined)
   if (depth !== undefined) return showDepth($, depth)
+  // ⌘G 归组、⌘⇧G 解散组（终端把 ⌘ 报成 meta 时）。⌥G / ⌥⇧G 在 macOS 上打出 © / ˝，Option 当 Meta 的终端报成 meta + g
+  if ((k.meta && k.key.toLowerCase() === 'g') || k.key === '©' || k.key === '˝') return runAction($, k.shift || k.key === 'G' || k.key === '˝' ? 'ungroup' : 'group')
   // 缩进照 Org 的 ⌥→ / ⌥←
   if ((k.key === 'left' || k.key === 'right') && k.meta) return reparent($, k.key === 'right' ? 'in' : 'out')
   if ((isUp || isDown) && k.ctrl) return toggleFold($, isUp)
@@ -1861,7 +1977,7 @@ export const register: Register = (on, options) => {
       await pick($, data.id)
     }
     else if (data.type === 'focus') void asciiInput($)
-    else if (data.type === 'row' && typeof data.key === 'string') await pressRow($, data.key)
+    else if (data.type === 'row' && typeof data.key === 'string') await pressRow($, data.key, data.shift === true)
     else if (data.type === 'ruler' && typeof data.id === 'string') {
       const id = data.id
       await goToBlock($, id)
@@ -1931,6 +2047,9 @@ export const register: Register = (on, options) => {
     const q = await read($, query)
     const isSearch = (await read($, searching)) || q !== ''
     const replyWhat = replyTarget(list, await read($, replyTo))
+    const namingId = await read($, naming)
+    const namingBlock = namingId === null ? undefined : list.find(b => b.id === namingId)
+    const picked = await selectedKeys($)
     const skipped = await read($, staleSkipped)
     const stale = staleBlocks(list).filter(b => !skipped.includes(b.id))
     const staleIds = stale.length >= STALE_MIN ? stale.map(b => b.id) : []
@@ -2042,8 +2161,8 @@ export const register: Register = (on, options) => {
           </Box>
         )}
         <Box flexWrap="wrap" columnGap={1} rowGap={isTerm ? 0 : 'xs'} alignItems="center">
-          {ACTIONS.filter(a => isTerm || Select === undefined || DESK_ACTIONS.includes(a.key)).map(a => (
-            <Button key={a.key} plain hotkey={a.hotkey} onPress={() => runAction($, a.key)}>
+          {ACTIONS.filter(a => (isTerm ? !MENU_ONLY.includes(a.key) : Select === undefined || DESK_ACTIONS.includes(a.key))).map(a => (
+            <Button key={a.key} plain {...hotkeyOf(a)} onPress={() => runAction($, a.key)}>
               {actionLabel(a, zoomId !== null, isDoneFolded, canUndoLayout)}
             </Button>
           ))}
@@ -2053,7 +2172,7 @@ export const register: Register = (on, options) => {
               value=""
               options={[
                 { value: '', label: '更多操作…' },
-                ...ACTIONS.filter(a => !DESK_ACTIONS.includes(a.key) && a.key !== 'up' && a.key !== 'down').map(a => ({ value: a.key, label: `${a.hotkey.toUpperCase()}　${actionLabel(a, zoomId !== null, isDoneFolded, canUndoLayout)}` })),
+                ...ACTIONS.filter(a => !DESK_ACTIONS.includes(a.key) && a.key !== 'up' && a.key !== 'down').map(a => ({ value: a.key, label: a.hotkey === '' ? a.label : `${a.hotkey.toUpperCase()}　${actionLabel(a, zoomId !== null, isDoneFolded, canUndoLayout)}` })),
               ]}
               onSelect={(value: string) => (value === '' ? undefined : runAction($, value))}
             />
@@ -2062,7 +2181,7 @@ export const register: Register = (on, options) => {
         {/* 收进下拉框的操作，按钮照样画出来但藏着：下拉框里标的字母照样按得动 */}
         {!isTerm && Select !== undefined && (
           <Box display="none">
-            {ACTIONS.filter(a => !DESK_ACTIONS.includes(a.key)).map(a => (
+            {ACTIONS.filter(a => !DESK_ACTIONS.includes(a.key) && a.hotkey !== '').map(a => (
               <Button key={a.key} plain hotkey={a.hotkey} onPress={() => runAction($, a.key)}>
                 {actionLabel(a, zoomId !== null, isDoneFolded, canUndoLayout)}
               </Button>
@@ -2082,6 +2201,14 @@ export const register: Register = (on, options) => {
             <Input key={REPLY} label="回复" placeholder="写好回车发给 Claude；空着回车就不回了" onSubmit={(text: string) => sendReply($, text)} />
           </Box>
         )}
+        {namingBlock !== undefined && Input !== undefined && (
+          <Box flexDirection="column">
+            <Text dimColor>{isTerm ? clip(`给这一组起标题：${namingBlock.title}`, Math.max(8, Math.floor(width / 2) - 2)) : breakable(`给这一组起标题：${namingBlock.title}`)}</Text>
+            <Input key={GROUP_TITLE} label="组标题" placeholder="写好回车；空着回车让 AI 起" onSubmit={(text: string) => submitGroupTitle($, text)} />
+          </Box>
+        )}
+        {/* 桌面版的多选（⇧ 点一行）：说一声选了几行、怎么归组 */}
+        {!isTerm && picked.length > 0 && <Text color="claude">{`已选 ${picked.length} 行 · 改状态一起改 · 点「归组」挂到一个新块下 · 不按 ⇧ 点一行取消`}</Text>}
         {staleIds.length > 0 && (
           <Box flexWrap="wrap" columnGap={1}>
             <Text color="warning">{staleText}</Text>
@@ -2148,13 +2275,14 @@ export const register: Register = (on, options) => {
     // 终端里用树视图接 Logseq 式按键（中文输入法下也能用）；别的界面退回成按钮
     if (e.surface === 'terminal') {
       const viewLabels = [...shownViews.map(one => `${keys.indexOf(one) + 1}: ${viewLabel(one, waiting)}`), ...(keys.length > MAX_SHOWN ? [`… 还有 ${hiddenViews.length} 个`] : [])]
-      const actionLabels = ACTIONS.map(a => `${a.hotkey}: ${actionLabel(a, zoomId !== null, isDoneFolded, canUndoLayout)}`)
+      const actionLabels = ACTIONS.filter(a => !MENU_ONLY.includes(a.key)).map(a => `${a.hotkey === '' ? '' : `${a.hotkey}: `}${actionLabel(a, zoomId !== null, isDoneFolded, canUndoLayout)}`)
       const headerRows =
         (title === null ? 0 : textRows(title, width)) +
         estimateWrappedRows(viewLabels, width) +
         estimateWrappedRows(actionLabels, width) +
         (isSearch ? 1 : 0) +
         (replyWhat === undefined ? 0 : 2) +
+        (namingBlock === undefined ? 0 : 2) +
         (ticks.length === 0 ? 0 : 1) +
         (staleIds.length > 0 ? estimateWrappedRows([staleText, '全部 Done', '不用'], width) : 0) +
         (latest === null ? 0 : 1 + (latest.text === '' ? 0 : textRows(latest.text, width - 2))) +
@@ -2168,7 +2296,7 @@ export const register: Register = (on, options) => {
       const levelNow = await read($, level)
       paneRuler = ticks.length === 0 ? undefined : { ticks, isHover: false, columns: width }
       paneTree = {
-        rows: toTreeRows(rows, v, openIds, shownAt, now, await selectedKeys($), staleDid),
+        rows: toTreeRows(rows, v, openIds, shownAt, now, picked, staleDid),
         height,
         scope: isTabs ? 'tabs' : 'tree',
         wheel: wheelAt,
@@ -2231,7 +2359,7 @@ export const register: Register = (on, options) => {
               flexDirection="column"
               marginTop={row.isGap ? 'sm' : 0}
               paddingY={desk === undefined ? 0 : 'xs'}
-              {...(isAt ? { backgroundColor: DESK_CURSOR_BG } : {})}
+              {...(isAt ? { backgroundColor: DESK_CURSOR_BG } : picked.includes(row.key) ? { backgroundColor: DESK_SELECT_BG } : {})}
               {...(isRowPress ? { position: 'relative' as const } : {})}
               hover={{ scope, backgroundColor: isAt ? DESK_CURSOR_BG : DESK_HOVER_BG }}
             >

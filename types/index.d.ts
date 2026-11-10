@@ -3,8 +3,8 @@ export type Status =
   | 'TODO' | 'TODOFORAI' | 'DOING' | 'TOREVIEW' | 'REWORK' | 'UNCLEAR' | 'YES' | 'NO' | 'SKIP' | 'NEEDOK' | 'ERRORED' | 'HITLIMIT' | 'QUEUED' | 'DELEGATED' | 'PAUSED'
   | 'WAITING' | 'SUSPENDED' | 'DONE' | 'FAILED' | 'CANCELLED'
 
-/** turn：我发的一轮；agent / fork：Claude Code 切出去的子任务；btw：/btw 的旁支问题；recap：回顾 */
-export type Kind = 'turn' | 'agent' | 'fork' | 'btw' | 'recap'
+/** turn：我发的一轮；agent / fork：Claude Code 切出去的子任务；btw：/btw 的旁支问题；recap：回顾；group：我在侧栏里选几块归组时建的母块 */
+export type Kind = 'turn' | 'agent' | 'fork' | 'btw' | 'recap' | 'group'
 
 /** 一轮对话的技术信息，全部来自事件本身，不额外调用模型；只记技能、MCP、斜杠命令和用量 */
 export type Tech = {
@@ -176,6 +176,8 @@ declare module 'claude-code' {
       query: string
       /** 搜索框露出来了（按 / 打开，清空后回车收起） */
       searching: boolean
+      /** 正在起标题的组（⌘G 归组刚建出来的，或者「改组标题」选中的）；null 是没在起 */
+      naming: string | null
       /** 正在回复的那一行（按 A 打开回复框，回车发出或空着回车收起）；null 是没在回复 */
       replyTo: string | null
       /** 「长期没动」的提示里我点过「不用」的块，不再为它们提示 */

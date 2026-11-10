@@ -230,7 +230,7 @@ const TreeView: ClientModule<TreeProps, State> = (props, surface) => {
 
   return (
     <Box flexDirection="column">
-      {picked > 0 && <Text color="claude">已选 {String(picked)} 行 · 改状态一起改 · 不按 ⇧ 直接 ↑↓ 取消</Text>}
+      {picked > 0 && <Text color="claude">已选 {String(picked)} 行 · 改状态一起改 · ⌘G 归组 · 不按 ⇧ 直接 ↑↓ 取消</Text>}
       {top > 0 && <Text dimColor>  ↑ {String(top)} 行</Text>}
       {props.empty !== undefined && <Text dimColor>{props.empty}</Text>}
       {shown.map(f => f.node)}

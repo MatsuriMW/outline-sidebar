@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { clampParent, jumpTarget, relayout, rulerRoom, rulerTicks, visibleRows, wrapCells } from '../hooks/outline'
+import { clampParent, groupBlocks, jumpTarget, relayout, rulerRoom, rulerTicks, ungroupBlock, visibleRows, wrapCells } from '../hooks/outline'
 
 const PANE = {
   plugin: 'outline-sidebar',
@@ -33,7 +33,9 @@ const engine = (on: On, copied: string[], stored: Record<string, unknown> = {}, 
     const system = String((e as { system?: string }).system ?? '')
     const isRecap = system.includes('回顾')
     const isProgress = system.includes('做到哪一步')
-    const text = isProgress
+    const text = system.includes('总标题')
+      ? '「随机漫步和博客部署」'
+      : isProgress
       ? JSON.stringify({ title: '修 Hexo 部署', did: ['找到了出错的目录'], note: '正在改配置，改完要重新部署', needsMe: [] })
       : isRecap
         ? '三件事都做完了，第 4 档定为 3 个月，没有在等你的事。'
@@ -1587,5 +1589,99 @@ test('桌面版：整行能点，单击母块折起 / 展开子块，双击打�
   await press('b2')
   await clock.advance(400)
   expect(await has(/博客部署挂了/)).toBe(false)
+  await ui.unmount()
+})
+
+test('归组：选中的块挂到新块下，新块落在第一块的母块下、最早那块的位置；祖先选中了只挪祖先；条目和「…」不算；层级不设上限；解散组提回原来那层', () => {
+  // b1 > b1.1 > b1.1.1 已经 3 层，b2、b3 在顶层
+  const list = [savedBlock('b1', null), savedBlock('b1.1', 'b1'), savedBlock('b1.1.1', 'b1.1', { status: 'TODO' }), savedBlock('b2', null), savedBlock('b3', null)] as never[]
+  const out = groupBlocks(list, ['b1.1.1', 'b1.1.1#0', 'more:b2'], 'g1')!
+  const g = out.find(b => b.id === 'g1')!
+  // 第 3 层的块再归一组，组在第 3 层、块到第 4 层；还有没了结的，组是 Todo
+  expect(g).toMatchObject({ kind: 'group', parent: 'b1.1', title: '块 b1.1.1 等 1 块', status: 'TODO', isManual: true })
+  expect(out.find(b => b.id === 'b1.1.1')).toMatchObject({ parent: 'g1', isManual: true })
+  expect(out.map(b => b.id)).toEqual(['b1', 'b1.1', 'g1', 'b1.1.1', 'b2', 'b3'])
+  // b1 和它的子孙 b1.1 都选中：只挪 b1；b3 也挪进来。组落在顶层、b1 的位置，整棵都了结所以 Done
+  const two = groupBlocks(list, ['b1', 'b1.1', 'b3'], 'g2')!
+  expect(two.map(b => [b.id, b.parent])).toEqual([['g2', null], ['b1', 'g2'], ['b1.1', 'b1'], ['b1.1.1', 'b1.1'], ['b2', null], ['b3', 'g2']])
+  expect(two[0]).toMatchObject({ title: '块 b1 等 2 块', status: 'TODO' })
+  expect(groupBlocks(list, ['b2', 'b3'], 'g3')![0]).toMatchObject({ id: 'b1' })
+  expect(groupBlocks(list, ['b2', 'b3'], 'g3')!.find(b => b.id === 'g3')).toMatchObject({ status: 'DONE' })
+  expect(groupBlocks(list, ['b1#0', 'more:b1'], 'g4')).toBeUndefined()
+  // 重新排版不动挪过的块
+  expect(relayout(two, { b1: null, b3: 'b1' }).find(b => b.id === 'b3')!.parent).toBe('g2')
+  // 解散：b1、b3 回到顶层，组没了；不是组的块不能解散
+  const back = ungroupBlock(two, 'g2')!
+  expect(back.map(b => [b.id, b.parent])).toEqual([['b1', null], ['b1.1', 'b1'], ['b1.1.1', 'b1.1'], ['b2', null], ['b3', null]])
+  expect(ungroupBlock(two, 'b1')).toBeUndefined()
+})
+
+test('终端：⇧↓ 多选后 ⌘G 归组，露出标题框；空着回车让 AI 起标题，写了就用写的；⌘⇧G 解散组', async ($, on) => {
+  const clock = engine(on, [])
+  await play($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const shown = async () => (await ui.findAll({ type: 'Text', in: 'tree' })).map(f => (f as { text?: string }).text ?? '').join('|')
+  await pickView(ui, 'all')
+  await startAtFirst(ui, clock)
+  // b1、它的子块 b3、b2：只有两棵顶层的挪进组
+  await ui.key({ key: 'down', shift: true, in: 'tree' })
+  await ui.key({ key: 'down', shift: true, in: 'tree' })
+  expect(await shown()).toContain('⌘G 归组')
+  await ui.key({ key: 'g', meta: true, in: 'tree' })
+  expect(await ui.find({ type: 'Input', key: 'group-title-box' })).toBeDefined()
+  expect(await shown()).toContain('给随机漫步加时间筛选 等 2 块')
+  expect(await shown()).not.toContain('已选')
+  // 空着回车：AI 起的标题去掉引号
+  await ui.input({ key: 'group-title-box', text: '', kind: 'submit' })
+  await clock.settle()
+  expect(await ui.find({ type: 'Input', key: 'group-title-box' })).toBeUndefined()
+  let text = await shown()
+  expect(text).toContain('随机漫步和博客部署')
+  expect(text).not.toContain('「')
+  // 两块挂在组下面
+  expect(text).toMatch(/^[^├└]*随机漫步和博客部署\|├─ [^├└]*给随机漫步加时间筛选.*└─ [^├└]*修 Hexo 部署/)
+  // 光标在组上：⏎ 菜单里「改组标题」，写了就用写的
+  await ui.key({ key: 'return', in: 'tree' })
+  expect(await shown()).toContain('改组标题')
+  // 菜单里走到「改组标题」回车
+  const menu = ((await ui.findAll({ type: 'Text', in: 'tree' })) as { text?: string }[]).map(t => t.text ?? '')
+  const steps = menu.indexOf('改组标题') - menu.indexOf('详情')
+  for (let i = 0; i < steps; i++) await ui.key({ key: 'down', in: 'tree' })
+  await ui.key({ key: 'return', in: 'tree' })
+  await ui.input({ key: 'group-title-box', text: '两件小事', kind: 'submit' })
+  expect(await shown()).toContain('两件小事')
+  // ⌘⇧G 解散：组没了，两块还在
+  await ui.key({ key: 'G', meta: true, shift: true, in: 'tree' })
+  text = await shown()
+  expect(text).not.toContain('两件小事')
+  expect(text).toContain('给随机漫步加时间筛选')
+  expect(text).toContain('修 Hexo 部署')
+  // 不在组上解散：只提示，不动
+  await ui.key({ key: 'G', meta: true, shift: true, in: 'tree' })
+  expect(await shown()).toContain('修 Hexo 部署')
+  // ⌥G 打出来的 © 也算 ⌘G：没多选就把光标这一块归一组
+  await ui.key({ key: '©', in: 'tree' })
+  expect(await ui.find({ type: 'Input', key: 'group-title-box' })).toBeDefined()
+  // 标题框的聚焦是下一拍才做的，跑完再收
+  await clock.settle()
+  await ui.unmount()
+})
+
+test('桌面版：⇧ 点一行多选，点「归组」挂到新块下；选中的行有底色', async ($, on) => {
+  const clock = engine(on, [])
+  await play($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const has = async (text: RegExp) => ((await ui.findAll({ type: 'Text' })) as { text?: string }[]).some(t => text.test((t.text ?? '').replace(/\u200b/g, '')))
+  await pickView(ui, 'all')
+  await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left', in: 'press-b1' })
+  await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left', shift: true, in: 'press-b2' })
+  // 单击 b1 把它的子块折起来了，选中的是 b1、b2 两行
+  expect(await has(/已选 2 行/)).toBe(true)
+  await ui.press({ key: 'group' })
+  expect(await ui.find({ type: 'Input', key: 'group-title-box' })).toBeDefined()
+  await ui.input({ key: 'group-title-box', text: '两件小事', kind: 'submit' })
+  expect(await has(/^两件小事$/)).toBe(true)
+  expect(await has(/已选/)).toBe(false)
+  await clock.settle()
   await ui.unmount()
 })
