@@ -2,6 +2,14 @@
 
 [English](README.md) | 简体中文
 
+> **同一仓库原生支持三大 Agent 客户端**：**Claude Code**（重度双回路验收版 `v0.15.0`） · **Google Antigravity**（轻量只读认知目录版 `v1.1.0`） · **DeepSeek Harness `dsh`**（Cordis 原生右侧栏插件版 `v1.1.0`）。三个平台的清单与钩子路径完全正交，开箱共存、互不干扰。
+
+| 客户端平台 | 版本与入口清单 | 交互定位 | 核心特性 | 快速跳转 |
+|---|---|---|---|---|
+| **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **完整双回路验收台** | 6 大视图、20 种任务状态、证据验收关口、侧栏改状态回传 Claude、macOS 输入法自动切换 | [安装 Claude Code 版](#安装) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.1.0` · `.antigravity-plugin/plugin.json` | **零维护只读认知地图** | 右侧栏 `aux_pane`（SEP-1865）、三层话题树、顶部 3 秒回魂卡、`PostToolUse` 被动文件过期雷达、单向锚点引用 | [Google Antigravity 版说明](#google-antigravity-版轻量只读认知目录) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.1.0` · `package.json` + `cordis.patch.yml` | **零构建 Cordis 原生插件** | 右侧停靠栏 `sidebar.right.pane.tab`、`tools/result` 零 Token 证据与过期追踪、直达 `/outline` 斜杠命令 | [DeepSeek Harness (`dsh`) 版说明](#deepseek-harness-dsh-版cordis-原生右侧栏插件) |
+
 - [为什么做这个](#为什么做这个)
 - [它是什么](#它是什么)
 - [再看几个视图](#再看几个视图)
@@ -18,6 +26,8 @@
 - [安装](#安装)
 - [它会运行、发送、读写什么](#它会运行发送读写什么)
   - [挂了哪些钩子](#挂了哪些钩子)
+- [Google Antigravity 版（轻量只读认知目录）](#google-antigravity-版轻量只读认知目录)
+- [DeepSeek Harness (`dsh`) 版（Cordis 原生右侧栏插件）](#deepseek-harness-dsh-版cordis-原生右侧栏插件)
 - [许可证](#许可证)
 
 ## 为什么做这个
@@ -331,6 +341,79 @@ Claude Code 的 mod：把一次会话整理成 Logseq 式的可折叠大纲侧�
 | `prompt.edit` | 从侧栏回到对话框时，第一个键用来把输入法切回去 |
 | `session.append` | 记下每一轮你那条消息和最后那条回答的 id（给「跳到原文」用）和 Claude 这一轮写出的文字（给总结和进度用），接住 Claude Code 自带的回顾显示在侧栏顶上；对话记录本身不改 |
 | `ui.render`（`Pane`）、`ui.message`、`ui.scroll` | 画侧栏和 Agenda 面板，接收大纲树里的按键、点击和滚轮 |
+
+## Google Antigravity 版（轻量只读认知目录）
+
+如果说 Claude Code 版是一套「带验收关口和双向状态回传」的重型人侧 Harness，那么 **Google Antigravity 版**与 **DeepSeek Harness 版**则走向了同一哲学的更轻盈一面——**砍掉侧栏上的复杂任务状态机，只做零维护成本的三层只读认知目录**。
+
+你不需要在侧栏里勾选审批，不需要记 20 种状态快捷键，也不会有任何 4 秒倒计时替你自动发消息。它像一本书自动生长的目录，只替你守住两件事：**一眼看清整场对话的推演层级**，以及**切走再回来时在 3 秒内接回思路**。
+
+### Antigravity 版核心设计
+
+- **三层有界话题树与工作记忆折叠**：共享 `lib/outline-core.mjs` 核心引擎，同一话题的跟进轮次并列挂在该话题首块之下，换话题则新起顶层块，深度严格封顶 **3 层**（`MAX_DEPTH = 2`）；同层超过 5 项时自动折起早期轮次。
+- **顶部 3 秒回魂卡（Context Resume Index）**：始终在面板顶部锚定三行关键状态——**当前话题**、**最新定论**、**待决或待复验项**，点击任意一行直接平滑滚动并高亮对应节点。
+- **同一骨架上的三个透镜（Lenses）**：在**全览**、**结论**、**待定**之间原地切换，非匹配节点自动降暗保留路径上下文，不丢失空间方位。
+- **零 Token 被动文件过期雷达**：通过官方 `PostToolUse` 钩子静默记录 `write_file`、`edit_file`、`run_command` 与 `invoke_subagent`。当后续轮次修改了某条历史定论依赖的文件时，旧节点自动亮起低饱和赭石色 `待复验` 标记；后续轮次跑通测试套件（即便那一轮没有新改文件）后自动解除过期标记。
+- **单向锚点引用（One-Way Quote）**：悬停任意节点、定论或待定项点击 `引用`，通过标准 `ui/update-model-context` 将结构化路径锚点单向附着至上下文并写入剪贴板，绝不自动替你发送消息。
+- **低饱和去 AI 味视觉系统**：98% 无彩色暖石墨暗色（`#171716`）与暖纸浅色（`#faf9f6`）双主题，跟随宿主配色，零霓虹胶囊、零 Emoji，仅保留单一低饱和赭石色用于 `待复验` 与 `○` 待定项。
+
+### 安装 Antigravity 版
+
+需要本机安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。由于 Antigravity 优先读取 `.antigravity-plugin/plugin.json` 并自动忽略其他工具的配置文件，直接克隆本仓库即可安装：
+
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+agy plugin validate ./outline-sidebar
+agy plugin install ./outline-sidebar
+agy plugin list
+```
+
+常用斜杠命令（由 `skills/outline/SKILL.md` 与 `mcp_config.json` 驱动）：
+- `/outline` — 在右侧栏（`aux_pane`）打开或刷新认知目录面板（终端 CLI 下自动返回缩进 Markdown 树）
+- `/outline export [文件路径]` — 将当前会话目录与敲定结论导出为 Markdown
+- `/outline regroup` — 按话题重新归拢现有轮次的父子层级（保持最多 3 层）
+- `/outline clear` — 清空当前会话目录
+
+### Antigravity 服务条款（ToS）合规与账号安全
+
+- **零凭证触碰与隔离存储**：绝不读取、提取或代理 `~/.gemini/antigravity` 下的任何 `antigravity-oauth-token` 或内部数据库；会话大纲仅保存在插件独立的 `~/.gemini/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）。
+- **纯被动本地钩子**：根目录 `hooks.json` 仅监听官方公开的 `SessionStart` 与 `PostToolUse`，读取标准 `stdin` JSON 后立即返回 `{}`（退出码恒为 `0`），**零外网请求、零后台隐藏模型调用、不使用 `Stop` 钩子制造强制续跑循环**。
+- **严格 CSP 零外链沙箱**：`scripts/ui/panel.html` 声明空网络白名单（`connectDomains: []`, `resourceDomains: []`），不含任何外部 URL 或 CDN 脚本。
+
+## DeepSeek Harness (`dsh`) 版（Cordis 原生右侧栏插件）
+
+面向 **DeepSeek Harness (`dsh`)**「一切皆插件（Cordis 4）」架构实现的原生扩展包（包名 `dsh-plugin-outline-sidebar`），与 Antigravity 版共享 `lib/outline-core.mjs` 三层话题树与过期雷达核心，**零构建步骤、零外部 npm 运行时依赖**。
+
+### `dsh` 版架构特性
+
+- **原生右侧停靠栏标签页（`ctx.sidebarRightTabs` + `sidebar.right.pane.tab`）**：在 `dsh-client-ui-sidebar-right` 注册 `outline` 资源页（`dsh-resource://outline/session`），原生支持分栏推开、拖拽调宽、独立浮窗与全屏切换，外层包裹独立 React `ErrorBoundary`，绝不污染宿主渲染树。
+- **遵循客户端 ModuleLoader 契约**：`client.js` 采用 `window.__ModuleLoader__.load({ id: "dsh-plugin-outline-sidebar", factory })` 封装，仅请求 DSH 平台保证提供的 `react` seed，避免任何第三方 peer 依赖缺失导致前端组合包加载失败。
+- **Host 侧零 Token `tools/result` 被动观察器**：在 Host fiber 监听 `ctx.on('tools/result')`，自动追踪 `write`、`edit`、`multi_edit`、`apply_patch`、`bash` 与 `subagent` 执行结果，文件重改自动标 `待复验`、单测重跑通过自动清除。
+- **直达人类 `/outline` 斜杠命令（`ctx.commands.register`）**：在 `dsh` Web、Desktop 或 `dsh-TUI` 中输入 `/outline`、`/outline conclusions`、`/outline open` 或 `/outline clear`，**直接由插件进程同步返回 Markdown 大纲，不创建模型对话轮次、零 Token 消耗**。
+- **软注入 HTTP 数据通道（`/api/dsh-outline-sidebar/*`）**：在 `index.js` 中严格保持 `export const inject = ['tools']` 纯字符串数组契约，对 `commands` 与 `webServer` 采用软解析挂载，确保 Web、Desktop、TUI 与 Headless profile 均可干净激活。
+
+### 安装 DeepSeek Harness (`dsh`) 版
+
+要求 Node.js 20+（推荐 DSH 官方要求的 Node.js 22.19+）：
+
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+
+# 安装至 dsh 的 web 或 desktop profile（请在活跃 TUI 会话之外的终端执行）
+dsh plugin --profile web add link:./outline-sidebar
+# 若同时使用桌面端：
+dsh plugin --profile desktop add link:./outline-sidebar
+
+# 验证插件已编入组合配置：
+dsh --profile web --dump-config | grep dsh-plugin-outline-sidebar
+
+# 启动 DeepSeek Harness Web 界面：
+dsh web
+```
+
+> **开发期 `--patch` 快速挂载**：若在 `deepseek-harness` 源码仓内联调，可直接运行 `pnpm dsh web --patch /abs/path/to/outline-sidebar/cordis.patch.yml`（注意不要在已手动写入相同 ID 的用户级 `cordis.patch.yml` 上重复执行 `dsh plugin add`，以免触发 `duplicate loader entry id`）。
+
+在仓库根目录运行 `npm run verify`（即 `node ./scripts/verify-all.mjs`）可一键跑通 Claude Code 文件完整性、Google Antigravity 双帧 MCP + 钩子集成测试、以及 DeepSeek Harness Cordis Host + ModuleLoader Client 的全套自动化校验。
 
 ## 许可证
 

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "outline-sidebar",
+  "displayName": "Outline Sidebar",
+  "version": "1.1.0",
+  "description": "Cognitive map sidebar turning linear agent chats into a 3-level topic directory with passive file-staleness tracking and quick context resume.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the outline sidebar for this conversation",
+    "Export our current conversation outline and settled conclusions to Markdown",
+    "Regroup the current conversation outline by topic"
+  ],
+  "author": {
+    "name": "MatsuriMW",
+    "url": "https://github.com/MatsuriMW"
+  },
+  "homepage": "https://github.com/MatsuriMW/outline-sidebar",
+  "repository": "https://github.com/MatsuriMW/outline-sidebar",
+  "license": "MIT",
+  "keywords": [
+    "outline",
+    "sidebar",
+    "directory",
+    "cognitive-map",
+    "context"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "outline-evidence-tracker": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/hook-handler.mjs",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command|invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/hook-handler.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

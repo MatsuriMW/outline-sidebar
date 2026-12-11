@@ -1,0 +1,7 @@
+# DeepSeek Harness (dsh) bundle layer patch for dsh-plugin-outline-sidebar.
+# Mounts both the Host half (tools/result observer, outline tools, /outline command,
+# and /api/dsh-outline-sidebar/* HTTP routes) and the Web/Desktop Client half
+# (Right Sidebar dockable Outline tab).
+- insert:
+    - id: dsh-plugin-outline-sidebar
+      name: 'dsh-plugin-outline-sidebar'

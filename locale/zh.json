@@ -1,0 +1,7 @@
+{
+  "title": "会话认知目录 (Outline Sidebar)",
+  "description": "把线性对话自动归拢为最多 3 层的话题认知地图，带顶部 3 秒回魂卡、文件变更过期提醒与单向锚点引用。",
+  "tabTitle": "目录",
+  "guideTitle": "会话认知目录",
+  "guideDescription": "查看当前会话的三层话题结构、敲定结论与待复验项"
+}

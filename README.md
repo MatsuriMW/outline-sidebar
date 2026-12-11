@@ -2,6 +2,14 @@
 
 English | [简体中文](README.zh-CN.md)
 
+> **Three Native Agent Client Editions in One Repository**: **Claude Code** (full bidirectional review harness `v0.15.0`) · **Google Antigravity** (lightweight read-only cognitive map `v1.1.0`) · **DeepSeek Harness `dsh`** (native Cordis right-sidebar plugin `v1.1.0`). All manifests and hook entrypoints live at orthogonal paths and coexist cleanly out of the box.
+
+| Client Platform | Version & Manifest | Design Mode | Highlights | Jump To |
+|---|---|---|---|---|
+| **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Full Review & Status Harness** | 6 views, 20 task statuses, evidence review gate, sidebar verdicts sent back to Claude, macOS CJK IME switching | [Claude Code Install](#install) |
+| **Google Antigravity** (App / IDE / `agy`) | `v1.1.0` · `.antigravity-plugin/plugin.json` | **Read-Only Cognitive Map** | Right `aux_pane` (SEP-1865 MCP App), 3-level topic tree, 3-second context resume banner, passive `PostToolUse` staleness radar, one-way anchor quoting | [Google Antigravity Edition](#google-antigravity-edition-read-only-cognitive-map) |
+| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.1.0` · `package.json` + `cordis.patch.yml` | **Zero-Build Cordis Plugin** | Dockable Right Sidebar (`sidebar.right.pane.tab`), zero-token `tools/result` staleness tracking, direct `/outline` slash command | [DeepSeek Harness (`dsh`) Edition](#deepseek-harness-dsh-edition-native-cordis-plugin) |
+
 - [Why I built this](#why-i-built-this)
 - [What it is](#what-it-is)
 - [More views](#more-views)
@@ -18,6 +26,8 @@ English | [简体中文](README.zh-CN.md)
 - [Install](#install)
 - [What it runs, sends, reads and writes](#what-it-runs-sends-reads-and-writes)
   - [Hooks it registers](#hooks-it-registers)
+- [Google Antigravity Edition (Read-Only Cognitive Map)](#google-antigravity-edition-read-only-cognitive-map)
+- [DeepSeek Harness (`dsh`) Edition (Native Cordis Plugin)](#deepseek-harness-dsh-edition-native-cordis-plugin)
 - [License](#license)
 
 ## Why I built this
@@ -331,6 +341,79 @@ Everything you should know before installing is listed here, and all of it can b
 | `prompt.edit` | When you return from the sidebar to the prompt, the first key switches the input method back |
 | `session.append` | Records the ids of your message and of the last answer in each turn (for Jump to source) and the text Claude wrote this turn (for summaries and progress), and shows Claude Code's own recap at the top of the sidebar; the transcript itself is not changed |
 | `ui.render` (`Pane`), `ui.message`, `ui.scroll` | Draws the sidebar and the Agenda pane, and receives keys, clicks and scrolling in the outline tree |
+
+## Google Antigravity Edition (Read-Only Cognitive Map)
+
+While the Claude Code edition implements a full bidirectional review and task-status harness, the **Google Antigravity** and **DeepSeek Harness** editions distill the exact same core philosophy—*protecting attention loaded with the problem*—into a **featherweight, zero-maintenance, read-only 3-level topic directory**.
+
+There are no task statuses to maintain, no review gates to click through, and no auto-submitted messages. It grows automatically like a book's table of contents so you can **see the structural hierarchy of decisions at a glance** and **re-load your mental state within 3 seconds after an interruption**.
+
+### Key Capabilities (Antigravity Edition)
+
+- **Bounded 3-Level Topic Tree & Working-Memory Folding**: Powered by the shared `lib/outline-core.mjs` engine. Follow-up turns on the same subject sit side-by-side under that topic's opening root block, while a new subject starts a new top-level block—strictly capped at **3 levels** (`MAX_DEPTH = 2`). Sibling lists exceeding 5 items fold older history automatically.
+- **3-Second Context Resume Index**: Pins three live anchors at the top of the panel—**Active Topic**, **Latest Decision**, and **Open / Stale Item**—each clickable to jump smoothly to that node.
+- **Three Lenses on One Tree Skeleton**: Switch in place between **All**, **Decisions**, and **Open**; non-matching context nodes dim gently without collapsing your spatial map.
+- **Zero-Token Passive Staleness Radar**: Passively observes `write_file`, `edit_file`, `run_command`, and `invoke_subagent` via official `PostToolUse` hooks. When a later turn edits a file that an earlier verified conclusion relied on, that node quietly lights up a muted raw-sienna `Stale` indicator—and clears it automatically once tests re-pass (even in a separate turn with zero new edits).
+- **One-Way Anchor Quoting**: Hover any node, settled decision, or open item and click `Quote` to attach its structured path anchor via `ui/update-model-context` (and copy to clipboard) without auto-sending a turn.
+- **Desaturated Editorial Aesthetic**: 98% achromatic warm-graphite (`#171716`) and warm-paper (`#faf9f6`) palettes synced with host theme, hairline conclusion rules, zero neon badges, and zero emojis.
+
+### Installing on Google Antigravity
+
+Requires **Node.js 18+** and the Antigravity CLI (`agy`). Because Antigravity prioritizes `.antigravity-plugin/plugin.json` and ignores other-tool manifests, you can install directly from a clone of this repository:
+
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+agy plugin validate ./outline-sidebar
+agy plugin install ./outline-sidebar
+agy plugin list
+```
+
+Slash commands (backed by `skills/outline/SKILL.md` and `mcp_config.json`):
+- `/outline` — Open or refresh the persistent Outline Sidebar tab (`aux_pane`) in Antigravity App (returns clean indented Markdown in Antigravity CLI)
+- `/outline export [filepath]` — Export the topic hierarchy and settled decisions to Markdown
+- `/outline regroup` — Re-cluster existing turns into cleaner top-level topics (respecting the 3-level cap)
+- `/outline clear` — Clear the outline for the active conversation
+
+### Antigravity Terms of Service (ToS) & Account Safety
+
+- **Zero Credential Access & Isolated Storage**: Never reads, scrapes, or proxies `antigravity-oauth-token` or any internal file under `~/.gemini/antigravity`. Session outline metadata lives exclusively in `~/.gemini/plugin-data/outline-sidebar/` (retaining up to 100 sessions).
+- **Passive Local-Only Hooks**: Root `hooks.json` listens only to documented `SessionStart` and `PostToolUse` events on `stdin` and immediately exits `0` with `{}`—making **zero network requests, zero hidden LLM calls, and zero forced `Stop` continuation loops**.
+- **Strict CSP Sandboxed UI**: `scripts/ui/panel.html` declares empty network allowlists (`connectDomains: []`, `resourceDomains: []`) with zero external URLs.
+
+## DeepSeek Harness (`dsh`) Edition (Native Cordis Plugin)
+
+Built natively for **DeepSeek Harness (`dsh`)** ("everything is a plugin" on Cordis 4) under the unscoped package identity `dsh-plugin-outline-sidebar`. It shares `lib/outline-core.mjs` with the Antigravity edition and ships with **zero build step** and **zero external runtime dependencies**.
+
+### Architecture on DeepSeek Harness (`dsh`)
+
+- **Native Dockable Right-Sidebar Tab (`ctx.sidebarRightTabs` + `sidebar.right.pane.tab`)**: Registers the `outline` tab (`dsh-resource://outline/session`) inside `dsh-client-ui-sidebar-right` (supporting push-rail docking, resizable splits, floating windows, and fullscreen), isolated inside a React `ErrorBoundary`.
+- **ModuleLoader Client Contract**: `client.js` wraps its factory in `window.__ModuleLoader__.load({ id: "dsh-plugin-outline-sidebar", factory })` and requires only the guaranteed `react` platform seed—preventing combo-bundle resolution failures.
+- **Zero-Token `tools/result` Observer**: Synchronously observes `write`, `edit`, `multi_edit`, `apply_patch`, `bash`, and `subagent` tool completions on the Host fiber, automatically flagging and clearing file-change staleness.
+- **Direct Zero-Turn `/outline` Command (`ctx.commands.register`)**: Run `/outline`, `/outline conclusions`, `/outline open`, or `/outline clear` in DSH Web, Desktop, or `dsh-TUI` without creating a model message or spending tokens.
+- **Soft-Injected HTTP Carrier (`/api/dsh-outline-sidebar/*`)**: Preserves the Cordis 4 `export const inject = ['tools']` plain string-array invariant while soft-resolving `commands` and `webServer` so Web, Desktop, TUI, and headless profiles all activate cleanly.
+
+### Installing on DeepSeek Harness (`dsh`)
+
+Requires Node.js 20+ (Node.js 22.19+ recommended by DeepSeek Harness):
+
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+
+# Add to your web or desktop profile (run outside an active TUI turn):
+dsh plugin --profile web add link:./outline-sidebar
+# Optional desktop profile:
+dsh plugin --profile desktop add link:./outline-sidebar
+
+# Confirm composition:
+dsh --profile web --dump-config | grep dsh-plugin-outline-sidebar
+
+# Start DeepSeek Harness Web UI:
+dsh web
+```
+
+> **Fast dev mounting with `--patch`**: Inside a `deepseek-harness` checkout, you can mount directly via `pnpm dsh web --patch /abs/path/to/outline-sidebar/cordis.patch.yml` (avoid running `dsh plugin add` on top of a manual user patch with the same ID to prevent `duplicate loader entry id`).
+
+Run `npm run verify` (`node ./scripts/verify-all.mjs`) at the repository root to execute the full verification suite across Claude Code file integrity, Google Antigravity hooks/MCP/UI checks, and DeepSeek Harness Cordis/ModuleLoader checks.
 
 ## License
 
