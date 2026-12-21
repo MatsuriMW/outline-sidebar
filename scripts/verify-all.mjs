@@ -42,7 +42,7 @@ assert(fs.existsSync(path.join(ROOT, 'fonts/OutlineSidebarLucide.ttf')), 'Claude
 assert(fs.existsSync(path.join(ROOT, 'tests/outline.test.tsx')), 'Claude tests intact');
 
 // ============================================================================
-// PART B: Verify Google Antigravity Edition (v1.3.0 Sidecar + Scoped MCP)
+// PART B: Verify Google Antigravity Edition (v1.3.1 Sidecar + Scoped MCP)
 // ============================================================================
 const agyManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, '.antigravity-plugin/plugin.json'), 'utf8')
@@ -55,7 +55,7 @@ const allowedAgyKeys = new Set([
 for (const k of Object.keys(agyManifest)) {
   assert(allowedAgyKeys.has(k), `Disallowed key in .antigravity-plugin/plugin.json: ${k}`);
 }
-assert.equal(agyManifest.version, '1.3.0');
+assert.equal(agyManifest.version, '1.3.1');
 assert(fs.existsSync(path.join(ROOT, agyManifest.logo)), 'Antigravity logo exists');
 
 const mcpConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'mcp_config.json'), 'utf8'));
@@ -99,7 +99,7 @@ assert(sidecarHtml.includes('/preload.js'), 'sidecar index.html loads /preload.j
 assert(sidecarHtml.includes('__OUTLINE_STYLES__') && sidecarHtml.includes('__OUTLINE_ICONS__') && sidecarHtml.includes('__OUTLINE_APP__'), 'sidecar index.html uses inline assembly markers');
 assert(sidecarIcons.includes('ICON_REFRESH') && sidecarIcons.includes('ICON_DECIDED') && sidecarIcons.includes('ICON_OPEN') && sidecarIcons.includes('ICON_REFINE'), 'sidecar icons.js defines inline SVG icons');
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
-assert(sidecarApp.includes("'1.3.0'"), 'sidecar app.js version constant present');
+assert(sidecarApp.includes("'1.3.1'"), 'sidecar app.js version constant present');
 assert(!sidecarApp.includes('v${CLIENT_BUILD}'), 'sidecar app.js must not display version number in UI');
 assert(sidecarApp.includes('detail: 2'), 'sidecar app.js defaults to detail: 2');
 assert(sidecarHtml.includes('densityBtn'), 'sidecar index.html includes densityBtn');
@@ -256,7 +256,7 @@ process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpAgyBrain;
 process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
 const sidecarMod = await import(path.join(ROOT, 'sidecars/outline_pane/main.mjs'));
-assert.equal(sidecarMod.handleHealth().version, '1.3.0');
+assert.equal(sidecarMod.handleHealth().version, '1.3.1');
 assert.equal(sidecarMod.handleOutlineGet({}).status, 400, 'Sidecar GET requires conversationId');
 assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'auto' }).status, 400);
 assert.equal(sidecarMod.handleOutlineAction({ action: 'backfill' }).status, 400, 'Sidecar POST requires conversationId');
@@ -395,7 +395,7 @@ const mcpReplies = await new Promise((resolve, reject) => {
   for (const r of reqs) proc.stdin.write(JSON.stringify(r) + '\n');
 });
 
-assert.equal(mcpReplies[0].result.serverInfo.version, '1.3.0');
+assert.equal(mcpReplies[0].result.serverInfo.version, '1.3.1');
 const listedTools = mcpReplies[1].result.tools;
 assert.deepEqual(
   listedTools.filter((tool) => tool._meta?.['com.google.antigravity/ui']),
@@ -1002,11 +1002,11 @@ fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
 // ============================================================================
-// PART C: Verify DeepSeek Harness (dsh) Edition (v1.6.0)
+// PART C: Verify DeepSeek Harness (dsh) Edition (v1.6.1)
 // ============================================================================
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'dsh-plugin-outline-sidebar');
-assert.equal(pkg.version, '1.6.0');
+assert.equal(pkg.version, '1.6.1');
 assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
@@ -1298,7 +1298,7 @@ assert.equal(dshClr.json.value.refined, false);
 
 // Browser ModuleLoader test
 const clientCode = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
-assert(clientCode.includes("CLIENT_BUILD = '1.6.0'"), 'client.js version updated to 1.6.0');
+assert(clientCode.includes("CLIENT_BUILD = '1.6.1'"), 'client.js version updated to 1.6.1');
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
 assert(!clientCode.includes('if (detail < 2) void load(2)'), 'client.js ruler click does not trigger global load(2)');
 assert(clientCode.includes('onDoubleClick'), 'client.js binds onDoubleClick on title rows');

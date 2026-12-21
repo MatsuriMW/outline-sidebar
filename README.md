@@ -2,15 +2,15 @@
 
 简体中文 | [English](README.en.md)
 
-> **同一仓库现役维护双端 Agent 侧边栏**：**Google Antigravity（`agy`）**（`v1.3.0`） · **DeepSeek Harness（`dsh`）**（`v1.6.0`）。两端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，完整文档折叠归档于文末。）*
+> **同一仓库现役维护双端 Agent 侧边栏**：**Google Antigravity（`agy`）**（`v1.3.1`） · **DeepSeek Harness（`dsh`）**（`v1.6.1`）。两端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，完整文档折叠归档于文末。）*
 
 | 客户端平台 | 版本与入口清单 | 维护状态 | 定位亮点 | 跳转 |
 |---|---|---|---|---|
-| **Google Antigravity**（App / IDE / `agy`） | `v1.3.0` · `.antigravity-plugin/plugin.json` | **现役维护** | 官方 Sidecar 会话隔离、零延迟自动同步、Swarm/子会话分支树、静默 Refine、20 种 todoseq 状态图标、注意力刻度尺 | [AGY 版使用指南](#google-antigravityagy版使用指南) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.6.0` · `package.json` + `cordis.patch.yml` | **现役维护** | 零构建 Cordis 原生右侧栏、5 分钟本地缓存、B/C 渐进刷新、双击跳原文闪框、20 种 todoseq 状态图标、直达 `/outline` | [DSH 版使用指南](#deepseek-harnessdsh版使用指南) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.3.1` · `.antigravity-plugin/plugin.json` | **现役维护** | 官方 Sidecar 会话隔离、零延迟自动同步、Swarm/子会话分支树、静默 Refine、20 种 todoseq 状态图标、注意力刻度尺 | [AGY 版使用指南](#google-antigravityagy版使用指南) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.6.1` · `package.json` + `cordis.patch.yml` | **现役维护** | 零构建 Cordis 原生右侧栏、5 分钟本地缓存、B/C 渐进刷新、双击跳原文闪框、20 种 todoseq 状态图标、直达 `/outline` | [DSH 版使用指南](#deepseek-harnessdsh版使用指南) |
 | **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 归档** | 6 大视图、证据验收关口、4 秒状态回传、终端中文输入法自动切换 | [Claude Code 归档](#claude-code-版已停止维护--历史归档) |
 
-> **快速下载：** **Antigravity（`v1.3.0` ZIP）** [`outline-sidebar-antigravity-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.0.zip) · **DeepSeek Harness（`v1.6.0` TGZ）** [`dsh-plugin-outline-sidebar-1.6.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.6.0.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.0)
+> **快速下载：** **Antigravity（`v1.3.1` ZIP）** [`outline-sidebar-antigravity-v1.3.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.1.zip) · **DeepSeek Harness（`v1.6.1` TGZ）** [`dsh-plugin-outline-sidebar-1.6.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.6.1.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.1)
 
 ![Outline Sidebar 五大视图一览：需要我做的、问题与结论、我让它做的、它已做的、技术信息](docs/views-showcase.png)
 
@@ -66,11 +66,11 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 
 ### AGY 快速安装
 
-需要 **Node.js 18+** 与 Antigravity CLI（`agy`）。推荐直接下载独立压缩包（[GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.0) · [`SHA256SUMS.txt`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/SHA256SUMS.txt)）：
+需要 **Node.js 18+** 与 Antigravity CLI（`agy`）。推荐直接下载独立压缩包（[GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.1) · [`SHA256SUMS.txt`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/SHA256SUMS.txt)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.0.zip
-unzip -o outline-sidebar-antigravity-v1.3.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.1.zip
+unzip -o outline-sidebar-antigravity-v1.3.1.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -122,7 +122,7 @@ agy plugin list
 
 ### DSH 快速安装
 
-- **桌面端（Desktop）**：在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.6.0.tgz`，安装启用后在右侧栏打开 **Outline**。
+- **桌面端（Desktop）**：在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.6.1.tgz`，安装启用后在右侧栏打开 **Outline**。
 - **Web 端**（需 Node.js 20+，推荐 22.19+）：
 
 ```bash

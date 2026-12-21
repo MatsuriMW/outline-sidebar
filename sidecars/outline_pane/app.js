@@ -1,5 +1,5 @@
     (function () {
-      const CLIENT_BUILD = '1.3.0';
+      const CLIENT_BUILD = '1.3.1';
       const MAX_SHOWN = 5;
       const {
         OPEN_RING_SVG,
