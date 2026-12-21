@@ -155,6 +155,7 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/evidence.mjs'),
     path.resolve(__dirname, '../../lib/status.mjs'),
     path.resolve(__dirname, '../../lib/transcript-parser.mjs'),
+    path.resolve(__dirname, '../../lib/refine-core.mjs'),
     path.resolve(__dirname, '../../lib/outline-core.mjs')
   ];
   const readSig = () =>

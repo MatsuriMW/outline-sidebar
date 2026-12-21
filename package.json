@@ -32,7 +32,8 @@
   },
   "scripts": {
     "verify": "node ./scripts/verify-all.mjs",
-    "sync:agy": "node ./scripts/sync-agy.mjs"
+    "sync:agy": "node ./scripts/sync-agy.mjs",
+    "sync:codex": "node ./codex/sync-codex.mjs"
   },
   "dsh": {
     "bundle": {

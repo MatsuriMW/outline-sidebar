@@ -21,6 +21,8 @@ import {
   nextStatus,
   normalizeStatus,
   parseAntigravityTranscript,
+  parseCodexRolloutJsonl,
+  parseCodexThreadItems,
   buildNodesFromMessages,
   toMarkdown
 } from '../lib/outline-core.mjs';
@@ -1430,4 +1432,640 @@ assert.equal(latestEditReview[0].status, 'TOREVIEW');
 
 fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
-console.log('UNIFIED_3_PLATFORM_VERIFY_ALL_PASSED');
+// ============================================================================
+// PART D: Verify OpenAI Codex Desktop Edition (v1.0.0 MCP Apps + SQLite)
+// ============================================================================
+const codexManifest = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'codex/.codex-plugin/plugin.json'), 'utf8')
+);
+assert.equal(codexManifest.name, 'outline-sidebar');
+assert.equal(codexManifest.version, '1.0.0');
+assert.equal(codexManifest.skills, './skills/');
+assert.equal(codexManifest.mcpServers, './.mcp.json');
+assert.equal(codexManifest.extensions['com.openai'].requires_local_executor, true);
+
+const codexMcpJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'codex/.mcp.json'), 'utf8'));
+assert(codexMcpJson.mcpServers && codexMcpJson.mcpServers['outline-sidebar']);
+assert.deepEqual(codexMcpJson.mcpServers['outline-sidebar'].args, ['--no-warnings', './codex/mcp-server.mjs']);
+
+const codexSkillMd = fs.readFileSync(path.join(ROOT, 'codex/skills/outline/SKILL.md'), 'utf8');
+assert.match(codexSkillMd, /^---\nname:\s*outline\n/);
+assert(codexSkillMd.includes('outline_open') && codexSkillMd.includes('outline_refine_apply'));
+
+const codexShimJs = fs.readFileSync(path.join(ROOT, 'codex/mcp-app-shim.js'), 'utf8');
+assert(!codexShimJs.includes('https://'), 'codex/mcp-app-shim.js has zero https:// external URLs');
+assert(!/http:\/\/(?!localhost\b)/.test(codexShimJs), 'codex/mcp-app-shim.js has zero external http:// URLs');
+for (const token of [
+  'ui/initialize',
+  'ui/notifications/initialized',
+  'ui/message',
+  'send: false',
+  'openai/files/open',
+  'ui/open-link',
+  'codex://threads/',
+  'outline-host-bind',
+  'window.sidecar'
+]) {
+  assert(codexShimJs.includes(token), `codex/mcp-app-shim.js includes ${token}`);
+}
+
+// Parser unit checks: parseCodexThreadItems + parseCodexRolloutJsonl
+const codexParsedMsgs = parseCodexThreadItems(
+  [
+    {
+      turn_id: 'turn-1',
+      item_type: 'userMessage',
+      created_at_ms: 1000,
+      item_json: JSON.stringify({
+        type: 'userMessage',
+        content: [
+          { type: 'input_text', text: '# AGENTS.md instructions for /repo\nignore me' },
+          { type: 'text', text: 'Fix token refresh race?' }
+        ]
+      })
+    },
+    {
+      turn_id: 'turn-1',
+      item_type: 'agentMessage',
+      created_at_ms: 1100,
+      item_json: JSON.stringify({ type: 'agentMessage', phase: 'commentary', text: 'Checking files first.' })
+    },
+    {
+      turn_id: 'turn-1',
+      item_type: 'fileChange',
+      created_at_ms: 1200,
+      item_json: JSON.stringify({
+        type: 'fileChange',
+        status: 'completed',
+        changes: [{ path: '/repo/src/auth.mjs', kind: { type: 'update' } }]
+      })
+    },
+    {
+      turn_id: 'turn-1',
+      item_type: 'commandExecution',
+      created_at_ms: 1300,
+      item_json: JSON.stringify({
+        type: 'commandExecution',
+        command: "/bin/zsh -lc 'npm run verify'",
+        status: 'completed',
+        exitCode: 0
+      })
+    },
+    {
+      turn_id: 'turn-1',
+      item_type: 'agentMessage',
+      created_at_ms: 1400,
+      item_json: JSON.stringify({
+        type: 'agentMessage',
+        phase: 'final_answer',
+        text: 'Fixed token refresh mutex and verification passed.'
+      })
+    },
+    {
+      turn_id: 'turn-2',
+      item_type: 'userMessage',
+      created_at_ms: 2000,
+      item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Tweak auth timeout' }] })
+    },
+    {
+      turn_id: 'turn-2',
+      item_type: 'fileChange',
+      created_at_ms: 2100,
+      item_json: JSON.stringify({
+        type: 'fileChange',
+        status: 'completed',
+        changes: [{ path: '/repo/src/auth.mjs', kind: { type: 'update' } }]
+      })
+    },
+    {
+      turn_id: 'turn-2',
+      item_type: 'agentMessage',
+      created_at_ms: 2200,
+      item_json: JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'Adjusted timeout to 10s.' })
+    }
+  ],
+  ['/repo']
+);
+const codexParsedNodes = buildNodesFromMessages(codexParsedMsgs, ['/repo']);
+assert.equal(codexParsedNodes.length, 2, 'Codex thread items produce 2 turns');
+assert.equal(codexParsedNodes[0].title, 'Fix token refresh race?');
+assert.equal(codexParsedNodes[0].conclusion, 'Fixed token refresh mutex and verification passed.');
+assert.equal(codexParsedNodes[0].verifiedByCommand, true, 'Unwrapped /bin/zsh -lc npm run verify marks verified');
+assert.equal(codexParsedNodes[0].isStale, true, 'Later edit to src/auth.mjs marks turn 1 stale');
+assert.deepEqual(codexParsedNodes[0].touchedFiles, ['src/auth.mjs']);
+
+const codexRolloutSample = [
+  { type: 'session_meta', payload: { id: 'r1', cwd: '/repo' } },
+  {
+    type: 'event_msg',
+    payload: {
+      type: 'item_completed',
+      turn_id: 'rt1',
+      started_at_ms: 5000,
+      item: { type: 'UserMessage', content: [{ type: 'text', text: '# AGENTS.md instructions for /repo' }] }
+    }
+  },
+  {
+    type: 'event_msg',
+    payload: {
+      type: 'item_completed',
+      turn_id: 'rt1',
+      started_at_ms: 5050,
+      item: { type: 'UserMessage', content: [{ type: 'text', text: 'Check rollout parser' }] }
+    }
+  },
+  {
+    type: 'event_msg',
+    payload: {
+      type: 'item_completed',
+      turn_id: 'rt1',
+      started_at_ms: 5100,
+      item: { type: 'AgentMessage', phase: 'final_answer', text: 'Rollout parsed cleanly.' }
+    }
+  }
+].map((x) => JSON.stringify(x)).join('\n');
+const rolloutNodes = buildNodesFromMessages(parseCodexRolloutJsonl(codexRolloutSample, ['/repo']), ['/repo']);
+assert.equal(rolloutNodes.length, 1);
+assert.equal(rolloutNodes[0].title, 'Check rollout parser');
+assert.equal(rolloutNodes[0].conclusion, 'Rollout parsed cleanly.');
+
+// Regression: multiple userMessages inside one turn_id split into distinct turns,
+// and XML question-reply + file-mention wrappers clean up to human-readable text.
+const codexMultiMsgInSameTurn = parseCodexThreadItems(
+  [
+    {
+      turn_id: 'shared-turn',
+      item_type: 'userMessage',
+      created_at_ms: 1000,
+      item_json: JSON.stringify({
+        type: 'userMessage',
+        content: [
+          {
+            type: 'text',
+            text: '<send_user_message_question_reply>[{"question":"方式","answer":"直接接入"}]</send_user_message_question_reply>'
+          }
+        ]
+      })
+    },
+    {
+      turn_id: 'shared-turn',
+      item_type: 'agentMessage',
+      created_at_ms: 1100,
+      item_json: JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: '已按直接接入方案推进。' })
+    },
+    {
+      turn_id: 'shared-turn',
+      item_type: 'userMessage',
+      created_at_ms: 1200,
+      item_json: JSON.stringify({
+        type: 'userMessage',
+        content: [
+          {
+            type: 'text',
+            text: '\n# Files mentioned by the user:\n\n## clip.png: /tmp/clip.png\nImage attachment: true\n\n## My request:\n另外翻卡界面同步改一下'
+          }
+        ]
+      })
+    },
+    {
+      turn_id: 'shared-turn',
+      item_type: 'agentMessage',
+      created_at_ms: 1300,
+      item_json: JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: '翻卡界面已同步更新。' })
+    }
+  ],
+  ['/repo']
+);
+const multiMsgNodes = buildNodesFromMessages(codexMultiMsgInSameTurn, ['/repo']);
+assert.equal(multiMsgNodes.length, 2, 'Two userMessages sharing one turn_id must split into 2 turns');
+assert.equal(multiMsgNodes[0].title, '直接接入');
+assert(!multiMsgNodes[0].userPreview.includes('<send_user_message_question_reply>'), 'No raw question_reply XML tag leaks into userPreview');
+assert.equal(multiMsgNodes[0].conclusion, '已按直接接入方案推进。');
+assert.equal(multiMsgNodes[1].title, '另外翻卡界面同步改一下');
+assert(!multiMsgNodes[1].userPreview.includes('Files mentioned by the user'), 'No file-mention wrapper leaks into userPreview');
+assert.equal(multiMsgNodes[1].conclusion, '翻卡界面已同步更新。');
+
+// Isolated SQLite fixture (state_5.sqlite + thread_history_1.sqlite)
+const tmpCodexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-home-verify-'));
+fs.writeFileSync(path.join(tmpCodexHome, 'config.toml'), 'localeOverride = "zh-CN"\n', 'utf8');
+const tmpCodexData = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-data-verify-'));
+const { DatabaseSync } = await import('node:sqlite');
+
+const stateDb = new DatabaseSync(path.join(tmpCodexHome, 'state_5.sqlite'));
+stateDb.exec(`
+  CREATE TABLE threads (
+    id TEXT PRIMARY KEY,
+    rollout_path TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    created_at_ms INTEGER,
+    updated_at_ms INTEGER,
+    cwd TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    first_user_message TEXT NOT NULL DEFAULT '',
+    model TEXT,
+    agent_nickname TEXT,
+    agent_role TEXT,
+    thread_source TEXT,
+    archived INTEGER NOT NULL DEFAULT 0,
+    attached_thread_parent_id TEXT
+  );
+  CREATE TABLE thread_spawn_edges (
+    parent_thread_id TEXT NOT NULL,
+    child_thread_id TEXT NOT NULL PRIMARY KEY,
+    status TEXT NOT NULL
+  );
+`);
+const insThread = stateDb.prepare(
+  'INSERT INTO threads (id, created_at, updated_at, created_at_ms, updated_at_ms, cwd, title, first_user_message, model, agent_nickname, agent_role, thread_source, archived, attached_thread_parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
+);
+insThread.run('thread-codex-a', 100, 200, 100000, 200000, '/workspace/codex-a', 'Thread A Auth Task', 'Fix PKCE in Codex?', 'gpt-6.3-astra', null, null, 'user', null);
+insThread.run('thread-codex-b', 110, 300, 110000, 300000, '/workspace/codex-b', 'Thread B Unrelated', 'Thread B task only', 'gpt-6-luna', null, null, 'user', null);
+insThread.run('thread-codex-sub', 150, 250, 150000, 250000, '/workspace/codex-a', 'Subagent Audit', 'Audit PKCE code paths', 'gpt-6-luna', 'auditor', 'researcher', 'subagent', null);
+stateDb.prepare('INSERT INTO thread_spawn_edges (parent_thread_id, child_thread_id, status) VALUES (?, ?, ?)').run('thread-codex-a', 'thread-codex-sub', 'completed');
+stateDb.close();
+
+const histDb = new DatabaseSync(path.join(tmpCodexHome, 'thread_history_1.sqlite'));
+histDb.exec(`
+  CREATE TABLE thread_items (
+    thread_id TEXT NOT NULL,
+    turn_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    rollout_ordinal INTEGER NOT NULL,
+    created_at_ms INTEGER NOT NULL,
+    item_json TEXT NOT NULL,
+    item_type TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (thread_id, turn_id, item_id)
+  );
+  CREATE TABLE thread_history_projection_state (
+    thread_id TEXT PRIMARY KEY,
+    next_rollout_byte_offset INTEGER NOT NULL,
+    next_rollout_ordinal INTEGER NOT NULL,
+    items_revision TEXT
+  );
+`);
+const insItem = histDb.prepare(
+  'INSERT INTO thread_items (thread_id, turn_id, item_id, rollout_ordinal, created_at_ms, item_json, item_type) VALUES (?, ?, ?, ?, ?, ?, ?)'
+);
+insItem.run('thread-codex-a', 'ta1', 'i1', 1, 100000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Fix PKCE in Codex?' }] }), 'userMessage');
+insItem.run('thread-codex-a', 'ta1', 'i2', 2, 105000, JSON.stringify({ type: 'fileChange', status: 'completed', changes: [{ path: '/workspace/codex-a/src/pkce.mjs', kind: { type: 'update' } }] }), 'fileChange');
+insItem.run('thread-codex-a', 'ta1', 'i3', 3, 110000, JSON.stringify({ type: 'commandExecution', command: "/bin/zsh -lc 'npm test'", status: 'completed', exitCode: 0 }), 'commandExecution');
+insItem.run('thread-codex-a', 'ta1', 'i4', 4, 120000, JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'PKCE fixed and tests pass.' }), 'agentMessage');
+insItem.run('thread-codex-b', 'tb1', 'j1', 1, 200000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Thread B task only' }] }), 'userMessage');
+insItem.run('thread-codex-b', 'tb1', 'j2', 2, 210000, JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'Thread B conclusion.' }), 'agentMessage');
+insItem.run('thread-codex-sub', 'ts1', 'k1', 1, 155000, JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'PKCE verifier entropy verified.' }), 'agentMessage');
+histDb.prepare('INSERT INTO thread_history_projection_state VALUES (?, ?, ?, ?)').run('thread-codex-a', 100, 5, 'rev1');
+histDb.prepare('INSERT INTO thread_history_projection_state VALUES (?, ?, ?, ?)').run('thread-codex-b', 100, 3, 'rev1');
+histDb.close();
+
+const codexEnv = {
+  ...process.env,
+  CODEX_THREAD_ID: '',
+  OUTLINE_CODEX_HOME: tmpCodexHome,
+  OUTLINE_CODEX_DATA_DIR: tmpCodexData,
+  OUTLINE_CODEX_NO_LISTEN: '1'
+};
+
+process.env.OUTLINE_CODEX_HOME = tmpCodexHome;
+process.env.OUTLINE_CODEX_DATA_DIR = tmpCodexData;
+process.env.OUTLINE_CODEX_NO_LISTEN = '1';
+const codexStore = await import(path.join(ROOT, 'codex/codex-store.mjs'));
+const codexRefiner = await import(path.join(ROOT, 'codex/codex-refine-llm.mjs'));
+
+assert.throws(() => codexStore.requireThreadId(''));
+assert.throws(() => codexStore.requireThreadId('auto'));
+assert.throws(() => codexStore.requireThreadId('current'));
+assert.throws(() => codexStore.requireThreadId('default'));
+
+const syncedA = codexStore.backfillCodexOutline('thread-codex-a');
+assert.equal(syncedA.conversationId, 'thread-codex-a');
+assert.equal(syncedA.hostLocale, 'zh', 'buildCodexOutlinePayload reads localeOverride = "zh-CN" as hostLocale zh');
+assert.equal(syncedA.nodes.some((n) => n.kind === 'subagent' && n.branchMeta.conversationId === 'thread-codex-sub'), true, 'Parent attaches spawned subagent branch');
+assert.equal(syncedA.nodes[0].verifiedByCommand, true);
+
+const syncedSub = codexStore.buildCodexOutlinePayload(codexStore.loadCodexSession('thread-codex-sub'));
+assert.equal(syncedSub.swarmParent && syncedSub.swarmParent.coordinatorId, 'thread-codex-a', 'Child thread exposes parent back-link');
+
+codexStore.updateCodexNodeFlags('thread-codex-a', 't1', { pinned: true, importance: 3, status: 'WAITING' });
+await assert.rejects(
+  () => codexRefiner.refineCodexSessionWithLightweightModel('thread-codex-a', { runner: async () => JSON.stringify({ sessionTitle: '', topics: [] }) }),
+  'Empty topics refine must reject without wiping nodes'
+);
+assert.equal(codexStore.loadCodexSession('thread-codex-a').nodes.length >= 2, true);
+
+const refinedA = await codexRefiner.refineCodexSessionWithLightweightModel('thread-codex-a', {
+  runner: async () =>
+    JSON.stringify({
+      sessionTitle: 'PKCE Auth',
+      topics: [
+        {
+          title: 'PKCE Fixes',
+          sourceTurns: [],
+          status: '',
+          question: '',
+          conclusion: '',
+          openItems: [],
+          children: [
+            {
+              title: 'Fix PKCE in Codex?',
+              sourceTurns: [1],
+              status: 'DONE',
+              question: 'Fix PKCE in Codex?',
+              conclusion: 'PKCE fixed and audited.',
+              openItems: [],
+              children: []
+            }
+          ]
+        }
+      ]
+    })
+});
+assert.equal(refinedA.refined, true);
+assert.equal(refinedA.title, 'PKCE Auth');
+const refChildA = refinedA.nodes.find((n) => n.title === 'Fix PKCE in Codex?');
+assert(refChildA && refChildA.pinned === true && refChildA.importance === 3 && refChildA.status === 'WAITING', 'Refine preserves pinned/importance/manual status');
+assert.equal(refinedA.nodes.some((n) => n.kind === 'subagent'), true, 'Refine re-attaches subagent branch');
+
+// Codex Hook Handler tests
+const hookStartRes = spawnSync('node', ['--no-warnings', './codex/codex-hook-handler.mjs'], {
+  cwd: ROOT,
+  env: codexEnv,
+  input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'thread-codex-a', cwd: '/workspace/codex-a' }),
+  encoding: 'utf8'
+});
+assert.equal(hookStartRes.status, 0);
+const hookStartJson = JSON.parse(hookStartRes.stdout.trim());
+assert(
+  hookStartJson.hookSpecificOutput &&
+    hookStartJson.hookSpecificOutput.additionalContext.includes('thread-codex-a'),
+  'SessionStart hook injects exact threadId'
+);
+
+const hookPostRes = spawnSync('node', ['--no-warnings', './codex/codex-hook-handler.mjs'], {
+  cwd: ROOT,
+  env: codexEnv,
+  input: JSON.stringify({
+    hook_event_name: 'PostToolUse',
+    session_id: 'thread-codex-b',
+    cwd: '/workspace/codex-b',
+    tool_name: 'Bash',
+    tool_input: { command: 'npm test' },
+    tool_response: 'ok'
+  }),
+  encoding: 'utf8'
+});
+assert.equal(hookPostRes.status, 0);
+assert.deepEqual(JSON.parse(hookPostRes.stdout.trim()), {});
+
+// Codex MCP Apps stdio server checks (must have zero stderr!)
+const codexMcpRes = await new Promise((resolve, reject) => {
+  const proc = spawn('node', ['--no-warnings', './codex/mcp-server.mjs'], {
+    cwd: ROOT,
+    env: { ...codexEnv, OUTLINE_CODEX_NO_LISTEN: '' }
+  });
+  const out = [];
+  let buf = '';
+  let stderr = '';
+  proc.stdout.on('data', (chunk) => {
+    buf += chunk.toString('utf8');
+    let idx;
+    while ((idx = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (line) out.push(JSON.parse(line));
+    }
+    if (out.length === 8) {
+      proc.kill();
+      resolve({ out, stderr });
+    }
+  });
+  proc.stderr.on('data', (d) => {
+    stderr += d.toString('utf8');
+  });
+  proc.on('error', reject);
+  const reqs = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+    { jsonrpc: '2.0', id: 3, method: 'resources/list', params: {} },
+    { jsonrpc: '2.0', id: 4, method: 'resources/read', params: { uri: 'ui://outline-sidebar/panel-v1' } },
+    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'outline_panel', arguments: {} } },
+    { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'outline_open', arguments: { threadId: 'thread-codex-b' } } },
+    { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'outline_get', arguments: {} } },
+    { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'outline_panel_get', arguments: { threadId: 'thread-codex-b', sync: true } } }
+  ];
+  for (const r of reqs) proc.stdin.write(`${JSON.stringify(r)}\n`);
+});
+
+assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected stderr: ${codexMcpRes.stderr}`);
+const cReplies = codexMcpRes.out;
+assert.equal(cReplies[0].result.serverInfo.version, '1.0.0');
+const codexTools = cReplies[1].result.tools;
+assert.equal(codexTools.length, 11, 'Codex MCP server exposes 11 tools');
+const panelTool = codexTools.find((t) => t.name === 'outline_panel');
+assert.deepEqual(panelTool._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
+assert.deepEqual(panelTool._meta.ui.visibility, ['app']);
+const openTool = codexTools.find((t) => t.name === 'outline_open');
+assert.equal(openTool._meta.ui.resourceUri, 'ui://outline-sidebar/panel-v1');
+assert.equal(cReplies[2].result.resources[0].mimeType, 'text/html;profile=mcp-app');
+const panelResItem = cReplies[3].result.contents[0];
+assert.equal(panelResItem.mimeType, 'text/html;profile=mcp-app');
+assert.equal(panelResItem._meta['openai/ui'].preferredDisplayMode, 'fullscreen');
+assert(!panelResItem.text.includes('/preload.js'), 'Assembled Codex HTML inlines shim instead of /preload.js');
+assert(!panelResItem.text.includes('https://'), 'Assembled Codex HTML contains zero https:// URLs');
+assert(!/http:\/\/(?!localhost\b)/.test(panelResItem.text), 'Assembled Codex HTML contains zero external http:// URLs');
+assert.equal(cReplies[4].result.structuredContent.conversationId, '', 'Static outline_panel {} does NOT guess latest thread');
+assert.equal(cReplies[4].result.structuredContent.hostLocale, 'zh', 'outline_panel returns hostLocale zh');
+assert.equal(cReplies[4].result.structuredContent.threads.length, 2, 'Static outline_panel {} returns recent user threads (excludes subagent)');
+assert.equal(cReplies[5].result.structuredContent.conversationId, 'thread-codex-b');
+assert.equal(cReplies[5].result.structuredContent.hostLocale, 'zh', 'outline_open returns hostLocale zh');
+assert.equal(cReplies[6].result.isError, true, 'outline_get without threadId returns isError: true');
+assert.equal(cReplies[7].result.structuredContent.value.conversationId, 'thread-codex-b');
+assert.equal(cReplies[7].result.structuredContent.value.hostLocale, 'zh', 'outline_panel_get returns hostLocale zh');
+assert.equal(cReplies[7].result.structuredContent.value.nodes[0].title, 'Thread B task only');
+
+// Regression suite for Codex Desktop native signals, ghost/internal filtering,
+// worktree normalization, SQLite JSON1 projection, and refined-session live tail sync.
+const tmpCodexAdvHome = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-adv-home-'));
+const tmpCodexAdvData = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-adv-data-'));
+const advStateDb = new DatabaseSync(path.join(tmpCodexAdvHome, 'state_5.sqlite'));
+advStateDb.exec(`
+  CREATE TABLE threads (
+    id TEXT PRIMARY KEY,
+    rollout_path TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    created_at_ms INTEGER,
+    updated_at_ms INTEGER,
+    cwd TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    first_user_message TEXT NOT NULL DEFAULT '',
+    model TEXT,
+    agent_nickname TEXT,
+    agent_role TEXT,
+    agent_path TEXT,
+    source TEXT,
+    thread_source TEXT,
+    has_user_event INTEGER NOT NULL DEFAULT 1,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    archived INTEGER NOT NULL DEFAULT 0,
+    attached_thread_parent_id TEXT
+  );
+  CREATE TABLE thread_spawn_edges (
+    parent_thread_id TEXT NOT NULL,
+    child_thread_id TEXT NOT NULL PRIMARY KEY,
+    status TEXT NOT NULL
+  );
+  CREATE TABLE thread_attachments (
+    id TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL,
+    attachment_type TEXT NOT NULL,
+    identity_key TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT 0
+  );
+`);
+const insAdvThread = advStateDb.prepare(
+  'INSERT INTO threads (id, created_at, updated_at, created_at_ms, updated_at_ms, cwd, title, first_user_message, model, agent_nickname, agent_role, agent_path, source, thread_source, has_user_event, tokens_used, archived, attached_thread_parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
+);
+insAdvThread.run('adv-parent', 100, 200, 100000, 200000, '/workspace/repo', 'Adv Parent', 'Task 1', 'gpt-6.3-astra', null, null, null, 'vscode', 'user', 1, 5000, null);
+insAdvThread.run('adv-sub-spawn', 110, 180, 110000, 180000, '/workspace/repo', 'Audit sub', 'Audit auth flow', 'gpt-6-luna', 'auditor', 'researcher', '/root/auditor', '{"subagent":{"thread_spawn":{"parent_thread_id":"adv-parent"}}}', 'subagent', 0, 1200, null);
+insAdvThread.run('adv-ghost', 120, 120, 120000, 120000, '/workspace/repo', '', '', 'gpt-6.3-astra', null, null, null, 'vscode', 'user', 0, 0, 'adv-parent');
+insAdvThread.run('adv-guardian', 130, 300, 130000, 300000, '/workspace/repo', 'Guardian review', '', 'codex-auto-review', null, null, null, '{"subagent":{"other":"guardian"}}', 'guardian_review', 0, 900, null);
+insAdvThread.run('adv-exec', 140, 310, 140000, 310000, '/workspace/repo', 'Ephemeral exec', 'Reply OK', 'gpt-6-luna', null, null, null, 'exec', 'user', 1, 100, null);
+insAdvThread.run('adv-live', 150, 320, 150000, 320000, '/workspace/repo', 'Live Sync Thread', 'Start live', 'gpt-6.3-astra', null, null, null, 'vscode', 'user', 1, 200, null);
+advStateDb.prepare('INSERT INTO thread_attachments VALUES (?, ?, ?, ?, ?, ?)').run(
+  'att-wt-1',
+  'adv-parent',
+  'worktree',
+  '/tmp/wt/repo',
+  JSON.stringify({ root: '/tmp/wt/repo', workspaceRoot: '/tmp/wt/repo' }),
+  100
+);
+advStateDb.close();
+
+const advHistDb = new DatabaseSync(path.join(tmpCodexAdvHome, 'thread_history_1.sqlite'));
+advHistDb.exec(`
+  CREATE TABLE thread_turns (
+    thread_id TEXT NOT NULL,
+    turn_id TEXT NOT NULL,
+    rollout_ordinal INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    error_json TEXT,
+    PRIMARY KEY (thread_id, turn_id)
+  );
+  CREATE TABLE thread_items (
+    thread_id TEXT NOT NULL,
+    turn_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    rollout_ordinal INTEGER NOT NULL,
+    created_at_ms INTEGER NOT NULL,
+    item_json TEXT NOT NULL,
+    item_type TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (thread_id, turn_id, item_id)
+  );
+  CREATE TABLE thread_history_projection_state (
+    thread_id TEXT PRIMARY KEY,
+    next_rollout_byte_offset INTEGER NOT NULL,
+    next_rollout_ordinal INTEGER NOT NULL,
+    items_revision TEXT
+  );
+`);
+const insAdvTurn = advHistDb.prepare('INSERT INTO thread_turns (thread_id, turn_id, rollout_ordinal, status, error_json) VALUES (?, ?, ?, ?, ?)');
+const insAdvItem = advHistDb.prepare('INSERT INTO thread_items (thread_id, turn_id, item_id, rollout_ordinal, created_at_ms, item_json, item_type) VALUES (?, ?, ?, ?, ?, ?, ?)');
+const bigPad = 'x'.repeat(62000);
+
+// adv-parent: turn 1 spawns adv-sub-spawn via collabAgentToolCall; turn 2 edits worktree file + huge output + exits review mode;
+// turn 3 shares turn_id across 2 userMessages where the tail hits usage limit (HITLIMIT only on the 2nd segment!).
+insAdvTurn.run('adv-parent', 'pt1', 1, 'completed', null);
+insAdvTurn.run('adv-parent', 'pt2', 2, 'interrupted', null);
+insAdvTurn.run('adv-parent', 'pt3', 3, 'failed', JSON.stringify({ message: "You’ve hit your usage limit. Try again later." }));
+insAdvItem.run('adv-parent', 'pt1', 'p1', 1, 100000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Audit auth module' }] }), 'userMessage');
+insAdvItem.run('adv-parent', 'pt1', 'p2', 2, 101000, JSON.stringify({ type: 'collabAgentToolCall', tool: 'spawn_agent', receiverThreadIds: ['adv-sub-spawn'], prompt: 'Audit auth paths', agentsStates: { 'adv-sub-spawn': { status: 'completed' } } }), 'collabAgentToolCall');
+insAdvItem.run('adv-parent', 'pt1', 'p3', 3, 102000, JSON.stringify({ type: 'plan', text: 'Plan: audit OAuth callbacks and token cache.' }), 'plan');
+insAdvItem.run('adv-parent', 'pt2', 'p4', 4, 200000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Edit worktree file' }] }), 'userMessage');
+insAdvItem.run('adv-parent', 'pt2', 'p5', 5, 201000, JSON.stringify({ type: 'fileChange', status: 'completed', changes: [{ path: '/tmp/wt/repo/src/wt.mjs', diff: bigPad }] }), 'fileChange');
+insAdvItem.run('adv-parent', 'pt2', 'p6', 6, 202000, JSON.stringify({ type: 'commandExecution', command: "/bin/zsh -lc 'npm test'", status: 'completed', exitCode: 0, aggregatedOutput: bigPad }), 'commandExecution');
+insAdvItem.run('adv-parent', 'pt2', 'p7', 7, 202500, JSON.stringify({ type: 'mcpToolCall', server: 'cua_repl', tool: 'js', status: 'completed', arguments: { code: 'x' }, result: bigPad }), 'mcpToolCall');
+insAdvItem.run('adv-parent', 'pt2', 'p8', 8, 203000, JSON.stringify({ type: 'exitedReviewMode', review: 'Review complete: clean diff.' }), 'exitedReviewMode');
+insAdvItem.run('adv-parent', 'pt3', 'p9', 9, 300000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'First follow-up in shared turn' }] }), 'userMessage');
+insAdvItem.run('adv-parent', 'pt3', 'p10', 10, 301000, JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'First follow-up completed cleanly.' }), 'agentMessage');
+insAdvItem.run('adv-parent', 'pt3', 'p11', 11, 302000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Second follow-up hits limit' }] }), 'userMessage');
+insAdvItem.run('adv-parent', 'pt3', 'p12', 12, 303000, JSON.stringify({ type: 'agentMessage', phase: 'commentary', text: 'Working on second follow-up…' }), 'agentMessage');
+advHistDb.prepare('INSERT INTO thread_history_projection_state VALUES (?, ?, ?, ?)').run('adv-parent', 500, 13, 'arev1');
+
+// adv-sub-spawn edits file + passes npm test
+insAdvTurn.run('adv-sub-spawn', 'st1', 1, 'completed', null);
+insAdvItem.run('adv-sub-spawn', 'st1', 's1', 1, 111000, JSON.stringify({ type: 'fileChange', status: 'completed', changes: [{ path: '/workspace/repo/src/audit.mjs' }] }), 'fileChange');
+insAdvItem.run('adv-sub-spawn', 'st1', 's2', 2, 112000, JSON.stringify({ type: 'commandExecution', command: 'npm test', status: 'completed', exitCode: 0 }), 'commandExecution');
+insAdvItem.run('adv-sub-spawn', 'st1', 's3', 3, 113000, JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'Auth audit passed.' }), 'agentMessage');
+
+// adv-live starts inProgress with no conclusion
+insAdvTurn.run('adv-live', 'lt1', 1, 'inProgress', null);
+insAdvItem.run('adv-live', 'lt1', 'l1', 1, 150000, JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Start live task' }] }), 'userMessage');
+insAdvItem.run('adv-live', 'lt1', 'l2', 2, 151000, JSON.stringify({ type: 'agentMessage', phase: 'commentary', text: 'Analyzing…' }), 'agentMessage');
+advHistDb.prepare('INSERT INTO thread_history_projection_state VALUES (?, ?, ?, ?)').run('adv-live', 100, 3, 'lrev1');
+advHistDb.close();
+
+process.env.OUTLINE_CODEX_HOME = tmpCodexAdvHome;
+process.env.OUTLINE_CODEX_DATA_DIR = tmpCodexAdvData;
+const codexDbMod = await import(path.join(ROOT, 'codex/codex-db.mjs'));
+
+const recentAdv = codexDbMod.listRecentCodexThreads(20);
+assert(recentAdv.every((t) => t.id !== 'adv-guardian' && t.id !== 'adv-exec' && t.id !== 'adv-ghost' && t.id !== 'adv-sub-spawn'), 'listRecentCodexThreads excludes guardian, exec, ghost, and subagent threads');
+
+const advOutline = codexStore.backfillCodexOutline('adv-parent');
+const advTurns = advOutline.nodes.filter((n) => !n.isTopicGroup && n.kind !== 'subagent');
+assert.equal(advTurns.length, 4, 'adv-parent splits into 4 turns (shared pt3 splits cleanly)');
+assert.equal(advTurns[0].conclusion, 'Plan: audit OAuth callbacks and token cache.', 'Plan item populates conclusion when no final_answer');
+assert.deepEqual(advTurns[1].touchedFiles, ['src/wt.mjs'], 'Worktree attachment root normalizes touched file path');
+assert.equal(advTurns[1].verifiedByCommand, true, 'JSON1 projection preserves verifiedByCommand even with 62KB aggregatedOutput/result');
+assert.equal(advTurns[1].conclusion, 'Review complete: clean diff.', 'exitedReviewMode populates conclusion');
+assert.equal(advTurns[1].status, 'PAUSED', 'interrupted thread_turns status maps to PAUSED');
+assert.equal(advTurns[2].status, 'DONE', 'Earlier segment in shared failed turn_id stays DONE');
+assert.equal(advTurns[3].status, 'HITLIMIT', 'Tail segment in shared usage-limit failed turn_id maps to HITLIMIT');
+
+const advSubBranches = advOutline.nodes.filter((n) => n.kind === 'subagent');
+assert.equal(advSubBranches.length, 1, 'Discovers source.thread_spawn subagent and excludes ghost attached_thread_parent_id');
+assert.equal(advSubBranches[0].branchMeta.conversationId, 'adv-sub-spawn');
+assert.equal(advSubBranches[0].parentId, advTurns[0].id, 'collabAgentToolCall attaches subagent to exact launching turn #1');
+assert.deepEqual(advSubBranches[0].touchedFiles, ['src/audit.mjs'], 'Child subagent carries touchedFiles');
+assert.equal(advSubBranches[0].verifiedByCommand, true, 'Child subagent carries verifiedByCommand');
+assert.equal(advSubBranches[0].branchMeta.agentPath, '/root/auditor');
+
+// Verify refined session updates tail node in-place when same turn count transitions inProgress -> completed
+codexStore.backfillCodexOutline('adv-live');
+codexStore.updateCodexNodeFlags('adv-live', 't1', { pinned: true });
+const advLiveRefined = codexStore.refineCodexOutline('adv-live', [
+  { title: 'Live Group', children: [{ title: 'Start live task', sourceTurns: [1], status: 'DOING', conclusion: '' }] }
+]);
+const liveTailBefore = advLiveRefined.nodes.find((n) => !n.isTopicGroup);
+assert.equal(liveTailBefore.status, 'DOING');
+assert.equal(liveTailBefore.pinned, true);
+
+const advHistDb2 = new DatabaseSync(path.join(tmpCodexAdvHome, 'thread_history_1.sqlite'));
+advHistDb2.prepare("UPDATE thread_turns SET status = 'completed' WHERE thread_id = 'adv-live' AND turn_id = 'lt1'").run();
+advHistDb2.prepare('INSERT INTO thread_items (thread_id, turn_id, item_id, rollout_ordinal, created_at_ms, item_json, item_type) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+  'adv-live',
+  'lt1',
+  'l3',
+  3,
+  152000,
+  JSON.stringify({ type: 'agentMessage', phase: 'final_answer', text: 'Live task finished cleanly.' }),
+  'agentMessage'
+);
+advHistDb2.prepare("UPDATE thread_history_projection_state SET next_rollout_ordinal = 4, items_revision = 'lrev2' WHERE thread_id = 'adv-live'").run();
+advHistDb2.close();
+
+const liveSyncedAfter = codexStore.buildCodexOutlinePayload(codexStore.syncCodexSession('adv-live'));
+const liveTailAfter = liveSyncedAfter.nodes.find((n) => !n.isTopicGroup);
+assert.equal(liveTailAfter.conclusion, 'Live task finished cleanly.', 'Refined session updates blank tail conclusion in-place');
+assert.equal(liveTailAfter.status, 'DONE', 'Refined session updates tail status in-place from DOING to DONE');
+assert.equal(liveTailAfter.pinned, true, 'Live tail update preserves pinned flag');
+
+fs.rmSync(tmpCodexAdvHome, { recursive: true, force: true });
+fs.rmSync(tmpCodexAdvData, { recursive: true, force: true });
+fs.rmSync(tmpCodexHome, { recursive: true, force: true });
+fs.rmSync(tmpCodexData, { recursive: true, force: true });
+
+console.log('CODEX_DESKTOP_VERIFY_PASSED');
+console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

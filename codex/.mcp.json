@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "outline-sidebar": {
+      "command": "node",
+      "args": ["--no-warnings", "./codex/mcp-server.mjs"],
+      "cwd": "."
+    }
+  }
+}
