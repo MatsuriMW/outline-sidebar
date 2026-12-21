@@ -148,6 +148,8 @@ assert(
     !sidecarExpandBody.includes("nodeDetailOverrides.set(id, 'closed')") &&
     !sidecarExpandBody.includes('collapsedIds.add') &&
     !sidecarExpandBody.includes('expandedEvidenceIds.delete'),
+    sidecarExpandBody.includes('state.collapsedIds.delete(anc.id);') &&
+    sidecarExpandBody.includes('state.expandedMoreIds.add(anc.id);'),
   'sidecar Attention Ruler click is strictly expand-only (never collapses)'
 );
 assert(
@@ -1045,11 +1047,11 @@ fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
 // ============================================================================
-// PART C: Verify DeepSeek Harness (dsh) Edition (v1.6.1)
+// PART C: Verify DeepSeek Harness (dsh) Edition (v1.7.0)
 // ============================================================================
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'dsh-plugin-outline-sidebar');
-assert.equal(pkg.version, '1.6.1');
+assert.equal(pkg.version, '1.7.0');
 assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
@@ -1084,7 +1086,30 @@ const mockMessages = [
   {
     role: 'assistant',
     source: { kind: 'model' },
-    content: [{ type: 'text', text: '我先查看代码。' }]
+    content: [
+      { type: 'text', text: '我先查看代码。' },
+      { type: 'tool-call', id: 'tc-w1', name: 'write', arguments: JSON.stringify({ file_path: '/ws/client.js' }) },
+      { type: 'tool-call', id: 'tc-b1', name: 'bash', arguments: JSON.stringify({ command: 'npm test' }) },
+      { type: 'tool-call', id: 'tc-s1', name: 'subagent', arguments: JSON.stringify({ name: 'ui-auditor', description: 'Audit UI layout', prompt: 'Check inline actionbar' }) }
+    ]
+  },
+  {
+    role: 'tool',
+    toolCallId: 'tc-w1',
+    isError: false,
+    content: [{ type: 'text', text: 'ok' }]
+  },
+  {
+    role: 'tool',
+    toolCallId: 'tc-b1',
+    isError: false,
+    content: [{ type: 'text', text: 'PASS' }]
+  },
+  {
+    role: 'tool',
+    toolCallId: 'tc-s1',
+    isError: false,
+    content: [{ type: 'text', text: 'started subagent ui-auditor' }]
   },
   {
     role: 'assistant',
@@ -1104,14 +1129,55 @@ const mockMessages = [
   {
     role: 'user',
     source: { kind: 'user' },
-    content: [{ type: 'text', text: '好，升到 1.5.1' }]
+    content: [{ type: 'text', text: '好，升到 1.7.0' }]
   },
   {
     role: 'assistant',
     source: { kind: 'model' },
-    content: [{ type: 'text', text: '已升级至 1.5.1 并完成验证。' }]
+    content: [
+      { type: 'tool-call', id: 'tc-e2', name: 'edit', arguments: JSON.stringify({ file_path: '/ws/client.js' }) },
+      { type: 'text', text: '已升级至 1.7.0 并完成验证。' }
+    ]
+  },
+  {
+    role: 'tool',
+    toolCallId: 'tc-e2',
+    isError: false,
+    content: [{ type: 'text', text: 'edited' }]
   }
 ];
+let mockDshSeq = 12;
+let mockDshMessages = [...mockMessages];
+let mockDescendants = [
+  { id: 'child-auditor-1', kind: 'child', label: 'ui-auditor', activity: 'running', mode: 'continuable', agentModel: 'deepseek-flash' }
+];
+let mockAgentTeam = {
+  enabled: true,
+  tasks: [
+    {
+      id: 'task-1',
+      revision: 1,
+      subject: '重构认证模块',
+      description: '迁移到 PKCE 流程',
+      status: 'in_progress',
+      ownerId: 'teammate-1',
+      ownerName: 'auth-dev',
+      ready: true,
+      blockedBy: [],
+      writeScopes: ['src/auth.ts']
+    },
+    {
+      id: 'task-2',
+      revision: 1,
+      subject: '补全集成测试',
+      description: '等待认证模块完成',
+      status: 'pending',
+      ready: false,
+      blockedBy: ['task-1'],
+      writeScopes: ['test/auth.test.ts']
+    }
+  ]
+};
 
 const mockCtx = {
   on(event, fn) {
@@ -1145,13 +1211,73 @@ const mockCtx = {
   },
   sessions: {
     get(sid) {
-      if (sid !== 'sess-dsh-bc') return undefined;
+      if (sid === 'child-auditor-1') {
+        return {
+          id: sid,
+          header: { parentSession: 'sess-dsh-bc', cwd: '/ws', origin: 'subagent', label: 'ui-auditor' },
+          requestContext: () => ({ provider: 'deepseek-official', model: 'deepseek-flash' }),
+          deriveMessages: () => [
+            { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Check inline actionbar' }] },
+            { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Actionbar looks clean.' }] }
+          ]
+        };
+      }
+      if (sid === 'sess-dsh-empty') {
+        return {
+          id: sid,
+          header: { cwd: '/ws' },
+          seq: 1,
+          deriveMessages: () => []
+        };
+      }
+      if (sid === 'sess-dsh-team') {
+        return {
+          id: sid,
+          header: { cwd: '/ws' },
+          seq: 2,
+          deriveMessages: () => [
+            { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '启动团队协作重构' }] },
+            { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '已创建共享任务板。' }] }
+          ],
+          snapshotEvents: () => []
+        };
+      }
+      if (sid !== 'sess-dsh-bc' && sid !== 'sess-dsh-tail-update') return undefined;
       return {
         id: sid,
+        header: { cwd: '/ws' },
+        get seq() { return mockDshSeq; },
         requestContext: () => ({ provider: 'deepseek-official', model: 'deepseek-v4-pro' }),
-        deriveMessages: () => mockMessages
+        deriveMessages: () => mockDshMessages,
+        snapshotEvents: () => []
       };
     }
+  },
+  subagents: {
+    async listDescendants(rootId) {
+      return rootId === 'sess-dsh-bc' ? mockDescendants : [];
+    }
+  },
+  workingDirectory: {
+    get(sess) {
+      return (sess && sess.header && sess.header.cwd) || '/ws';
+    }
+  },
+  sessionProjections: {
+    snapshot(sess, keys) {
+      if (sess && sess.id === 'sess-dsh-team' && (!keys || keys.includes('agentTeam'))) {
+        return { values: { agentTeam: mockAgentTeam } };
+      }
+      return { values: {} };
+    }
+  },
+  get(key) {
+    if (key === 'sessions') return mockCtx.sessions;
+    if (key === 'subagents') return mockCtx.subagents;
+    if (key === 'workingDirectory') return mockCtx.workingDirectory;
+    if (key === 'sessionProjections') return mockCtx.sessionProjections;
+    if (key === 'llm') return mockCtx.llm;
+    return undefined;
   },
   llm: {
     async prepareCall(cfg) {
@@ -1170,20 +1296,20 @@ const mockCtx = {
             type: 'text-delta',
             index: 0,
             text: JSON.stringify({
-              sessionTitle: 'DSH 侧栏重构会话',
+              sessionTitle: 'Outline 改进会话',
               topics: [
                 {
                   title: 'Outline Sidebar 改进',
                   children: [
                     {
-                      title: '修复色块点击和更多按钮位置？',
+                      title: '彻底改写后的色块修复',
                       sourceTurns: [1],
                       question: '修复色块点击和更多按钮位置？',
                       conclusion: '改为行内动作条并实现单条色块切换。',
                       openItems: ['需要顺便升版本吗？']
                     },
                     {
-                      title: '升级版本至 1.5.1',
+                      title: '升级版本至 1.7.0',
                       sourceTurns: [2],
                       conclusion: '已完成验证。'
                     }
@@ -1205,8 +1331,26 @@ const mockCtx = {
 hostMod.apply(mockCtx);
 await new Promise((r) => setTimeout(r, 40));
 
-for (const toolName of ['outline_record_turn', 'outline_get', 'outline_export', 'outline_regroup', 'outline_clear']) {
+for (const toolName of ['outline_record_turn', 'outline_get', 'outline_export', 'outline_regroup', 'outline_refine_apply', 'outline_clear']) {
   assert(registeredTools.has(toolName), `DSH tool registered: ${toolName}`);
+}
+// DSH 0.3.0-rc.3 schema invariant: every object schema inside parameters must declare additionalProperties explicitly
+for (const [tName, toolSpec] of registeredTools.entries()) {
+  const checkDshSchema = (schema, loc) => {
+    if (!schema || typeof schema !== 'object') return;
+    if (schema.type === 'object' && typeof schema.additionalProperties !== 'boolean') {
+      throw new Error(`DSH schema invariant violated at ${loc}: additionalProperties must be boolean`);
+    }
+    if (schema.items) checkDshSchema(schema.items, `${loc}.items`);
+    if (schema.properties) {
+      for (const [pk, pv] of Object.entries(schema.properties)) {
+        checkDshSchema(pv, `${loc}.properties.${pk}`);
+      }
+    }
+  };
+  for (const [pk, pv] of Object.entries(toolSpec.parameters || {})) {
+    checkDshSchema(pv, `tool:${tName}.parameters.${pk}`);
+  }
 }
 assert(registeredCommands.has('outline'), 'DSH /outline command registered');
 assert.equal(registeredRoutes.length, 1, 'DSH webServer route registered');
@@ -1271,16 +1415,56 @@ for (const act of ['backfill', 'refine', 'mark', 'clear']) {
   );
 }
 
-// DSH B/C + mark + error preservation + real-user filtering
+// DSH empty-message backfill guard (does not wipe existing recorded nodes)
+await registeredTools.get('outline_record_turn').execute(
+  { title: '保留的手记节点', sessionId: 'sess-dsh-empty' },
+  { sessionId: 'sess-dsh-empty' }
+);
+const dshEmptyBf = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+  action: 'backfill',
+  sessionId: 'sess-dsh-empty'
+});
+assert.equal(dshEmptyBf.status, 200);
+assert.equal(dshEmptyBf.json.value.nodes.length, 1, 'DSH backfill must not wipe existing nodes on empty messages');
+
+// DSH auto-sync via GET /outline?sync=1 + tool evidence + subagent branch + since
+const dshNoSync = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc');
+assert.equal(dshNoSync.json.value.nodes.length, 0, 'DSH GET without sync=1 stays read-only');
+
+const dshSynced = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
+assert.equal(dshSynced.status, 200);
+assert.equal(dshSynced.json.value.markdown, undefined, 'DSH GET sync=1 omits unused markdown');
+assert.equal(dshSynced.json.value.workspace, '/ws');
+const dshSyncTurns = dshSynced.json.value.nodes.filter((n) => n.kind === 'turn');
+const dshSyncBranches = dshSynced.json.value.nodes.filter((n) => n.kind === 'subagent');
+assert.equal(dshSyncTurns.length, 2, 'DSH sync=1 extracts 2 real turns and excludes injected noise');
+assert.equal(dshSyncTurns[0].title, '修复色块点击和更多按钮位置？');
+assert.equal(dshSyncTurns[0].conclusion, '已将更多按钮改到当前行下方，色块点击仅切换对应条目。');
+assert.deepEqual(dshSyncTurns[0].openItems, ['需要顺便升版本吗？']);
+assert.deepEqual(dshSyncTurns[0].touchedFiles, ['client.js'], 'DSH sync=1 extracts write tool touchedFiles relative to cwd');
+assert.equal(dshSyncTurns[0].verifiedByCommand, true, 'DSH sync=1 extracts passing npm test verification');
+assert.equal(dshSyncTurns[0].isStale, true, 'Subsequent edit marks earlier verified turn stale');
+assert.equal(dshSyncBranches.length, 1, 'DSH sync=1 attaches live subagent branch');
+assert.equal(dshSyncBranches[0].parentId, dshSyncTurns[0].id);
+assert.equal(dshSyncBranches[0].branchMeta.sessionId, 'child-auditor-1');
+assert.equal(dshSyncBranches[0].branchMeta.model, 'Flash');
+assert.equal(dshSyncBranches[0].branchMeta.status, 'running');
+assert.equal(dshSyncBranches[0].status, 'DOING', 'Running DSH child session resolves to DOING');
+
+const dshUnchanged = await callDshRoute(
+  'GET',
+  `/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1&since=${dshSynced.json.value.updatedAt}`
+);
+assert.equal(dshUnchanged.status, 200);
+assert.equal(dshUnchanged.json.unchanged, true, 'DSH since=<updatedAt> returns unchanged: true');
+
+// DSH B/C + mark + error preservation + lossless sourceTurns refine + re-refine + incremental append
 const dshBf = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
   action: 'backfill',
   sessionId: 'sess-dsh-bc'
 });
 assert.equal(dshBf.status, 200);
-assert.equal(dshBf.json.value.nodes.length, 2, 'DSH B excludes injected non-user messages');
-assert.equal(dshBf.json.value.nodes[0].title, '修复色块点击和更多按钮位置？');
-assert.equal(dshBf.json.value.nodes[0].conclusion, '已将更多按钮改到当前行下方，色块点击仅切换对应条目。');
-assert.deepEqual(dshBf.json.value.nodes[0].openItems, ['需要顺便升版本吗？']);
+assert.equal(dshBf.json.value.nodes.filter((n) => n.kind === 'turn').length, 2, 'DSH B excludes injected non-user messages');
 
 const dshMark = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
   action: 'mark',
@@ -1296,6 +1480,13 @@ assert.equal(dshMark.json.value.nodes[0].importance, 2);
 assert.equal(dshMark.json.value.nodes[0].status, 'TOREVIEW');
 assert.equal(dshMark.json.value.nodes[0].isStatusManual, true);
 
+const dshMarkMissingId = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+  action: 'mark',
+  sessionId: 'sess-dsh-bc',
+  pinned: true
+});
+assert.equal(dshMarkMissingId.status, 400, 'DSH mark requires id');
+
 mockLlmMode = 'error';
 const dshRefErr = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
   action: 'refine',
@@ -1304,7 +1495,7 @@ const dshRefErr = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', 
 assert.equal(dshRefErr.status, 500);
 assert(dshRefErr.json.error.includes('Insufficient Balance'));
 const dshAfterErr = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc');
-assert.equal(dshAfterErr.json.value.nodes.length, 2, 'LLM error must not wipe existing nodes');
+assert.equal(dshAfterErr.json.value.nodes.length, 3, 'LLM error must not wipe existing nodes or branches');
 assert.equal(dshAfterErr.json.value.refined, false);
 
 mockLlmMode = 'ok';
@@ -1314,16 +1505,65 @@ const dshRefOk = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
 });
 assert.equal(dshRefOk.status, 200);
 assert.equal(dshRefOk.json.value.refined, true);
-assert.equal(dshRefOk.json.value.nodes.length, 3);
+assert.equal(dshRefOk.json.value.title, 'Outline 改进会话', 'DSH refine updates sessionTitle');
+assert.equal(dshRefOk.json.value.nodes[0].isTopicGroup, true);
 assert.equal(dshRefOk.json.value.nodes[1].parentId, 't1');
+assert.deepEqual(dshRefOk.json.value.nodes[1].touchedFiles, ['client.js'], 'DSH sourceTurns preserves touchedFiles despite title rewrite');
+assert.equal(dshRefOk.json.value.nodes[1].verifiedByCommand, true, 'DSH sourceTurns preserves verifiedByCommand');
+assert(dshRefOk.json.value.nodes[1].userPreview, 'DSH sourceTurns preserves userPreview');
 assert.equal(dshRefOk.json.value.nodes[1].pinned, true, 'Refine preserves pinned flag');
 assert.equal(dshRefOk.json.value.nodes[1].importance, 2, 'Refine preserves importance');
 assert.equal(dshRefOk.json.value.nodes[1].status, 'TOREVIEW', 'DSH refine preserves manual status');
 assert.equal(dshRefOk.json.value.nodes[1].isStatusManual, true);
 assert.equal(dshRefOk.json.value.nodes[0].status, 'TOREVIEW', 'DSH topic group rolls up child status');
-assert.equal(dshRefOk.json.value.title, 'DSH 侧栏重构会话', 'DSH refine via lib/refine-core propagates sessionTitle');
-assert.deepEqual(dshRefOk.json.value.nodes[1].sourceTurns, [1], 'DSH refine via lib/refine-core propagates sourceTurns');
-assert.deepEqual(dshRefOk.json.value.nodes[2].sourceTurns, [2]);
+const dshBranchAfterRef = dshRefOk.json.value.nodes.find((n) => n.kind === 'subagent');
+assert(dshBranchAfterRef, 'DSH refine preserves subagent branch');
+assert.equal(dshBranchAfterRef.parentId, dshRefOk.json.value.nodes[1].id, 'Subagent attaches to refined launching turn via sourceTurns');
+
+// Re-refine must not nest previous isTopicGroup header
+const dshRefTwice = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+  action: 'refine',
+  sessionId: 'sess-dsh-bc'
+});
+assert.equal(dshRefTwice.status, 200);
+assert.equal(dshRefTwice.json.value.stats.totalTurns, 2, 'Re-refining does not inflate turn count');
+assert.equal(dshRefTwice.json.value.nodes.filter((n) => n.isTopicGroup).length, 1, 'Re-refining keeps single topic group');
+
+// Incremental append after new user turn + verification pass clears staleness
+mockDshSeq += 1;
+mockDshMessages = [
+  ...mockDshMessages,
+  { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '重跑全量测试' }] },
+  {
+    role: 'assistant',
+    source: { kind: 'model' },
+    content: [
+      { type: 'tool-call', id: 'tc-b3', name: 'bash', arguments: JSON.stringify({ command: 'npm run verify' }) },
+      { type: 'text', text: '全量验证通过。' }
+    ]
+  },
+  { role: 'tool', toolCallId: 'tc-b3', isError: false, content: [{ type: 'text', text: 'PASS' }] }
+];
+const dshAppended = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
+assert.equal(dshAppended.json.value.refined, true);
+assert.equal(dshAppended.json.value.hasUnrefinedTurns, true);
+assert.equal(dshAppended.json.value.nodes.filter((n) => n.kind === 'turn' && !n.isTopicGroup).length, 3);
+assert.equal(dshAppended.json.value.nodes[1].isStale, false, 'Passing verification in appended turn clears staleness');
+
+// POST /action refine_apply + outline_refine_apply empty guard
+assert.equal(
+  (await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'refine_apply', sessionId: 'sess-dsh-bc', topics: [] })).status,
+  400,
+  'Empty refine_apply rejected'
+);
+const dshRefApply = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+  action: 'refine_apply',
+  sessionId: 'sess-dsh-bc',
+  sessionTitle: 'Manual Applied Title',
+  topics: [{ title: '主题一', children: [{ title: '轮次一', sourceTurns: [1], conclusion: 'c1' }] }]
+});
+assert.equal(dshRefApply.status, 200);
+assert.equal(dshRefApply.json.value.title, 'Manual Applied Title');
 
 const dshResetSt = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
   action: 'mark',
@@ -1344,12 +1584,138 @@ const dshClr = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
 assert.equal(dshClr.status, 200);
 assert.equal(dshClr.json.value.nodes.length, 0);
 assert.equal(dshClr.json.value.refined, false);
+const dshAfterClearSync = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
+assert.equal(dshAfterClearSync.json.value.nodes.length, 0, 'Explicit clear suppresses auto re-hydration on unchanged session');
+
+// In-place tail update on refined DSH session (same turn count updates evidence/conclusion while preserving manual marks)
+{
+  const tailSid = 'sess-dsh-tail-update';
+  const origSeq = mockDshSeq;
+  const origMsgs = mockDshMessages;
+  const origTeam = mockAgentTeam;
+  mockAgentTeam = null;
+  mockDshSeq = 50;
+  mockDshMessages = [
+    { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '整理模块结构' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '正在检查。' }] }
+  ];
+  await callDshRoute('GET', `/api/dsh-outline-sidebar/outline?sessionId=${tailSid}&sync=1`);
+  await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+    action: 'refine_apply',
+    sessionId: tailSid,
+    sessionTitle: '模块整理',
+    topics: [{ title: '架构', children: [{ title: '整理模块', sourceTurns: [1], conclusion: '' }] }]
+  });
+  await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+    action: 'mark',
+    sessionId: tailSid,
+    id: 't2',
+    pinned: true,
+    importance: 3,
+    status: 'DOING'
+  });
+  mockDshSeq = 51;
+  mockDshMessages = [
+    ...mockDshMessages,
+    {
+      role: 'assistant',
+      source: { kind: 'model' },
+      content: [
+        { type: 'tool-call', id: 'tc-tail-w', name: 'write', arguments: JSON.stringify({ file_path: '/ws/lib/new.mjs' }) },
+        { type: 'tool-call', id: 'tc-tail-b', name: 'bash', arguments: JSON.stringify({ command: 'npm run verify' }) },
+        { type: 'text', text: '已完成模块拆分并通过验证。' }
+      ]
+    },
+    { role: 'tool', toolCallId: 'tc-tail-w', isError: false, content: [{ type: 'text', text: 'ok' }] },
+    { role: 'tool', toolCallId: 'tc-tail-b', isError: false, content: [{ type: 'text', text: 'PASS' }] }
+  ];
+  const afterTail = await callDshRoute('GET', `/api/dsh-outline-sidebar/outline?sessionId=${tailSid}&sync=1`);
+  const tailNode = afterTail.json.value.nodes.find((n) => n.id === 't2');
+  assert(tailNode, 'Tail node t2 remains after in-place update');
+  assert.equal(afterTail.json.value.stats.totalTurns, 1, 'In-place tail update does not append duplicate turn');
+  assert.equal(tailNode.conclusion, '已完成模块拆分并通过验证。', 'Blank conclusion fills in on tail update');
+  assert.deepEqual(tailNode.touchedFiles, ['lib/new.mjs'], 'Tail update attaches new touchedFiles');
+  assert.equal(tailNode.verifiedByCommand, true, 'Tail update attaches passing verification command');
+  assert.equal(tailNode.pinned, true, 'Tail update preserves pinned flag');
+  assert.equal(tailNode.importance, 3, 'Tail update preserves importance');
+  assert.equal(tailNode.status, 'DOING', 'Tail update preserves manual status');
+  assert.equal(tailNode.isStatusManual, true);
+  mockDshSeq = origSeq;
+  mockDshMessages = origMsgs;
+  mockAgentTeam = origTeam;
+}
+
+// Host performance guards: read-only tools skip disk write, duplicate active/visible marks skip rewrite, LRU invalidates on external edit
+const dshStoreMod = await import(path.join(ROOT, 'lib/store.js'));
+const noopSid = 'sess-dsh-noop-io';
+const noopPath = path.join(tmpDshStore, 'sessions', `${noopSid}.json`);
+mockCtx.emit(
+  'tools/result',
+  { sessionId: noopSid, name: 'read', arguments: JSON.stringify({ file_path: 'README.md' }) },
+  { content: [{ type: 'text', text: 'contents' }] }
+);
+mockCtx.emit(
+  'tools/result',
+  { sessionId: noopSid, name: 'grep', arguments: JSON.stringify({ pattern: 'foo' }) },
+  { content: [{ type: 'text', text: 'match' }] }
+);
+assert.equal(fs.existsSync(noopPath), false, 'Read/grep tool results must not touch disk');
+const activeMapFile = path.join(tmpDshStore, 'active-sessions.json');
+dshStoreMod.markActiveSession('sess-dsh-lru');
+dshStoreMod.markVisibleSession('sess-dsh-lru');
+const activeMtimeBefore = fs.statSync(activeMapFile).mtimeMs;
+dshStoreMod.markActiveSession('sess-dsh-lru');
+dshStoreMod.markVisibleSession('sess-dsh-lru');
+assert.equal(fs.statSync(activeMapFile).mtimeMs, activeMtimeBefore, 'Duplicate markActive/Visible skips rewrite');
+dshStoreMod.recordTurnNode({ sessionId: 'sess-dsh-lru', title: 'LRU 初始标题' });
+const lruPath = path.join(tmpDshStore, 'sessions', 'sess-dsh-lru.json');
+const lruRaw = JSON.parse(fs.readFileSync(lruPath, 'utf8'));
+lruRaw.title = '外部改写标题';
+fs.writeFileSync(lruPath, JSON.stringify(lruRaw, null, 2), 'utf8');
+assert.equal(dshStoreMod.loadSession('sess-dsh-lru').title, '外部改写标题', 'DSH session LRU cache invalidates on external file write');
+
+// Feature #7: Agent Team shared tasks mapped to kind: 'swarm' branch nodes
+const teamSync1 = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-team&sync=1');
+assert.equal(teamSync1.status, 200);
+const teamBranches1 = teamSync1.json.value.nodes.filter((n) => n.kind === 'swarm');
+assert.equal(teamBranches1.length, 2, 'Agent Team tasks attach as swarm branch nodes');
+assert.equal(teamBranches1[0].branchMeta.taskId, 'task-1');
+assert.equal(teamBranches1[0].status, 'DOING');
+assert.deepEqual(teamBranches1[0].touchedFiles, ['src/auth.ts']);
+assert.equal(teamBranches1[1].branchMeta.taskId, 'task-2');
+assert.equal(teamBranches1[1].status, 'WAITING');
+assert.equal(teamBranches1[1].branchMeta.blocked, true);
+mockAgentTeam = {
+  enabled: true,
+  tasks: [{ ...mockAgentTeam.tasks[0], revision: 2, status: 'completed' }]
+};
+const teamSync2 = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-team&sync=1');
+const teamBranches2 = teamSync2.json.value.nodes.filter((n) => n.kind === 'swarm');
+assert.equal(teamBranches2.length, 1);
+assert.equal(teamBranches2[0].status, 'DONE', 'Completed Agent Team task transitions to DONE');
 
 // Browser ModuleLoader test
 const clientCode = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
-assert(clientCode.includes("CLIENT_BUILD = '1.6.1'"), 'client.js version updated to 1.6.1');
+assert(!clientCode.includes('http://') && !clientCode.includes('https://'), 'Zero external URLs in client.js');
+assert(clientCode.includes("CLIENT_BUILD = '1.7.0'"), 'client.js version updated to 1.7.0');
+assert(!clientCode.includes('v${CLIENT_BUILD}'), 'client.js must not display version number in UI');
+assert(!clientCode.includes("padStart(2, '0')"), 'client.js does not zero-pad turn numbers');
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
 assert(!clientCode.includes('if (detail < 2) void load(2)'), 'client.js ruler click does not trigger global load(2)');
+assert(!clientCode.includes('showFull && !showAll'), 'client.js allows expanding earlier siblings at all densities');
+assert(clientCode.includes('useState(2)'), 'client.js defaults to detail: 2');
+assert(clientCode.includes('ICON_REFRESH') && clientCode.includes('ICON_DENSITY_2') && clientCode.includes('ICON_REFINE') && clientCode.includes('ICON_MD') && clientCode.includes('ICON_FOLD_ALL'), 'client.js uses 5 monochrome SVG header icons');
+assert(!clientCode.includes("lang === 'zh' ? 'EN' : '中'"), 'client.js removes manual language switcher button');
+assert(clientCode.includes('buildLocalMarkdown'), 'client.js copies filtered local Markdown');
+assert(clientCode.includes('openResource'), 'client.js uses native sidebarRight.openResource');
+assert(clientCode.includes("readSvc('conversation')") && clientCode.includes('input.setDraft') && clientCode.includes('[contenteditable="true"]'), 'client.js supports DSH 0.3.x Lexical composer Quote with contenteditable fallback');
+assert(clientCode.includes('insertQuote') && clientCode.includes('loadThrough') && clientCode.includes('data-chat-turn') && clientCode.includes('turnOutline'), 'client.js integrates native Quote card and cross-page turn jump');
+assert(clientCode.includes('data-ds-dark-theme') && clientCode.includes('IntersectionObserver') && clientCode.includes('contain: layout style'), 'client.js integrates native dark theme, visibility gating, and CSS containment');
+assert(!clientCode.includes("attributeFilter: ['style'"), 'client.js avoids observing style mutations to prevent reflows');
+assert(clientCode.includes('idleStreakRef'), 'client.js uses adaptive polling backoff');
+assert(clientCode.includes('scrollWidth'), 'client.js scrolls attention ruler to rightmost latest block');
+assert(clientCode.includes("'wheel'"), 'client.js supports horizontal wheel scrubbing on attention ruler');
+assert(clientCode.includes('dsh-ol-drawer'), 'client.js includes Turn Detail Drawer');
 assert(clientCode.includes('onDoubleClick'), 'client.js binds onDoubleClick on title rows');
 assert(clientCode.includes('toggleNodeFold'), 'client.js defines toggleNodeFold');
 assert(clientCode.includes('scrollDshChatToNode'), 'client.js defines scrollDshChatToNode');
@@ -1359,16 +1725,27 @@ assert(!clientCode.includes('dsh-ol-fold') && !clientCode.includes('dsh-ol-bulle
 assert(clientCode.includes('dsh-ol-sfiles') && !clientCode.includes('.dsh-ol-nhead:hover .dsh-ol-fbtn'), 'client.js renders related files row beneath title when expanded');
 assert(!clientCode.includes("'Attention ruler'") && clientCode.includes("rulerName: '注意力刻度尺'"), 'client.js uses 注意力刻度尺 label');
 assert(clientCode.includes('点击展开此条') && !clientCode.includes('点击展开/折叠此条'), 'client.js ruler tooltip reflects expand-only behavior');
+const dshExpandStart = clientCode.indexOf('const expandNodeFromRuler = useCallback(');
+const dshExpandEnd = clientCode.indexOf('const toggleNodeFold = useCallback(', dshExpandStart);
+const dshExpandBody = clientCode.slice(dshExpandStart, dshExpandEnd);
+assert(
+  dshExpandStart > 0 &&
+    dshExpandEnd > dshExpandStart &&
+    dshExpandBody.includes('nextCol[anc.id] = false;') &&
+    dshExpandBody.includes('nextMore[anc.id] = true;') &&
+    !dshExpandBody.includes(": 'closed'") &&
+    !dshExpandBody.includes('setExpandedEv((p) => ({ ...p, [id]: false }))') &&
+    !dshExpandBody.includes('setExpandedDrawer((p) => ({ ...p, [id]: false }))'),
+  'client.js expandNodeFromRuler is strictly expand-only and unfolds ancestors'
+);
 const dshRulerIdx = clientCode.indexOf("className: 'dsh-ol-spark'");
 const dshRulerBody = clientCode.slice(dshRulerIdx, clientCode.indexOf("className: 'dsh-ol-ruler__side'", dshRulerIdx));
 assert(
   dshRulerIdx > 0 &&
-    !dshRulerBody.includes("[n.id]: 'closed'") &&
+    dshRulerBody.includes('expandNodeFromRuler(n);') &&
     !dshRulerBody.includes('!willExpand') &&
-    !dshRulerBody.includes('setCollapsed((p) => ({ ...p, [n.id]: true') &&
-    !dshRulerBody.includes('setExpandedEv((p) => ({ ...p, [n.id]: false }))') &&
-    dshRulerBody.includes('setCollapsed((p) => ({ ...p, [n.id]: false }))'),
-  'client.js Attention Ruler click is strictly expand-only (never collapses)'
+    !dshRulerBody.includes(": 'closed'"),
+  'client.js Attention Ruler spark click delegates to expandNodeFromRuler'
 );
 let loadedBundle = null;
 const sandbox = {
@@ -1392,10 +1769,15 @@ const clientExports = loadedBundle.factory((spec) => {
   return stubReact;
 });
 let slotOk = false;
+let titleSlotOk = false;
+let headerSlotOk = false;
+let shortcutRegistered = null;
 let tabType;
-let scopedSlot;
+const scopedSlots = [];
 clientExports.apply({
   effect: (fn) => fn(),
+  locale: { getSnapshot: () => ({ active: 'zh' }), subscribe: () => () => {} },
+  shortcuts: { register(spec) { shortcutRegistered = spec; return () => {}; } },
   sidebarRightTabs: { register(definition) { tabType = definition; return () => {}; } },
   slots: {
     register(spec, Comp) {
@@ -1403,15 +1785,51 @@ clientExports.apply({
         assert(Comp({}).tag);
         assert.equal(spec.inject('sess-dsh-2').sessionId, 'sess-dsh-2');
         slotOk = true;
+      } else if (spec.name === 'sidebar.right.pane.tab.title') {
+        const rendered = Comp(spec.inject('sess-dsh-2'));
+        assert(rendered && rendered.tag === 'span');
+        titleSlotOk = true;
+      } else if (spec.name === 'conversation.session.header.utilities') {
+        const rendered = Comp(spec.inject('sess-dsh-2'));
+        assert(rendered && rendered.tag === 'button');
+        headerSlotOk = true;
       }
       return () => {};
     },
-    inject: (name, cb) => { scopedSlot = name; return cb(); }
+    inject: (name, cb) => { scopedSlots.push(name); return cb(); }
   }
 });
 assert(slotOk, 'DSH Right Sidebar React slot mounted cleanly');
-assert.equal(scopedSlot, 'sidebar.right.pane.tab');
+assert(titleSlotOk, 'DSH Tab Title React slot mounted cleanly');
+assert(headerSlotOk, 'DSH Header Utilities React slot mounted cleanly');
+assert(scopedSlots.includes('sidebar.right.pane.tab'));
+assert(scopedSlots.includes('sidebar.right.pane.tab.title'));
+assert(scopedSlots.includes('conversation.session.header.utilities'));
+assert.equal(shortcutRegistered && shortcutRegistered.id, 'outline.toggle');
+assert.deepEqual(JSON.parse(JSON.stringify(shortcutRegistered.defaults['desktop:macos'])), { code: 'KeyO', modifiers: ['primary', 'shift'] }, 'Desktop shortcut uses Cmd/Ctrl+Shift+O to avoid workspace.openLocal conflict');
+assert.deepEqual(JSON.parse(JSON.stringify(shortcutRegistered.defaults['web:macos'])), { code: 'KeyO', modifiers: ['primary', 'alt', 'shift'] }, 'Web shortcut uses Cmd/Ctrl+Alt+Shift+O to pass isWebBindingAllowed and avoid workspace.add/openLocal conflicts');
+assert(clientCode.includes('bm.role') && clientCode.includes('bm.blocked') && clientCode.includes('i18n.blockedTag'), 'client.js renders Agent Team owner role and blocked badge');
+assert(!clientCode.includes('!isBranch && showDetail && fHint'), 'client.js allows Agent Team writeScopes files row on branch nodes');
+assert(clientCode.includes("fetch(apiUrl('locale'))"), 'client.js loads remote locale/{zh,en}.json from host route');
+
+const dshLocaleResp = await callDshRoute('GET', '/api/dsh-outline-sidebar/locale');
+assert.equal(dshLocaleResp.status, 200, 'DSH GET /locale returns 200');
+const locZh = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/zh.json'), 'utf8'));
+const locEn = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/en.json'), 'utf8'));
+assert.deepEqual(Object.keys(locZh).sort(), Object.keys(locEn).sort(), 'locale/zh.json and locale/en.json have identical key sets');
+for (const [code, dict] of [['zh', locZh], ['en', locEn]]) {
+  for (const [k, v] of Object.entries(dict)) {
+    assert(typeof v === 'string' && v.length > 0, `locale/${code}.json key ${k} must be non-empty string`);
+    assert(!/[\u200B\uFEFF]/.test(v), `locale/${code}.json key ${k} must not contain zero-width space or BOM`);
+  }
+}
+assert.deepEqual(dshLocaleResp.json.value.zh, locZh, 'GET /locale zh matches locale/zh.json');
+assert.deepEqual(dshLocaleResp.json.value.en, locEn, 'GET /locale en matches locale/en.json');
+assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.zh)), locZh, 'client.js COPY_STRINGS.zh matches locale/zh.json verbatim');
+assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locEn, 'client.js COPY_STRINGS.en matches locale/en.json verbatim');
+assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
+assert.equal(tabType.guide[0].commandId, 'outline.toggle');
 assert.equal(tabType.guide[0].title(), 'Outline');
 assert.equal(typeof tabType.guide[0].description(), 'string');
 assert.equal(typeof tabType.guide[0].order, 'number');
@@ -1490,6 +1908,7 @@ const latestEditReview = attachResolvedStatuses([
 assert.equal(latestEditReview[0].status, 'TOREVIEW');
 
 fs.rmSync(tmpDshStore, { recursive: true, force: true });
+
 
 // ============================================================================
 // PART D: Verify OpenAI Codex Desktop Edition (v1.0.0 MCP Apps + SQLite)
