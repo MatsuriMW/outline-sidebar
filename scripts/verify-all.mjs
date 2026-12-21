@@ -138,6 +138,22 @@ assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStat
 assert(sidecarIcons.includes('ICON_FILE'), 'sidecar icons.js defines inline file icon');
 assert(sidecarApp.includes('sub-files') && sidecarStyles.includes('.sub-files'), 'sidecar renders related files row beneath title when expanded');
 assert(!sidecarApp.includes("'Attention ruler'") && sidecarApp.includes("rulerName: '注意力刻度尺'"), 'sidecar uses 注意力刻度尺 label');
+assert(sidecarApp.includes('function expandNodeFromRuler(node)'), 'sidecar defines expandNodeFromRuler helper');
+const sidecarExpandStart = sidecarApp.indexOf('function expandNodeFromRuler(node)');
+const sidecarExpandEnd = sidecarApp.indexOf('function handleTitleRowDoubleClick', sidecarExpandStart);
+const sidecarExpandBody = sidecarApp.slice(sidecarExpandStart, sidecarExpandEnd);
+assert(
+  sidecarExpandStart > 0 &&
+    sidecarExpandEnd > sidecarExpandStart &&
+    !sidecarExpandBody.includes("nodeDetailOverrides.set(id, 'closed')") &&
+    !sidecarExpandBody.includes('collapsedIds.add') &&
+    !sidecarExpandBody.includes('expandedEvidenceIds.delete'),
+  'sidecar Attention Ruler click is strictly expand-only (never collapses)'
+);
+assert(
+  sidecarApp.includes('expandNodeFromRuler(node);'),
+  'sidecar [data-spark-id] handler delegates to expandNodeFromRuler'
+);
 
 const tmpAgyStore = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-outline-verify-'));
 const tmpAgyBrain = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-brain-verify-'));
@@ -1311,6 +1327,18 @@ assert(clientCode.includes('dsh-ol-stbtn') && clientCode.includes('dsh-ol-status
 assert(!clientCode.includes('dsh-ol-fold') && !clientCode.includes('dsh-ol-bullet') && !clientCode.includes('dsh-ol-dot'), 'client.js replaces legacy dots and chevrons with status icons');
 assert(clientCode.includes('dsh-ol-sfiles') && !clientCode.includes('.dsh-ol-nhead:hover .dsh-ol-fbtn'), 'client.js renders related files row beneath title when expanded');
 assert(!clientCode.includes("'Attention ruler'") && clientCode.includes("rulerName: '注意力刻度尺'"), 'client.js uses 注意力刻度尺 label');
+assert(clientCode.includes('点击展开此条') && !clientCode.includes('点击展开/折叠此条'), 'client.js ruler tooltip reflects expand-only behavior');
+const dshRulerIdx = clientCode.indexOf("className: 'dsh-ol-spark'");
+const dshRulerBody = clientCode.slice(dshRulerIdx, clientCode.indexOf("className: 'dsh-ol-ruler__side'", dshRulerIdx));
+assert(
+  dshRulerIdx > 0 &&
+    !dshRulerBody.includes("[n.id]: 'closed'") &&
+    !dshRulerBody.includes('!willExpand') &&
+    !dshRulerBody.includes('setCollapsed((p) => ({ ...p, [n.id]: true') &&
+    !dshRulerBody.includes('setExpandedEv((p) => ({ ...p, [n.id]: false }))') &&
+    dshRulerBody.includes('setCollapsed((p) => ({ ...p, [n.id]: false }))'),
+  'client.js Attention Ruler click is strictly expand-only (never collapses)'
+);
 let loadedBundle = null;
 const sandbox = {
   window: { __ModuleLoader__: { load(entry) { loadedBundle = entry; } } },

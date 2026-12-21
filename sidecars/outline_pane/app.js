@@ -953,6 +953,70 @@
         render();
       }
 
+      function expandNodeFromRuler(node) {
+        if (!node) return;
+        const id = node.id;
+        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
+        const allKids = state.nodes.filter((k) => k && k.parentId === id);
+        const hasKids = allKids.length > 0;
+        const ov = state.nodeDetailOverrides.get(id);
+        const showDetail = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 2;
+        const showFull = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 3;
+        const hasEvidence =
+          (Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) ||
+          (Array.isArray(node.commands) && node.commands.length > 0);
+        const hasHiddenOpenItems =
+          !showFull &&
+          Array.isArray(node.openItems) &&
+          node.openItems.length > 0 &&
+          state.lens !== 'conclusions';
+        const hasHiddenEvidence =
+          !isBranch &&
+          hasEvidence &&
+          state.lens !== 'conclusions' &&
+          !state.expandedEvidenceIds.has(id);
+
+        // Step 1: If node has collapsed children, unfold them first.
+        if (hasKids && state.collapsedIds.has(id)) {
+          state.collapsedIds.delete(id);
+          if (!node.isTopicGroup && !showDetail) {
+            state.nodeDetailOverrides.set(id, 'open');
+          }
+          return;
+        }
+
+        // Step 2: If node is currently collapsed (no inline detail & drawer closed), expand it.
+        if (!state.expandedDrawerIds.has(id) && !showDetail && !node.isTopicGroup) {
+          if (hasInlineSummary(node)) {
+            state.nodeDetailOverrides.set(id, 'open');
+          } else if (hasDrawerContent(node)) {
+            state.nodeDetailOverrides.set(id, 'open');
+            state.expandedDrawerIds.add(id);
+          }
+          return;
+        }
+
+        // Step 3: Already expanded — progressively reveal more information, never collapse.
+        if (hasKids && allKids.length > MAX_SHOWN && !state.expandedMoreIds.has(id)) {
+          state.expandedMoreIds.add(id);
+          return;
+        }
+
+        if (!state.expandedDrawerIds.has(id) && !node.isTopicGroup) {
+          if (hasHiddenOpenItems || hasHiddenEvidence) {
+            state.nodeDetailOverrides.set(id, 'open');
+            if (hasHiddenEvidence) state.expandedEvidenceIds.add(id);
+            return;
+          }
+          if (hasDrawerContent(node)) {
+            state.nodeDetailOverrides.set(id, 'open');
+            state.expandedDrawerIds.add(id);
+            return;
+          }
+        }
+        // Already at maximum expansion: keep expanded as-is.
+      }
+
       function handleTitleRowDoubleClick(id) {
         const node = state.nodes.find((n) => n.id === id);
         if (!node) return;
@@ -1682,17 +1746,7 @@
           const id = sparkEl.getAttribute('data-spark-id');
           const node = state.nodes.find((n) => n.id === id);
           if (node) {
-            const hasKids = state.nodes.some((k) => k.parentId === id);
-            if (hasKids) {
-              const willExpand = state.collapsedIds.has(id);
-              if (willExpand) state.collapsedIds.delete(id);
-              else state.collapsedIds.add(id);
-              state.nodeDetailOverrides.set(id, willExpand ? 'open' : 'closed');
-            } else {
-              const ov = state.nodeDetailOverrides.get(id);
-              const curOpen = ov === 'open' || (ov !== 'closed' && state.detail >= 2);
-              state.nodeDetailOverrides.set(id, curOpen ? 'closed' : 'open');
-            }
+            expandNodeFromRuler(node);
             const latestId = getLatestNodeId(state.nodes);
             state.highlightedId = id;
             state.userSelectedNode = Boolean(latestId && id !== latestId);
