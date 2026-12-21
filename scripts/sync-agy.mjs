@@ -20,6 +20,7 @@ const SYNC_MAP = [
   ['skills/outline/SKILL.md', 'skills/outline/SKILL.md'],
   ['lib/fs-utils.mjs', 'lib/fs-utils.mjs'],
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
+  ['lib/status.mjs', 'lib/status.mjs'],
   ['lib/transcript-parser.mjs', 'lib/transcript-parser.mjs'],
   ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
   ['scripts/session-io.mjs', 'scripts/session-io.mjs'],

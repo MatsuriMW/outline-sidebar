@@ -8,12 +8,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import {
+  MODEL_STATUSES,
+  STATUSES,
+  STATUS_INFO,
   applyRegroupMappings,
+  attachResolvedStatuses,
   clearReverifiedStaleness,
   computeResumeBanner,
   flagStaleNodesForFile,
   getNodeDepth,
   isVerificationCommand,
+  nextStatus,
+  normalizeStatus,
   parseAntigravityTranscript,
   buildNodesFromMessages,
   toMarkdown
@@ -36,7 +42,7 @@ assert(fs.existsSync(path.join(ROOT, 'fonts/OutlineSidebarLucide.ttf')), 'Claude
 assert(fs.existsSync(path.join(ROOT, 'tests/outline.test.tsx')), 'Claude tests intact');
 
 // ============================================================================
-// PART B: Verify Google Antigravity Edition (v1.2.1 Sidecar + Scoped MCP)
+// PART B: Verify Google Antigravity Edition (v1.3.0 Sidecar + Scoped MCP)
 // ============================================================================
 const agyManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, '.antigravity-plugin/plugin.json'), 'utf8')
@@ -49,7 +55,7 @@ const allowedAgyKeys = new Set([
 for (const k of Object.keys(agyManifest)) {
   assert(allowedAgyKeys.has(k), `Disallowed key in .antigravity-plugin/plugin.json: ${k}`);
 }
-assert.equal(agyManifest.version, '1.2.1');
+assert.equal(agyManifest.version, '1.3.0');
 assert(fs.existsSync(path.join(ROOT, agyManifest.logo)), 'Antigravity logo exists');
 
 const mcpConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'mcp_config.json'), 'utf8'));
@@ -84,7 +90,7 @@ assert(sidecarHtml.includes('/preload.js'), 'sidecar index.html loads /preload.j
 assert(sidecarHtml.includes('__OUTLINE_STYLES__') && sidecarHtml.includes('__OUTLINE_ICONS__') && sidecarHtml.includes('__OUTLINE_APP__'), 'sidecar index.html uses inline assembly markers');
 assert(sidecarIcons.includes('ICON_REFRESH') && sidecarIcons.includes('ICON_DECIDED') && sidecarIcons.includes('ICON_OPEN') && sidecarIcons.includes('ICON_REFINE'), 'sidecar icons.js defines inline SVG icons');
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
-assert(sidecarApp.includes("'1.2.1'"), 'sidecar app.js version constant present');
+assert(sidecarApp.includes("'1.3.0'"), 'sidecar app.js version constant present');
 assert(!sidecarApp.includes('v${CLIENT_BUILD}'), 'sidecar app.js must not display version number in UI');
 assert(sidecarApp.includes('detail: 2'), 'sidecar app.js defaults to detail: 2');
 assert(sidecarHtml.includes('densityBtn'), 'sidecar index.html includes densityBtn');
@@ -107,6 +113,20 @@ assert(sidecarApp.includes('isTopicGroup'), 'sidecar app.js handles synthetic is
 assert(sidecarApp.includes('scrollWidth'), 'sidecar app.js scrolls attention ruler to rightmost latest block');
 assert(sidecarApp.includes('idlePollStreak'), 'sidecar app.js uses adaptive polling backoff');
 assert(sidecarApp.includes("'wheel'"), 'sidecar app.js supports horizontal wheel scrubbing on attention ruler');
+assert(sidecarApp.includes('data-title-row'), 'sidecar app.js marks full title row with data-title-row');
+assert(sidecarApp.includes("'dblclick'"), 'sidecar app.js binds dblclick listener');
+assert(sidecarApp.includes('toggleTitleRowFold'), 'sidecar app.js defines toggleTitleRowFold');
+assert(sidecarApp.includes('handleTitleRowDoubleClick'), 'sidecar app.js defines handleTitleRowDoubleClick');
+assert(sidecarApp.includes('extractLocateSnippet'), 'sidecar app.js defines extractLocateSnippet');
+assert(sidecarApp.includes('resolveSourceTargetNode'), 'sidecar app.js defines resolveSourceTargetNode');
+assert(sidecarStyles.includes('user-select: none'), 'sidecar styles.css disables accidental text selection on title rows');
+assert(sidecarApp.includes('status-icon-btn') && sidecarApp.includes('status-picker') && sidecarApp.includes('mark-folded-count'), 'sidecar app.js renders 20-status leading icons, picker, and folded count pill');
+assert(sidecarStyles.includes('.status-icon-btn') && sidecarStyles.includes('.status-picker') && sidecarStyles.includes('.mark-folded-count'), 'sidecar styles.css defines status icon, picker, and folded count styles');
+assert(!sidecarApp.includes('fold-bullet') && !sidecarApp.includes('fold-toggle') && !sidecarApp.includes('class="dot'), 'sidecar app.js replaces legacy dots and chevrons with status icons');
+assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStatusSvg'), 'sidecar icons.js exports todoseq status icons');
+assert(sidecarIcons.includes('ICON_FILE'), 'sidecar icons.js defines inline file icon');
+assert(sidecarApp.includes('sub-files') && sidecarStyles.includes('.sub-files'), 'sidecar renders related files row beneath title when expanded');
+assert(!sidecarApp.includes("'Attention ruler'") && sidecarApp.includes("rulerName: '注意力刻度尺'"), 'sidecar uses 注意力刻度尺 label');
 
 const tmpAgyStore = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-outline-verify-'));
 const tmpAgyBrain = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-brain-verify-'));
@@ -227,7 +247,7 @@ process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpAgyBrain;
 process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
 const sidecarMod = await import(path.join(ROOT, 'sidecars/outline_pane/main.mjs'));
-assert.equal(sidecarMod.handleHealth().version, '1.2.1');
+assert.equal(sidecarMod.handleHealth().version, '1.3.0');
 assert.equal(sidecarMod.handleOutlineGet({}).status, 400, 'Sidecar GET requires conversationId');
 assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'auto' }).status, 400);
 assert.equal(sidecarMod.handleOutlineAction({ action: 'backfill' }).status, 400, 'Sidecar POST requires conversationId');
@@ -258,11 +278,14 @@ const markA = sidecarMod.handleOutlineAction({
   conversationId: 'conv-agy-a',
   id: 't1',
   pinned: true,
-  importance: 2
+  importance: 2,
+  status: 'WAITING'
 });
 assert.equal(markA.status, 200);
 assert.equal(markA.body.value.nodes[0].pinned, true);
 assert.equal(markA.body.value.nodes[0].importance, 2);
+assert.equal(markA.body.value.nodes[0].status, 'WAITING');
+assert.equal(markA.body.value.nodes[0].isStatusManual, true);
 
 const emptyRefA = sidecarMod.handleOutlineAction({
   action: 'refine_apply',
@@ -294,6 +317,18 @@ assert.equal(refA.body.value.nodes.length, 2);
 assert.equal(refA.body.value.nodes[1].parentId, 't1');
 assert.equal(refA.body.value.nodes[1].pinned, true);
 assert.equal(refA.body.value.nodes[1].importance, 2);
+assert.equal(refA.body.value.nodes[1].status, 'WAITING', 'Refine preserves manual status');
+assert.equal(refA.body.value.nodes[1].isStatusManual, true);
+assert.equal(refA.body.value.nodes[0].status, 'WAITING', 'Topic group rolls up child status');
+
+const resetStA = sidecarMod.handleOutlineAction({
+  action: 'mark',
+  conversationId: 'conv-agy-a',
+  id: 't2',
+  status: ''
+});
+assert.equal(resetStA.status, 200);
+assert.equal(resetStA.body.value.nodes[1].isStatusManual, false, 'Empty status clears manual override');
 
 const clrA = sidecarMod.handleOutlineAction({ action: 'clear', conversationId: 'conv-agy-a' });
 assert.equal(clrA.status, 200);
@@ -332,7 +367,7 @@ const mcpReplies = await new Promise((resolve, reject) => {
       method: 'tools/call',
       params: {
         name: 'outline_record_turn',
-        arguments: { conversationId: 'conv-agy-1', title: '实现 PKCE 模块', parentId: null, conclusion: '采用 S256 并通过单测' }
+        arguments: { conversationId: 'conv-agy-1', title: '实现 PKCE 模块', parentId: null, conclusion: '采用 S256 并通过单测', status: 'TOREVIEW' }
       }
     },
     {
@@ -351,7 +386,7 @@ const mcpReplies = await new Promise((resolve, reject) => {
   for (const r of reqs) proc.stdin.write(JSON.stringify(r) + '\n');
 });
 
-assert.equal(mcpReplies[0].result.serverInfo.version, '1.2.1');
+assert.equal(mcpReplies[0].result.serverInfo.version, '1.3.0');
 const listedTools = mcpReplies[1].result.tools;
 assert.deepEqual(
   listedTools.filter((tool) => tool._meta?.['com.google.antigravity/ui']),
@@ -362,6 +397,7 @@ assert.equal(mcpReplies[2].result.isError, true, 'MCP outline_get without conver
 assert.equal(mcpReplies[3].result.isError, true, 'MCP outline_record_turn without conversationId errors');
 assert.equal(mcpReplies[4].result.isError, true, 'MCP outline_clear without conversationId errors');
 assert.equal(mcpReplies[5].result.structuredContent.nodes[0].verifiedByCommand, true);
+assert.equal(mcpReplies[5].result.structuredContent.nodes[0].status, 'TOREVIEW', 'MCP outline_record_turn accepts optional status');
 assert.equal(mcpReplies[6].result.structuredContent.nodes.length, 1);
 assert.equal(mcpReplies[7].result.structuredContent.nodes.length, 0, 'conv-agy-2 remains isolated');
 
@@ -847,11 +883,11 @@ fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
 // ============================================================================
-// PART C: Verify DeepSeek Harness (dsh) Edition (v1.5.2)
+// PART C: Verify DeepSeek Harness (dsh) Edition (v1.6.0)
 // ============================================================================
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'dsh-plugin-outline-sidebar');
-assert.equal(pkg.version, '1.5.2');
+assert.equal(pkg.version, '1.6.0');
 assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
@@ -1086,11 +1122,14 @@ const dshMark = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
   sessionId: 'sess-dsh-bc',
   id: 't1',
   pinned: true,
-  importance: 2
+  importance: 2,
+  status: 'TOREVIEW'
 });
 assert.equal(dshMark.status, 200);
 assert.equal(dshMark.json.value.nodes[0].pinned, true);
 assert.equal(dshMark.json.value.nodes[0].importance, 2);
+assert.equal(dshMark.json.value.nodes[0].status, 'TOREVIEW');
+assert.equal(dshMark.json.value.nodes[0].isStatusManual, true);
 
 mockLlmMode = 'error';
 const dshRefErr = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
@@ -1114,6 +1153,18 @@ assert.equal(dshRefOk.json.value.nodes.length, 3);
 assert.equal(dshRefOk.json.value.nodes[1].parentId, 't1');
 assert.equal(dshRefOk.json.value.nodes[1].pinned, true, 'Refine preserves pinned flag');
 assert.equal(dshRefOk.json.value.nodes[1].importance, 2, 'Refine preserves importance');
+assert.equal(dshRefOk.json.value.nodes[1].status, 'TOREVIEW', 'DSH refine preserves manual status');
+assert.equal(dshRefOk.json.value.nodes[1].isStatusManual, true);
+assert.equal(dshRefOk.json.value.nodes[0].status, 'TOREVIEW', 'DSH topic group rolls up child status');
+
+const dshResetSt = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+  action: 'mark',
+  sessionId: 'sess-dsh-bc',
+  id: 't2',
+  status: ''
+});
+assert.equal(dshResetSt.status, 200);
+assert.equal(dshResetSt.json.value.nodes[1].isStatusManual, false, 'DSH empty status clears manual override');
 const lastLlmPromptText = llmCalls[llmCalls.length - 1].messages[0].content[0].text;
 assert(!lastLlmPromptText.includes('<system-reminder>'), 'Refine prompt excludes system-reminder');
 assert(!lastLlmPromptText.includes('常驻个人画像'), 'Refine prompt excludes injected memory');
@@ -1128,9 +1179,17 @@ assert.equal(dshClr.json.value.refined, false);
 
 // Browser ModuleLoader test
 const clientCode = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
-assert(clientCode.includes("CLIENT_BUILD = '1.5.2'"), 'client.js version updated to 1.5.2');
+assert(clientCode.includes("CLIENT_BUILD = '1.6.0'"), 'client.js version updated to 1.6.0');
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
 assert(!clientCode.includes('if (detail < 2) void load(2)'), 'client.js ruler click does not trigger global load(2)');
+assert(clientCode.includes('onDoubleClick'), 'client.js binds onDoubleClick on title rows');
+assert(clientCode.includes('toggleNodeFold'), 'client.js defines toggleNodeFold');
+assert(clientCode.includes('scrollDshChatToNode'), 'client.js defines scrollDshChatToNode');
+assert(clientCode.includes('dsh-ol-chat-flash'), 'client.js includes chat flash highlight class');
+assert(clientCode.includes('dsh-ol-stbtn') && clientCode.includes('dsh-ol-statuspicker') && clientCode.includes('dsh-ol-mark folded'), 'client.js renders 20-status icons, picker, and folded pill');
+assert(!clientCode.includes('dsh-ol-fold') && !clientCode.includes('dsh-ol-bullet') && !clientCode.includes('dsh-ol-dot'), 'client.js replaces legacy dots and chevrons with status icons');
+assert(clientCode.includes('dsh-ol-sfiles') && !clientCode.includes('.dsh-ol-nhead:hover .dsh-ol-fbtn'), 'client.js renders related files row beneath title when expanded');
+assert(!clientCode.includes("'Attention ruler'") && clientCode.includes("rulerName: '注意力刻度尺'"), 'client.js uses 注意力刻度尺 label');
 let loadedBundle = null;
 const sandbox = {
   window: { __ModuleLoader__: { load(entry) { loadedBundle = entry; } } },
@@ -1193,6 +1252,63 @@ const tree = { nodes: [
 applyRegroupMappings(tree, [{ id: 'a', parentId: 'd' }]);
 assert.equal(tree.nodes[0].parentId, null);
 assert.equal(getNodeDepth(tree.nodes, 'c'), 2);
+
+// Shared 20-status model (lib/status.mjs) tests
+assert.equal(STATUSES.length, 20, 'All 20 todoseq statuses present');
+assert.equal(MODEL_STATUSES.length, 15, 'MODEL_STATUSES excludes the 5 verdict statuses');
+for (const key of STATUSES) {
+  assert(STATUS_INFO[key].color.startsWith('#'), `Status ${key} has hex color`);
+}
+assert.equal(normalizeStatus('canceled'), 'CANCELLED');
+assert.equal(normalizeStatus('todo4ai'), 'TODOFORAI');
+assert.equal(normalizeStatus('in-progress'), 'DOING');
+assert.equal(normalizeStatus('running'), 'DOING');
+assert.equal(normalizeStatus('wait'), 'WAITING');
+assert.equal(normalizeStatus('need review'), 'TOREVIEW');
+assert.equal(normalizeStatus('error'), 'ERRORED');
+assert.equal(normalizeStatus('killed'), 'CANCELLED');
+assert.equal(nextStatus('TODO'), 'DOING');
+assert.equal(nextStatus('DOING'), 'DONE');
+assert.equal(nextStatus('TOREVIEW'), 'DONE');
+assert.equal(nextStatus('DONE'), 'TODO');
+assert.equal(nextStatus('WAITING'), 'DOING');
+
+const resolvedSamples = attachResolvedStatuses([
+  { id: 'g1', kind: 'turn', isTopicGroup: true, title: 'Group' },
+  { id: 's1', parentId: 'g1', kind: 'turn', title: 'Stale', isStale: true, verifiedByCommand: true, conclusion: 'done' },
+  { id: 's2', parentId: 'g1', kind: 'turn', title: 'Verified', verifiedByCommand: true, conclusion: 'ok' },
+  { id: 's3', parentId: 'g1', kind: 'turn', title: 'FailedCmd', verifiedByCommand: false, commands: [{ command: 'node x.js', isOk: false }], conclusion: 'err' },
+  { id: 's4', parentId: 'g1', kind: 'turn', title: 'OpenChoice', openItems: ['是否继续？'], conclusion: 'ask' },
+  { id: 'b1', parentId: 's4', kind: 'swarm', title: 'worker', branchMeta: { status: 'running' } }
+], { refined: true });
+assert.equal(resolvedSamples.find((n) => n.id === 's1').status, 'TOREVIEW', 'Stale node resolves to TOREVIEW');
+assert.equal(resolvedSamples.find((n) => n.id === 's2').status, 'DONE', 'Verified node resolves to DONE');
+assert.equal(resolvedSamples.find((n) => n.id === 's3').status, 'ERRORED', 'Failed command resolves to ERRORED');
+assert.equal(resolvedSamples.find((n) => n.id === 's4').status, 'DELEGATED', 'Turn with running branch resolves to DELEGATED');
+assert.equal(resolvedSamples.find((n) => n.id === 'b1').status, 'DOING', 'Running branch resolves to DOING');
+assert.equal(resolvedSamples.find((n) => n.id === 'g1').status, 'ERRORED', 'Topic group rolls up ERRORED over DELEGATED/TOREVIEW/DONE');
+
+const groupDoingRollup = attachResolvedStatuses([
+  { id: 'g2', kind: 'turn', isTopicGroup: true, title: 'ActiveGroup' },
+  { id: 'd1', parentId: 'g2', kind: 'turn', title: 'Err', commands: [{ command: 'node y.js', isOk: false }], conclusion: 'err' },
+  { id: 'd2', parentId: 'g2', kind: 'turn', title: 'RunningNow' }
+], { refined: true });
+assert.equal(groupDoingRollup.find((n) => n.id === 'd2').status, 'DOING');
+assert.equal(groupDoingRollup.find((n) => n.id === 'g2').status, 'DOING', 'Topic group rolls up DOING over ERRORED');
+
+const latestOpenWait = attachResolvedStatuses([
+  { id: 'w1', kind: 'turn', title: 'Wait', openItems: ['Pending external API response'], conclusion: 'waiting' }
+], { refined: false });
+assert.equal(latestOpenWait[0].status, 'WAITING');
+const latestNeedOk = attachResolvedStatuses([
+  { id: 'n1', kind: 'turn', title: 'Ask', openItems: ['是否提交 PR？'], conclusion: 'asking' }
+], { refined: false });
+assert.equal(latestNeedOk[0].status, 'NEEDOK');
+const latestEditReview = attachResolvedStatuses([
+  { id: 'r1', kind: 'turn', title: 'Edited', touchedFiles: ['src/a.js'], conclusion: 'edited' }
+], { refined: false });
+assert.equal(latestEditReview[0].status, 'TOREVIEW');
+
 fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
 console.log('UNIFIED_3_PLATFORM_VERIFY_ALL_PASSED');

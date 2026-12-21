@@ -18,6 +18,7 @@ const LEVEL2_TOPIC_SCHEMA = {
   properties: {
     title: { type: 'string' },
     sourceTurns: { type: 'array', items: { type: 'integer' } },
+    status: { type: 'string', description: 'Optional todoseq task status (e.g. TODO, DOING, TOREVIEW, WAITING, NEEDOK, DONE, ERRORED, PAUSED, DELEGATED).' },
     question: { type: 'string' },
     conclusion: { type: 'string' },
     openItems: { type: 'array', items: { type: 'string' } }
@@ -30,6 +31,7 @@ const LEVEL1_TOPIC_SCHEMA = {
   properties: {
     title: { type: 'string' },
     sourceTurns: { type: 'array', items: { type: 'integer' } },
+    status: { type: 'string', description: 'Optional todoseq task status (e.g. TODO, DOING, TOREVIEW, WAITING, NEEDOK, DONE, ERRORED, PAUSED, DELEGATED).' },
     question: { type: 'string' },
     conclusion: { type: 'string' },
     openItems: { type: 'array', items: { type: 'string' } },
@@ -43,6 +45,7 @@ const TOPIC_ITEM_SCHEMA = {
   properties: {
     title: { type: 'string' },
     sourceTurns: { type: 'array', items: { type: 'integer' } },
+    status: { type: 'string', description: 'Optional todoseq task status (e.g. TODO, DOING, TOREVIEW, WAITING, NEEDOK, DONE, ERRORED, PAUSED, DELEGATED).' },
     question: { type: 'string' },
     conclusion: { type: 'string' },
     openItems: { type: 'array', items: { type: 'string' } },
@@ -90,6 +93,10 @@ const TOOLS = [
         conclusion: {
           type: 'string',
           description: 'Optional one-sentence settled decision, answer, or finding established in this turn.'
+        },
+        status: {
+          type: 'string',
+          description: 'Optional todoseq task status (e.g. TODO, TODOFORAI, DOING, TOREVIEW, NEEDOK, ERRORED, HITLIMIT, QUEUED, DELEGATED, PAUSED, WAITING, SUSPENDED, DONE, FAILED, CANCELLED).'
         },
         openItems: {
           type: 'array',
@@ -227,7 +234,7 @@ function handleRpcRequest(msg) {
         },
         serverInfo: {
           name: 'outline-sidebar',
-          version: '1.2.1'
+          version: '1.3.0'
         }
       }
     };

@@ -1,9 +1,7 @@
     (function () {
-      const CLIENT_BUILD = '1.2.1';
+      const CLIENT_BUILD = '1.3.0';
       const MAX_SHOWN = 5;
       const {
-        CHEVRON_DOWN,
-        CHEVRON_RIGHT,
         OPEN_RING_SVG,
         ICON_REFRESH,
         ICON_DENSITY_1,
@@ -25,8 +23,13 @@
         ICON_QUOTE,
         ICON_FOLD_ONE,
         ICON_UNFOLD_ONE,
-        ICON_CHECK,
-        ICON_WAIT_DOT
+        ICON_FILE,
+        FIRE_MS,
+        STATUS_GROUPS,
+        getStatusMeta,
+        isOpenStatus,
+        nextStatus,
+        renderStatusSvg
       } = window.__OUTLINE_ICONS__ || {};
 
       const I18N = {
@@ -99,6 +102,15 @@
           expandMore: (n) => `··· 展开更早 ${n} 轮同话题记录`,
           collapseMore: '− 收起早期记录',
           footerMeta: (t, r) => `${t} 话题 / ${r} 轮`,
+          titleRowTip: '单击折叠/展开 · 双击查看原文并复制定位片段',
+          branchRowTip: '单击折叠/展开 · 双击打开子会话',
+          statusTip: (label) => `${label} · 点击切换状态 · ⇧点击快捷流转`,
+          statusAuto: '自动',
+          statusPickerTitle: '切换任务状态',
+          foldedCountTip: (n) => `已折叠 ${n} 项，点击展开`,
+          drawerCopied: '已展开原文并复制定位片段（对话区 ⌘F 粘贴定位）',
+          drawerOpened: '已展开该轮原文详情',
+          noOriginalText: '该条目暂无原文片段',
           failed: '操作失败，请重试'
         },
         en: {
@@ -149,7 +161,7 @@
           imp1: '1 · Low',
           imp2: '2 · Medium',
           imp3: '3 · High',
-          rulerName: 'Attention ruler',
+          rulerName: '注意力刻度尺',
           moreMenu: 'More: pin / importance / quote / fold',
           toastQuoted: 'Attached to model context & copied anchor',
           toastMdCopied: 'Copied current view Markdown',
@@ -170,6 +182,15 @@
           expandMore: (n) => `··· Show ${n} earlier sibling turns`,
           collapseMore: '− Hide earlier turns',
           footerMeta: (t, r) => `${t} topics / ${r} turns`,
+          titleRowTip: 'Click: fold/unfold · Double-click: view original & copy snippet',
+          branchRowTip: 'Click: fold/unfold · Double-click: open conversation',
+          statusTip: (label) => `${label} · Click to set status · Shift+Click to cycle`,
+          statusAuto: 'Auto',
+          statusPickerTitle: 'Set status',
+          foldedCountTip: (n) => `${n} collapsed — click to expand`,
+          drawerCopied: 'Opened original text & copied snippet (Cmd/Ctrl+F in chat)',
+          drawerOpened: 'Opened original turn details',
+          noOriginalText: 'No original text snippet available',
           failed: 'Action failed, retry'
         }
       };
@@ -209,6 +230,7 @@
         busy: false,
         refining: false,
         menuNodeId: null,
+        statusPickerNodeId: null,
         collapsedIds: new Set(),
         expandedMoreIds: new Set(),
         expandedEvidenceIds: new Set(),
@@ -428,6 +450,7 @@
 
       async function handleRefreshClick() {
         if (!state.conversationId || state.busy) return;
+        clearPendingTitleClick();
         const i18n = t();
         state.busy = true;
         state.userSelectedNode = false;
@@ -451,6 +474,7 @@
 
       function handleDensityClick() {
         if (!state.conversationId) return;
+        clearPendingTitleClick();
         const i18n = t();
         if (state.detail === 2) state.detail = 3;
         else if (state.detail === 3) state.detail = 1;
@@ -503,6 +527,7 @@
 
       async function handleRefineClick() {
         if (!state.conversationId || state.refining || state.busy) return;
+        clearPendingTitleClick();
         const i18n = t();
         state.refining = true;
         state.userSelectedNode = false;
@@ -656,6 +681,211 @@
         }
       }
 
+      const TITLE_CLICK_DELAY_MS = 250;
+      let titleClickTimer = null;
+      let titleClickPendingId = null;
+
+      function clearPendingTitleClick() {
+        if (titleClickTimer) {
+          clearTimeout(titleClickTimer);
+          titleClickTimer = null;
+        }
+        titleClickPendingId = null;
+      }
+
+      function hasVisibleChildren(nodeId) {
+        const byParent = new Map();
+        for (const n of state.nodes) {
+          const pid = n.parentId || '__root__';
+          if (!byParent.has(pid)) byParent.set(pid, []);
+          byParent.get(pid).push(n);
+        }
+        const seen = new Set();
+        function subtreeHas(n) {
+          if (!n || seen.has(n.id)) return false;
+          seen.add(n.id);
+          if (matchesNode(n)) return true;
+          return (byParent.get(n.id) || []).some(subtreeHas);
+        }
+        return (byParent.get(nodeId) || []).some(subtreeHas);
+      }
+
+      function hasInlineSummary(node) {
+        if (!node) return false;
+        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
+        if (!isBranch && state.lens !== 'conclusions') {
+          const cmdLen = (node.commands && node.commands.length) || 0;
+          if (shortFileLabel(node.touchedFiles, cmdLen)) return true;
+        }
+        const headingText =
+          state.lens === 'conclusions' && node.question ? node.question : node.title;
+        if (node.question && !normTextEq(headingText, node.question) && state.lens !== 'open') {
+          return true;
+        }
+        if (node.conclusion && state.lens !== 'open') return true;
+        if (Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
+          return true;
+        }
+        return false;
+      }
+
+      function hasDrawerContent(node) {
+        if (!node) return false;
+        return Boolean(
+          node.userPreview ||
+          node.replyPreview ||
+          node.conclusion ||
+          (Array.isArray(node.openItems) && node.openItems.length > 0) ||
+          (Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) ||
+          (Array.isArray(node.commands) && node.commands.length > 0)
+        );
+      }
+
+      function isLeafDetailCurrentlyVisible(node) {
+        if (!node) return false;
+        if (state.expandedDrawerIds.has(node.id)) return true;
+        const ov = state.nodeDetailOverrides.get(node.id);
+        const showDetail = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 2;
+        const showFull = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 3;
+        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
+        if (!isBranch && showDetail && state.lens !== 'conclusions') {
+          const cmdLen = (node.commands && node.commands.length) || 0;
+          if (shortFileLabel(node.touchedFiles, cmdLen)) return true;
+        }
+        const headingText =
+          state.lens === 'conclusions' && node.question ? node.question : node.title;
+        if (showDetail && node.question && !normTextEq(headingText, node.question) && state.lens !== 'open') {
+          return true;
+        }
+        if (showDetail && node.conclusion && state.lens !== 'open') return true;
+        if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
+          return true;
+        }
+        return false;
+      }
+
+      function resolveSourceTargetNode(node) {
+        if (!node || !node.isTopicGroup) return node;
+        const byParent = new Map();
+        for (const n of state.nodes) {
+          const pid = n.parentId || '__root__';
+          if (!byParent.has(pid)) byParent.set(pid, []);
+          byParent.get(pid).push(n);
+        }
+        const queue = [...(byParent.get(node.id) || [])];
+        const visited = new Set([node.id]);
+        let firstChild = null;
+        let firstRealTurn = null;
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          if (!cur || visited.has(cur.id)) continue;
+          visited.add(cur.id);
+          if (!firstChild) firstChild = cur;
+          const isRealTurn = !cur.isTopicGroup && cur.kind !== 'subagent' && cur.kind !== 'swarm';
+          if (isRealTurn) {
+            if (cur.userPreview || cur.replyPreview || cur.conclusion) return cur;
+            if (!firstRealTurn) firstRealTurn = cur;
+          }
+          for (const ch of byParent.get(cur.id) || []) queue.push(ch);
+        }
+        return firstRealTurn || firstChild || node;
+      }
+
+      function extractLocateSnippet(node) {
+        if (!node) return '';
+        const candidates = [
+          node.userPreview,
+          node.question,
+          node.replyPreview,
+          node.conclusion,
+          node.title
+        ];
+        for (const raw of candidates) {
+          const parts = String(raw || '').split(/\r?\n+/);
+          for (const part of parts) {
+            const clean = part.replace(/…+$/g, '').trim();
+            if (clean.length >= 2) {
+              return clean.slice(0, 40).trim();
+            }
+          }
+        }
+        return String(node.title || '').trim().slice(0, 40);
+      }
+
+      function toggleTitleRowFold(id) {
+        const node = state.nodes.find((n) => n.id === id);
+        if (!node) return;
+        if (hasVisibleChildren(id)) {
+          const willExpand = state.collapsedIds.has(id);
+          if (willExpand) state.collapsedIds.delete(id);
+          else state.collapsedIds.add(id);
+          state.expandedDrawerIds.delete(id);
+          if (!node.isTopicGroup) {
+            state.nodeDetailOverrides.set(id, willExpand ? 'open' : 'closed');
+          }
+        } else {
+          if (isLeafDetailCurrentlyVisible(node)) {
+            state.expandedDrawerIds.delete(id);
+            state.expandedEvidenceIds.delete(id);
+            state.nodeDetailOverrides.set(id, 'closed');
+          } else if (hasInlineSummary(node)) {
+            state.expandedDrawerIds.delete(id);
+            state.nodeDetailOverrides.set(id, 'open');
+          } else if (hasDrawerContent(node)) {
+            state.expandedDrawerIds.add(id);
+          }
+        }
+        const latestId = getLatestNodeId(state.nodes);
+        state.highlightedId = id;
+        state.userSelectedNode = Boolean(latestId && id !== latestId);
+        render();
+      }
+
+      function handleTitleRowDoubleClick(id) {
+        const node = state.nodes.find((n) => n.id === id);
+        if (!node) return;
+        const latestId = getLatestNodeId(state.nodes);
+        if (
+          (node.kind === 'subagent' || node.kind === 'swarm') &&
+          node.branchMeta &&
+          node.branchMeta.conversationId
+        ) {
+          state.highlightedId = id;
+          state.userSelectedNode = Boolean(latestId && id !== latestId);
+          render();
+          openConversationInHost(node.branchMeta.conversationId);
+          return;
+        }
+        const target = resolveSourceTargetNode(node);
+        const byId = new Map(state.nodes.map((n) => [n.id, n]));
+        let cur = byId.get(target.id);
+        const guard = new Set();
+        while (cur && cur.parentId && !guard.has(cur.id)) {
+          guard.add(cur.id);
+          state.collapsedIds.delete(cur.parentId);
+          state.expandedMoreIds.add(cur.parentId);
+          cur = byId.get(cur.parentId);
+        }
+        state.expandedDrawerIds.add(target.id);
+        state.highlightedId = target.id;
+        state.userSelectedNode = Boolean(latestId && target.id !== latestId);
+        render();
+        const dom = document.querySelector(`[data-node-id="${target.id}"]`);
+        if (dom && dom.scrollIntoView) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const activeCell = document.querySelector(`[data-spark-id="${target.id}"]`);
+        if (activeCell && activeCell.scrollIntoView) {
+          activeCell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        }
+        const i18n = t();
+        const snippet = extractLocateSnippet(target);
+        if (snippet) {
+          copyFallback(snippet);
+          showToast(i18n.drawerCopied);
+        } else {
+          showToast(hasDrawerContent(target) ? i18n.drawerOpened : i18n.noOriginalText);
+        }
+      }
+
       function jumpToNode(nodeId) {
         if (!nodeId) return;
         const byId = new Map(state.nodes.map((n) => [n.id, n]));
@@ -698,7 +928,11 @@
           if (!hay.includes(q)) return false;
         }
         if (state.lens === 'conclusions') return Boolean(node.question || node.conclusion);
-        if (state.lens === 'open') return Boolean((node.openItems && node.openItems.length > 0) || node.isStale);
+        if (state.lens === 'open') {
+          if (node.isStale) return true;
+          if (node.isStatusManual) return isOpenStatus(node.status);
+          return Boolean(isOpenStatus(node.status) || (node.openItems && node.openItems.length > 0));
+        }
         return true;
       }
 
@@ -746,8 +980,13 @@
         const nonGroupNodes = nodes.filter((n) => !n.isTopicGroup);
         const countableNodes = nonGroupNodes.length > 0 ? nonGroupNodes : nodes;
         const concCount = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
-        const openOrStaleCount = countableNodes.filter(
-          (n) => Boolean((n.openItems && n.openItems.length > 0) || n.isStale)
+        const openOrStaleCount = countableNodes.filter((n) =>
+          Boolean(
+            n.isStale ||
+              (n.isStatusManual
+                ? isOpenStatus(n.status)
+                : isOpenStatus(n.status) || (n.openItems && n.openItems.length > 0))
+          )
         ).length;
         document.getElementById('cntAll').textContent = String(countableNodes.length);
         document.getElementById('cntConc').textContent = String(concCount);
@@ -845,14 +1084,24 @@
           const hiClass = state.highlightedId === node.id ? 'highlighted' : '';
           const pinClass = stickyNode(node) ? 'pinned' : '';
           const branchClass = isBranch ? 'is-branch' : '';
-
-          let dotClass = depth === 0 ? 'topic' : '';
-          if (node.isStale) dotClass = 'stale';
+          const nodeStatus = node.status || 'TODO';
+          const stInfo = getStatusMeta(nodeStatus);
+          const stLabel = state.lang === 'zh' ? stInfo.zhLabel : stInfo.label;
+          const isFire = Boolean(node.statusAt && Date.now() - node.statusAt < FIRE_MS);
+          const cancelledClass = nodeStatus === 'CANCELLED' ? 'is-cancelled' : '';
+          const stickyKidsCount = hasKids ? allKids.filter(stickyNode).length : 0;
+          const hiddenKidsCount = hasKids && isCollapsed ? allKids.length - stickyKidsCount : 0;
 
           const headingText =
             state.lens === 'conclusions' && node.question ? node.question : node.title;
 
           const badges = [];
+          if (hiddenKidsCount > 0) {
+            const label = branchKidCount === hiddenKidsCount ? `↳ ${hiddenKidsCount}` : `+${hiddenKidsCount}`;
+            badges.push(
+              `<button class="meta-mark mark-folded-count" data-fold-id="${escapeHtml(node.id)}" title="${escapeHtml(i18n.foldedCountTip(hiddenKidsCount))}">${label}</button>`
+            );
+          }
           if (isBranch) {
             const kindTip = node.kind === 'swarm' ? i18n.swarmBadge : i18n.subBadge;
             badges.push(
@@ -861,39 +1110,7 @@
             if (bm && bm.model) {
               badges.push(`<span class="meta-mark mark-model">${escapeHtml(bm.model)}</span>`);
             }
-            if (bm && bm.status) {
-              const stKey = bm.status === 'working' ? 'running' : bm.status;
-              const stLabel =
-                stKey === 'running' ? i18n.statusRunning
-                  : stKey === 'waiting' ? i18n.statusWaiting
-                  : stKey === 'done' ? i18n.statusDone
-                  : stKey === 'error' ? i18n.statusError
-                  : i18n.statusKilled;
-              const stCls =
-                stKey === 'running' ? 'status-running'
-                  : stKey === 'waiting' ? 'status-waiting'
-                  : stKey === 'error' ? 'status-error'
-                  : 'status-done';
-              const stIcon =
-                stKey === 'running' ? '<span class="status-dot"></span>'
-                  : stKey === 'waiting' ? ICON_WAIT_DOT
-                  : stKey === 'error' ? ICON_STALE
-                  : ICON_CHECK;
-              badges.push(
-                `<span class="meta-mark mark-status ${stCls}" title="${escapeHtml(stLabel)}">${stIcon}</span>`
-              );
-            }
           } else {
-            if (isCollapsed && branchKidCount > 0) {
-              badges.push(`<span class="meta-mark mark-branch-count" title="${escapeHtml(i18n.branchCount(branchKidCount))}">↳ ${branchKidCount}</span>`);
-            }
-            const cmdLen = (node.commands && node.commands.length) || 0;
-            const fileHint = shortFileLabel(node.touchedFiles, cmdLen);
-            if (fileHint && state.lens !== 'conclusions' && showDetail) {
-              badges.push(
-                `<button class="meta-file-btn" data-ev-toggle="${escapeHtml(node.id)}">${escapeHtml(fileHint)}</button>`
-              );
-            }
             if (
               showDetail &&
               !showFull &&
@@ -917,8 +1134,33 @@
               ? `<button class="open-conv-btn" data-open-conv="${escapeHtml(bm.conversationId)}" title="${escapeHtml(i18n.openConvFull)}" aria-label="${escapeHtml(i18n.openConvFull)}">${ICON_EXTERNAL}</button>`
               : '';
 
+          const hasEvidence =
+            (node.touchedFiles && node.touchedFiles.length > 0) ||
+            (node.commands && node.commands.length > 0);
           const details = [];
           if (!isDrawerOpen) {
+            if (!isBranch && showDetail && state.lens !== 'conclusions') {
+              const cmdLen = (node.commands && node.commands.length) || 0;
+              const fileHint = shortFileLabel(node.touchedFiles, cmdLen);
+              if (fileHint) {
+                details.push(
+                  `<div class="sub-block sub-files"><button class="meta-file-btn" data-ev-toggle="${escapeHtml(node.id)}" title="${escapeHtml(fileHint)}">${ICON_FILE}<span>${escapeHtml(fileHint)}</span></button></div>`
+                );
+              }
+              if (hasEvidence && state.expandedEvidenceIds.has(node.id)) {
+                const evLines = [];
+                for (const f of node.touchedFiles || []) {
+                  const isStaleFile = (node.staleFiles || []).includes(f);
+                  evLines.push(
+                    `<button class="evidence-file-btn${isStaleFile ? ' is-stale-file' : ''}" data-open-file="${escapeHtml(f)}" title="${escapeHtml(f)}">${isStaleFile ? '! ' : ''}${escapeHtml(f)}</button>`
+                  );
+                }
+                for (const c of node.commands || []) {
+                  evLines.push(`<div>${c.isOk ? '✓' : '×'} $ ${escapeHtml(c.command)}</div>`);
+                }
+                details.push(`<div class="evidence-box">${evLines.join('')}</div>`);
+              }
+            }
             if (showDetail && node.question && !normTextEq(headingText, node.question) && state.lens !== 'open') {
               details.push(`<div class="sub-block sub-question"><span>${escapeHtml(node.question)}</span></div>`);
             }
@@ -988,23 +1230,6 @@
             details.push(`<div class="turn-drawer">${drawerParts.join('')}</div>`);
           }
 
-          const hasEvidence =
-            (node.touchedFiles && node.touchedFiles.length > 0) ||
-            (node.commands && node.commands.length > 0);
-          if (!isDrawerOpen && hasEvidence && state.expandedEvidenceIds.has(node.id)) {
-            const evLines = [];
-            for (const f of node.touchedFiles || []) {
-              const isStaleFile = (node.staleFiles || []).includes(f);
-              evLines.push(
-                `<button class="evidence-file-btn${isStaleFile ? ' is-stale-file' : ''}" data-open-file="${escapeHtml(f)}" title="${escapeHtml(f)}">${isStaleFile ? '! ' : ''}${escapeHtml(f)}</button>`
-              );
-            }
-            for (const c of node.commands || []) {
-              evLines.push(`<div>${c.isOk ? '✓' : '×'} $ ${escapeHtml(c.command)}</div>`);
-            }
-            details.push(`<div class="evidence-box">${evLines.join('')}</div>`);
-          }
-
           let kidsHtml = '';
           if (hasKids) {
             const stickyKids = allKids.filter(stickyNode);
@@ -1034,13 +1259,39 @@
             }
           }
 
-          const toggleHtml = hasKids
-            ? `<button class="fold-toggle" data-fold-id="${escapeHtml(node.id)}">${isCollapsed ? CHEVRON_RIGHT : CHEVRON_DOWN}</button>`
-            : `<span class="fold-bullet"><span class="dot ${dotClass}"></span></span>`;
+          const statusIconHtml = `<button class="status-icon-btn" data-status-trigger="${escapeHtml(node.id)}" style="color:${stInfo.color}" title="${escapeHtml(i18n.statusTip(stLabel))}" aria-label="${escapeHtml(stLabel)}">${renderStatusSvg(nodeStatus, isFire, 14)}</button>`;
 
           const pinMarkHtml = stickyNode(node)
             ? `<span class="meta-mark mark-pin" title="${escapeHtml(node.importance ? `${i18n.importance} ${node.importance}` : i18n.pin)}">${node.importance ? '★'.repeat(node.importance) : '◉'}</span>`
             : '';
+
+          let statusPickerHtml = '';
+          if (state.statusPickerNodeId === node.id) {
+            const rowsHtml = (STATUS_GROUPS || [])
+              .map((group) => {
+                const chips = group
+                  .map((stKey) => {
+                    const meta = getStatusMeta(stKey);
+                    const lbl = state.lang === 'zh' ? meta.zhLabel : meta.label;
+                    return `<button class="status-chip${nodeStatus === stKey ? ' on' : ''}" data-status-set="${stKey}" data-status-node="${escapeHtml(node.id)}" title="${escapeHtml(meta.label)}"><span style="color:${meta.color};display:inline-flex">${renderStatusSvg(stKey, false, 12)}</span><span>${escapeHtml(lbl)}</span></button>`;
+                  })
+                  .join('');
+                return `<div class="status-picker-row">${chips}</div>`;
+              })
+              .join('');
+            const autoBtn = node.isStatusManual
+              ? `<button class="chip" data-status-set="" data-status-node="${escapeHtml(node.id)}">${escapeHtml(i18n.statusAuto)}</button>`
+              : '';
+            statusPickerHtml = `
+              <div class="status-picker">
+                <div class="status-picker-head">
+                  <span class="status-picker-title">${escapeHtml(i18n.statusPickerTitle)} · ${escapeHtml(stLabel)}</span>
+                  <span style="display:inline-flex;gap:4px">${autoBtn}<button class="chip icon-chip" data-status-close="1" aria-label="Close">×</button></span>
+                </div>
+                ${rowsHtml}
+              </div>
+            `;
+          }
 
           let actionBarHtml = '';
           if (state.menuNodeId === node.id) {
@@ -1052,6 +1303,7 @@
             actionBarHtml = `
               <div class="inline-actionbar">
                 <span class="ab-title">${abHeading}</span>
+                ${chip('status', `<span style="color:${stInfo.color};display:inline-flex">${renderStatusSvg(nodeStatus, false, 12)}</span>`, false, stLabel, '', true)}
                 ${chip('pin', ICON_PIN, Boolean(node.pinned), node.pinned ? i18n.unpin : i18n.pin, '', true)}
                 ${chip('imp', '0', (node.importance || 0) === 0, i18n.impNone, 'data-ab-val="0"')}
                 ${chip('imp', '★', node.importance === 1, i18n.imp1, 'data-ab-val="1"')}
@@ -1071,15 +1323,16 @@
           return `
             <div class="node-wrap ${depth === 0 ? 'root-topic' : ''}" data-node-id="${escapeHtml(node.id)}">
               <div class="node-card ${dimmedClass} ${hiClass} ${pinClass} ${branchClass}" data-card-node="${escapeHtml(node.id)}">
-                <div class="node-head">
-                  ${toggleHtml}
+                <div class="node-head" data-title-row="${escapeHtml(node.id)}" title="${escapeHtml(isBranch && bm && bm.conversationId ? i18n.branchRowTip : i18n.titleRowTip)}">
+                  ${statusIconHtml}
                   ${turnNumHtml}
-                  <span class="node-title ${depth === 0 ? 'is-root' : ''}" data-jump="${escapeHtml(node.id)}">${escapeHtml(headingText)}</span>
+                  <span class="node-title ${depth === 0 ? 'is-root' : ''} ${cancelledClass}">${escapeHtml(headingText)}</span>
                   <span class="badges-inline">${badges.join('')}</span>
                   ${openConvBtnHtml}
                   ${pinMarkHtml}
                   <button class="more-btn" data-more-menu="${escapeHtml(node.id)}" title="${escapeHtml(i18n.moreMenu)}">…</button>
                 </div>
+                ${statusPickerHtml}
                 ${actionBarHtml}
                 ${details.length > 0 ? `<div class="node-details">${details.join('')}</div>` : ''}
               </div>
@@ -1094,10 +1347,13 @@
         sparkEl.innerHTML = sparkNodes
           .map((n) => {
             const cls = [];
+            const st = n.status || 'TODO';
+            const stMeta = getStatusMeta(st);
+            const stLabel = state.lang === 'zh' ? stMeta.zhLabel : stMeta.label;
             const bmStatus = n.branchMeta && n.branchMeta.status;
-            if (bmStatus === 'running' || bmStatus === 'working') cls.push('is-running');
-            else if (bmStatus === 'error' || n.isStale) cls.push('is-stale');
-            else if (n.openItems && n.openItems.length > 0) cls.push('is-open');
+            if (st === 'DOING' || bmStatus === 'running' || bmStatus === 'working') cls.push('is-running');
+            else if (st === 'ERRORED' || st === 'FAILED' || st === 'HITLIMIT' || n.isStale) cls.push('is-stale');
+            else if (isOpenStatus(st)) cls.push('is-open');
             else if (n.verifiedByCommand) cls.push('is-verified');
             else if (n.conclusion) cls.push('is-conc');
             if (stickyNode(n)) cls.push('is-pin');
@@ -1107,7 +1363,7 @@
             const sparkTitle = n.isTopicGroup
               ? n.title
               : `${formatTurn(n.turn)} ${n.title}`;
-            return `<div class="spark-cell ${cls.join(' ')}" data-spark-id="${escapeHtml(n.id)}" title="${escapeHtml(sparkTitle)}${escapeHtml(branchTip)}${escapeHtml(pinTip)}"></div>`;
+            return `<div class="spark-cell ${cls.join(' ')}" data-spark-id="${escapeHtml(n.id)}" title="${escapeHtml(sparkTitle)} · ${escapeHtml(stLabel)}${escapeHtml(branchTip)}${escapeHtml(pinTip)}"></div>`;
           })
           .join('');
 
@@ -1142,8 +1398,9 @@
           }
           return;
         }
-        if (e.key === 'Escape' && state.menuNodeId) {
+        if (e.key === 'Escape' && (state.menuNodeId || state.statusPickerNodeId)) {
           state.menuNodeId = null;
+          state.statusPickerNodeId = null;
           render();
           return;
         }
@@ -1164,17 +1421,23 @@
           const prevId = order[Math.max(0, curIdx <= 0 ? 0 : curIdx - 1)];
           jumpToNode(prevId);
         } else if (e.key === 'Enter' && state.highlightedId) {
-          if (state.collapsedIds.has(state.highlightedId)) state.collapsedIds.delete(state.highlightedId);
-          else state.collapsedIds.add(state.highlightedId);
-          render();
+          clearPendingTitleClick();
+          toggleTitleRowFold(state.highlightedId);
         }
       });
 
       document.addEventListener('mousedown', (e) => {
-        if (!state.menuNodeId) return;
-        if (e.target && e.target.closest && e.target.closest('.inline-actionbar, .more-btn')) return;
-        state.menuNodeId = null;
-        render();
+        if (!state.menuNodeId && !state.statusPickerNodeId) return;
+        let changed = false;
+        if (state.menuNodeId && !(e.target && e.target.closest && e.target.closest('.inline-actionbar, .more-btn'))) {
+          state.menuNodeId = null;
+          changed = true;
+        }
+        if (state.statusPickerNodeId && !(e.target && e.target.closest && e.target.closest('.status-picker, .status-icon-btn'))) {
+          state.statusPickerNodeId = null;
+          changed = true;
+        }
+        if (changed) render();
       });
 
       document.addEventListener('contextmenu', (e) => {
@@ -1182,11 +1445,43 @@
         if (!card) return;
         e.preventDefault();
         e.stopPropagation();
+        state.statusPickerNodeId = null;
         state.menuNodeId = card.getAttribute('data-card-node');
         render();
       });
 
       document.addEventListener('click', (e) => {
+        const statusCloseEl = e.target.closest('[data-status-close]');
+        if (statusCloseEl) {
+          state.statusPickerNodeId = null;
+          render();
+          return;
+        }
+        const statusSetEl = e.target.closest('[data-status-set]');
+        if (statusSetEl) {
+          clearPendingTitleClick();
+          const stVal = statusSetEl.getAttribute('data-status-set');
+          const id = statusSetEl.getAttribute('data-status-node');
+          state.statusPickerNodeId = null;
+          void markNode(id, { status: stVal });
+          render();
+          return;
+        }
+        const statusTriggerEl = e.target.closest('[data-status-trigger]');
+        if (statusTriggerEl) {
+          clearPendingTitleClick();
+          const id = statusTriggerEl.getAttribute('data-status-trigger');
+          const node = state.nodes.find((n) => n.id === id);
+          if (e.shiftKey && node) {
+            state.statusPickerNodeId = null;
+            void markNode(id, { status: nextStatus(node.status || 'TODO') });
+          } else {
+            state.menuNodeId = null;
+            state.statusPickerNodeId = state.statusPickerNodeId === id ? null : id;
+          }
+          render();
+          return;
+        }
         const abEl = e.target.closest('[data-ab-action]');
         if (abEl) {
           const action = abEl.getAttribute('data-ab-action');
@@ -1194,7 +1489,9 @@
           const node = state.nodes.find((n) => n.id === id);
           state.menuNodeId = null;
           if (node) {
-            if (action === 'pin') {
+            if (action === 'status') {
+              state.statusPickerNodeId = id;
+            } else if (action === 'pin') {
               void markNode(id, { pinned: !node.pinned });
             } else if (action === 'imp') {
               const val = Number(abEl.getAttribute('data-ab-val') || 0);
@@ -1212,6 +1509,7 @@
         const moreMenuEl = e.target.closest('[data-more-menu]');
         if (moreMenuEl) {
           const id = moreMenuEl.getAttribute('data-more-menu');
+          state.statusPickerNodeId = null;
           state.menuNodeId = state.menuNodeId === id ? null : id;
           render();
           return;
@@ -1256,24 +1554,12 @@
         }
         const jumpEl = e.target.closest('[data-jump]');
         if (jumpEl && !e.target.closest('[data-ev-toggle]') && !e.target.closest('[data-more-menu]') && !e.target.closest('[data-open-conv]')) {
-          const targetId = jumpEl.getAttribute('data-jump');
-          if (jumpEl.classList.contains('node-title')) {
-            if (state.expandedDrawerIds.has(targetId)) {
-              state.expandedDrawerIds.delete(targetId);
-            } else {
-              state.expandedDrawerIds.add(targetId);
-            }
-            const latestId = getLatestNodeId(state.nodes);
-            state.highlightedId = targetId;
-            state.userSelectedNode = Boolean(latestId && targetId !== latestId);
-            render();
-          } else {
-            jumpToNode(targetId);
-          }
+          jumpToNode(jumpEl.getAttribute('data-jump'));
           return;
         }
         const foldEl = e.target.closest('[data-fold-id]');
         if (foldEl) {
+          clearPendingTitleClick();
           const id = foldEl.getAttribute('data-fold-id');
           if (state.collapsedIds.has(id)) state.collapsedIds.delete(id);
           else state.collapsedIds.add(id);
@@ -1303,6 +1589,34 @@
           render();
           return;
         }
+        const titleRowEl = e.target.closest('[data-title-row]');
+        if (
+          titleRowEl &&
+          !e.target.closest('[data-status-trigger], .status-picker, [data-fold-id], [data-ev-toggle], [data-more-menu], [data-open-conv]')
+        ) {
+          const targetId = titleRowEl.getAttribute('data-title-row');
+          if (e.detail >= 2) {
+            clearPendingTitleClick();
+            return;
+          }
+          if (e.detail === 0) {
+            clearPendingTitleClick();
+            toggleTitleRowFold(targetId);
+            return;
+          }
+          const prevId = titleClickPendingId;
+          clearPendingTitleClick();
+          if (prevId && prevId !== targetId) {
+            toggleTitleRowFold(prevId);
+          }
+          titleClickPendingId = targetId;
+          titleClickTimer = setTimeout(() => {
+            titleClickTimer = null;
+            titleClickPendingId = null;
+            toggleTitleRowFold(targetId);
+          }, TITLE_CLICK_DELAY_MS);
+          return;
+        }
         const lensBtn = e.target.closest('[data-lens]');
         if (lensBtn) {
           state.lens = lensBtn.getAttribute('data-lens');
@@ -1311,6 +1625,19 @@
           });
           render();
         }
+      });
+
+      document.addEventListener('dblclick', (e) => {
+        const titleRowEl = e.target && e.target.closest && e.target.closest('[data-title-row]');
+        if (
+          !titleRowEl ||
+          e.target.closest('[data-status-trigger], .status-picker, [data-fold-id], [data-ev-toggle], [data-more-menu], [data-open-conv]')
+        ) {
+          return;
+        }
+        e.preventDefault();
+        clearPendingTitleClick();
+        handleTitleRowDoubleClick(titleRowEl.getAttribute('data-title-row'));
       });
 
       let searchDebounceTimer = null;
@@ -1341,6 +1668,7 @@
       });
 
       document.getElementById('foldAllBtn').addEventListener('click', () => {
+        clearPendingTitleClick();
         state.foldAllChildren = !state.foldAllChildren;
         if (state.foldAllChildren) {
           for (const n of state.nodes) {

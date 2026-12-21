@@ -16,7 +16,7 @@ import {
   updateNodeFlags,
   visibleSessionId
 } from './lib/store.js';
-import { groupConversationTurns } from './lib/outline-core.mjs';
+import { MODEL_STATUSES, groupConversationTurns } from './lib/outline-core.mjs';
 
 export const name = 'dsh-plugin-outline-sidebar';
 
@@ -92,9 +92,9 @@ const REFINE_TIMEOUT_MS = 120000;
 const REFINE_SYSTEM_PROMPT = [
   'Build a concise 3-level topic outline from an AI coding-session transcript.',
   'Group turns into topics; each topic may contain turns; each turn may contain sub-problems. Max 3 levels total.',
-  'Give every node a short title in the conversation language. When a turn states one, add "question", "conclusion", and optional "openItems" (array of unresolved decisions).',
+  `Give every node a short title in the conversation language. When a turn states one, add "question", "conclusion", optional "status" (one of: ${MODEL_STATUSES.join(', ')}), and optional "openItems" (array of unresolved decisions).`,
   'Return ONLY a single JSON object, with no Markdown fences and no commentary, in this exact shape:',
-  '{"topics":[{"title":"...","children":[{"title":"...","question":"...","conclusion":"...","openItems":[],"children":[]}]}]}'
+  '{"topics":[{"title":"...","children":[{"title":"...","status":"DONE","question":"...","conclusion":"...","openItems":[],"children":[]}]}]}'
 ].join('\n');
 
 const REFINE_MAX_CHARS = 48000;
@@ -244,6 +244,10 @@ export function apply(ctx) {
         conclusion: {
           type: 'string',
           description: 'Optional one-sentence settled decision or finding established in this turn.'
+        },
+        status: {
+          type: 'string',
+          description: `Optional task status (${MODEL_STATUSES.join(', ')}).`
         },
         openItems: {
           type: 'array',

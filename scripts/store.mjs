@@ -7,6 +7,7 @@ import {
   appendTurnNode,
   applyGeneratedOutline,
   applyRegroupMappings,
+  attachResolvedStatuses,
   buildNodesFromMessages,
   buildNodesFromTopics,
   buildOutlineStats,
@@ -17,6 +18,7 @@ import {
   getNodeDepth,
   isVerificationCommand,
   normalizeRelPath,
+  normalizeStatus,
   parseAntigravityTranscript,
   resetSessionOutline,
   toMarkdown,
@@ -130,6 +132,13 @@ export function recordTurnNode(input = {}) {
     }
     if (input.conclusion !== undefined) {
       lastTurn.conclusion = String(input.conclusion || '').trim().slice(0, 220);
+    }
+    if (input.status !== undefined && !lastTurn.isStatusManual) {
+      const normalized = normalizeStatus(input.status);
+      if (normalized) {
+        lastTurn.status = normalized;
+        lastTurn.statusAt = Date.now();
+      }
     }
     if (Array.isArray(input.openItems)) {
       lastTurn.openItems = input.openItems.map((x) => String(x).trim()).filter(Boolean).slice(0, 6);
@@ -296,10 +305,38 @@ export function syncSessionFromTranscript(conversationId, { force = false } = {}
   }
 
   // Always refresh live branch nodes (subagents & swarm workers) onto curated tree
+  const prevBranchFlags = new Map();
+  for (const n of session.nodes || []) {
+    if (!n || (n.kind !== 'subagent' && n.kind !== 'swarm')) continue;
+    const bKey = (n.branchMeta && n.branchMeta.conversationId) || `${n.kind}:${n.title}`;
+    if (bKey && !prevBranchFlags.has(bKey)) {
+      prevBranchFlags.set(bKey, {
+        pinned: Boolean(n.pinned),
+        importance: Math.max(0, Math.min(3, Number(n.importance) || 0)),
+        status: n.isStatusManual ? normalizeStatus(n.status) : '',
+        isStatusManual: Boolean(n.isStatusManual && normalizeStatus(n.status)),
+        statusAt: Number(n.statusAt) || 0
+      });
+    }
+  }
   const merged = mergeBranchesIntoCuratedNodes(session.nodes, builtTurns, {
     conversationId: convId,
     brainDir
   });
+  for (const n of merged) {
+    if (!n || (n.kind !== 'subagent' && n.kind !== 'swarm')) continue;
+    const bKey = (n.branchMeta && n.branchMeta.conversationId) || `${n.kind}:${n.title}`;
+    const pf = bKey ? prevBranchFlags.get(bKey) : null;
+    if (pf) {
+      if (pf.pinned) n.pinned = true;
+      if (pf.importance > (n.importance || 0)) n.importance = pf.importance;
+      if (pf.isStatusManual && pf.status) {
+        n.status = pf.status;
+        n.isStatusManual = true;
+        n.statusAt = pf.statusAt;
+      }
+    }
+  }
   const prevBranchSig = JSON.stringify(
     (session.nodes || [])
       .filter((n) => n && (n.kind === 'subagent' || n.kind === 'swarm'))
@@ -378,7 +415,9 @@ export function refineOutline(conversationId, topics, opts = {}) {
 }
 
 export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = true } = {}) {
-  const nodes = session.nodes || [];
+  const nodes = attachResolvedStatuses(session.nodes || [], {
+    refined: Boolean(session.refined)
+  });
   const payload = {
     conversationId: session.conversationId,
     title: session.title || '会话认知目录',
@@ -392,7 +431,7 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
     nodes
   };
   if (includeMarkdown) {
-    payload.markdown = toMarkdown(session, lens);
+    payload.markdown = toMarkdown({ ...session, nodes }, lens);
   }
   return payload;
 }

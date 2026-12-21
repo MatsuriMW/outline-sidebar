@@ -22,17 +22,19 @@
 - **同一棵树上的三个透镜（Lenses）**：在**全览**、**结论**、**待定**之间原地切换，非匹配节点自动降暗保留路径上下文，切换视图不丢失空间感。
 - **零 Token 被动过期雷达（Passive Staleness Radar）**：通过 `PostToolUse` 钩子静默记录每轮触碰的文件与命令退出状态。当后续轮次修改了某条历史定论所依赖的文件时，旧节点自动亮起低饱和赭石色 `待复验` 标记——只做安静预警，不设强制卡口。
 - **零延迟自动同步与 Swarm / 子会话分支树**：打开会话即自动同步当前会话本地 `transcript.jsonl`（`3s → 8s → 20s` 自适应退避轮询，失焦暂停），默认 `detail = 2` 展开顶部 3 秒回魂卡；`invoke_subagent` 与 Swarm worker（含二级帮手）以折叠分支挂在发起轮次下，显示模型与状态并支持一键跳转子会话。
-- **轮次详情抽屉与静默 Refine**：点击节点标题展开内嵌详情抽屉（完整提问/回复、待决项、可点击 `toggleAuxPane` 打开的改动文件与命令证据）；点击标题栏 **Refine**（层级树+星花）在后台静默调用本地轻量模型（`Gemini Hydrogen (Low)`），通过 `sourceTurns` 精确保留证据、固定/星标与分支归属，不污染主对话。
-- **图标化界面、工作记忆折叠与默认最新刻度尺**：语义明确的单色内联 SVG 图标、`#1`/`#2`/`#3` 编号（合成话题根不占号）、任意密度下超 5 项折叠可展开；底部加高注意力刻度尺（`20×44` px）默认滚动至最右侧最新块并支持滚轮横向滑动。
+- **静默 Refine**：点击标题栏 **Refine**（层级树+星花）在后台静默调用本地轻量模型（`Gemini Hydrogen (Low)`），通过 `sourceTurns` 精确保留证据、固定/星标、手动状态与分支归属，不污染主对话。
+- **20 种 todoseq 任务状态图标（无强制验收关口）**：每行行首直接显示与 Claude Code 桌面版一致的 20 种低饱和 SVG 状态图标（`Doing` 持续旋转、刚切换 2.5s 内播一次性出场动效、`CANCELLED` 标题加删除线）；点击图标打开行内状态选择器（手动覆写时可一键重置「自动」），`Shift+Click` 快捷流转并持久化，**不做强制验收关口、不自动代发消息**。
+- **标题行单击折展、双击抽屉定位与下方小字文件行**：去掉旧箭头与圆点，单击标题行折叠/展开（折叠后的父节点在右侧显示轻量 `+N` / `↳ N` 角标，点击即可展开），双击普通/大标题展开内嵌**轮次详情抽屉**（完整提问/回复、待决项、可点击 `toggleAuxPane` 打开的改动文件与命令证据）并复制首句定位片段（双击分支直达子会话）；展开状态下，相关文件以 `10px` 等宽小字行置于标题行下方，避免挤压标题换行。
+- **图标化界面、工作记忆折叠与「注意力刻度尺」**：语义明确的单色内联 SVG 图标、`#1`/`#2`/`#3` 编号（合成话题根不占号）、任意密度下超 5 项折叠可展开；底部加高「注意力刻度尺」（`20×44` px）默认滚动至最右侧最新块并支持滚轮横向滑动。
 - **严格单会话隔离与零外链沙箱**：绑定 `window.sidecar.conversationId`（无全局 `latest` 回退），全部 MCP 工具强要求 `conversationId`；`sidecars/outline_pane/` 按签名缓存单文档内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），零外链、零凭证读取。
 
 ### 下载与安装
 
-需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。直接下载独立压缩包 [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1)）：
+需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。直接下载独立压缩包 [`outline-sidebar-antigravity-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.0)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip
-unzip -o outline-sidebar-antigravity-v1.2.1.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.0.zip
+unzip -o outline-sidebar-antigravity-v1.3.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -70,17 +72,18 @@ In agentic software engineering, the bottleneck is no longer typing speed—it i
 - **Three Focused Lenses on One Skeleton**: Filter between **All**, **Conclusions**, and **Open** in place; non-matching ancestor nodes dim gracefully so you never lose structural context.
 - **Zero-Token Passive Staleness Radar**: Passively records edited file paths and command exit status via `PostToolUse` hooks. If a later turn modifies a file that an earlier verified conclusion relied on, that node quietly lights up a muted ochre `Stale` badge without blocking your workflow.
 - **Zero-Latency Auto-Sync & Swarm / Subagent Branches**: Automatically hydrates from the active conversation's local `transcript.jsonl` with adaptive polling (`3s → 8s → 20s`, paused when hidden) and opens at `detail = 2`; `invoke_subagent` calls and Swarm workers (including nested helpers) render as collapsible branch nodes with model badges, live status, and 1-click navigation via `toggleConversation`.
-- **Turn Detail Drawer & Silent Refine**: Click any node title to open an in-pane drawer (full prompt/reply, open items, clickable `toggleAuxPane` files, and command proof); click **Refine** to run a silent backend lightweight-model call (`Gemini Hydrogen (Low)`) that preserves pins, evidence, and branches via `sourceTurns` without polluting the main chat.
-- **Icon-First UI, Working-Memory Folding & Latest-Rightmost Ruler**: Language-neutral monochrome SVG icons, `#1`/`#2`/`#3` numbering (synthetic topic headers omit `#N`), sibling folding across all densities, and an enlarged Attention Ruler (`20×44` px) defaulting scrolled to the rightmost latest block with wheel scrubbing.
+- **20 todoseq Task Status Icons (No Review Gates)**: Every row leads with the same 20 desaturated SVG status icons as Claude Code Desktop (`Doing` spins continuously, recent changes play a 2.5s entrance animation, `CANCELLED` strikes through titles). Click any status icon for an inline picker (with one-click **Auto** reset when overridden), or `Shift+Click` to cycle and persist—**no forced review gates and no auto-submitted messages**.
+- **Click-to-Fold Rows, Double-Click Drawer & Below-Title File Row**: Replaces legacy chevrons and dots with full-row click-to-fold (collapsed parents show a lightweight `+N` / `↳ N` pill you can click to expand), double-click to open the in-pane **Turn Detail Drawer** (full prompt/reply, open items, clickable `toggleAuxPane` files, command proof) and copy a locate snippet (or jump straight to a branch conversation), and a subtle `10px` monospace related-files row directly beneath the title when expanded so titles stay readable.
+- **Silent Refine, Working-Memory Folding & 注意力刻度尺**: Click **Refine** to run a silent backend lightweight-model call (`Gemini Hydrogen (Low)`) that preserves pins, manual statuses, evidence, and branches via `sourceTurns` without polluting the main chat; monochrome SVG icons, `#1`/`#2`/`#3` numbering (synthetic topic headers omit `#N`), sibling folding across all densities, and an enlarged **注意力刻度尺** (`20×44` px) defaulting scrolled to the rightmost latest block with wheel scrubbing.
 - **Strict Per-Conversation Isolation & Zero-External-URL Sandbox**: Bound directly to `window.sidecar.conversationId` (no global `latest` fallback), with all MCP tools requiring `conversationId` and `sidecars/outline_pane/` assembling `styles.css`/`icons.js`/`app.js` inline with `Cache-Control: no-store`.
 
 ### Download & Installation
 
-Requires **Node.js 18+** and the Antigravity CLI (`agy`). Download the standalone ZIP [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1):
+Requires **Node.js 18+** and the Antigravity CLI (`agy`). Download the standalone ZIP [`outline-sidebar-antigravity-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.0):
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip
-unzip -o outline-sidebar-antigravity-v1.2.1.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.0.zip
+unzip -o outline-sidebar-antigravity-v1.3.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list

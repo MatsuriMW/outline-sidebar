@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildNodesFromMessages } from '../lib/outline-core.mjs';
+import { MODEL_STATUSES, STATUS_INFO, buildNodesFromMessages } from '../lib/outline-core.mjs';
 import { attachBranchNodes } from './branches.mjs';
 import {
   buildOutlinePayload,
@@ -65,6 +65,7 @@ export function serializeSessionForRefine(sessionOrNodes, maxChars = REFINE_MAX_
         item.files = n.touchedFiles.slice(0, 6).map((f) => String(f).split(/[\\/]/).pop());
       }
       if (n.verifiedByCommand) item.verified = true;
+      if (n.isStatusManual && n.status) item.status = n.status;
       const kids = branchesByParent.get(n.id);
       if (kids && kids.length > 0) item.branches = kids.slice(0, 5);
       return item;
@@ -87,16 +88,18 @@ export function serializeSessionForRefine(sessionOrNodes, maxChars = REFINE_MAX_
 }
 
 export function buildRefinePrompt(serializedTurns) {
+  const statusList = MODEL_STATUSES.map((st) => `${st}(${STATUS_INFO[st].meaning})`).join(', ');
   return [
     'You are an outline organizer. Group the following conversation turns into a clean topic tree.',
     'Rules:',
-    '- Output ONLY valid JSON: {"sessionTitle":"short overall title <= 20 chars","topics":[{"title":"...","children":[{"title":"...","sourceTurns":[1],"question":"...","conclusion":"...","openItems":[]}]}]}',
+    '- Output ONLY valid JSON: {"sessionTitle":"short overall title <= 20 chars","topics":[{"title":"...","children":[{"title":"...","sourceTurns":[1],"status":"DONE","question":"...","conclusion":"...","openItems":[]}]}]}',
     '- No markdown fences, no commentary, no preamble.',
     '- Max 3 levels total (root topic -> turn -> optional sub-problem).',
     '- sessionTitle: concise overall title for the whole conversation (<= 20 chars, same language as the conversation).',
     '- One root block = one distinct task or subject (clean group header noun phrase title <= 20 chars; leave conclusion/question/openItems empty on roots that have children).',
     '- Every input turn `turn` number MUST be mapped via `sourceTurns: [N]` (or `[N, M]` if merged) on its child node so pins, files, and command verification stay attached.',
     '- Child turns use concise verb-first titles <= 24 chars in the SAME language as the conversation.',
+    `- Optional status per node (one of: ${statusList}).`,
     '- ONLY include `openItems` that remain genuinely unresolved at the END of the conversation; if an earlier question or choice was answered/decided in a later turn, set `openItems: []`.',
     '- Preserve snake_case identifiers verbatim (do NOT strip underscores `_`).',
     '- Put concise settled findings in conclusion (1 sentence) and analytical user questions in question (ending with ?/？).',

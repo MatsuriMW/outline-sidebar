@@ -15,7 +15,7 @@ import {
 } from '../../scripts/store.mjs';
 import { refineSessionWithLightweightModel } from '../../scripts/refine-llm.mjs';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(__dirname, 'index.html');
@@ -153,6 +153,7 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../scripts/refine-llm.mjs'),
     path.resolve(__dirname, '../../lib/fs-utils.mjs'),
     path.resolve(__dirname, '../../lib/evidence.mjs'),
+    path.resolve(__dirname, '../../lib/status.mjs'),
     path.resolve(__dirname, '../../lib/transcript-parser.mjs'),
     path.resolve(__dirname, '../../lib/outline-core.mjs')
   ];

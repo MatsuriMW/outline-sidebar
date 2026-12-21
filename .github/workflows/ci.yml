@@ -20,6 +20,6 @@ jobs:
         with:
           node-version: "22"
       - name: ESM syntax check
-        run: node --check lib/fs-utils.mjs lib/evidence.mjs lib/transcript-parser.mjs lib/outline-core.mjs lib/store.js index.js client.js scripts/session-io.mjs scripts/store.mjs scripts/branches.mjs scripts/refine-llm.mjs scripts/mcp-server.mjs scripts/hook-handler.mjs scripts/sync-agy.mjs sidecars/outline_pane/main.mjs sidecars/outline_pane/icons.js sidecars/outline_pane/app.js
+        run: node --check lib/fs-utils.mjs lib/evidence.mjs lib/status.mjs lib/transcript-parser.mjs lib/outline-core.mjs lib/store.js index.js client.js scripts/session-io.mjs scripts/store.mjs scripts/branches.mjs scripts/refine-llm.mjs scripts/mcp-server.mjs scripts/hook-handler.mjs scripts/sync-agy.mjs sidecars/outline_pane/main.mjs sidecars/outline_pane/icons.js sidecars/outline_pane/app.js
       - name: Run verify suite
         run: npm run verify
