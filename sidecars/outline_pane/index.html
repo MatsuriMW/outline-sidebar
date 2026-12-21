@@ -55,11 +55,24 @@
           <div class="spark-viewport-rail" id="viewportRail"></div>
         </div>
         <div class="ruler-side">
-          <div class="density-seg" id="rulerDensitySeg" role="group" aria-label="Display density">
-            <span class="density-seg-icon" id="rulerDensityIcon"></span>
-            <button type="button" class="density-seg-btn" data-set-density="1" aria-label="Density 1">1</button>
-            <button type="button" class="density-seg-btn" data-set-density="2" aria-label="Density 2">2</button>
-            <button type="button" class="density-seg-btn" data-set-density="3" aria-label="Density 3">3</button>
+          <div class="density-slider" id="rulerDensitySeg" role="group" aria-label="Display density">
+            <button type="button" class="density-slider-icon" id="rulerDensityIcon" aria-label="Cycle display density"></button>
+            <div class="density-slider-body">
+              <div class="density-slider-track" id="rulerDensityTrack" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-label="Display density">
+                <div class="density-slider-rail" id="rulerDensityRail">
+                  <span class="density-slider-fill" id="rulerDensityFill"></span>
+                  <span class="density-slider-dot" style="left:0%"></span>
+                  <span class="density-slider-dot" style="left:50%"></span>
+                  <span class="density-slider-dot" style="left:100%"></span>
+                </div>
+                <span class="density-slider-thumb" id="rulerDensityThumb"></span>
+              </div>
+              <div class="density-slider-stops">
+                <button type="button" class="density-stop-btn" data-set-density="1" aria-label="Density 1">1</button>
+                <button type="button" class="density-stop-btn" data-set-density="2" aria-label="Density 2">2</button>
+                <button type="button" class="density-stop-btn" data-set-density="3" aria-label="Density 3">3</button>
+              </div>
+            </div>
           </div>
           <div class="ruler-meta" id="rulerMeta"></div>
           <div class="ctx-meter" id="ctxMeter" style="display:none;">

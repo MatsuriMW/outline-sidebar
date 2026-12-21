@@ -29,7 +29,7 @@
         --dsh-ol-elevated: #f1efe9;
         --dsh-ol-hover: #eae8e1;
         --dsh-ol-active: #e5e2d9;
-        --dsh-ol-border: #e3e1d8;
+        --dsh-ol-border: #e9e7df;
         --dsh-ol-border-strong: #cfcdc2;
         --dsh-ol-rule: #c4c1b6;
         --dsh-ol-tree: #dcdad0;
@@ -162,8 +162,10 @@
       .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard.hi { background: var(--dsh-ol-active); }
       .dsh-ol-kids { margin-left: 7px; padding-left: 12px; border-left: 1px solid var(--dsh-ol-tree); margin-top: 3px; transition: border-color 0.14s ease; }
       .dsh-ol-kids.branch-group { border-left-style: dashed; }
-      .dsh-ol-kids.active-path { border-left-color: var(--path-color, var(--dsh-ol-rule)); border-left-width: 1.5px; padding-left: 11px; }
+      .dsh-ol-kids.active-path { border-left-color: color-mix(in srgb, var(--path-color, var(--dsh-ol-border-strong)) 55%, transparent); border-left-width: 1px; padding-left: 12px; }
       .dsh-ol-ncard { position: relative; border-radius: 5px; padding: 4px 6px 4px 7px; margin: 0 -6px; border: 1px solid transparent; contain: layout style; transition: background 0.12s ease, opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
+      .dsh-ol-ncard:focus { outline: none; }
+      .dsh-ol-ncard:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--dsh-ol-border-strong); }
       .dsh-ol-ncard.d1 { padding: 3px 7px; }
       .dsh-ol-ncard.d1 .dsh-ol-ntitle { font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
       .dsh-ol-ncard.d1 .dsh-ol-ntitle.root { font-size: 12.5px; font-weight: 600; }
@@ -312,7 +314,7 @@
       .dsh-ol-sparkbox { position: relative; flex: 1; min-width: 0; }
       .dsh-ol-spark { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding: 8px 2px 7px; position: relative; scrollbar-width: none; }
       .dsh-ol-spark::-webkit-scrollbar { display: none; }
-      .dsh-ol-tgroup { display: flex; align-items: flex-end; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--dsh-ol-border); flex-shrink: 0; position: relative; }
+      .dsh-ol-tgroup { display: flex; align-items: flex-end; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid color-mix(in srgb, var(--dsh-ol-border) 65%, transparent); flex-shrink: 0; position: relative; }
       .dsh-ol-tgroup.compacted { border-bottom-style: dashed; }
       .dsh-ol-tunit { display: inline-flex; align-items: flex-end; flex-shrink: 0; margin-right: 3px; }
       .dsh-ol-bcluster { position: relative; display: inline-flex; align-items: flex-end; gap: 3px; padding: 0 2px 3px 6px; margin-bottom: 3px; }
@@ -337,7 +339,7 @@
       .dsh-ol-scell.pin::after { content: ''; position: absolute; top: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-bg); opacity: 0.92; pointer-events: none; }
       .dsh-ol-scell.imp-hi::after { border-radius: 1px; transform: rotate(45deg); }
       .dsh-ol-scell.branch.pin::after { width: 3px; height: 3px; margin-left: -1.5px; }
-      .dsh-ol-scell.active { outline: 1.5px solid var(--dsh-ol-text); outline-offset: 1px; opacity: 0.96; }
+      .dsh-ol-scell.active { outline: 1px solid color-mix(in srgb, var(--spark-color, var(--dsh-ol-muted)) 58%, var(--dsh-ol-border-strong)); outline-offset: 1px; opacity: 1; }
       .dsh-ol-scell.s-done-minor.active, .dsh-ol-scell.s-done.active, .dsh-ol-scell.s-done-rich.active, .dsh-ol-scell.branch.h-br-done.active { opacity: 0.68; }
       .dsh-ol-scell.file-linked::before { content: ''; position: absolute; top: -6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-warn); }
       .dsh-ol-sparkwakeup { position: absolute; top: -6px; left: 50%; width: 4.5px; height: 4.5px; margin-left: -2.25px; border-radius: 50%; background: var(--dsh-ol-ok); pointer-events: none; animation: dsh-ol-pulse 2s ease-in-out infinite; }
@@ -353,15 +355,26 @@
       .dsh-ol-zippop-info { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--dsh-ol-sec); }
       .dsh-ol-zippop-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-zippop-acts { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-      .dsh-ol-vrail { position: absolute; left: 0; bottom: 0; height: 2.5px; border-radius: 999px; background: var(--dsh-ol-text); opacity: 0.55; pointer-events: none; transition: left 0.08s linear, width 0.08s linear; }
+      .dsh-ol-vrail { position: absolute; left: 0; bottom: 0; height: 1.5px; border-radius: 999px; background: var(--dsh-ol-border-strong); opacity: 0.75; pointer-events: none; transition: left 0.08s linear, width 0.08s linear; }
       .dsh-ol-ruler__side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; padding-bottom: 3px; }
-      .dsh-ol-dseg { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px; border-radius: 5px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border); }
-      .dsh-ol-dseg-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--dsh-ol-muted); padding: 0 2px 0 3px; }
-      .dsh-ol-dseg-icon svg { width: 12px; height: 12px; }
-      .dsh-ol-dseg-btn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1; width: 17px; height: 16px; border-radius: 3px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
-      .dsh-ol-dseg-btn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
-      .dsh-ol-dseg-btn.on { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: 600; box-shadow: 0 0 0 1px var(--dsh-ol-border-strong); }
-      .dsh-ol-dseg-btn:disabled { opacity: 0.4; pointer-events: none; }
+      .dsh-ol-dseg { display: inline-flex; align-items: center; gap: 6px; user-select: none; -webkit-user-select: none; }
+      .dsh-ol-dseg.disabled { opacity: 0.4; pointer-events: none; }
+      .dsh-ol-dseg-icon { border: none; background: transparent; color: var(--dsh-ol-muted); width: 14px; height: 14px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; align-self: flex-start; margin-top: 1px; transition: color 0.12s ease; }
+      .dsh-ol-dseg-icon:hover { color: var(--dsh-ol-text); }
+      .dsh-ol-dseg-icon svg { width: 13px; height: 13px; }
+      .dsh-ol-dbody { display: flex; flex-direction: column; width: 66px; }
+      .dsh-ol-dtrack { position: relative; height: 14px; padding: 0 5px; display: flex; align-items: center; cursor: pointer; touch-action: none; outline: none; }
+      .dsh-ol-dtrack:focus-visible .dsh-ol-dthumb { box-shadow: 0 0 0 2px var(--dsh-ol-border-strong); }
+      .dsh-ol-drail { position: relative; width: 100%; height: 3px; border-radius: 999px; background: var(--dsh-ol-border); }
+      .dsh-ol-dfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--dsh-ol-sec); transition: width 0.14s cubic-bezier(0.22, 1, 0.36, 1); }
+      .dsh-ol-ddot { position: absolute; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-border-strong); transform: translate(-50%, -50%); pointer-events: none; }
+      .dsh-ol-dthumb { position: absolute; top: 50%; left: calc(5px + (100% - 10px) * var(--slider-ratio, 0)); width: 10px; height: 10px; border-radius: 50%; background: var(--dsh-ol-bg); border: 1.5px solid var(--dsh-ol-sec); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); transform: translate(-50%, -50%); pointer-events: none; transition: left 0.14s cubic-bezier(0.22, 1, 0.36, 1), transform 0.12s ease, border-color 0.12s ease; }
+      .dsh-ol-dtrack:hover .dsh-ol-dthumb, .dsh-ol-dtrack.dragging .dsh-ol-dthumb { border-color: var(--dsh-ol-text); transform: translate(-50%, -50%) scale(1.16); }
+      .dsh-ol-dtrack.dragging .dsh-ol-dfill, .dsh-ol-dtrack.dragging .dsh-ol-dthumb { transition: none; }
+      .dsh-ol-dstops { display: flex; align-items: center; justify-content: space-between; margin-top: 1px; }
+      .dsh-ol-dstop { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; line-height: 1.1; padding: 0 2px; min-width: 12px; text-align: center; cursor: pointer; transition: color 0.12s ease; }
+      .dsh-ol-dstop:hover { color: var(--dsh-ol-sec); }
+      .dsh-ol-dstop.on { color: var(--dsh-ol-text); font-weight: 600; }
       .dsh-ol-rmeta { font-size: 10.5px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
       .dsh-ol-ctxmeter { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; cursor: default; }
       .dsh-ol-ctxbar { width: 54px; height: 3px; border-radius: 999px; background: var(--dsh-ol-border); overflow: hidden; }
@@ -373,6 +386,7 @@
       .dsh-ol-ctxmeter.high .dsh-ol-ctxpct { color: var(--dsh-ol-err); font-weight: 500; }
       @container dsh-ol-shell (max-width: 320px) {
         .dsh-ol-ctxbar { display: none; }
+        .dsh-ol-dbody { width: 56px; }
         .dsh-ol-ruler { padding: 8px 10px 4px; gap: 8px; }
         .dsh-ol-scrub { padding: 0 10px 5px; }
         .dsh-ol-searchwrap { max-width: 100px; }
@@ -1370,6 +1384,17 @@
         state.nodeDensityOverrides.set(id, 2);
         return 'reverted-d2';
       }
+      function densityToSliderPercent(level) {
+        const n = Number(level);
+        const clamped = Number.isFinite(n) ? Math.max(1, Math.min(3, Math.round(n))) : 1;
+        return (clamped - 1) * 50;
+      }
+      function sliderRatioToDensity(ratio) {
+        const n = Number(ratio);
+        if (!Number.isFinite(n)) return 1;
+        const clamped = Math.max(0, Math.min(1, n));
+        return Math.max(1, Math.min(3, Math.round(clamped * 2) + 1));
+      }
       return {
         COMPLETED_DENSITY1_STATUSES,
         isCompletedAutoDensity1,
@@ -1386,7 +1411,9 @@
         applyStatusChangeSideEffects,
         expandNodeFromRulerState,
         applyDoubleClickElevate,
-        defaultGetEffStatus
+        defaultGetEffStatus,
+        densityToSliderPercent,
+        sliderRatioToDensity
       };
     })();
 
@@ -2207,9 +2234,13 @@
     }) {
       const sparkRef = useRef(null);
       const railRef = useRef(null);
+      const densityRailRef = useRef(null);
+      const lastDragLvlRef = useRef(0);
       const [hoveredSparkId, setHoveredSparkId] = useState(null);
       const [hoveredZipperId, setHoveredZipperId] = useState(null);
       const [hoveredCtx, setHoveredCtx] = useState(false);
+      const [hoveredDensity, setHoveredDensity] = useState(false);
+      const [dragRatio, setDragRatio] = useState(null);
       const [openZipperId, setOpenZipperId] = useState(null);
 
       const items = useMemo(() => getRulerItems({ ruler, nodes }), [ruler, nodes]);
@@ -2389,10 +2420,27 @@
           : list.filter((n) => !n.isTopicGroup && !isBranchNode(n)).length || list.length;
 
       const openCp = openZipperId ? compactions.find((c) => c.id === openZipperId) : null;
-      const showScrub = !openZipperId && (hoveredSparkId || hoveredZipperId || (hoveredCtx && contextUsage));
+      const showScrub = !openZipperId && (hoveredSparkId || hoveredZipperId || hoveredDensity || dragRatio !== null || (hoveredCtx && contextUsage));
       let scrubContent = null;
       if (showScrub) {
-        if (hoveredZipperId) {
+        if (hoveredDensity || dragRatio !== null) {
+          const previewLvl = dragRatio !== null ? DENSITY_HELPERS.sliderRatioToDensity(dragRatio) : detail;
+          const isZh = lang !== 'en';
+          const dTitle = previewLvl === 1
+            ? (isZh ? '密度 1 · 仅展开进行中' : 'Density 1 · Active only')
+            : previewLvl === 3
+              ? (isZh ? '密度 3 · 近景全细节' : 'Density 3 · Full detail')
+              : (isZh ? '密度 2 · 中景摘要' : 'Density 2 · Summary');
+          const dHint = previewLvl === 1
+            ? (isZh ? '拖动或点击切换' : 'Drag or click')
+            : previewLvl === 3
+              ? (isZh ? '含证据与原始对话' : 'Evidence & raw log')
+              : (isZh ? '含结论与产物摘要' : 'Conclusion & files');
+          scrubContent = [
+            h('span', { key: 'dt', className: 'dsh-ol-scrub-title' }, dTitle),
+            h('span', { key: 'dm', className: 'dsh-ol-scrub-meta' }, dHint)
+          ];
+        } else if (hoveredZipperId) {
           const cp = compactions.find((c) => c.id === hoveredZipperId);
           if (cp) {
             scrubContent = [
@@ -2503,21 +2551,116 @@
             h('div', { className: 'dsh-ol-vrail', ref: railRef })
           ),
           h('div', { className: 'dsh-ol-ruler__side' },
-            h('div', { className: 'dsh-ol-dseg', role: 'group', 'aria-label': i18n.densityTip },
-              h('span', { className: 'dsh-ol-dseg-icon' },
-                detail === 1 ? ICON_DENSITY_1() : detail === 2 ? ICON_DENSITY_2() : ICON_DENSITY_3()
-              ),
-              [1, 2, 3].map((lvl) =>
+            (() => {
+              const safeDetail = detail === 2 ? 2 : detail === 3 ? 3 : 1;
+              const activeRatio = dragRatio !== null ? dragRatio : DENSITY_HELPERS.densityToSliderPercent(safeDetail) / 100;
+              const pctWidth = `${Math.round(activeRatio * 1000) / 10}%`;
+              const calcRatio = (e) => {
+                const el = densityRailRef.current;
+                if (!el) return 0;
+                const rect = el.getBoundingClientRect();
+                if (!(rect.width > 0)) return 0;
+                return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+              };
+              const finishDrag = (e) => {
+                if (dragRatio === null) return;
+                setDragRatio(null);
+                try {
+                  const cur = e && e.currentTarget;
+                  if (cur && e.pointerId !== undefined && cur.hasPointerCapture && cur.hasPointerCapture(e.pointerId)) {
+                    cur.releasePointerCapture(e.pointerId);
+                  }
+                } catch {}
+              };
+              return h('div', {
+                className: `dsh-ol-dseg${!isBound ? ' disabled' : ''}`,
+                role: 'group',
+                'aria-label': i18n.densityTip,
+                onMouseEnter: () => setHoveredDensity(true),
+                onMouseLeave: () => setHoveredDensity(false)
+              },
                 h('button', {
-                  key: lvl,
                   type: 'button',
-                  className: `dsh-ol-dseg-btn${detail === lvl ? ' on' : ''}`,
+                  className: 'dsh-ol-dseg-icon',
                   disabled: !isBound,
-                  'aria-label': `Density ${lvl}`,
-                  onClick: () => { if (typeof onSetDensity === 'function') onSetDensity(lvl); }
-                }, String(lvl))
-              )
-            ),
+                  'aria-label': i18n.densityTip,
+                  title: lang === 'zh' ? '点击循环切换密度' : 'Click to cycle density',
+                  onClick: () => {
+                    const nextLvl = safeDetail === 1 ? 2 : safeDetail === 2 ? 3 : 1;
+                    if (typeof onSetDensity === 'function') onSetDensity(nextLvl);
+                  }
+                }, safeDetail === 1 ? ICON_DENSITY_1() : safeDetail === 2 ? ICON_DENSITY_2() : ICON_DENSITY_3()),
+                h('div', { className: 'dsh-ol-dbody' },
+                  h('div', {
+                    className: `dsh-ol-dtrack${dragRatio !== null ? ' dragging' : ''}`,
+                    role: 'slider',
+                    tabIndex: isBound ? 0 : -1,
+                    'aria-valuemin': 1,
+                    'aria-valuemax': 3,
+                    'aria-valuenow': safeDetail,
+                    'aria-label': i18n.densityTip,
+                    style: { '--slider-ratio': String(activeRatio) },
+                    onPointerDown: (e) => {
+                      if (!isBound || (e.button !== undefined && e.button !== 0)) return;
+                      e.preventDefault();
+                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                      const r = calcRatio(e);
+                      lastDragLvlRef.current = safeDetail;
+                      setDragRatio(r);
+                      const nextLvl = DENSITY_HELPERS.sliderRatioToDensity(r);
+                      if (nextLvl !== lastDragLvlRef.current) {
+                        lastDragLvlRef.current = nextLvl;
+                        if (typeof onSetDensity === 'function') onSetDensity(nextLvl);
+                      }
+                    },
+                    onPointerMove: (e) => {
+                      if (dragRatio === null) return;
+                      const r = calcRatio(e);
+                      setDragRatio(r);
+                      const nextLvl = DENSITY_HELPERS.sliderRatioToDensity(r);
+                      if (nextLvl !== lastDragLvlRef.current) {
+                        lastDragLvlRef.current = nextLvl;
+                        if (typeof onSetDensity === 'function') onSetDensity(nextLvl);
+                      }
+                    },
+                    onPointerUp: finishDrag,
+                    onPointerCancel: finishDrag,
+                    onKeyDown: (e) => {
+                      if (!isBound) return;
+                      let nextLvl = null;
+                      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') nextLvl = Math.max(1, safeDetail - 1);
+                      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') nextLvl = Math.min(3, safeDetail + 1);
+                      else if (e.key === 'Home') nextLvl = 1;
+                      else if (e.key === 'End') nextLvl = 3;
+                      if (nextLvl !== null) {
+                        e.preventDefault();
+                        if (nextLvl !== safeDetail && typeof onSetDensity === 'function') onSetDensity(nextLvl);
+                      }
+                    }
+                  },
+                    h('div', { className: 'dsh-ol-drail', ref: densityRailRef },
+                      h('span', { className: 'dsh-ol-dfill', style: { width: pctWidth } }),
+                      h('span', { className: 'dsh-ol-ddot', style: { left: '0%' } }),
+                      h('span', { className: 'dsh-ol-ddot', style: { left: '50%' } }),
+                      h('span', { className: 'dsh-ol-ddot', style: { left: '100%' } })
+                    ),
+                    h('span', { className: 'dsh-ol-dthumb' })
+                  ),
+                  h('div', { className: 'dsh-ol-dstops' },
+                    [1, 2, 3].map((lvl) =>
+                      h('button', {
+                        key: lvl,
+                        type: 'button',
+                        className: `dsh-ol-dstop${safeDetail === lvl ? ' on' : ''}`,
+                        disabled: !isBound,
+                        'aria-label': `Density ${lvl}`,
+                        onClick: () => { if (typeof onSetDensity === 'function') onSetDensity(lvl); }
+                      }, String(lvl))
+                    )
+                  )
+                )
+              );
+            })(),
             h('span', { className: 'dsh-ol-rmeta' }, i18n.footer(topicCnt, realTurnCnt)),
             showCtx
               ? h('div', {
