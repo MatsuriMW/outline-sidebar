@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { clampParent } from '../lib/outline-core.mjs';
+import {
+  indexCuratedNodesBySourceTurn,
+  insertNodeAfterSubtree,
+  renumberWithInheritedBranchTurns
+} from '../lib/branch-utils.mjs';
 import { stripMarkdownNoise } from '../lib/transcript-parser.mjs';
 
 const TAIL_BYTES = 24576;
@@ -507,18 +512,7 @@ export function attachBranchNodes(turnNodes, { conversationId, brainDir }) {
         }
       });
       // Insert right after parent's existing subtree to keep display order natural
-      let insertIdx = resultNodes.findIndex((n) => n.id === safeParent);
-      if (insertIdx === -1) {
-        resultNodes.push(branchNode);
-      } else {
-        const subtree = new Set([safeParent]);
-        let endIdx = insertIdx + 1;
-        while (endIdx < resultNodes.length && subtree.has(resultNodes[endIdx].parentId)) {
-          subtree.add(resultNodes[endIdx].id);
-          endIdx += 1;
-        }
-        resultNodes.splice(endIdx, 0, branchNode);
-      }
+      insertNodeAfterSubtree(resultNodes, safeParent, branchNode);
       workerNodeByName.set(w.name, branchNode);
       seq += 1;
     };
@@ -553,20 +547,7 @@ export function attachBranchNodes(turnNodes, { conversationId, brainDir }) {
   }
 
   // Strip temporary lookup fields & keep real turn numbers consecutive (branches inherit parent turn)
-  let realTurn = 0;
-  const turnById = new Map();
-  return resultNodes.map((n) => {
-    if ('_tmpSwarmAdds' in n) delete n._tmpSwarmAdds;
-    if ('_subagentCalls' in n) delete n._subagentCalls;
-    if ('_swarmAdds' in n) delete n._swarmAdds;
-    if (n.kind === 'subagent' || n.kind === 'swarm') {
-      const parentTurn = n.parentId ? turnById.get(n.parentId) : 0;
-      return { ...n, turn: parentTurn || realTurn || 1 };
-    }
-    realTurn += 1;
-    turnById.set(n.id, realTurn);
-    return { ...n, turn: realTurn };
-  });
+  return renumberWithInheritedBranchTurns(resultNodes);
 }
 
 /**
@@ -591,31 +572,11 @@ export function mergeBranchesIntoCuratedNodes(curatedNodes, transcriptTurnNodes,
     }
   }
   const branchById = new Map(freshBranches.map((b) => [b.id, b]));
-  const baseIdBySourceTurn = new Map();
-  const baseIdByKey = new Map();
-  const baseById = new Map();
-  for (const n of baseNodes) {
-    baseById.set(n.id, n);
-    if (Array.isArray(n.sourceTurns)) {
-      for (const st of n.sourceTurns) {
-        if (Number.isFinite(st) && st > 0 && !baseIdBySourceTurn.has(st)) {
-          baseIdBySourceTurn.set(st, n.id);
-        }
-      }
-    }
-    if (!n.isTopicGroup && Number.isFinite(n.turn) && n.turn > 0 && !baseIdBySourceTurn.has(n.turn)) {
-      baseIdBySourceTurn.set(n.turn, n.id);
-    }
-    const k = String(n.title || '').trim().toLowerCase().slice(0, 20);
-    if (k && !baseIdByKey.has(k)) baseIdByKey.set(k, n.id);
-  }
-  const fallbackParentId = baseNodes.length > 0 ? baseNodes[baseNodes.length - 1].id : null;
+  const { baseById, baseIdBySourceTurn, baseIdByKey, fallbackParentId, maxSeq: initMaxSeq } =
+    indexCuratedNodesBySourceTurn(baseNodes);
 
   const out = [...baseNodes];
-  let maxSeq = out.reduce((m, n) => {
-    const num = Number(String(n.id || '').replace(/^t/, ''));
-    return Number.isFinite(num) && num > m ? num : m;
-  }, out.length);
+  let maxSeq = initMaxSeq;
 
   const remappedBranchId = new Map();
   const branchTurnById = new Map();

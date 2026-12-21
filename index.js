@@ -16,7 +16,12 @@ import {
   updateNodeFlags,
   visibleSessionId
 } from './lib/store.js';
-import { MODEL_STATUSES, groupConversationTurns } from './lib/outline-core.mjs';
+import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
+import {
+  buildRefineSystemInstructions,
+  parseRefinedPayloadJson,
+  serializeSessionForRefine
+} from './lib/refine-core.mjs';
 
 export const name = 'dsh-plugin-outline-sidebar';
 
@@ -88,59 +93,18 @@ function sendJson(res, status, data) {
 
 const REFINE_MAX_TOKENS = 4000;
 const REFINE_TIMEOUT_MS = 120000;
-
-const REFINE_SYSTEM_PROMPT = [
-  'Build a concise 3-level topic outline from an AI coding-session transcript.',
-  'Group turns into topics; each topic may contain turns; each turn may contain sub-problems. Max 3 levels total.',
-  `Give every node a short title in the conversation language. When a turn states one, add "question", "conclusion", optional "status" (one of: ${MODEL_STATUSES.join(', ')}), and optional "openItems" (array of unresolved decisions).`,
-  'Return ONLY a single JSON object, with no Markdown fences and no commentary, in this exact shape:',
-  '{"topics":[{"title":"...","children":[{"title":"...","status":"DONE","question":"...","conclusion":"...","openItems":[],"children":[]}]}]}'
-].join('\n');
-
 const REFINE_MAX_CHARS = 48000;
-
-function serializeConversation(messages) {
-  const turns = groupConversationTurns(messages).map((t) => ({
-    user: String(t.user || '').slice(0, 800),
-    assistant: String(t.assistant[t.assistant.length - 1] || '').slice(0, 1200)
-  }));
-  if (turns.length === 0) return [];
-  let serialized = JSON.stringify(turns);
-  if (serialized.length <= REFINE_MAX_CHARS || turns.length <= 2) return turns;
-  // Keep earliest turn(s) and most recent turns when transcript is very long.
-  const head = [turns[0]];
-  const tail = [];
-  for (let i = turns.length - 1; i >= 1; i -= 1) {
-    const candidate = [...head, ...tail];
-    candidate.splice(1, 0, turns[i]);
-    if (JSON.stringify(candidate).length > REFINE_MAX_CHARS) break;
-    tail.unshift(turns[i]);
-  }
-  return [...head, ...tail];
-}
-
-function parseTopicsFromText(text) {
-  if (!text) return [];
-  let payload = String(text).trim();
-  const fenced = payload.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) payload = fenced[1].trim();
-  const start = payload.indexOf('{');
-  const end = payload.lastIndexOf('}');
-  if (start !== -1 && end > start) payload = payload.slice(start, end + 1);
-  const parsed = JSON.parse(payload);
-  return Array.isArray(parsed && parsed.topics) ? parsed.topics : [];
-}
 
 async function refineWithLlm(llm, session, messages) {
   const rc = typeof session.requestContext === 'function' ? session.requestContext() : undefined;
   if (!rc || !rc.provider || !rc.model) {
     throw new Error('outline refine: session has no model route (requestContext missing)');
   }
-  const turns = serializeConversation(messages);
-  if (turns.length === 0) {
+  const builtTurns = buildNodesFromMessages(messages);
+  const framed = serializeSessionForRefine(builtTurns, REFINE_MAX_CHARS);
+  if (framed === '[]') {
     throw new Error('outline refine: no user turns in session');
   }
-  const framed = JSON.stringify(turns);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REFINE_TIMEOUT_MS);
   try {
@@ -161,7 +125,7 @@ async function refineWithLlm(llm, session, messages) {
     for await (const chunk of call.stream({
       ...call.config,
       messages: [userMessage],
-      system: REFINE_SYSTEM_PROMPT,
+      system: buildRefineSystemInstructions(),
       sessionId: session.id,
       purpose: 'outline-refine',
       signal: controller.signal
@@ -187,16 +151,16 @@ async function refineWithLlm(llm, session, messages) {
       .sort((a, b) => a[0] - b[0])
       .map(([, t]) => t)
       .join('');
-    let topics;
+    let parsed;
     try {
-      topics = parseTopicsFromText(text);
-    } catch {
+      parsed = parseRefinedPayloadJson(text);
+    } catch (err) {
+      if (err && /empty topics|non-empty topics|Refined topics array/i.test(err.message)) {
+        throw new Error('outline refine: model returned empty topics');
+      }
       throw new Error('outline refine: invalid JSON from model');
     }
-    if (!topics.length) {
-      throw new Error('outline refine: model returned empty topics');
-    }
-    return topics;
+    return { topics: parsed.topics, sessionTitle: parsed.sessionTitle, transcriptTurns: builtTurns };
   } finally {
     clearTimeout(timer);
   }
@@ -491,8 +455,12 @@ export function apply(ctx) {
               return;
             }
             try {
-              const topics = await refineWithLlm(llm, dshSession, dshSession.deriveMessages());
-              const payload = refineOutline(sid, topics);
+              const { topics, sessionTitle, transcriptTurns } = await refineWithLlm(
+                llm,
+                dshSession,
+                dshSession.deriveMessages()
+              );
+              const payload = refineOutline(sid, topics, { transcriptTurns, sessionTitle });
               sendJson(res, 200, { ok: true, value: payload });
             } catch (err) {
               sendJson(res, 500, { ok: false, error: String((err && err.message) || err) });

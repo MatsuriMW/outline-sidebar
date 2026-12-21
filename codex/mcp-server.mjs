@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildCoreOutlineTools,
+  dispatchCoreOutlineTool,
+  startStdioRpcServer
+} from '../lib/mcp-transport.mjs';
 import { listRecentCodexThreads, readCodexHostLocale } from './codex-db.mjs';
 import { refineCodexSessionWithLightweightModel } from './codex-refine-llm.mjs';
 import {
@@ -39,47 +44,6 @@ const assetCache = { sig: '', html: '' };
 const SAFE_TARGET_ID_RE = /^[a-zA-Z0-9_-]{8,96}$/;
 const THREAD_ID_DESC =
   'Exact Codex threadId / session_id (required to isolate per-thread outlines).';
-
-const LEVEL2_TOPIC_SCHEMA = {
-  type: 'object',
-  properties: {
-    title: { type: 'string' },
-    sourceTurns: { type: 'array', items: { type: 'integer' } },
-    status: { type: 'string' },
-    question: { type: 'string' },
-    conclusion: { type: 'string' },
-    openItems: { type: 'array', items: { type: 'string' } }
-  },
-  required: ['title']
-};
-
-const LEVEL1_TOPIC_SCHEMA = {
-  type: 'object',
-  properties: {
-    title: { type: 'string' },
-    sourceTurns: { type: 'array', items: { type: 'integer' } },
-    status: { type: 'string' },
-    question: { type: 'string' },
-    conclusion: { type: 'string' },
-    openItems: { type: 'array', items: { type: 'string' } },
-    children: { type: 'array', items: LEVEL2_TOPIC_SCHEMA }
-  },
-  required: ['title']
-};
-
-const TOPIC_ITEM_SCHEMA = {
-  type: 'object',
-  properties: {
-    title: { type: 'string' },
-    sourceTurns: { type: 'array', items: { type: 'integer' } },
-    status: { type: 'string' },
-    question: { type: 'string' },
-    conclusion: { type: 'string' },
-    openItems: { type: 'array', items: { type: 'string' } },
-    children: { type: 'array', items: LEVEL1_TOPIC_SCHEMA }
-  },
-  required: ['title']
-};
 
 export const TOOLS = [
   {
@@ -168,98 +132,11 @@ export const TOOLS = [
     annotations: { readOnlyHint: true },
     _meta: { ui: { visibility: ['app'] } }
   },
-  {
-    name: 'outline_record_turn',
-    description:
-      'Record a turn node in the persistent 3-level Outline Sidebar cognitive map for a specific Codex thread.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        title: { type: 'string', description: 'Short title (<= 24 chars).' },
-        parentId: { type: 'string', description: 'Omit or empty string for root topic; pass topic root ID for sibling turn.' },
-        kind: { type: 'string', enum: ['turn', 'subagent', 'fork'] },
-        question: { type: 'string' },
-        conclusion: { type: 'string' },
-        status: { type: 'string' },
-        openItems: { type: 'array', items: { type: 'string' } },
-        threadId: { type: 'string', description: THREAD_ID_DESC }
-      },
-      required: ['title', 'threadId']
-    }
-  },
-  {
-    name: 'outline_get',
-    description: 'Return the current 3-level topic hierarchy and Markdown outline for a single Codex thread.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        lens: { type: 'string', enum: ['all', 'conclusions', 'open'] },
-        threadId: { type: 'string', description: THREAD_ID_DESC }
-      },
-      required: ['threadId']
-    },
-    annotations: { readOnlyHint: true }
-  },
-  {
-    name: 'outline_export',
-    description: 'Export a single Codex thread cognitive outline as clean Logseq-style indented Markdown.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        lens: { type: 'string', enum: ['all', 'conclusions', 'open'] },
-        threadId: { type: 'string', description: THREAD_ID_DESC }
-      },
-      required: ['threadId']
-    },
-    annotations: { readOnlyHint: true }
-  },
-  {
-    name: 'outline_regroup',
-    description: 'Re-parent existing outline nodes into cleaner 3-level topic roots.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        mappings: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              parentId: { type: 'string' }
-            },
-            required: ['id']
-          }
-        },
-        threadId: { type: 'string', description: THREAD_ID_DESC }
-      },
-      required: ['mappings', 'threadId']
-    }
-  },
-  {
-    name: 'outline_refine_apply',
-    description:
-      'Replace the current thread outline with a refined 3-level topic tree, preserving pinned/importance marks.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        threadId: { type: 'string', description: THREAD_ID_DESC },
-        topics: { type: 'array', items: TOPIC_ITEM_SCHEMA }
-      },
-      required: ['topics', 'threadId']
-    }
-  },
-  {
-    name: 'outline_clear',
-    description: 'Clear an outline only after the user confirms (confirm: true).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        threadId: { type: 'string', description: THREAD_ID_DESC },
-        confirm: { type: 'boolean', description: 'Must be true to confirm clearing the outline.' }
-      },
-      required: ['threadId', 'confirm']
-    }
-  }
+  ...buildCoreOutlineTools({
+    idField: 'threadId',
+    idDescription: THREAD_ID_DESC,
+    includeAnnotations: true
+  })
 ];
 
 function appendDebugProbe(entry) {
@@ -562,60 +439,18 @@ export async function handleRpcRequest(msg) {
         throw new Error(`Unknown action: ${action}`);
       }
 
-      if (toolName === 'outline_record_turn') {
-        const tid = resolveRequiredThreadId(args, meta);
-        const payload = recordCodexTurnNode({ ...args, threadId: tid });
-        const latest = payload.nodes[payload.nodes.length - 1];
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: jsonToolResult(
-            payload,
-            `Recorded [${latest.id}] ${latest.title} (${payload.stats.totalTurns} turns, ${payload.stats.topicsCount} topics).`
-          )
-        };
-      }
-
-      if (toolName === 'outline_get') {
-        const tid = resolveRequiredThreadId(args, meta);
-        const session = syncCodexSession(tid);
-        const payload = buildCodexOutlinePayload(session, args.lens || 'all');
-        return { jsonrpc: '2.0', id, result: jsonToolResult(payload, payload.markdown) };
-      }
-
-      if (toolName === 'outline_export') {
-        const tid = resolveRequiredThreadId(args, meta);
-        const session = syncCodexSession(tid);
-        const md = toMarkdown(session, args.lens || 'all');
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: { content: [{ type: 'text', text: md }], isError: false }
-        };
-      }
-
-      if (toolName === 'outline_regroup') {
-        const tid = resolveRequiredThreadId(args, meta);
-        const payload = regroupCodexOutlineNodes(tid, args.mappings || []);
-        return { jsonrpc: '2.0', id, result: jsonToolResult(payload, payload.markdown) };
-      }
-
-      if (toolName === 'outline_refine_apply') {
-        const tid = resolveRequiredThreadId(args, meta);
-        const payload = refineCodexOutline(tid, args.topics);
-        return { jsonrpc: '2.0', id, result: jsonToolResult(payload, payload.markdown) };
-      }
-
-      if (toolName === 'outline_clear') {
-        const tid = resolveRequiredThreadId(args, meta);
-        if (args.confirm !== true) throw new Error('Clearing requires confirm: true.');
-        const payload = clearCodexOutlineSession(tid);
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: jsonToolResult(payload, 'Outline cleared for current Codex thread.')
-        };
-      }
+      const coreReply = dispatchCoreOutlineTool(id, toolName, args, {
+        resolveId: (a) => resolveRequiredThreadId(a, meta),
+        recordTurn: (tid, a) => recordCodexTurnNode({ ...a, threadId: tid }),
+        loadSessionForGet: syncCodexSession,
+        buildPayload: buildCodexOutlinePayload,
+        toMarkdown,
+        regroup: regroupCodexOutlineNodes,
+        refine: refineCodexOutline,
+        clear: clearCodexOutlineSession,
+        clearMessage: 'Outline cleared for current Codex thread.'
+      });
+      if (coreReply) return coreReply;
 
       return {
         jsonrpc: '2.0',
@@ -640,100 +475,6 @@ export async function handleRpcRequest(msg) {
     id,
     error: { code: -32601, message: `Method not found: ${method}` }
   };
-}
-
-let wireMode = null;
-let buffer = Buffer.alloc(0);
-
-function sendResponse(obj) {
-  if (!obj) return;
-  const json = JSON.stringify(obj);
-  if (wireMode === 'content-length') {
-    const byteLen = Buffer.byteLength(json, 'utf8');
-    process.stdout.write(`Content-Length: ${byteLen}\r\n\r\n${json}`);
-  } else {
-    process.stdout.write(`${json}\n`);
-  }
-}
-
-function dispatchJson(rawJson) {
-  let msg;
-  try {
-    msg = JSON.parse(rawJson);
-  } catch (err) {
-    sendResponse({
-      jsonrpc: '2.0',
-      id: null,
-      error: { code: -32700, message: `Parse error: ${err.message}` }
-    });
-    return;
-  }
-
-  if (Array.isArray(msg)) {
-    Promise.all(msg.map((item) => handleRpcRequest(item)))
-      .then((replies) => {
-        const filtered = replies.filter(Boolean);
-        if (filtered.length > 0) sendResponse(filtered);
-      })
-      .catch((err) => {
-        sendResponse({
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32603, message: String((err && err.message) || err) }
-        });
-      });
-  } else {
-    Promise.resolve(handleRpcRequest(msg))
-      .then((reply) => {
-        if (reply) sendResponse(reply);
-      })
-      .catch((err) => {
-        if (msg && msg.id !== undefined && msg.id !== null) {
-          sendResponse({
-            jsonrpc: '2.0',
-            id: msg.id,
-            error: { code: -32603, message: String((err && err.message) || err) }
-          });
-        }
-      });
-  }
-}
-
-function processBuffer() {
-  while (buffer.length > 0) {
-    if (!wireMode) {
-      const preview = buffer.subarray(0, Math.min(buffer.length, 32)).toString('utf8').trimStart();
-      if (!preview) return;
-      wireMode = /^Content-Length:/i.test(preview) ? 'content-length' : 'ndjson';
-    }
-    if (wireMode === 'content-length') {
-      const sepIdx = buffer.indexOf('\r\n\r\n');
-      const altSepIdx = sepIdx === -1 ? buffer.indexOf('\n\n') : -1;
-      const headerEnd = sepIdx !== -1 ? sepIdx : altSepIdx;
-      const sepLen = sepIdx !== -1 ? 4 : 2;
-      if (headerEnd === -1) return;
-
-      const headerStr = buffer.subarray(0, headerEnd).toString('utf8');
-      const match = headerStr.match(/Content-Length:\s*(\d+)/i);
-      if (!match) {
-        buffer = buffer.subarray(headerEnd + sepLen);
-        continue;
-      }
-      const len = parseInt(match[1], 10);
-      const totalNeeded = headerEnd + sepLen + len;
-      if (buffer.length < totalNeeded) return;
-
-      const bodyStr = buffer.subarray(headerEnd + sepLen, totalNeeded).toString('utf8');
-      buffer = buffer.subarray(totalNeeded);
-      dispatchJson(bodyStr);
-    } else {
-      const nlIdx = buffer.indexOf('\n');
-      if (nlIdx === -1) return;
-      const line = buffer.subarray(0, nlIdx).toString('utf8').trim();
-      buffer = buffer.subarray(nlIdx + 1);
-      if (line) dispatchJson(line);
-    }
-  }
 }
 
 const isNoListen = process.env.OUTLINE_CODEX_NO_LISTEN === '1';
@@ -800,12 +541,5 @@ if (!isNoListen && isStandalone) {
     console.log(`[codex outline standalone] listening on 127.0.0.1:${addr.port}`);
   });
 } else if (!isNoListen) {
-  process.stdin.on('data', (chunk) => {
-    buffer = Buffer.concat([buffer, chunk]);
-    processBuffer();
-  });
-  process.stdin.on('end', () => process.exit(0));
-  process.stdin.on('close', () => process.exit(0));
-  process.on('SIGTERM', () => process.exit(0));
-  process.on('SIGINT', () => process.exit(0));
+  startStdioRpcServer(handleRpcRequest);
 }

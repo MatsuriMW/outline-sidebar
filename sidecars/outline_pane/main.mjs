@@ -154,9 +154,13 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/fs-utils.mjs'),
     path.resolve(__dirname, '../../lib/evidence.mjs'),
     path.resolve(__dirname, '../../lib/status.mjs'),
+    path.resolve(__dirname, '../../lib/turn-builder.mjs'),
+    path.resolve(__dirname, '../../lib/parsers/agy-transcript.mjs'),
     path.resolve(__dirname, '../../lib/transcript-parser.mjs'),
+    path.resolve(__dirname, '../../lib/branch-utils.mjs'),
     path.resolve(__dirname, '../../lib/refine-core.mjs'),
-    path.resolve(__dirname, '../../lib/outline-core.mjs')
+    path.resolve(__dirname, '../../lib/outline-core.mjs'),
+    path.resolve(__dirname, '../../lib/session-store.mjs')
   ];
   const readSig = () =>
     watchedFiles

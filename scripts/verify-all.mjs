@@ -1016,6 +1016,31 @@ agyStoreMod.recordTurnNode({ conversationId: 'conv-agy-1', title: 'L1 child', pa
 agyStoreMod.recordTurnNode({ conversationId: 'conv-agy-1', title: 'L2 subproblem', parentId: 't2' });
 const p4 = agyStoreMod.recordTurnNode({ conversationId: 'conv-agy-1', title: 'L3 clamped', parentId: 't3' });
 assert.equal(p4.nodes.find((n) => n.id === 't4').parentId, 't2');
+
+// Test AGY refined session updates tail node in-place at same turn count while preserving pinned
+writeBrainTranscript('conv-agy-tail', [
+  { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '<USER_REQUEST>Start agy live task</USER_REQUEST>' },
+  { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', content: 'Analyzing...' }
+]);
+const agyTailBf = sidecarMod.handleOutlineAction({ action: 'backfill', conversationId: 'conv-agy-tail' });
+assert.equal(agyTailBf.status, 200);
+sidecarMod.handleOutlineAction({ action: 'mark', conversationId: 'conv-agy-tail', id: 't1', pinned: true });
+const agyTailRef = sidecarMod.handleOutlineAction({
+  action: 'refine_apply',
+  conversationId: 'conv-agy-tail',
+  topics: [{ title: 'Live AGY Group', children: [{ title: 'Start agy live task', sourceTurns: [1], status: 'DOING', conclusion: '' }] }]
+});
+assert.equal(agyTailRef.status, 200);
+assert.equal(agyTailRef.body.value.nodes.find((n) => !n.isTopicGroup).pinned, true);
+writeBrainTranscript('conv-agy-tail', [
+  { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '<USER_REQUEST>Start agy live task</USER_REQUEST>' },
+  { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', content: 'AGY live task finished cleanly.' }
+]);
+const agyTailSynced = sidecarMod.handleOutlineGet({ conversationId: 'conv-agy-tail', sync: '1' });
+const agyTailAfter = agyTailSynced.body.value.nodes.find((n) => !n.isTopicGroup);
+assert.equal(agyTailAfter.conclusion, 'AGY live task finished cleanly.', 'AGY refined session updates blank tail conclusion in-place');
+assert.equal(agyTailAfter.pinned, true, 'AGY live tail update preserves pinned flag');
+
 fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
@@ -1145,18 +1170,21 @@ const mockCtx = {
             type: 'text-delta',
             index: 0,
             text: JSON.stringify({
+              sessionTitle: 'DSH 侧栏重构会话',
               topics: [
                 {
                   title: 'Outline Sidebar 改进',
                   children: [
                     {
                       title: '修复色块点击和更多按钮位置？',
+                      sourceTurns: [1],
                       question: '修复色块点击和更多按钮位置？',
                       conclusion: '改为行内动作条并实现单条色块切换。',
                       openItems: ['需要顺便升版本吗？']
                     },
                     {
                       title: '升级版本至 1.5.1',
+                      sourceTurns: [2],
                       conclusion: '已完成验证。'
                     }
                   ]
@@ -1293,6 +1321,9 @@ assert.equal(dshRefOk.json.value.nodes[1].importance, 2, 'Refine preserves impor
 assert.equal(dshRefOk.json.value.nodes[1].status, 'TOREVIEW', 'DSH refine preserves manual status');
 assert.equal(dshRefOk.json.value.nodes[1].isStatusManual, true);
 assert.equal(dshRefOk.json.value.nodes[0].status, 'TOREVIEW', 'DSH topic group rolls up child status');
+assert.equal(dshRefOk.json.value.title, 'DSH 侧栏重构会话', 'DSH refine via lib/refine-core propagates sessionTitle');
+assert.deepEqual(dshRefOk.json.value.nodes[1].sourceTurns, [1], 'DSH refine via lib/refine-core propagates sourceTurns');
+assert.deepEqual(dshRefOk.json.value.nodes[2].sourceTurns, [2]);
 
 const dshResetSt = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
   action: 'mark',
@@ -2094,6 +2125,19 @@ fs.rmSync(tmpCodexAdvHome, { recursive: true, force: true });
 fs.rmSync(tmpCodexAdvData, { recursive: true, force: true });
 fs.rmSync(tmpCodexHome, { recursive: true, force: true });
 fs.rmSync(tmpCodexData, { recursive: true, force: true });
+
+// Verify all 6 newly extracted unified modules import cleanly
+for (const rel of [
+  'lib/turn-builder.mjs',
+  'lib/parsers/agy-transcript.mjs',
+  'lib/parsers/codex-transcript.mjs',
+  'lib/branch-utils.mjs',
+  'lib/session-store.mjs',
+  'lib/mcp-transport.mjs'
+]) {
+  const mod = await import(path.join(ROOT, rel));
+  assert(Object.keys(mod).length > 0, `Unified module exports symbols: ${rel}`);
+}
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');
