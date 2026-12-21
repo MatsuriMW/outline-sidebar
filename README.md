@@ -2,15 +2,15 @@
 
 简体中文 | [English](README.en.md)
 
-> **同一仓库现役维护三端 Agent 侧边栏**：**Google Antigravity（`agy` `v1.4.0`）** · **OpenAI Codex Desktop（`codex` `v1.1.0`）** · **DeepSeek Harness（`dsh` `v1.8.0`）**。各端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，界面截图与完整文档归档于文末。）*
+> **同一仓库现役维护三端 Agent 侧边栏**：**Google Antigravity（`agy` `v1.4.1`）** · **OpenAI Codex Desktop（`codex` `v1.1.1`）** · **DeepSeek Harness（`dsh` `v1.8.1`）**。各端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，界面截图与完整文档归档于文末。）*
 
 > **懒人安装（推荐）：** 直接跳到 [**一键复制 AI 安装提示词**](#30-一键复制让你的-ai-帮我装推荐)，粘贴给你正在用的 Antigravity / Codex / DeepSeek Harness，让 Agent 自动识别客户端并装好。
 
 | 客户端平台 | 版本与入口清单 | 维护状态 | 定位亮点 | 跳转 |
 |---|---|---|---|---|
-| **Google Antigravity**（App / IDE / `agy`） | `v1.4.0` · `.antigravity-plugin/plugin.json` | **现役维护** | 官方 Sidecar 会话隔离、可拖动三档显微镜滑块、6 项 Harness 信号（压缩拉链 / 自适应水位 / Gate 冒泡 / 产物卡片 / Worktree 冲突 / 未读微点）、Swarm/子会话分支树、静默 Refine | [安装](#31-google-antigravityagy-v140) · [架构](#google-antigravityagy-v140) |
-| **OpenAI Codex Desktop**（`codex`） | `v1.1.0` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps `type: "thread"` 侧栏、零构建复用 AGY 前端、只读 `node:sqlite`/rollout 同步、精确上下文水位与压缩拉链、单会话选择器、静默 `codex exec --ephemeral` 精排 | [安装](#32-openai-codex-desktopcodex-v110) · [架构](#openai-codex-desktopcodex-v110) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.0` · `package.json` + `cordis.patch.yml` | **现役维护** | 零构建 Cordis 原生右侧栏、可拖动三档显微镜滑块与大纲折展、6 项 Harness 信号（含精确水位与审批 Gate）、双击跳原文闪框、6 工具与 `/outline` | [安装](#33-deepseek-harnessdsh-v180) · [架构](#deepseek-harnessdsh-v180) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.4.1` · `.antigravity-plugin/plugin.json` | **现役维护** | 官方 Sidecar 会话隔离、可拖动三档显微镜滑块、6 项 Harness 信号（压缩拉链 / 自适应水位 / Gate 冒泡 / 产物卡片 / Worktree 冲突 / 未读微点）、Swarm/子会话分支树、静默 Refine | [安装](#31-google-antigravityagy-v141) · [架构](#google-antigravityagy-v141) |
+| **OpenAI Codex Desktop**（`codex`） | `v1.1.1` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps `type: "thread"` 侧栏、零构建复用 AGY 前端、只读 `node:sqlite`/rollout 同步、精确上下文水位与压缩拉链、单会话选择器、静默 `codex exec --ephemeral` 精排 | [安装](#32-openai-codex-desktopcodex-v111) · [架构](#openai-codex-desktopcodex-v111) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.1` · `package.json` + `cordis.patch.yml` | **现役维护** | 零构建 Cordis 原生右侧栏、可拖动三档显微镜滑块与大纲折展、6 项 Harness 信号（含精确水位与审批 Gate）、双击跳原文闪框、6 工具与 `/outline` | [安装](#33-deepseek-harnessdsh-v181) · [架构](#deepseek-harnessdsh-v181) |
 | **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 归档** | 6 大视图、证据验收关口、4 秒状态回传、终端中文输入法自动切换 | [Claude Code 归档](#claude-code-版已停止维护--历史归档) |
 
 ## 目录
@@ -19,9 +19,9 @@
 - [2. 怎么使用它？](#2-怎么使用它)
 - [3. 安装说明](#3-安装说明)
 - [平台专属特性与架构](#平台专属特性与架构)
-  - [Google Antigravity（agy v1.4.0）](#google-antigravityagy-v140)
-  - [OpenAI Codex Desktop（codex v1.1.0）](#openai-codex-desktopcodex-v110)
-  - [DeepSeek Harness（dsh v1.8.0）](#deepseek-harnessdsh-v180)
+  - [Google Antigravity（agy v1.4.1）](#google-antigravityagy-v141)
+  - [OpenAI Codex Desktop（codex v1.1.1）](#openai-codex-desktopcodex-v111)
+  - [DeepSeek Harness（dsh v1.8.1）](#deepseek-harnessdsh-v181)
 - [本地开发与四端验证](#本地开发与四端验证)
 - [Claude Code 版（已停止维护 / 历史归档）](#claude-code-版已停止维护--历史归档)
 - [许可证](#许可证)
@@ -48,7 +48,7 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
   <img src="docs/agy-sidebar.png" alt="Outline Sidebar 实拍（Antigravity 与 Codex Desktop 共享同一套前端）：左图展示三层话题树、工作记忆折叠、多种 todoseq 状态图标与注意力刻度尺；右图展示 Swarm 子会话分支、ToReview 状态、文件过期雷达与标题下小字文件行" width="780" />
 </p>
 
-<p align="center"><em>实拍效果（Google Antigravity 与 Codex Desktop 共享同一套前端源码，DeepSeek Harness v1.8.0 视觉与交互已对齐）：左图展示顶部 3 秒回魂卡、三层话题聚类、工作记忆折叠、多种 todoseq 状态图标与底部注意力刻度尺；右图展示 Swarm/子会话分支（<code>carbon-path-review</code> + <code>Carbon M</code> 一键直达）、ToReview 图标、文件过期雷达（<code>⚠</code>）与标题下小字改动文件行。</em></p>
+<p align="center"><em>实拍效果（Google Antigravity 与 Codex Desktop 共享同一套前端源码，DeepSeek Harness v1.8.1 视觉与交互已对齐）：左图展示顶部 3 秒回魂卡、三层话题聚类、工作记忆折叠、多种 todoseq 状态图标与底部注意力刻度尺；右图展示 Swarm/子会话分支（<code>carbon-path-review</code> + <code>Carbon M</code> 一键直达）、ToReview 图标、文件过期雷达（<code>⚠</code>）与标题下小字改动文件行。</em></p>
 
 ## 2. 怎么使用它？
 
@@ -96,15 +96,15 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 4. 完成后告诉我安装结果、实际版本号，以及怎么打开右侧栏 Outline（例如发送 /outline 或在右侧栏打开 Outline）。
 ```
 
-> **手动下载：** **Antigravity（`v1.4.0` ZIP）** [`outline-sidebar-antigravity-v1.4.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.0.zip) · **Codex Desktop（`v1.1.0` ZIP）** [`outline-sidebar-codex-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.0.zip) · **DeepSeek Harness（`v1.8.0` TGZ）** [`dsh-plugin-outline-sidebar-1.8.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.0.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.0)
+> **手动下载：** **Antigravity（`v1.4.1` ZIP）** [`outline-sidebar-antigravity-v1.4.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.1.zip) · **Codex Desktop（`v1.1.1` ZIP）** [`outline-sidebar-codex-v1.1.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.1.zip) · **DeepSeek Harness（`v1.8.1` TGZ）** [`dsh-plugin-outline-sidebar-1.8.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.1.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.1)
 
-### 3.1 Google Antigravity（`agy` `v1.4.0`）
+### 3.1 Google Antigravity（`agy` `v1.4.1`）
 
 需 **Node.js 18+** 与 `agy` CLI（下载后解压校验并安装）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.0.zip
-unzip -o outline-sidebar-antigravity-v1.4.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.1.zip
+unzip -o outline-sidebar-antigravity-v1.4.1.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -120,7 +120,7 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 
 </details>
 
-### 3.2 OpenAI Codex Desktop（`codex` `v1.1.0`）
+### 3.2 OpenAI Codex Desktop（`codex` `v1.1.1`）
 
 需 **Node.js 22+** 与 `codex` CLI。一键同步安装（自动备份 `~/.codex/{config.toml,hooks.json}`）：
 
@@ -132,7 +132,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与 /outline 自动绑定钩子</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.1.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.1.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 可选写入 `~/.codex/hooks.json` 的 `SessionStart` 钩子，让 `/outline` 自动绑定当前 `threadId`（首次安装后请在 Codex Settings > Hooks 批准一次）：
 
 ```bash
@@ -141,9 +141,9 @@ npm run sync:codex -- --install-hooks
 
 </details>
 
-### 3.3 DeepSeek Harness（`dsh` `v1.8.0`）
+### 3.3 DeepSeek Harness（`dsh` `v1.8.1`）
 
-- **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.0.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.0.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
+- **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.1.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.1.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
 
 <details>
 <summary>Web 端与源码联调挂载</summary>
@@ -162,7 +162,7 @@ dsh web
 
 ## 平台专属特性与架构
 
-### Google Antigravity（`agy` `v1.4.0`）
+### Google Antigravity（`agy` `v1.4.1`）
 
 运行在官方 Sidecar（`sidecars/outline_pane/`）中的会话隔离认知目录，绑定 `window.sidecar.conversationId`（绝不回退到全局 `latest` 会话）。
 
@@ -173,7 +173,7 @@ dsh web
 - **6 项 Agent Harness 信号与可拖动三档显微镜滑块**：统一集成 `lib/harness-signals.mjs` 与 `lib/density-model.mjs`——支持原生 `CHECKPOINT` 压缩拉链与 Pin 汇总引用浮层、自适应上下文水位（压缩前仅展示真实 token 数，压缩后按阈值估算 `%`）、人机阻塞门冒泡（`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`）、方案/交付产物卡片、Worktree 隔离与 `同改此文件` 冲突检测、异步唤醒未读微点，以及右下角可拖动/点击的三档显微镜滑块与柔和暖灰无边框大纲 `▸`/`▾`/`•` 折展（密度 3 合入原始对话区）。
 - **合规与账号安全**：绝不读取或代理 `antigravity-oauth-token` 与内部数据库；数据仅保存在 `~/.gemini/plugin-data/outline-sidebar/`（保留最近 100 会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse` 并以 `{}` 退出码 `0` 返回；Sidecar 仅监听 `127.0.0.1`、校验 `X-Sidecar-Token`、零外链。
 
-### OpenAI Codex Desktop（`codex` `v1.1.0`）
+### OpenAI Codex Desktop（`codex` `v1.1.1`）
 
 面向 **Codex Desktop** 的原生 MCP Apps 右侧栏插件（`codex/`），通过轻量垫片 `codex/mcp-app-shim.js` **零构建复用** `sidecars/outline_pane/*` 同一套前端界面，实现与 AGY 像素级一致的交互体验。
 
@@ -184,9 +184,9 @@ dsh web
 - **可选用户级钩子与 11 个 MCP 工具**：由于 Codex 已移除 `plugin_hooks`，通过 `npm run sync:codex -- --install-hooks` 可选追加 `~/.codex/hooks.json` 的 `SessionStart` 钩子（保留已有其他钩子不动）注入 `session_id`；暴露 `outline_panel` / `outline_open`、3 个 app-only 数据工具及 6 个模型工具。
 - **本地隔离与隐私**：数据仅保存在 `~/.codex/plugin-data/outline-sidebar/`（保留最近 100 会话），零外链、零凭证读取。
 
-### DeepSeek Harness（`dsh` `v1.8.0`）
+### DeepSeek Harness（`dsh` `v1.8.1`）
 
-面向 **DeepSeek Harness（`dsh`）**（Cordis 4）开发的原生右侧栏扩展（包名 `dsh-plugin-outline-sidebar`），**零构建步骤、零外部运行时依赖**，全面对齐 AGY `v1.4.0` 与 Codex `v1.1.0` 视觉交互体验。
+面向 **DeepSeek Harness（`dsh`）**（Cordis 4）开发的原生右侧栏扩展（包名 `dsh-plugin-outline-sidebar`），**零构建步骤、零外部运行时依赖**，全面对齐 AGY `v1.4.1` 与 Codex `v1.1.1` 视觉交互体验。
 
 - **原生右侧停靠栏与 ModuleLoader 契约**：通过 `ctx.sidebarRightTabs` + `sidebar.right.pane.tab` 注册按会话隔离的 `Outline` 标签页（支持分栏/调宽/浮窗/全屏，外包 React `ErrorBoundary`）；`client.js` 仅请求平台保证的 `react` seed。
 - **自动同步 + 退避轮询 + 本地缓存**：挂载即自动同步 `GET /outline?sync=1`（默认密度 1 仅展开进行中块），结合事件驱动即时刷新与 `3s → 8s → 20s` `since` 退避轮询，叠加 5 分钟 `localStorage` 缓存实现秒开首帧。

@@ -27,7 +27,7 @@ import {
   updateCodexNodeFlags
 } from './codex-store.mjs';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 export const PANEL_RESOURCE_URI = 'ui://outline-sidebar/panel-v1';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
