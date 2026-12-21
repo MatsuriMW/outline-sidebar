@@ -1806,6 +1806,27 @@ assert(scopedSlots.includes('sidebar.right.pane.tab'));
 assert(scopedSlots.includes('sidebar.right.pane.tab.title'));
 assert(scopedSlots.includes('conversation.session.header.utilities'));
 assert.equal(shortcutRegistered && shortcutRegistered.id, 'outline.toggle');
+assert.deepEqual(JSON.parse(JSON.stringify(shortcutRegistered.defaults['desktop:macos'])), { code: 'KeyO', modifiers: ['primary', 'shift'] }, 'Desktop shortcut uses Cmd/Ctrl+Shift+O to avoid workspace.openLocal conflict');
+assert.deepEqual(JSON.parse(JSON.stringify(shortcutRegistered.defaults['web:macos'])), { code: 'KeyO', modifiers: ['primary', 'alt', 'shift'] }, 'Web shortcut uses Cmd/Ctrl+Alt+Shift+O to pass isWebBindingAllowed and avoid workspace.add/openLocal conflicts');
+assert(clientCode.includes('bm.role') && clientCode.includes('bm.blocked') && clientCode.includes('i18n.blockedTag'), 'client.js renders Agent Team owner role and blocked badge');
+assert(!clientCode.includes('!isBranch && showDetail && fHint'), 'client.js allows Agent Team writeScopes files row on branch nodes');
+assert(clientCode.includes("fetch(apiUrl('locale'))"), 'client.js loads remote locale/{zh,en}.json from host route');
+
+const dshLocaleResp = await callDshRoute('GET', '/api/dsh-outline-sidebar/locale');
+assert.equal(dshLocaleResp.status, 200, 'DSH GET /locale returns 200');
+const locZh = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/zh.json'), 'utf8'));
+const locEn = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale/en.json'), 'utf8'));
+assert.deepEqual(Object.keys(locZh).sort(), Object.keys(locEn).sort(), 'locale/zh.json and locale/en.json have identical key sets');
+for (const [code, dict] of [['zh', locZh], ['en', locEn]]) {
+  for (const [k, v] of Object.entries(dict)) {
+    assert(typeof v === 'string' && v.length > 0, `locale/${code}.json key ${k} must be non-empty string`);
+    assert(!/[\u200B\uFEFF]/.test(v), `locale/${code}.json key ${k} must not contain zero-width space or BOM`);
+  }
+}
+assert.deepEqual(dshLocaleResp.json.value.zh, locZh, 'GET /locale zh matches locale/zh.json');
+assert.deepEqual(dshLocaleResp.json.value.en, locEn, 'GET /locale en matches locale/en.json');
+assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.zh)), locZh, 'client.js COPY_STRINGS.zh matches locale/zh.json verbatim');
+assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locEn, 'client.js COPY_STRINGS.en matches locale/en.json verbatim');
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');

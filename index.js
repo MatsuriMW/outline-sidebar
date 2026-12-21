@@ -33,6 +33,20 @@ export const name = 'dsh-plugin-outline-sidebar';
 
 const PKG = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
+function loadLocaleJson(relPath) {
+  try {
+    const parsed = JSON.parse(readFileSync(new URL(relPath, import.meta.url), 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+const LOCALES = {
+  zh: loadLocaleJson('./locale/zh.json'),
+  en: loadLocaleJson('./locale/en.json')
+};
+
 // 工具落库/读取的会话解析：显式参数 > 侧栏上报的可见聊天会话 > toolCtx 的 agent 会话。
 const sidFor = (args, toolCtx) =>
   (args && args.sessionId) || visibleSessionId() || (toolCtx && toolCtx.sessionId) || undefined;
@@ -517,6 +531,11 @@ export function apply(ctx) {
 
         if (req.method === 'GET' && subPath === '/health') {
           sendJson(res, 200, { ok: true, plugin: name, version: PKG.version });
+          return;
+        }
+
+        if (req.method === 'GET' && subPath === '/locale') {
+          sendJson(res, 200, { ok: true, value: { zh: LOCALES.zh, en: LOCALES.en } });
           return;
         }
 

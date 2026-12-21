@@ -251,8 +251,18 @@
       document.head.appendChild(style);
     }
 
-    const COPY = {
+    // Sync boot fallback mirroring locale/{zh,en}.json; refreshed live from GET /api/dsh-outline-sidebar/locale.
+    const COPY_STRINGS = {
       zh: {
+        title: '会话认知目录 (Outline Sidebar)',
+        description: '把线性对话自动归拢为最多 3 层的话题认知地图，带顶部 3 秒回魂卡、文件变更过期提醒与单向锚点引用。',
+        tabTitle: 'Outline',
+        guideTitle: 'Outline',
+        guideDescription: '查看当前会话的三层话题结构、敲定结论与待复验项',
+        toggleShortcut: '打开/收起会话大纲',
+        noActiveSession: '当前无打开会话',
+        sparkClickTip: '点击展开此条',
+        blockedTag: '阻塞',
         defaultTitle: '会话认知目录',
         fold: '收起',
         unfold: '展开',
@@ -284,7 +294,7 @@
         openConvFull: '打开会话 ↗',
         backToParent: '返回主会话 ↗',
         copiedConvId: '已复制子会话 ID',
-        openedFile: (name) => `已在侧栏打开 ${name}`,
+        openedFile: '已在侧栏打开 {name}',
         copiedFile: '已复制文件路径',
         drawerPrompt: '提问 / 任务',
         drawerReply: '结论 / 回复',
@@ -299,27 +309,37 @@
         imp3: '3 · 高',
         rulerName: '注意力刻度尺',
         moreMenu: '更多（固定 / 重要度 / 引用 / 折叠）',
-        synced: (n) => (n > 0 ? `已同步 · ${n} 轮` : '暂无可同步对话记录'),
+        synced: '已同步 · {n} 轮',
+        syncedEmpty: '暂无可同步对话记录',
         detail1: '已切换至概览',
         detail2: '已展开结论',
         detail3: '已展开全部细节',
         empty: '发送首条消息后会自动同步本会话目录；也可点「刷新」立即读取。',
         noMatch: '当前过滤条件下无匹配目录项',
-        more: (n) => `··· 展开更早 ${n} 轮同话题记录`,
+        more: '··· 展开更早 {n} 轮同话题记录',
         less: '− 收起早期记录',
-        footer: (t, r) => `${t} 话题 / ${r} 轮`,
+        footer: '{t} 话题 / {r} 轮',
         titleRowTip: '单击折叠/展开 · 双击跳转到对话原文',
         branchRowTip: '单击折叠/展开 · 双击打开子会话',
-        statusTip: (label) => `${label} · 点击切换状态 · ⇧点击快捷流转`,
+        statusTip: '{label} · 点击切换状态 · ⇧点击快捷流转',
         statusAuto: '自动',
         statusPickerTitle: '切换任务状态',
-        foldedCountTip: (n) => `已折叠 ${n} 项，点击展开`,
+        foldedCountTip: '已折叠 {n} 项，点击展开',
         jumpedChat: '已跳转到对话原文位置',
         jumpFallbackCopied: '已展开原文详情并复制定位片段（⌘F 定位）',
         noOriginalText: '该条目暂无原文片段',
         failed: '操作失败，请重试'
       },
       en: {
+        title: 'Outline Sidebar',
+        description: 'Zero-maintenance 3-level topic cognitive map with 3-second context resume, passive file-staleness radar, and one-way composer quoting.',
+        tabTitle: 'Outline',
+        guideTitle: 'Outline',
+        guideDescription: 'Inspect the 3-level topic directory, settled decisions, and stale verifications',
+        toggleShortcut: 'Toggle Outline',
+        noActiveSession: 'No active session',
+        sparkClickTip: 'Click to expand',
+        blockedTag: 'Blocked',
         defaultTitle: 'Session Outline',
         fold: 'Collapse',
         unfold: 'Expand',
@@ -351,7 +371,7 @@
         openConvFull: 'Open chat ↗',
         backToParent: 'Parent chat ↗',
         copiedConvId: 'Copied sub-session ID',
-        openedFile: (name) => `Opened ${name} in side pane`,
+        openedFile: 'Opened {name} in side pane',
         copiedFile: 'Copied file path',
         drawerPrompt: 'Prompt / Brief',
         drawerReply: 'Conclusion / Reply',
@@ -366,27 +386,84 @@
         imp3: '3 · High',
         rulerName: '注意力刻度尺',
         moreMenu: 'More: pin / importance / quote / fold',
-        synced: (n) => (n > 0 ? `Synced · ${n} turns` : 'No transcript turns found yet'),
+        synced: 'Synced · {n} turns',
+        syncedEmpty: 'No transcript turns found yet',
         detail1: 'Overview only',
         detail2: 'Conclusions shown',
         detail3: 'All details shown',
         empty: 'Outline syncs automatically once this session has turns, or click Refresh.',
         noMatch: 'No matching outline entries',
-        more: (n) => `··· Show ${n} earlier sibling turns`,
+        more: '··· Show {n} earlier sibling turns',
         less: '− Hide earlier turns',
-        footer: (t, r) => `${t} topics / ${r} turns`,
+        footer: '{t} topics / {r} turns',
         titleRowTip: 'Click: fold/unfold · Double-click: jump to original message',
         branchRowTip: 'Click: fold/unfold · Double-click: open sub-session',
-        statusTip: (label) => `${label} · Click to set status · Shift+Click to cycle`,
+        statusTip: '{label} · Click to set status · Shift+Click to cycle',
         statusAuto: 'Auto',
         statusPickerTitle: 'Set status',
-        foldedCountTip: (n) => `${n} collapsed — click to expand`,
+        foldedCountTip: '{n} collapsed — click to expand',
         jumpedChat: 'Jumped to original message',
         jumpFallbackCopied: 'Opened turn details & copied snippet for Find',
         noOriginalText: 'No original text snippet available',
         failed: 'Action failed, retry'
       }
     };
+
+    const localeDictStore = (() => {
+      const dicts = {
+        zh: { ...COPY_STRINGS.zh },
+        en: { ...COPY_STRINGS.en }
+      };
+      const listeners = new Set();
+      let ver = 0;
+      return {
+        get(lang) {
+          return dicts[lang] || dicts.zh;
+        },
+        version() {
+          return ver;
+        },
+        merge(remote) {
+          if (!remote || typeof remote !== 'object') return;
+          let changed = false;
+          for (const code of ['zh', 'en']) {
+            const incoming = remote[code];
+            if (!incoming || typeof incoming !== 'object') continue;
+            for (const [k, v] of Object.entries(incoming)) {
+              if (typeof v === 'string' && v && dicts[code][k] !== v) {
+                dicts[code][k] = v;
+                changed = true;
+              }
+            }
+          }
+          if (changed) {
+            ver += 1;
+            listeners.forEach((fn) => { try { fn(); } catch {} });
+          }
+        },
+        subscribe(fn) {
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        }
+      };
+    })();
+
+    function formatTpl(tpl, vars) {
+      return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
+    }
+
+    function buildCopy(lang) {
+      const d = localeDictStore.get(lang);
+      return {
+        ...d,
+        openedFile: (name) => formatTpl(d.openedFile, { name }),
+        synced: (n) => (n > 0 ? formatTpl(d.synced, { n }) : d.syncedEmpty),
+        more: (n) => formatTpl(d.more, { n }),
+        footer: (t, r) => formatTpl(d.footer, { t, r }),
+        statusTip: (label) => formatTpl(d.statusTip, { label }),
+        foldedCountTip: (n) => formatTpl(d.foldedCountTip, { n })
+      };
+    }
 
     // Inline SVG UI icons (ported 1:1 from sidecars/outline_pane/icons.js)
     const svgIcon = (size, viewBox, children, cls) =>
@@ -1331,7 +1408,8 @@
     function OutlinePanelInner(props) {
       const { sessionId, getSidebarRight, getHostCtx } = props;
       const [lang, setLang] = useState(() => readHostLang(typeof getHostCtx === 'function' ? getHostCtx() : null));
-      const i18n = COPY[lang] || COPY.zh;
+      const [dictVer, setDictVer] = useState(() => localeDictStore.version());
+      const i18n = useMemo(() => buildCopy(lang), [lang, dictVer]);
 
       const cachedHit = useMemo(() => (sessionId ? readOutlineCache(sessionId) : null), [sessionId]);
       const [payload, setPayload] = useState(
@@ -1385,17 +1463,19 @@
         return () => { aliveRef.current = false; };
       }, []);
 
-      // Live host locale sync (ctx.locale)
+      // Live host locale sync (ctx.locale) + remote locale/{zh,en}.json updates
       useEffect(() => {
+        const unsubDict = localeDictStore.subscribe(() => setDictVer(localeDictStore.version()));
         const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
         const locSvc = readHostSvc(hostCtx, 'locale');
-        if (!locSvc) return undefined;
+        if (!locSvc) return unsubDict;
         const syncLang = () => setLang(readHostLang(hostCtx));
         syncLang();
-        if (typeof locSvc.subscribe === 'function') {
-          return locSvc.subscribe(syncLang);
-        }
-        return undefined;
+        const unsubLoc = typeof locSvc.subscribe === 'function' ? locSvc.subscribe(syncLang) : undefined;
+        return () => {
+          unsubDict();
+          if (typeof unsubLoc === 'function') unsubLoc();
+        };
       }, [getHostCtx]);
 
       // Publish initial cached badge counts so tab title & header button match immediately
@@ -1978,14 +2058,14 @@
           const hasQ = Boolean(n.question && !normTextEq(heading, n.question) && lens !== 'open');
           const hasC = Boolean(n.conclusion && lens !== 'open');
           const hasO = Boolean(Array.isArray(n.openItems) && n.openItems.length > 0 && lens !== 'conclusions');
-          const hasFileRow = Boolean(!isBranch && shortFile(n.touchedFiles, (n.commands && n.commands.length) || 0) && lens !== 'conclusions');
+          const hasFileRow = Boolean(shortFile(n.touchedFiles, (n.commands && n.commands.length) || 0) && lens !== 'conclusions');
           const hasInlineSummary = hasQ || hasC || hasFileRow;
           const hasEvidence =
             (Array.isArray(n.touchedFiles) && n.touchedFiles.length > 0) ||
             (Array.isArray(n.commands) && n.commands.length > 0);
           const hasHiddenOpenItems = !showFull && hasO;
           const hasHiddenEvidence =
-            !isBranch && hasEvidence && lens !== 'conclusions' && !expandedEv[id];
+            hasEvidence && lens !== 'conclusions' && !expandedEv[id];
 
           const commitAncestors = () => {
             if (colChanged) setCollapsed(nextCol);
@@ -2063,7 +2143,7 @@
             const hasQ = Boolean(node.question && !normTextEq(heading, node.question) && lens !== 'open');
             const hasC = Boolean(node.conclusion && lens !== 'open');
             const hasO = Boolean(Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions');
-            const hasFileRow = Boolean(!isBranch && shortFile(node.touchedFiles, (node.commands && node.commands.length) || 0) && lens !== 'conclusions');
+            const hasFileRow = Boolean(shortFile(node.touchedFiles, (node.commands && node.commands.length) || 0) && lens !== 'conclusions');
             const isLeafOpen =
               Boolean(expandedDrawer[node.id]) ||
               (showDetail && (hasQ || hasC || hasFileRow)) ||
@@ -2193,21 +2273,26 @@
               title: node.kind === 'swarm' ? i18n.swarm : i18n.sub
             }, node.kind === 'swarm' ? ICON_SWARM() : ICON_SUBAGENT())
           );
+          if (bm && bm.taskId && bm.role) {
+            badgeEls.push(h('span', { key: 'role', className: 'dsh-ol-mark model', title: bm.role }, bm.role));
+          }
+          if (bm && bm.blocked) {
+            badgeEls.push(h('span', { key: 'blk', className: 'dsh-ol-mark stale' }, i18n.blockedTag));
+          }
           if (bm && bm.model) {
             badgeEls.push(h('span', { key: 'mod', className: 'dsh-ol-mark model' }, bm.model));
           }
-        } else {
-          if (showDetail && !showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
-            badgeEls.push(
-              h('span', { key: 'oc', className: 'dsh-ol-mark opencnt', title: i18n.open }, OPEN_RING_SVG(), String(node.openItems.length))
-            );
-          }
-          if (showDetail) {
-            if (node.isStale) {
-              badgeEls.push(h('span', { key: 'st', className: 'dsh-ol-mark stale', title: i18n.stale }, ICON_STALE()));
-            } else if (node.verifiedByCommand) {
-              badgeEls.push(h('span', { key: 'ok', className: 'dsh-ol-mark ok', title: i18n.verifiedTip }, '✓'));
-            }
+        }
+        if (showDetail && !showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
+          badgeEls.push(
+            h('span', { key: 'oc', className: 'dsh-ol-mark opencnt', title: i18n.open }, OPEN_RING_SVG(), String(node.openItems.length))
+          );
+        }
+        if (!isBranch && showDetail) {
+          if (node.isStale) {
+            badgeEls.push(h('span', { key: 'st', className: 'dsh-ol-mark stale', title: i18n.stale }, ICON_STALE()));
+          } else if (node.verifiedByCommand) {
+            badgeEls.push(h('span', { key: 'ok', className: 'dsh-ol-mark ok', title: i18n.verifiedTip }, '✓'));
           }
         }
 
@@ -2228,7 +2313,7 @@
 
         const detailEls = [];
         if (!isDrawerOpen) {
-          if (!isBranch && showDetail && fHint && lens !== 'conclusions') {
+          if (showDetail && fHint && lens !== 'conclusions') {
             detailEls.push(
               h('div', { key: 'files', className: 'dsh-ol-sblock dsh-ol-sfiles' },
                 h('button', {
@@ -2685,7 +2770,7 @@
                 key: n.id,
                 'data-dsh-ol-spark': n.id,
                 className: cls,
-                title: `${label} · ${stLbl}${branchTip}${stickyNode(n) ? (n.importance ? ` · ★${n.importance}` : ' · pinned') : ''} · ${lang === 'zh' ? '点击展开此条' : 'Click to expand'}`,
+                title: `${label} · ${stLbl}${branchTip}${stickyNode(n) ? (n.importance ? ` · ★${n.importance}` : ' · pinned') : ''} · ${i18n.sparkClickTip}`,
                 onClick: () => {
                   expandNodeFromRuler(n);
                   const latestId = getLatestNodeId(nodes);
@@ -2726,13 +2811,22 @@
       return meta;
     }
 
+    function useDictVersion() {
+      const [ver, setVer] = useState(() => localeDictStore.version());
+      useEffect(() => localeDictStore.subscribe(() => setVer(localeDictStore.version())), []);
+      return ver;
+    }
+
     function OutlineTabTitle(props) {
       const meta = useSessionBadgeMeta(props && props.sessionId);
+      const dictVer = useDictVersion();
+      const hostCtx = props && typeof props.getHostCtx === 'function' ? props.getHostCtx() : null;
+      const tabLabel = useMemo(() => buildCopy(readHostLang(hostCtx)).tabTitle, [hostCtx, dictVer]);
       const count = meta.staleCount > 0 ? meta.staleCount : meta.openCount;
       return h(
         'span',
         { className: 'dsh-ol-tabtitle' },
-        'Outline',
+        tabLabel,
         count > 0
           ? h('span', { className: `dsh-ol-tabbadge${meta.staleCount > 0 ? ' warn' : ''}` }, String(count))
           : null
@@ -2742,9 +2836,9 @@
     function OutlineHeaderButton(props) {
       const sid = props && props.sessionId;
       const meta = useSessionBadgeMeta(sid);
+      const dictVer = useDictVersion();
       const hostCtx = props && typeof props.getHostCtx === 'function' ? props.getHostCtx() : null;
-      const lang = readHostLang(hostCtx);
-      const label = lang === 'zh' ? '打开/收起会话大纲' : 'Toggle Outline';
+      const label = useMemo(() => buildCopy(readHostLang(hostCtx)).toggleShortcut, [hostCtx, dictVer]);
       useEffect(() => { ensureStylesMounted(); }, []);
       return h(
         'button',
@@ -2772,6 +2866,46 @@
     const inject = ['sidebarRightTabs', 'slots'];
 
     function apply(ctx) {
+      let localeDisposer = null;
+      const registerHostLocale = () => {
+        const locSvc = readHostSvc(ctx, 'locale');
+        if (!locSvc || typeof locSvc.register !== 'function') return;
+        try {
+          if (typeof localeDisposer === 'function') {
+            try { localeDisposer(); } catch {}
+            localeDisposer = null;
+          }
+          const disp = locSvc.register('outlineSidebar', {
+            zh: localeDictStore.get('zh'),
+            en: localeDictStore.get('en')
+          });
+          if (typeof disp === 'function') {
+            localeDisposer = disp;
+          }
+        } catch {}
+      };
+      registerHostLocale();
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => () => {
+          if (typeof localeDisposer === 'function') {
+            try { localeDisposer(); } catch {}
+            localeDisposer = null;
+          }
+        });
+      }
+
+      if (typeof fetch === 'function') {
+        void fetch(apiUrl('locale'))
+          .then((r) => (r && r.ok ? r.json() : null))
+          .then((res) => {
+            if (res && res.ok && res.value) {
+              localeDictStore.merge(res.value);
+              registerHostLocale();
+            }
+          })
+          .catch(() => {});
+      }
+
       const getSidebarRight = () => readHostSvc(ctx, 'sidebarRight');
 
       const toggleOutlineTab = (targetOrSessionId) => {
@@ -2807,14 +2941,14 @@
         if (!shortcutSvc || typeof shortcutSvc.register !== 'function') return;
         return shortcutSvc.register({
           id: 'outline.toggle',
-          label: () => (readHostLang(ctx) === 'zh' ? '打开/收起会话大纲' : 'Toggle Outline'),
+          label: () => buildCopy(readHostLang(ctx)).toggleShortcut,
           aliases: ['outline', 'cognitive map', '会话大纲'],
           defaults: {
-            'desktop:macos': { code: 'KeyO', modifiers: ['primary', 'alt'] },
-            'desktop:windows': { code: 'KeyO', modifiers: ['primary', 'alt'] },
-            'desktop:linux': { code: 'KeyO', modifiers: ['primary', 'alt'] },
-            'web:macos': { code: 'KeyO', modifiers: ['primary', 'shift'] },
-            'web:windows': { code: 'KeyO', modifiers: ['primary', 'shift'] }
+            'desktop:macos': { code: 'KeyO', modifiers: ['primary', 'shift'] },
+            'desktop:windows': { code: 'KeyO', modifiers: ['primary', 'shift'] },
+            'desktop:linux': { code: 'KeyO', modifiers: ['primary', 'shift'] },
+            'web:macos': { code: 'KeyO', modifiers: ['primary', 'alt', 'shift'] },
+            'web:windows': { code: 'KeyO', modifiers: ['primary', 'alt', 'shift'] }
           },
           regions: ['page', 'editable', 'terminal'],
           modals: [],
@@ -2824,7 +2958,7 @@
             if (!target) {
               return {
                 status: 'blocked',
-                reason: readHostLang(ctx) === 'zh' ? '当前无打开会话' : 'No active session'
+                reason: buildCopy(readHostLang(ctx)).noActiveSession
               };
             }
             return { status: 'handled', run: () => toggleOutlineTab(target) };
@@ -2848,13 +2982,13 @@
         id: PLUGIN_ID,
         kind: 'outline',
         keepMounted: true,
-        title: () => 'Outline',
+        title: () => buildCopy(readHostLang(ctx)).tabTitle,
         guide: [{
           id: 'outline',
           order: 90,
           commandId: 'outline.toggle',
-          title: () => 'Outline',
-          description: () => '会话大纲 · Cognitive map'
+          title: () => buildCopy(readHostLang(ctx)).guideTitle,
+          description: () => buildCopy(readHostLang(ctx)).guideDescription
         }]
       }));
 
@@ -2892,6 +3026,7 @@
       inject,
       apply,
       SafeOutlineTab,
+      COPY_STRINGS,
       default: { name: PLUGIN_ID, inject, apply }
     };
   }
