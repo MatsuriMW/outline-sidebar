@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: ESM syntax check
+        run: node --check lib/fs-utils.mjs lib/evidence.mjs lib/transcript-parser.mjs lib/outline-core.mjs lib/store.js index.js client.js scripts/session-io.mjs scripts/store.mjs scripts/branches.mjs scripts/refine-llm.mjs scripts/mcp-server.mjs scripts/hook-handler.mjs scripts/sync-agy.mjs sidecars/outline_pane/main.mjs sidecars/outline_pane/icons.js sidecars/outline_pane/app.js
+      - name: Run verify suite
+        run: npm run verify
