@@ -51,6 +51,12 @@ Both active editions share the zero-dependency core (`lib/outline-core.mjs` + `l
 
 An official per-conversation Sidecar (`sidecars/outline_pane/`) bound directly to `window.sidecar.conversationId` (no global `latest` fallback across parallel conversations).
 
+<p align="center">
+  <img src="docs/agy-sidebar.png" alt="Google Antigravity Outline Sidebar screenshot: 3-second context resume card, three lenses, 20 todoseq task status icons, below-title file row, and 注意力刻度尺" width="440" />
+</p>
+
+<p align="center"><em>Google Antigravity (agy) edition in action: 3-second context resume card · three lenses &amp; search · 20 todoseq status icons · below-title file/command proof · working-memory folding · 注意力刻度尺.</em></p>
+
 ### AGY-Exclusive Capabilities
 
 - **Zero-Latency Auto-Sync & Auto-Open**: Hydrates from the active conversation's local `transcript.jsonl` with adaptive polling (`3s → 8s → 20s`, paused when hidden), opens at `detail = 2`, emits a one-time Turn-1 `[Outline](sidecar://outline-sidebar/outline_pane/)` link, and supports native right-click **Pin Tab**.
