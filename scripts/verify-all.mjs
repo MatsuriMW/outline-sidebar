@@ -67,6 +67,15 @@ assert(!JSON.stringify(hooksConfig).includes('${PLUGIN_ROOT}'), 'hooks.json uses
 
 const skillMd = fs.readFileSync(path.join(ROOT, 'skills/outline/SKILL.md'), 'utf8');
 assert.match(skillMd, /^---\nname:\s*outline\n/);
+assert(
+  skillMd.includes('sidecar://outline-sidebar/outline_pane/') && /do NOT call any `outline_\*` MCP tool/i.test(skillMd),
+  'SKILL.md specifies zero-tool fast open for bare /outline'
+);
+const outlineRuleMd = fs.readFileSync(path.join(ROOT, 'rules/outline-sync.md'), 'utf8');
+assert(
+  outlineRuleMd.includes('sidecar://outline-sidebar/outline_pane/') && /do \*\*not\*\* call any `outline_\*` MCP tool/i.test(outlineRuleMd),
+  'rules/outline-sync.md specifies zero-tool fast open for bare /outline'
+);
 
 const sidecarJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/sidecar.json'), 'utf8')
@@ -761,6 +770,116 @@ const coreLatestOpen = [
 ];
 assert.equal(computeResumeBanner(coreLatestOpen, { refined: false }).openAnchor?.text, '新待决项？', 'Unrefined banner surfaces latest turn openItems');
 assert.equal(computeResumeBanner(coreTurns, { refined: true }).openAnchor?.text, '还有别的问题吗？', 'Refined banner surfaces remaining openItems');
+
+// Bare /outline / /outline open turns filtered safely without corrupting adjacent turns
+const slashFilterTranscript = [
+  JSON.stringify({
+    step_index: 0,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:00:00Z',
+    content: '<USER_REQUEST>Fix auth bug</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 1,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T11:00:05Z',
+    content: 'Fixed token refresh in auth.mjs',
+    tool_calls: [{ name: 'edit_file', args: { Path: '"auth.mjs"' } }]
+  }),
+  JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'Made 1 replacement' }),
+  JSON.stringify({
+    step_index: 2,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:01:00Z',
+    content: '<USER_REQUEST>/outline</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 3,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T11:01:02Z',
+    content: '[Outline](sidecar://outline-sidebar/outline_pane/)'
+  }),
+  JSON.stringify({
+    step_index: 4,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:02:00Z',
+    content: '<USER_REQUEST>/outline open</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 5,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:02:10Z',
+    content: '<USER_REQUEST>Add tests</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 6,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T11:02:20Z',
+    content: 'All tests pass'
+  }),
+  JSON.stringify({
+    step_index: 7,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:03:00Z',
+    content: '<USER_REQUEST>/outline export</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 8,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T11:03:05Z',
+    content: 'Exported markdown summary'
+  }),
+  JSON.stringify({
+    step_index: 9,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:04:00Z',
+    content: '<USER_REQUEST>/outline-sidebar:outline</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 10,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T11:04:01Z',
+    content: '[Outline](sidecar://outline-sidebar/outline_pane/)'
+  })
+].join('\n');
+const slashNodes = buildNodesFromMessages(parseAntigravityTranscript(slashFilterTranscript, []), []);
+assert.equal(slashNodes.length, 3, 'Bare /outline summon turns are filtered out while subcommands remain');
+assert.deepEqual(slashNodes.map((n) => n.title), ['Fix auth bug', 'Add tests', '/outline export']);
+assert(slashNodes[0].conclusion.includes('Fixed token refresh in auth.mjs'), 'Previous turn conclusion not overwritten by bare /outline reply');
+assert(slashNodes[0].replyPreview.includes('Fixed token refresh in auth.mjs'), 'Previous turn replyPreview not overwritten by bare /outline reply');
+assert(!slashNodes.some((n) => /^\/(?:outline-sidebar:)?outline(?:\s+open)?$/i.test(n.title)), 'Zero bare /outline titles remain');
+
+const slashWithEvidence = [
+  JSON.stringify({
+    step_index: 0,
+    source: 'USER_EXPLICIT',
+    type: 'USER_INPUT',
+    created_at: '2026-12-21T11:05:00Z',
+    content: '<USER_REQUEST>/outline</USER_REQUEST>'
+  }),
+  JSON.stringify({
+    step_index: 1,
+    source: 'MODEL',
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T11:05:05Z',
+    content: 'Updated file.',
+    tool_calls: [{ name: 'edit_file', args: { Path: '"notes.md"' } }]
+  }),
+  JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'Made 1 replacement' })
+].join('\n');
+const slashEvNodes = buildNodesFromMessages(parseAntigravityTranscript(slashWithEvidence, []), []);
+assert.equal(slashEvNodes.length, 1, 'Bare /outline turn with real file/command evidence is retained');
 
 // Refine with rewritten titles + sourceTurns on conv-agy-ev (which has touchedFiles, commands, verifiedByCommand, subagent)
 const pinBeforeRef = sidecarMod.handleOutlineAction({
