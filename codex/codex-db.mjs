@@ -48,18 +48,23 @@ const PROJECTED_ITEMS_SQL = `
            WHEN item_type = 'fileChange' THEN json_object(
              'type', 'fileChange',
              'status', json_extract(item_json, '$.status'),
-             'changes', coalesce(
-               (
-                 SELECT json_group_array(
-                   json_object(
-                     'path', json_extract(value, '$.path'),
-                     'move_path', json_extract(value, '$.move_path'),
-                     'movePath', json_extract(value, '$.movePath')
-                   )
+             'changes', json(
+               CASE
+                 WHEN json_type(item_json, '$.changes') = 'array' THEN coalesce(
+                   (
+                     SELECT json_group_array(
+                       json_object(
+                         'path', json_extract(value, '$.path'),
+                         'move_path', json_extract(value, '$.move_path'),
+                         'movePath', json_extract(value, '$.movePath')
+                       )
+                     )
+                     FROM json_each(item_json, '$.changes')
+                   ),
+                   '[]'
                  )
-                 FROM json_each(item_json, '$.changes')
-               ),
-               '[]'
+                 ELSE '[]'
+               END
              )
            )
            ELSE item_json
