@@ -1,11 +1,11 @@
 window.__OUTLINE_ICONS__ = (function () {
-const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.2 3.6L5 6.4L7.8 3.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const CHEVRON_RIGHT = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3.6 2.2L6.4 5L3.6 7.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.2 3.6L5 6.4L7.8 3.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CHEVRON_RIGHT = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3.6 2.2L6.4 5L3.6 7.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const OPEN_RING_SVG = '<svg class="open-dot-svg" width="9" height="9" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="3.5" stroke="currentColor" stroke-width="1.35"/></svg>';
   const ICON_REFRESH = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M13.2 8a5.2 5.2 0 1 1-1.4-3.55" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M13.4 2.7v2.4H11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const ICON_DENSITY_1 = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="5" width="11" height="6" rx="1.5" stroke="currentColor" stroke-width="1.35"/><path d="M5 8h6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
-  const ICON_DENSITY_2 = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.35"/><path d="M5 6.5h6M5 9.5h4.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
-  const ICON_DENSITY_3 = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.2" width="11" height="11.6" rx="1.5" stroke="currentColor" stroke-width="1.35"/><path d="M5 5.2h6M5 8h6M5 10.8h4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
+  const ICON_DENSITY_1 = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.4 2h3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><rect x="5.6" y="2.2" width="2.8" height="5.4" rx="0.8" stroke="currentColor" stroke-width="1.3"/><path d="M7 7.6v1.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M8.4 5.2h1.2a4.3 4.3 0 0 1 0 8.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M3.4 11.2h6.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M2.5 13.8h10.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
+  const ICON_DENSITY_2 = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.4 2h3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><rect x="5.6" y="2.2" width="2.8" height="5.4" rx="0.8" stroke="currentColor" stroke-width="1.3"/><path d="M7 7.6v1.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M8.4 5.2h1.2a4.3 4.3 0 0 1 0 8.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M3.4 11.2h6.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M2.5 13.8h10.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="7" cy="10.1" r="0.85" fill="currentColor"/></svg>';
+  const ICON_DENSITY_3 = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5.4 2h3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><rect x="5.6" y="2.2" width="2.8" height="5.4" rx="0.8" stroke="currentColor" stroke-width="1.3"/><path d="M7 7.6v1.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M8.4 5.2h1.2a4.3 4.3 0 0 1 0 8.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M3.4 11.2h6.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M2.5 13.8h10.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="7" cy="10.1" r="0.85" fill="currentColor"/><path d="M5.1 9.9l.9-.55M8.9 9.9l-.9-.55" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>';
   const ICON_REFINE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.5 3.5h5.2M4.5 3.5v8.2h6.8M4.5 7.7h5.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.3 1.8l.55 1.5 1.5.55-1.5.55-.55 1.5-.55-1.5-1.5-.55 1.5-.55.55-1.5z" fill="currentColor"/></svg>';
   const ICON_MD = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.2 11.4V4.6l2.8 3.2 2.8-3.2v6.8M11.6 4.6v6.5M9.6 9.2l2 2 2-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_FOLD_ALL = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.5 4.2L8 7.5l3.5-3.3M4.5 11.8L8 8.5l3.5 3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -25,6 +25,9 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   const ICON_CHECK = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_WAIT_DOT = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M4.3 3.2v5.6M7.7 3.2v5.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ICON_FILE = '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 2.2H4.2a1 1 0 0 0-1 1v9.6a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V5.5L9.5 2.2z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9.5 2.2V5.5h3.3" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>';
+  const ICON_ZIPPER = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="1.5" width="5.6" height="4.2" rx="1.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.7v8.8" stroke="currentColor" stroke-width="1" stroke-opacity="0.45"/><path d="M5.2 7.5h2.8M8 9.2h2.8M5.2 10.9h2.8M8 12.6h2.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
+  const ICON_PLAN = '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8L13.5 8 8 14.2 2.5 8 8 1.8z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>';
+  const ZIPPER_RULER_SVG = '<svg class="zipper-svg" width="14" height="46" viewBox="0 0 14 46" fill="none" aria-hidden="true"><rect x="4" y="1.5" width="6" height="5.5" rx="1.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.25"/><rect x="5.2" y="7" width="3.6" height="5.2" rx="1.2" fill="var(--bg)" stroke="currentColor" stroke-width="1.15"/><circle cx="7" cy="10.2" r="0.7" fill="currentColor"/><line x1="7" y1="13" x2="7" y2="45" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.28"/><rect x="3.5" y="14.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="17" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="19.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="22" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="24.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="27" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="29.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="32" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="34.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="37" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="39.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="42" width="3.5" height="1.7" rx="0.55" fill="currentColor"/></svg>';
 
   const FIRE_MS = 2500;
   const STATUS_META = {
@@ -54,6 +57,12 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
     ['TODO', 'TODOFORAI', 'DOING', 'QUEUED', 'DELEGATED', 'PAUSED'],
     ['TOREVIEW', 'NEEDOK', 'WAITING', 'REWORK', 'UNCLEAR', 'ERRORED', 'HITLIMIT', 'SUSPENDED'],
     ['DONE', 'YES', 'NO', 'SKIP', 'FAILED', 'CANCELLED']
+  ];
+
+  const STATUS_GROUP_META = [
+    { zh: '执行中', en: 'Active', keys: STATUS_GROUPS[0] },
+    { zh: '待我处理', en: 'Needs attention', keys: STATUS_GROUPS[1] },
+    { zh: '已了结', en: 'Completed', keys: STATUS_GROUPS[2] }
   ];
 
   const P = (d, cls) => `<path${cls ? ` class="${cls}"` : ''} d="${d}"${cls && cls.includes('draw') ? ' pathLength="1"' : ''}/>`;
@@ -148,9 +157,13 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
     ICON_CHECK,
     ICON_WAIT_DOT,
     ICON_FILE,
+    ICON_ZIPPER,
+    ICON_PLAN,
+    ZIPPER_RULER_SVG,
     FIRE_MS,
     STATUS_META,
     STATUS_GROUPS,
+    STATUS_GROUP_META,
     getStatusMeta,
     isOpenStatus,
     isForMeStatus,

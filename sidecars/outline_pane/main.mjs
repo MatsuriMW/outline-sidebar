@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { wrapZeroImportEsmAsGlobal } from '../../lib/fs-utils.mjs';
 import {
   backfillOutline,
   buildOutlinePayload,
@@ -23,12 +24,13 @@ const ASSET_PATHS = {
   html: INDEX_HTML_PATH,
   styles: path.join(__dirname, 'styles.css'),
   icons: path.join(__dirname, 'icons.js'),
+  density: path.resolve(__dirname, '../../lib/density-model.mjs'),
   ruler: path.join(__dirname, 'ruler.js'),
   app: path.join(__dirname, 'app.js')
 };
 const assetCache = { sig: '', html: '' };
 
-function readIndexHtml() {
+export function readIndexHtml() {
   const sig = Object.values(ASSET_PATHS)
     .map((p) => {
       try {
@@ -45,11 +47,16 @@ function readIndexHtml() {
   const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
   const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
   const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
+  const density = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.density, 'utf8'),
+    '__OUTLINE_DENSITY__'
+  );
   const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const assembled = tpl
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
+    .replace('/* __OUTLINE_DENSITY__ */', () => density)
     .replace('/* __OUTLINE_RULER__ */', () => ruler)
     .replace('/* __OUTLINE_APP__ */', () => app);
   assetCache.sig = sig;
