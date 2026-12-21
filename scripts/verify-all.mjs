@@ -88,17 +88,26 @@ assert.equal(sidecarJson.ui_config.views[0].entrypoint, 'SIDECAR_UI_ENTRYPOINT_A
 const sidecarHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
 const sidecarStyles = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
 const sidecarIcons = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
+const sidecarRuler = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ruler.js'), 'utf8');
 const sidecarApp = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
 for (const [label, text] of [
   ['index.html', sidecarHtml],
   ['styles.css', sidecarStyles],
   ['icons.js', sidecarIcons],
+  ['ruler.js', sidecarRuler],
   ['app.js', sidecarApp]
 ]) {
   assert(!text.includes('http://') && !text.includes('https://'), `Zero external URLs in sidecar ${label}`);
 }
 assert(sidecarHtml.includes('/preload.js'), 'sidecar index.html loads /preload.js');
-assert(sidecarHtml.includes('__OUTLINE_STYLES__') && sidecarHtml.includes('__OUTLINE_ICONS__') && sidecarHtml.includes('__OUTLINE_APP__'), 'sidecar index.html uses inline assembly markers');
+assert(
+  sidecarHtml.includes('__OUTLINE_STYLES__') &&
+    sidecarHtml.includes('__OUTLINE_ICONS__') &&
+    sidecarHtml.includes('__OUTLINE_RULER__') &&
+    sidecarHtml.includes('__OUTLINE_APP__'),
+  'sidecar index.html uses inline assembly markers'
+);
+assert(sidecarRuler.includes('window.__OUTLINE_RULER__') && sidecarRuler.includes('createAttentionRuler'), 'sidecar ruler.js exports Attention Ruler helper');
 assert(sidecarIcons.includes('ICON_REFRESH') && sidecarIcons.includes('ICON_DECIDED') && sidecarIcons.includes('ICON_OPEN') && sidecarIcons.includes('ICON_REFINE'), 'sidecar icons.js defines inline SVG icons');
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
 assert(sidecarApp.includes("'1.3.1'"), 'sidecar app.js version constant present');
@@ -115,15 +124,15 @@ assert(sidecarApp.includes('turn-drawer'), 'sidecar app.js includes turn-drawer'
 assert(sidecarApp.includes("apiPostAction('refine')"), 'sidecar app.js triggers silent backend refine');
 assert(!sidecarApp.includes('agent.sendMessage'), 'sidecar app.js refine does not pollute main chat via sendMessage');
 assert(sidecarApp.includes("qs.set('sync', '1')"), 'sidecar app.js polls with sync=1');
-assert(sidecarApp.includes('inline-actionbar') && sidecarApp.includes('data-spark-id'), 'sidecar app.js includes inline-actionbar and data-spark-id');
+assert(sidecarApp.includes('inline-actionbar') && sidecarApp.includes('createAttentionRuler') && sidecarRuler.includes('data-spark-id'), 'sidecar includes inline-actionbar and extracted ruler.js');
 assert(!sidecarApp.includes('class="quote-btn"'), 'sidecar app.js has no hover quote-btn');
 assert(!sidecarHtml.includes('id="langBtn"') && !sidecarApp.includes('id="langBtn"'), 'sidecar removes language switcher button');
 assert(sidecarApp.includes('verifiedTip'), 'sidecar app.js uses dedicated verifiedTip tooltip');
 assert(!sidecarApp.includes('showFull && !showAll'), 'sidecar app.js allows expanding earlier siblings at all densities');
 assert(sidecarApp.includes('isTopicGroup'), 'sidecar app.js handles synthetic isTopicGroup headers');
-assert(sidecarApp.includes('scrollWidth'), 'sidecar app.js scrolls attention ruler to rightmost latest block');
+assert(sidecarRuler.includes('scrollWidth'), 'sidecar ruler.js scrolls attention ruler to rightmost latest block');
 assert(sidecarApp.includes('idlePollStreak'), 'sidecar app.js uses adaptive polling backoff');
-assert(sidecarApp.includes("'wheel'"), 'sidecar app.js supports horizontal wheel scrubbing on attention ruler');
+assert(sidecarRuler.includes("'wheel'"), 'sidecar ruler.js supports horizontal wheel scrubbing on attention ruler');
 assert(sidecarApp.includes('data-title-row'), 'sidecar app.js marks full title row with data-title-row');
 assert(sidecarApp.includes("'dblclick'"), 'sidecar app.js binds dblclick listener');
 assert(sidecarApp.includes('toggleTitleRowFold'), 'sidecar app.js defines toggleTitleRowFold');
@@ -1738,14 +1747,19 @@ assert(
     !dshExpandBody.includes('setExpandedDrawer((p) => ({ ...p, [id]: false }))'),
   'client.js expandNodeFromRuler is strictly expand-only and unfolds ancestors'
 );
-const dshRulerIdx = clientCode.indexOf("className: 'dsh-ol-spark'");
-const dshRulerBody = clientCode.slice(dshRulerIdx, clientCode.indexOf("className: 'dsh-ol-ruler__side'", dshRulerIdx));
+const dshRulerIdx = clientCode.indexOf('function AttentionRuler(');
+const dshRulerEnd = clientCode.indexOf('function OutlinePanelInner(', dshRulerIdx);
+const dshRulerCallIdx = clientCode.indexOf('h(AttentionRuler,');
+const dshRulerCallBody = clientCode.slice(dshRulerCallIdx, clientCode.indexOf("className: 'dsh-ol-toast'", dshRulerCallIdx));
 assert(
   dshRulerIdx > 0 &&
-    dshRulerBody.includes('expandNodeFromRuler(n);') &&
-    !dshRulerBody.includes('!willExpand') &&
-    !dshRulerBody.includes(": 'closed'"),
-  'client.js Attention Ruler spark click delegates to expandNodeFromRuler'
+    dshRulerEnd > dshRulerIdx &&
+    clientCode.slice(dshRulerIdx, dshRulerEnd).includes('onSelectNode(') &&
+    dshRulerCallIdx > 0 &&
+    dshRulerCallBody.includes('expandNodeFromRuler(n);') &&
+    !dshRulerCallBody.includes('!willExpand') &&
+    !dshRulerCallBody.includes(": 'closed'"),
+  'client.js AttentionRuler component delegates spark click to expandNodeFromRuler'
 );
 let loadedBundle = null;
 const sandbox = {
@@ -2545,8 +2559,9 @@ fs.rmSync(tmpCodexAdvData, { recursive: true, force: true });
 fs.rmSync(tmpCodexHome, { recursive: true, force: true });
 fs.rmSync(tmpCodexData, { recursive: true, force: true });
 
-// Verify all 6 newly extracted unified modules import cleanly
+// Verify all unified modules import cleanly
 for (const rel of [
+  'lib/ruler.mjs',
   'lib/turn-builder.mjs',
   'lib/parsers/agy-transcript.mjs',
   'lib/parsers/codex-transcript.mjs',
@@ -2556,6 +2571,58 @@ for (const rel of [
 ]) {
   const mod = await import(path.join(ROOT, rel));
   assert(Object.keys(mod).length > 0, `Unified module exports symbols: ${rel}`);
+}
+
+// Verify unified lib/ruler.mjs view model (topic grouping, branch clustering, compaction cuts, Scheme A context usage)
+{
+  const rulerMod = await import(path.join(ROOT, 'lib/ruler.mjs'));
+  const sampleNodes = [
+    { id: 'g1', turn: 0, parentId: null, isTopicGroup: true, kind: 'turn', title: 'Topic 1', status: 'DONE' },
+    { id: 'n1', turn: 1, parentId: 'g1', kind: 'turn', title: 'First', status: 'DONE', touchedFiles: ['a.js'] },
+    { id: 'n2', turn: 2, parentId: 'g1', kind: 'turn', title: 'Second', status: 'DONE', isStale: true, pinned: true, importance: 2 },
+    { id: 'g2', turn: 0, parentId: null, isTopicGroup: true, kind: 'turn', title: 'Topic 2', status: 'DOING' },
+    { id: 'n3', turn: 3, parentId: 'g2', kind: 'turn', title: 'Dispatch', status: 'DELEGATED' },
+    { id: 'b1', turn: 3, parentId: 'n3', kind: 'swarm', title: 'worker-a', status: 'DOING', branchMeta: { status: 'running', model: 'Carbon M' } },
+    { id: 'n4', turn: 4, parentId: 'g2', kind: 'turn', title: 'Gate', status: 'NEEDOK' }
+  ];
+  const model = rulerMod.buildRulerModel(sampleNodes, {
+    compactions: [
+      { id: 'cp-mid', index: 1, afterTurn: 1, compactedTurns: 1 },
+      { id: 'cp-end', index: 2, afterTurn: 2, compactedTurns: 2 }
+    ],
+    contextUsage: { usedTokens: 174000, maxTokens: 200000, mode: 'exact' }
+  });
+  assert.equal(model.items.length, 5, 'ruler.items excludes synthetic topic groups');
+  assert.equal(model.latestNodeId, 'n4', 'ruler.latestNodeId points to last item');
+  assert.equal(model.stats.topicsCount, 2, 'ruler.stats.topicsCount counts root topics');
+  assert.equal(model.stats.realTurnsCount, 4, 'ruler.stats.realTurnsCount excludes groups and branches');
+  assert.equal(model.stats.compactedCount, 2, 'ruler.stats.compactedCount marks turns <= latest compaction');
+  assert.equal(model.items[1].effectiveStatus, 'TOREVIEW', 'stale node resolves to TOREVIEW effectiveStatus');
+  assert.equal(model.items[1].compacted, true, 'turn #2 is compacted');
+  assert.equal(model.items[3].compacted, false, 'branch under turn #3 is not compacted');
+  assert.equal(model.entries[0].kind, 'group', 'first entry is topic group 1');
+  assert.equal(model.entries[0].isCompactedGroup, true, 'group 1 fully compacted');
+  assert(model.entries[0].items.some((x) => x.kind === 'compaction' && x.compaction.id === 'cp-mid' && !x.isLatest), 'intra-topic compaction inserted inline and marked older');
+  assert.equal(model.entries[1].kind, 'compaction', 'inter-topic compaction trails group 1');
+  assert.equal(model.entries[1].isLatest, true, 'latest compaction flagged isLatest');
+  assert.equal(model.entries[2].items[0].branches.length, 1, 'branch node clustered under parent turn unit');
+  assert.equal(model.contextUsage.pct, 87, 'exact context usage pct computed');
+  assert.equal(model.contextUsage.level, 'warm', '87% maps to warm level (85-89%)');
+
+  const highCtx = rulerMod.normalizeContextUsage({ usedTokens: 184000, maxTokens: 200000, mode: 'adaptive' });
+  assert.equal(highCtx.pct, 92);
+  assert.equal(highCtx.level, 'high', '92% maps to high level (>=90%)');
+
+  const agyTokensOnly = rulerMod.normalizeContextUsage({ usedTokens: 375000, maxTokens: 0, mode: 'tokens-only' });
+  assert.equal(agyTokensOnly.pct, null, 'tokens-only mode does not invent fake pct');
+  assert.equal(agyTokensOnly.level, 'normal', 'tokens-only mode stays neutral');
+  assert.equal(agyTokensOnly.usedTokens, 375000);
+
+  // Ensure both payload builders attach payload.ruler and Codex assembler inlines ruler.js
+  assert(liveSyncedAfter.ruler && liveSyncedAfter.ruler.items.length >= 1, 'Codex payload includes payload.ruler');
+  const codexServerMod = await import(path.join(ROOT, 'codex/mcp-server.mjs'));
+  const assembledHtml = codexServerMod.readAssembledPanelHtml();
+  assert(assembledHtml.includes('window.__OUTLINE_RULER__') && !assembledHtml.includes('/* __OUTLINE_RULER__ */'), 'Codex assembled HTML inlines sidecars/outline_pane/ruler.js');
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
