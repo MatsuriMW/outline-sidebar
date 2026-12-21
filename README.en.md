@@ -2,6 +2,8 @@
 
 [简体中文](README.md) | English
 
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
+
 > **Three Actively Maintained Native Editions in One Repository**: **Google Antigravity (`agy` `v1.4.1`)** · **OpenAI Codex Desktop (`codex` `v1.1.1`)** · **DeepSeek Harness (`dsh` `v1.8.1`)**. Manifests and hooks live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
 
 > **Easy Install (Recommended):** Jump straight to [**One-Click Copy AI Install Prompt**](#30-one-click-copy-let-your-ai-install-it-recommended), paste it into Antigravity / Codex / DeepSeek Harness, and let your agent detect the client and set it up.
@@ -16,6 +18,7 @@
 ## Contents
 
 - [1. What Problem Does This Solve?](#1-what-problem-does-this-solve)
+  - [Core UI Components](#core-ui-components)
 - [2. How to Use It](#2-how-to-use-it)
 - [3. Installation](#3-installation)
 - [Platform-Specific Features & Architecture](#platform-specific-features--architecture)
@@ -44,11 +47,65 @@ A long AI coding session is the easiest place to shred it. The conversation is a
 - **Zero-Token Passive File Staleness Radar**: Tracks edited files and command exit statuses silently; verified decisions turn muted ochre `Stale` when dependent files change later and clear automatically once verification re-passes.
 - **Multi-Agent Branches & 注意力刻度尺**: Subagent / Swarm branches fold neatly under their launching turn with 1-click chat jump; the enlarged bottom **注意力刻度尺** expands **only the clicked item** progressively (never collapses). 98% achromatic warm-paper (`#faf9f6`) / warm-graphite (`#171716`) themes follow the host app.
 
+### Core UI Components
+
+> **Shared Across 3 Active Editions**: These component captures come from the zero-build frontend shared by **Google Antigravity (`agy` `v1.4.1`)** and **OpenAI Codex Desktop (`codex` `v1.1.1`)**, with **DeepSeek Harness (`dsh` `v1.8.1`)** aligned to the same visuals and interactions.
+
+#### 1. 3-Second Resume Banner · Gate Bubbling & Three Lenses
+
+Stop scrolling up to regain context: the pinned resume banner anchors your Active Topic, Latest Decision, and active Gate or Stale alert, bubbling blocking subagent gates (`NEEDOK` / `HITLIMIT` / `ERRORED`) to the top. Pair it with in-place lenses (**All / Decisions / Open**), `/` search, and cross-turn file filter chips.
+
 <p align="center">
-  <img src="docs/agy-sidebar.png" alt="Outline Sidebar showcase (shared frontend for Antigravity and Codex Desktop): left shows 3-level topic tree, working-memory folding, todoseq status icons, and 注意力刻度尺; right shows Swarm/Subagent branch, ToReview icons, passive file staleness radar, and below-title related-file rows" width="780" />
+  <img src="docs/components/resume-and-lenses.webp" alt="3-second resume banner, branch Gate bubbling, stale verification alert, 4 header icons, three lenses, and cross-turn file filter bar" width="820" />
 </p>
 
-<p align="center"><em>Real-session capture (Google Antigravity and Codex Desktop share the exact same frontend; DeepSeek Harness v1.8.1 is visually and interactively aligned): left shows the 3-second context resume card, 3-level topic clustering, working-memory folding, todoseq status icons, and 注意力刻度尺; right shows a Swarm/Subagent branch (<code>carbon-path-review</code> + <code>Carbon M</code> 1-click jump), ToReview icons, passive file staleness radar (<code>⚠</code>), and below-title related-file rows.</em></p>
+#### 2. Bounded 3-Level Topic Tree · Soft Outliner & Working-Memory Folding
+
+Conversations cluster into at most 3 levels (`MAX_DEPTH = 2`) with quiet, borderless `▸` / `▾` / `•` outliner cues. Compacted topics carry a zipper marker and `+N · ★` folded count while **pinned nodes remain visible chronologically**; sibling lists past 5 fold older turns under an expandable pill.
+
+<p align="center">
+  <img src="docs/components/topic-tree-folding.webp" alt="Bounded 3-level topic tree, compacted topic with pinned child visible, time divider, and working-memory folding" width="490" />
+</p>
+
+#### 3. Draggable 3-Stop Microscope Slider (Density 1 / 2 / 3)
+
+Click or drag the bottom-right slider to switch instantaneously between **Density 1 (Active only)**, **Density 2 (Summary)**, and **Density 3 (Full detail)**. Sessions open at Density 1 to stay quiet and expand to Density 3 whenever you need full evidence or raw turns.
+
+<p align="center">
+  <img src="docs/components/density-slider-modes.webp" alt="Three-stop microscope slider comparison: Density 1 active only, Density 2 summary, Density 3 full detail" width="840" />
+</p>
+
+#### 4. 20-Status Inline Picker & Inline Action Bar
+
+Click any leading status icon to open the grouped 20-status picker (**Active / Needs Me / Settled**, plus one-click **Auto** reset), or `Shift+Click` to cycle quickly. Click `…` or right-click to expand the inline action bar directly beneath the row (status / pin / importance `0–3` / one-way quote / fold) **without covering the bottom ruler or auto-sending messages**.
+
+<p align="center">
+  <img src="docs/components/status-and-actionbar.webp" alt="20-status inline picker and inline action bar with pin, importance stars, and one-way quote" width="820" />
+</p>
+
+#### 5. Passive File Staleness Radar · Artifact Cards & Evidence/Raw Drawer
+
+Zero-token tracking logs edited files and command exit codes per turn: if a later turn modifies a file behind a verified decision, a muted ochre `⚠ ←#14` badge flags it with a jump link back to the editing turn. Density 3 embeds plan/artifact cards (one-click **Open** in the host), passing/failing command proofs, and an expandable raw conversation drawer.
+
+<p align="center">
+  <img src="docs/components/evidence-stale-artifacts.webp" alt="Passive file staleness radar, plan and artifact cards, command evidence, and expanded raw conversation drawer" width="510" />
+</p>
+
+#### 6. Swarm / Subagent Branches · Worktrees, Conflict Detection & Wakeup Dots
+
+Subagents and Swarm workers fold neatly under their launching turn (worker panes display a coordinator return bar at the top) with `⎇` worktree tags, model badges, and elapsed timers. Background replies surface an unread dot, and parallel edits to the same file highlight a `Concurrent edit` conflict pill with 1-click jump.
+
+<p align="center">
+  <img src="docs/components/swarm-worktree-wakeup.webp" alt="Swarm and subagent branch tree, coordinator return bar, worktree isolation, unread wakeup dot, and concurrent file-edit conflict detection" width="510" />
+</p>
+
+#### 7. 注意力刻度尺 · Compaction Zippers, Context Meter & Light/Dark Themes
+
+The entire session condenses into a horizontally scrollable bar strip where clicking any bar **progressively expands only that item** (never collapses). Supports native compaction zippers (click to quote pre-compaction pinned anchors), hover scrub previews, and an adaptive context meter (exact `k` tokens before compaction, estimated `%` after), adapting seamlessly between Warm Paper light and Warm Graphite dark themes.
+
+<p align="center">
+  <img src="docs/components/attention-ruler-zipper.webp" alt="Attention Ruler comparing Warm Paper light theme (compaction zipper popover and adaptive 87% meter) and Warm Graphite dark theme (hover scrub preview and 64k exact token readout)" width="640" />
+</p>
 
 ## 2. How to Use It
 
@@ -66,7 +123,7 @@ A long AI coding session is the easiest place to shred it. The conversation is a
 | **Click title row** / **Double-click** | Fold/expand children (`+N` / `↳ N` pill when folded) or leaf summary / open **Turn Detail Drawer** (branches jump to chat; DSH scrolls chat with a 1.6s flash) |
 | **Click below-title file row** | Expand touched files & command proof; click a file to open it in the host (`toggleAuxPane` / `openai/files/open` / `openResource`) |
 | **Click `…` or right-click card** | Inline action bar (status / pin / importance 0–3 / quote / fold); Quote only prefills context/draft and **never auto-sends** |
-| **Header 5 icons** | Refresh · Density (Brief / Decided / Full) · Silent Refine · Copy Markdown · Fold / Expand all |
+| **Header 4 icons** | Refresh · Silent Refine · Copy Markdown · Fold / Expand all (the 3-stop display density slider lives in the bottom-right ruler bar) |
 | **Bottom 注意力刻度尺** | Opens scrolled to latest rightmost turn; wheel scrolls horizontally; click **expand-only** reveals more of that item (kids → summary → earlier siblings → evidence → drawer) |
 | **Keyboard** (AGY & Codex) | `/` search, `Esc` close/clear, `↑/↓` move along visible nodes, `Enter` fold highlighted node (IME-safe) |
 
@@ -521,4 +578,4 @@ Everything you should know before installing is listed here, and all of it can b
 
 ## License
 
-The code is under the MIT license, see [LICENSE](LICENSE). The icon fonts in `fonts/` and the icon paths in the code come from Phosphor Icons (MIT) and Lucide (ISC) and keep their own licenses, see [fonts/LICENSES.md](fonts/LICENSES.md).
+The code is licensed under **AGPL-3.0** (`AGPL-3.0-only`), see [LICENSE](LICENSE) and [NOTICE](NOTICE). The icon fonts in `fonts/` and the icon paths in the code come from Phosphor Icons (MIT) and Lucide (ISC) and keep their own licenses, see [fonts/LICENSES.md](fonts/LICENSES.md).

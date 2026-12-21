@@ -1395,6 +1395,30 @@
         const clamped = Math.max(0, Math.min(1, n));
         return Math.max(1, Math.min(3, Math.round(clamped * 2) + 1));
       }
+      function normalizeBranchFileConflictsMap(raw) {
+        const out = new Map();
+        if (!raw || typeof raw !== 'object') return out;
+        if (Array.isArray(raw)) {
+          for (const entry of raw) {
+            if (
+              entry &&
+              typeof entry.file === 'string' &&
+              entry.file &&
+              Array.isArray(entry.nodes) &&
+              entry.nodes.length >= 2
+            ) {
+              out.set(entry.file, entry.nodes);
+            }
+          }
+          return out;
+        }
+        for (const [filePath, list] of Object.entries(raw)) {
+          if (filePath && Array.isArray(list) && list.length >= 2) {
+            out.set(filePath, list);
+          }
+        }
+        return out;
+      }
       return {
         COMPLETED_DENSITY1_STATUSES,
         isCompletedAutoDensity1,
@@ -1413,7 +1437,8 @@
         applyDoubleClickElevate,
         defaultGetEffStatus,
         densityToSliderPercent,
-        sliderRatioToDensity
+        sliderRatioToDensity,
+        normalizeBranchFileConflictsMap
       };
     })();
 
@@ -2688,7 +2713,7 @@
       const [payload, setPayload] = useState(
         cachedHit
           ? cachedHit.payload
-          : { title: '', workspace: '', updatedAt: 0, refined: false, hasUnrefinedTurns: false, parentSession: null, compactions: [], contextUsage: null, branchFileConflicts: [], nodes: [], resumeBanner: null }
+          : { title: '', workspace: '', updatedAt: 0, refined: false, hasUnrefinedTurns: false, parentSession: null, compactions: [], contextUsage: null, branchFileConflicts: {}, nodes: [], resumeBanner: null }
       );
       const [lens, setLens] = useState('all');
       const [rawQuery, setRawQuery] = useState('');
@@ -3274,7 +3299,10 @@
 
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
       const compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
-      const branchFileConflictList = Array.isArray(payload.branchFileConflicts) ? payload.branchFileConflicts : [];
+      const rawBranchFileConflicts =
+        payload.branchFileConflicts && typeof payload.branchFileConflicts === 'object'
+          ? payload.branchFileConflicts
+          : null;
       const nonGroupNodes = useMemo(() => nodes.filter((n) => !n.isTopicGroup), [nodes]);
       const countableNodes = nonGroupNodes.length > 0 ? nonGroupNodes : nodes;
 
@@ -3321,7 +3349,6 @@
         const dIdx = DENSITY_HELPERS.buildDensityIndexes(nodes, getEffectiveStatus);
         const fileToNodes = new Map();
         const staleCauseMap = new Map();
-        const branchFileConflicts = new Map();
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
           for (const f of n.touchedFiles || []) {
@@ -3345,13 +3372,9 @@
             if (cause) staleCauseMap.set(`${n.id}::${sf}`, cause);
           }
         }
-        for (const c of branchFileConflictList) {
-          if (c && c.file && Array.isArray(c.nodes) && c.nodes.length >= 2) {
-            branchFileConflicts.set(c.file, c.nodes);
-          }
-        }
+        const branchFileConflicts = DENSITY_HELPERS.normalizeBranchFileConflictsMap(rawBranchFileConflicts);
         return { ...dIdx, fileToNodes, staleCauseMap, branchFileConflicts };
-      }, [nodes, branchFileConflictList]);
+      }, [nodes, rawBranchFileConflicts]);
 
       const nodeById = indexes.byId;
       const childrenMap = indexes.childrenMap;
