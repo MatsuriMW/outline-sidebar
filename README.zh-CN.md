@@ -2,13 +2,18 @@
 
 [English](README.md) | 简体中文
 
-> **同一仓库原生支持三大 Agent 客户端**：**Claude Code**（重度双回路验收版 `v0.15.0`） · **Google Antigravity**（轻量只读认知目录版 `v1.1.0`） · **DeepSeek Harness `dsh`**（Cordis 原生右侧栏插件版 `v1.1.0`）。三个平台的清单与钩子路径完全正交，开箱共存、互不干扰。
+> **同一仓库现役维护双端 Agent 侧边栏**：**DeepSeek Harness `dsh`**（Cordis 原生右侧栏插件版 `v1.5.2`） · **Google Antigravity**（轻量只读认知目录版 `v1.2.1`）。两端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，仅在仓库保留历史归档。）*
 
-| 客户端平台 | 版本与入口清单 | 交互定位 | 核心特性 | 快速跳转 |
+| 客户端平台 | 版本与入口清单 | 维护状态与定位 | 核心特性 | 快速跳转 |
 |---|---|---|---|---|
-| **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **完整双回路验收台** | 6 大视图、20 种任务状态、证据验收关口、侧栏改状态回传 Claude、macOS 输入法自动切换 | [安装 Claude Code 版](#安装) |
-| **Google Antigravity**（App / IDE / `agy`） | `v1.1.0` · `.antigravity-plugin/plugin.json` | **零维护只读认知地图** | 右侧栏 `aux_pane`（SEP-1865）、三层话题树、顶部 3 秒回魂卡、`PostToolUse` 被动文件过期雷达、单向锚点引用 | [Google Antigravity 版说明](#google-antigravity-版轻量只读认知目录) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.1.0` · `package.json` + `cordis.patch.yml` | **零构建 Cordis 原生插件** | 右侧停靠栏 `sidebar.right.pane.tab`、`tools/result` 零 Token 证据与过期追踪、直达 `/outline` 斜杠命令 | [DeepSeek Harness (`dsh`) 版说明](#deepseek-harness-dsh-版cordis-原生右侧栏插件) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.5.2` · `package.json` + `cordis.patch.yml` | **现役维护 · 零构建 Cordis 原生插件** | 右侧停靠栏 `sidebar.right.pane.tab`、严格单会话 HTTP 隔离、B/C 刷新与精细化、行内固定/重要度、加高注意力刻度尺、直达 `/outline` 斜杠命令 | [DeepSeek Harness (`dsh`) 版说明](#deepseek-harness-dsh-版cordis-原生右侧栏插件) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.2.1` · `.antigravity-plugin/plugin.json` | **现役维护 · 零维护只读认知地图** | 会话隔离 Sidecar（`sidecars/outline_pane`）、零延迟自动同步、Swarm/子会话分支树、静默 Refine、轮次详情抽屉、图标化界面，[直接下载 ZIP](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) | [Google Antigravity 版说明](#google-antigravity-版轻量只读认知目录) |
+| **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 历史归档** | 6 大视图、20 种任务状态、证据验收关口、侧栏改状态回传 Claude、macOS 输入法自动切换 | [历史说明](#安装) |
+
+> **快速下载（`v1.2.1`）：**
+> - **Google Antigravity（`v1.2.1` 独立压缩包）：** [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) — 解压后执行 `agy plugin install ./outline-sidebar`（[安装说明](#安装-antigravity-版)）
+> - **DeepSeek Harness 桌面端（`v1.5.2`）：** [`dsh-plugin-outline-sidebar-1.5.2.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.5.2.tgz)
+> - **全部版本与 SHA-256 校验：** [GitHub Releases (`v1.2.1`)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1)
 
 - [为什么做这个](#为什么做这个)
 - [它是什么](#它是什么)
@@ -350,16 +355,36 @@ Claude Code 的 mod：把一次会话整理成 Logseq 式的可折叠大纲侧�
 
 ### Antigravity 版核心设计
 
-- **三层有界话题树与工作记忆折叠**：共享 `lib/outline-core.mjs` 核心引擎，同一话题的跟进轮次并列挂在该话题首块之下，换话题则新起顶层块，深度严格封顶 **3 层**（`MAX_DEPTH = 2`）；同层超过 5 项时自动折起早期轮次。
-- **顶部 3 秒回魂卡（Context Resume Index）**：始终在面板顶部锚定三行关键状态——**当前话题**、**最新定论**、**待决或待复验项**，点击任意一行直接平滑滚动并高亮对应节点。
-- **同一骨架上的三个透镜（Lenses）**：在**全览**、**结论**、**待定**之间原地切换，非匹配节点自动降暗保留路径上下文，不丢失空间方位。
-- **零 Token 被动文件过期雷达**：通过官方 `PostToolUse` 钩子静默记录 `write_file`、`edit_file`、`run_command` 与 `invoke_subagent`。当后续轮次修改了某条历史定论依赖的文件时，旧节点自动亮起低饱和赭石色 `待复验` 标记；后续轮次跑通测试套件（即便那一轮没有新改文件）后自动解除过期标记。
-- **单向锚点引用（One-Way Quote）**：悬停任意节点、定论或待定项点击 `引用`，通过标准 `ui/update-model-context` 将结构化路径锚点单向附着至上下文并写入剪贴板，绝不自动替你发送消息。
-- **低饱和去 AI 味视觉系统**：98% 无彩色暖石墨暗色（`#171716`）与暖纸浅色（`#faf9f6`）双主题，跟随宿主配色，零霓虹胶囊、零 Emoji，仅保留单一低饱和赭石色用于 `待复验` 与 `○` 待定项。
+- **零延迟自动同步与自动弹出**：打开会话即从当前会话本地 `transcript.jsonl` 自动水合目录，采用自适应退避轮询（`3s → 8s → 20s`，失焦/隐藏自动暂停），默认以 `detail = 2` 直接展开顶部 3 秒回魂卡、结论与可点击文件徽章；首轮回复自动附 `[Outline](sidecar://outline-sidebar/outline_pane/)` 弹出面板，配合原生右键 **Pin Tab** 在历史会话间切换常驻。
+- **Swarm 与子会话折叠分支树**：`invoke_subagent` 与 Swarm worker（含 `added_by` 二级帮手，受 `MAX_DEPTH = 2` 钳制）以折叠分支节点直接挂在对应发起轮次下，显示模型简称、实时状态（运行中/待命/已完成/出错），支持一键 `window.sidecar.ui.toggleConversation` 直达子会话；处于 worker 会话时顶部展示主会话返回栏。
+- **轮次详情抽屉（Turn Detail Drawer）**：点击任意节点标题展开内嵌详情抽屉，查看完整提问/任务 brief、回复/定论、待决项、可点击改动文件（`toggleAuxPane` `fileView`）、命令证据以及快捷引用/固定/打开按钮。
+- **后端静默轻量模型 Refine**：点击「精细化」在后台静默调用本地 `agy` CLI（`Gemini Hydrogen (Low)`），将轮次聚类为 3 层话题树并更新简短 `sessionTitle`，**零污染主对话**；通过 `sourceTurns` 精确继承改动文件、命令、`✓` 验证、抽屉正文、固定/星标与分支归属，合成话题头不再抢占 `#N` 轮次号。
+- **图标化界面与工作记忆折叠**：采用语义明确的单色内联 SVG 图标（配本地化 tooltip），编号统一为 `#1`/`#2`/`#3`；密度卡片切换（概览/结论/全细节）；任意密度下同层超过 5 项均可展开更早轮次，且固定/重要节点按时间序常显。
+- **加高注意力刻度尺（默认停在最右最新块）**：色块居左（`20×44` px，过期/固定/命中加高）、标题与统计居右。打开、刷新或 Refine 后默认滚动定位到最右侧最新块，支持竖向滚轮转横向滑动；点击任意色块只切换**那一条**的展开/折叠与详情状态。
+- **严格单会话隔离与零构建模块化**：运行在官方 Sidecar（`sidecars/outline_pane/`），绑定 `window.sidecar.conversationId`（绝不回退到全局 `latest` 会话），全部 6 个 MCP 工具同样强制要求 `conversationId`。源码按职责拆分为 `lib/{fs-utils,evidence,transcript-parser,outline-core}.mjs`、`scripts/session-io.mjs` 与 `sidecars/outline_pane/{index.html,styles.css,icons.js,app.js}`，服务端按签名缓存单文档内联组装（`Cache-Control: no-store`）。
+- **零 Token 被动文件过期雷达与低饱和配色**：`PostToolUse` 钩子静默追踪文件改动与命令结果（跳过空操作写盘），仅当已验证定论依赖的文件后续被改动时标低饱和赭石色 `待复验`，测试重跑通过自动解除；98% 无彩色暖石墨（`#171716`）/暖纸（`#faf9f6`）双主题跟随宿主配色。
 
 ### 安装 Antigravity 版
 
-需要本机安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。由于 Antigravity 优先读取 `.antigravity-plugin/plugin.json` 并自动忽略其他工具的配置文件，直接克隆本仓库即可安装：
+需要本机安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。
+
+**方式一：直接下载独立压缩包（推荐）**
+
+从 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1) 直接下载 [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip)，或在终端一键下载校验安装：
+
+```bash
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip
+unzip -o outline-sidebar-antigravity-v1.2.1.zip
+agy plugin validate --strict ./outline-sidebar
+agy plugin install ./outline-sidebar
+agy plugin list
+```
+
+*（可对照 [`SHA256SUMS.txt`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/SHA256SUMS.txt) 校验安装包完整性。）*
+
+**方式二：从 Git 源码克隆安装**
+
+由于 Antigravity 优先读取 `.antigravity-plugin/plugin.json` 并自动忽略其他工具的配置文件，也可以直接克隆仓库安装：
 
 ```bash
 git clone https://github.com/MatsuriMW/outline-sidebar.git
@@ -376,9 +401,9 @@ agy plugin list
 
 ### Antigravity 服务条款（ToS）合规与账号安全
 
-- **零凭证触碰与隔离存储**：绝不读取、提取或代理 `~/.gemini/antigravity` 下的任何 `antigravity-oauth-token` 或内部数据库；会话大纲仅保存在插件独立的 `~/.gemini/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）。
-- **纯被动本地钩子**：根目录 `hooks.json` 仅监听官方公开的 `SessionStart` 与 `PostToolUse`，读取标准 `stdin` JSON 后立即返回 `{}`（退出码恒为 `0`），**零外网请求、零后台隐藏模型调用、不使用 `Stop` 钩子制造强制续跑循环**。
-- **严格 CSP 零外链沙箱**：`scripts/ui/panel.html` 声明空网络白名单（`connectDomains: []`, `resourceDomains: []`），不含任何外部 URL 或 CDN 脚本。
+- **零凭证触碰与隔离存储**：绝不读取、提取或代理 `~/.gemini/antigravity` 下的任何 `antigravity-oauth-token` 或内部数据库；自动同步与分支发现仅只读当前会话公开落盘的 `transcript.jsonl`、`.system_generated/swarm/` 与子会话尾部状态；静默 Refine 仅在用户显式点击「精细化」时通过本地 `agy` CLI 触发；会话大纲仅保存在插件独立的 `~/.gemini/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）。
+- **纯被动本地钩子**：根目录 `hooks.json` 仅监听官方公开的 `SessionStart` 与 `PostToolUse`，经轻量 `scripts/session-io.mjs` 处理标准 `stdin` JSON 后立即返回 `{}`（退出码恒为 `0`），**零外网请求、零后台隐藏模型调用、不使用 `Stop` 钩子制造强制续跑循环**。
+- **零外链本地 Sidecar 沙箱**：`sidecars/outline_pane/` 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，服务端单文档内联组装 `styles.css`/`icons.js`/`app.js`（带 `Cache-Control: no-store`），零外部 URL 或 CDN 脚本。
 
 ## DeepSeek Harness (`dsh`) 版（Cordis 原生右侧栏插件）
 
@@ -386,23 +411,58 @@ agy plugin list
 
 ### `dsh` 版架构特性
 
-- **原生右侧停靠栏标签页（`ctx.sidebarRightTabs` + `sidebar.right.pane.tab`）**：在 `dsh-client-ui-sidebar-right` 注册 `outline` 资源页（`dsh-resource://outline/session`），原生支持分栏推开、拖拽调宽、独立浮窗与全屏切换，外层包裹独立 React `ErrorBoundary`，绝不污染宿主渲染树。
+- **原生右侧停靠栏标签页（`ctx.sidebarRightTabs` + `sidebar.right.pane.tab`）**：在 `dsh-client-ui-sidebar-right` 注册 按会话隔离的 `Outline` 标签页，原生支持分栏推开、拖拽调宽、独立浮窗与全屏切换，外层包裹独立 React `ErrorBoundary`，绝不污染宿主渲染树。
 - **遵循客户端 ModuleLoader 契约**：`client.js` 采用 `window.__ModuleLoader__.load({ id: "dsh-plugin-outline-sidebar", factory })` 封装，仅请求 DSH 平台保证提供的 `react` seed，避免任何第三方 peer 依赖缺失导致前端组合包加载失败。
 - **Host 侧零 Token `tools/result` 被动观察器**：在 Host fiber 监听 `ctx.on('tools/result')`，自动追踪 `write`、`edit`、`multi_edit`、`apply_patch`、`bash` 与 `subagent` 执行结果，文件重改自动标 `待复验`、单测重跑通过自动清除。
 - **直达人类 `/outline` 斜杠命令（`ctx.commands.register`）**：在 `dsh` Web、Desktop 或 `dsh-TUI` 中输入 `/outline`、`/outline conclusions`、`/outline open` 或 `/outline clear`，**直接由插件进程同步返回 Markdown 大纲，不创建模型对话轮次、零 Token 消耗**。
 - **软注入 HTTP 数据通道（`/api/dsh-outline-sidebar/*`）**：在 `index.js` 中严格保持 `export const inject = ['tools']` 纯字符串数组契约，对 `commands` 与 `webServer` 采用软解析挂载，确保 Web、Desktop、TUI 与 Headless profile 均可干净激活。
 
+### `dsh` 版命令与工具
+
+**打开会话先出缓存**：切回会话时直接用本地缓存渲染（5 分钟内不重读），超过 5 分钟才静默补一次；分档细化与重读仍由「刷新」触发。
+
+**侧栏「刷新」（B + C + 逐级展开）**：空目录第一次点击触发 B（快速回填：自动过滤注入的系统提示/记忆/时间戳，只抓取真实用户轮次并做语义抽取，零 LLM 成本）；未精细化时再点触发 C（调用当前会话模型路由整理为 3 层话题树，保留固定/重要度，LLM 出错时绝不清空已有节点）；已精细化后依次展开**概览 → 结论 → 全部细节 → 重读**。不再后台轮询。
+
+**斜杠命令**（`ctx.commands.register`，零 token、不产生对话轮次）：
+
+- `/outline` — 查看当前会话的目录
+- `/outline conclusions` — 只看已定论的轮次
+- `/outline open` — 只看待定项
+- `/outline clear` — 清空当前会话目录（只在用户明确要求时用）
+
+**侧栏标记（`…` 行内动作条 / 右键）**：点击行尾 `…` 或右键任意条目，在当前行下方直接展开动作条（固定 / 取消固定、重要度无·1·2·3、引用、折叠/展开）。固定与重要的节点在父块折叠、同级收起（保持时间顺序）和 B/C 刷新之后仍然显示。
+
+**注意力刻度尺**：侧栏底部那条刻度带，色块居左、标题与统计居右；高度与颜色区分「有结论 / 待定 / 待复验 / 固定」，点击任意色块只切换**那一条**的折叠/展开与详情状态，其它条目与全局展开档位不变。
+
+**模型工具**：
+
+- `outline_record_turn` — 每轮结束记一个节点。**一个母块 = 一个任务**：换任务必须 `parentId: null` 另起顶格母块，同一任务的后续轮次才挂在该母块下
+- `outline_get` — 读当前目录（返回 `#01` 这类编号，regroup 时用它）
+- `outline_export` — 导出 Logseq 风格缩进 Markdown
+- `outline_regroup` — 重新挂父子，参数是 JSON 数组
+- `outline_clear` — 清空当前会话（仅用户明确要求）
+
+**`outline_regroup` 用法**：`mappingsJson` 里每个 `{id, parentId}` 把 `id` 挂到 `parentId` 下；`parentId: null` 表示提为顶格母块。
+
+```json
+[{"id":"t12","parentId":"t14"},{"id":"t13","parentId":"t14"}]
+```
+
+上面是把 `t12`、`t13` 挂到新母块 `t14` 下；想直接把挂错的子块提为母块，就把 `parentId` 写成 `null`。
+
+**会话绑定**：工具写入时优先落到侧栏上报的可见聊天会话（侧栏挂载即上报），没开侧栏时回落到当前 agent 会话，避免恢复/续接后节点落到看不见的旧会话。
+
 ### 安装 DeepSeek Harness (`dsh`) 版
 
-要求 Node.js 20+（推荐 DSH 官方要求的 Node.js 22.19+）：
+**桌面端**在「插件 → 添加插件」输入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.5.2.tgz`，安装后启用。在会话中打开右侧栏，选择 **Outline**。
+
+**Web 端**要求 Node.js 20+（推荐 DSH 官方要求的 Node.js 22.19+）：
 
 ```bash
 git clone https://github.com/MatsuriMW/outline-sidebar.git
 
-# 安装至 dsh 的 web 或 desktop profile（请在活跃 TUI 会话之外的终端执行）
+# 安装至 dsh 的 web profile
 dsh plugin --profile web add link:./outline-sidebar
-# 若同时使用桌面端：
-dsh plugin --profile desktop add link:./outline-sidebar
 
 # 验证插件已编入组合配置：
 dsh --profile web --dump-config | grep dsh-plugin-outline-sidebar

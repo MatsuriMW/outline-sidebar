@@ -2,13 +2,18 @@
 
 English | [简体中文](README.zh-CN.md)
 
-> **Three Native Agent Client Editions in One Repository**: **Claude Code** (full bidirectional review harness `v0.15.0`) · **Google Antigravity** (lightweight read-only cognitive map `v1.1.0`) · **DeepSeek Harness `dsh`** (native Cordis right-sidebar plugin `v1.1.0`). All manifests and hook entrypoints live at orthogonal paths and coexist cleanly out of the box.
+> **Two Actively Maintained Native Editions in One Repository**: **DeepSeek Harness `dsh`** (native Cordis right-sidebar plugin `v1.5.2`) · **Google Antigravity** (lightweight read-only cognitive map `v1.2.1`). All active manifests and entrypoints live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition remains in the repository for reference and is no longer maintained.)*
 
-| Client Platform | Version & Manifest | Design Mode | Highlights | Jump To |
+| Client Platform | Version & Manifest | Maintenance & Mode | Highlights | Jump To |
 |---|---|---|---|---|
-| **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Full Review & Status Harness** | 6 views, 20 task statuses, evidence review gate, sidebar verdicts sent back to Claude, macOS CJK IME switching | [Claude Code Install](#install) |
-| **Google Antigravity** (App / IDE / `agy`) | `v1.1.0` · `.antigravity-plugin/plugin.json` | **Read-Only Cognitive Map** | Right `aux_pane` (SEP-1865 MCP App), 3-level topic tree, 3-second context resume banner, passive `PostToolUse` staleness radar, one-way anchor quoting | [Google Antigravity Edition](#google-antigravity-edition-read-only-cognitive-map) |
-| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.1.0` · `package.json` + `cordis.patch.yml` | **Zero-Build Cordis Plugin** | Dockable Right Sidebar (`sidebar.right.pane.tab`), zero-token `tools/result` staleness tracking, direct `/outline` slash command | [DeepSeek Harness (`dsh`) Edition](#deepseek-harness-dsh-edition-native-cordis-plugin) |
+| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.5.2` · `package.json` + `cordis.patch.yml` | **Active · Zero-Build Cordis Plugin** | Dockable Right Sidebar (`sidebar.right.pane.tab`), strict per-session HTTP isolation, B/C refresh & refine, pin/importance inline bar, enlarged Attention Ruler, direct `/outline` slash command | [DeepSeek Harness (`dsh`) Edition](#deepseek-harness-dsh-edition-native-cordis-plugin) |
+| **Google Antigravity** (App / IDE / `agy`) | `v1.2.1` · `.antigravity-plugin/plugin.json` | **Active · Read-Only Cognitive Map** | Per-conversation Sidecar (`sidecars/outline_pane`), zero-latency auto-sync, Swarm/Subagent branches, silent Refine, Turn Detail Drawer, icon-first UI, [direct ZIP download](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) | [Google Antigravity Edition](#google-antigravity-edition-read-only-cognitive-map) |
+| **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Legacy / Unmaintained** *(historical reference only)* | 6 views, 20 task statuses, evidence review gate, sidebar verdicts sent back to Claude, macOS CJK IME switching | [Legacy Docs](#install) |
+
+> **Quick Downloads (`v1.2.1`):**
+> - **Google Antigravity (`v1.2.1` standalone ZIP):** [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) — unzip and run `agy plugin install ./outline-sidebar` ([details](#installing-on-google-antigravity))
+> - **DeepSeek Harness Desktop (`v1.5.2`):** [`dsh-plugin-outline-sidebar-1.5.2.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.5.2.tgz)
+> - **All releases & SHA-256 checksums:** [GitHub Releases (`v1.2.1`)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1)
 
 - [Why I built this](#why-i-built-this)
 - [What it is](#what-it-is)
@@ -350,16 +355,36 @@ There are no task statuses to maintain, no review gates to click through, and no
 
 ### Key Capabilities (Antigravity Edition)
 
-- **Bounded 3-Level Topic Tree & Working-Memory Folding**: Powered by the shared `lib/outline-core.mjs` engine. Follow-up turns on the same subject sit side-by-side under that topic's opening root block, while a new subject starts a new top-level block—strictly capped at **3 levels** (`MAX_DEPTH = 2`). Sibling lists exceeding 5 items fold older history automatically.
-- **3-Second Context Resume Index**: Pins three live anchors at the top of the panel—**Active Topic**, **Latest Decision**, and **Open / Stale Item**—each clickable to jump smoothly to that node.
-- **Three Lenses on One Tree Skeleton**: Switch in place between **All**, **Decisions**, and **Open**; non-matching context nodes dim gently without collapsing your spatial map.
-- **Zero-Token Passive Staleness Radar**: Passively observes `write_file`, `edit_file`, `run_command`, and `invoke_subagent` via official `PostToolUse` hooks. When a later turn edits a file that an earlier verified conclusion relied on, that node quietly lights up a muted raw-sienna `Stale` indicator—and clears it automatically once tests re-pass (even in a separate turn with zero new edits).
-- **One-Way Anchor Quoting**: Hover any node, settled decision, or open item and click `Quote` to attach its structured path anchor via `ui/update-model-context` (and copy to clipboard) without auto-sending a turn.
-- **Desaturated Editorial Aesthetic**: 98% achromatic warm-graphite (`#171716`) and warm-paper (`#faf9f6`) palettes synced with host theme, hairline conclusion rules, zero neon badges, and zero emojis.
+- **Zero-Latency Auto-Sync & Auto-Open**: Hydrates automatically from the active conversation's local `transcript.jsonl` with adaptive polling (`3s → 8s → 20s`, paused when hidden), opens directly at `detail = 2` (Resume Card + settled decisions + clickable file chips), emits the one-time Turn-1 `[Outline](sidecar://outline-sidebar/outline_pane/)` link to open the pane, and supports native right-click **Pin Tab** when switching historical conversations.
+- **Swarm & Subagent Collapsible Branch Tree**: Renders `invoke_subagent` calls and Swarm workers (including nested `added_by` helpers up to `MAX_DEPTH = 2`) as collapsible branch nodes right under their launching turn, showing model badges, live status (`running` / `waiting` / `done` / `error`), and 1-click jump via `window.sidecar.ui.toggleConversation`. Worker conversations show a coordinator breadcrumb at the top.
+- **Turn Detail Drawer**: Click any node title to expand an in-pane drawer with the full prompt/brief, reply/conclusion, open items, clickable touched files (`toggleAuxPane` `fileView`), command verification proof, and quick Quote / Pin / Open buttons.
+- **Silent Lightweight-Model Refine**: Clicking **Refine** runs a silent backend `agy` call (`Gemini Hydrogen (Low)`) that groups turns into a 3-level topic tree and updates the short `sessionTitle` **without polluting the main chat**. The `sourceTurns` mapping preserves touched files, commands, `✓` verification, drawer previews, pins/importance, and branch attachment even when titles are rewritten; synthetic topic headers never steal `#N` turn numbers.
+- **Icon-First UI & Working-Memory Folding**: Language-neutral monochrome SVG controls (with localized tooltips), `#1`/`#2`/`#3` numbering, density cards (Brief / Decided / Full), bounded 3-level tree (`MAX_DEPTH = 2`), and working-memory folding (beyond 5 siblings) available at every density while keeping pinned/important nodes visible in chronological order.
+- **Enlarged Attention Ruler (Default Latest Rightmost)**: Color blocks on the left (`20×44` px, taller for stale/pinned/active) with title & counts on the right. Automatically opens scrolled to the rightmost latest turn, supports vertical-wheel horizontal scrubbing, and toggles expansion/detail for **only that clicked item**.
+- **Strict Per-Conversation Isolation & Zero-Build Modular Architecture**: Runs as an official Antigravity Sidecar bound to `window.sidecar.conversationId` (no global `latest` fallback across parallel conversations); all 6 MCP tools require `conversationId`. Built on zero-dependency ESM modules (`lib/{fs-utils,evidence,transcript-parser,outline-core}.mjs`, `scripts/session-io.mjs`, `sidecars/outline_pane/{index.html,styles.css,icons.js,app.js}` assembled inline with `Cache-Control: no-store`).
+- **Zero-Token Passive Staleness Radar & Desaturated Palette**: Passively tracks `write_file`, `edit_file`, `run_command`, and `invoke_subagent` via `PostToolUse` hooks (no-op writes skipped), flagging verified turns `Stale` only when dependent files are edited later and clearing automatically when verification re-passes. 98% achromatic warm-graphite (`#171716`) and warm-paper (`#faf9f6`) themes synced with host appearance.
 
 ### Installing on Google Antigravity
 
-Requires **Node.js 18+** and the Antigravity CLI (`agy`). Because Antigravity prioritizes `.antigravity-plugin/plugin.json` and ignores other-tool manifests, you can install directly from a clone of this repository:
+Requires **Node.js 18+** and the Antigravity CLI (`agy`).
+
+**Option 1: Download Standalone ZIP (Recommended)**
+
+Download [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1), or install from the terminal:
+
+```bash
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip
+unzip -o outline-sidebar-antigravity-v1.2.1.zip
+agy plugin validate --strict ./outline-sidebar
+agy plugin install ./outline-sidebar
+agy plugin list
+```
+
+*(You can also check the archive integrity against [`SHA256SUMS.txt`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/SHA256SUMS.txt).)*
+
+**Option 2: Install from Git Clone**
+
+Because Antigravity prioritizes `.antigravity-plugin/plugin.json` and ignores other-tool manifests, you can also install directly from a clone of this repository:
 
 ```bash
 git clone https://github.com/MatsuriMW/outline-sidebar.git
@@ -376,9 +401,9 @@ Slash commands (backed by `skills/outline/SKILL.md` and `mcp_config.json`):
 
 ### Antigravity Terms of Service (ToS) & Account Safety
 
-- **Zero Credential Access & Isolated Storage**: Never reads, scrapes, or proxies `antigravity-oauth-token` or any internal file under `~/.gemini/antigravity`. Session outline metadata lives exclusively in `~/.gemini/plugin-data/outline-sidebar/` (retaining up to 100 sessions).
-- **Passive Local-Only Hooks**: Root `hooks.json` listens only to documented `SessionStart` and `PostToolUse` events on `stdin` and immediately exits `0` with `{}`—making **zero network requests, zero hidden LLM calls, and zero forced `Stop` continuation loops**.
-- **Strict CSP Sandboxed UI**: `scripts/ui/panel.html` declares empty network allowlists (`connectDomains: []`, `resourceDomains: []`) with zero external URLs.
+- **Zero Credential Access & Isolated Storage**: Never reads, scrapes, or proxies `antigravity-oauth-token` or any internal database under `~/.gemini/antigravity`. Automatic sync and branch discovery read only the active conversation's local `transcript.jsonl` and `.system_generated/swarm/` files (plus tail status of linked child transcripts); silent Refine runs only when you explicitly click **Refine** via the local `agy` CLI. Session outline metadata lives exclusively in `~/.gemini/plugin-data/outline-sidebar/` (retaining up to 100 sessions).
+- **Passive Local-Only Hooks**: Root `hooks.json` listens only to documented `SessionStart` and `PostToolUse` events on `stdin` via lightweight `scripts/session-io.mjs` and immediately exits `0` with `{}`—making **zero network requests, zero hidden background LLM calls, and zero forced `Stop` continuation loops**.
+- **Strict Localhost Sidecar UI**: `sidecars/outline_pane/` binds strictly to `127.0.0.1` via `sidecar_sdk`, authenticates mutations with `X-Sidecar-Token`, assembles `styles.css`/`icons.js`/`app.js` inline into a single `Cache-Control: no-store` document, and contains zero external URLs.
 
 ## DeepSeek Harness (`dsh`) Edition (Native Cordis Plugin)
 
@@ -386,23 +411,56 @@ Built natively for **DeepSeek Harness (`dsh`)** ("everything is a plugin" on Cor
 
 ### Architecture on DeepSeek Harness (`dsh`)
 
-- **Native Dockable Right-Sidebar Tab (`ctx.sidebarRightTabs` + `sidebar.right.pane.tab`)**: Registers the `outline` tab (`dsh-resource://outline/session`) inside `dsh-client-ui-sidebar-right` (supporting push-rail docking, resizable splits, floating windows, and fullscreen), isolated inside a React `ErrorBoundary`.
+- **Native Dockable Right-Sidebar Tab (`ctx.sidebarRightTabs` + `sidebar.right.pane.tab`)**: Registers the session-scoped `Outline` tab inside `dsh-client-ui-sidebar-right` (supporting push-rail docking, resizable splits, floating windows, and fullscreen), isolated inside a React `ErrorBoundary`.
 - **ModuleLoader Client Contract**: `client.js` wraps its factory in `window.__ModuleLoader__.load({ id: "dsh-plugin-outline-sidebar", factory })` and requires only the guaranteed `react` platform seed—preventing combo-bundle resolution failures.
 - **Zero-Token `tools/result` Observer**: Synchronously observes `write`, `edit`, `multi_edit`, `apply_patch`, `bash`, and `subagent` tool completions on the Host fiber, automatically flagging and clearing file-change staleness.
 - **Direct Zero-Turn `/outline` Command (`ctx.commands.register`)**: Run `/outline`, `/outline conclusions`, `/outline open`, or `/outline clear` in DSH Web, Desktop, or `dsh-TUI` without creating a model message or spending tokens.
 - **Soft-Injected HTTP Carrier (`/api/dsh-outline-sidebar/*`)**: Preserves the Cordis 4 `export const inject = ['tools']` plain string-array invariant while soft-resolving `commands` and `webServer` so Web, Desktop, TUI, and headless profiles all activate cleanly.
 
+### Commands & tools (`dsh` edition)
+
+**Cached on open**: switching back to a session renders from the local cache (no re-read within 5 minutes); older caches refresh silently once. Tiered detail and re-reads stay on the Refresh button.
+
+**Sidebar “Refresh” (B + C + progressive details)**: with an empty pane, the first click runs B (`backfill`, filtering real human `source.kind === 'user'` turns and extracting semantic titles, questions, conclusions, and open items with zero LLM cost); the second click runs C (`refine`, calling the session's LLM route to organize turns into a 3-level topic tree while preserving pins/importance and keeping existing nodes intact on LLM errors); subsequent clicks step through **overview → conclusions → full details → reload**.
+
+**Slash commands** (`ctx.commands.register`, zero-token, no model turn):
+
+- `/outline` — show the current session outline
+- `/outline conclusions` — decided turns only
+- `/outline open` — open items only
+- `/outline clear` — clear this session's outline (only when explicitly asked)
+
+**Sidebar marks (`…` inline bar / right-click)**: click `…` or right-click any node to open an inline action bar directly beneath that row: pin/unpin, set importance (none / 1 low / 2 medium / 3 high — any level also pins), quote, or fold/unfold. Pinned and important nodes stay visible in chronological order when their parent is folded, when siblings collapse, and across B/C refreshes.
+
+**Attention ruler**: the strip at the bottom of the sidebar, color blocks on the left and title/counts on the right; height and colour distinguish decided / open / stale / pinned turns. Clicking any color block expands or collapses **only that single entry**, leaving every other entry unchanged.
+
+**Model tools**:
+
+- `outline_record_turn` — record one node per substantive turn. **One root block = one task**: start a new root (`parentId: null`) when the task changes; only later turns of the same task hang under that root
+- `outline_get` — read the outline (returns `#01`-style ids used by regroup)
+- `outline_export` — export Logseq-style indented Markdown
+- `outline_regroup` — re-parent nodes from a JSON array
+- `outline_clear` — clear the session (only when explicitly asked)
+
+**`outline_regroup`**: each `{id, parentId}` entry moves `id` under `parentId`; `parentId: null` promotes it to a top-level root.
+
+```json
+[{"id":"t12","parentId":"t14"},{"id":"t13","parentId":"t14"}]
+```
+
+**Session binding**: the host tools write to the visible chat session reported by the sidebar, falling back to the agent session only when no pane is mounted — so nodes no longer land in an invisible session after a resume.
+
 ### Installing on DeepSeek Harness (`dsh`)
 
-Requires Node.js 20+ (Node.js 22.19+ recommended by DeepSeek Harness):
+**Desktop:** In **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.5.2.tgz`, install and enable it. In a session, open the right sidebar and select **Outline**.
+
+**Web:** Requires Node.js 20+ (Node.js 22.19+ recommended by DeepSeek Harness):
 
 ```bash
 git clone https://github.com/MatsuriMW/outline-sidebar.git
 
-# Add to your web or desktop profile (run outside an active TUI turn):
+# Add to the web profile:
 dsh plugin --profile web add link:./outline-sidebar
-# Optional desktop profile:
-dsh plugin --profile desktop add link:./outline-sidebar
 
 # Confirm composition:
 dsh --profile web --dump-config | grep dsh-plugin-outline-sidebar

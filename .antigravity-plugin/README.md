@@ -21,23 +21,20 @@
 - **顶部 3 秒回魂卡（Context Resume Index）**：始终置顶锚定三行关键上下文——**当前话题**、**最新定论**、**待决/复验项**，点击任意一行直接平滑定位到对应轮次。
 - **同一棵树上的三个透镜（Lenses）**：在**全览**、**结论**、**待定**之间原地切换，非匹配节点自动降暗保留路径上下文，切换视图不丢失空间感。
 - **零 Token 被动过期雷达（Passive Staleness Radar）**：通过 `PostToolUse` 钩子静默记录每轮触碰的文件与命令退出状态。当后续轮次修改了某条历史定论所依赖的文件时，旧节点自动亮起低饱和赭石色 `待复验` 标记——只做安静预警，不设强制卡口。
-- **单向锚点引用（One-Way Quote to Composer）**：悬停任意目录项、结论或待定问题，点击 `引用` 即可将结构化路径锚点单向附着至对话上下文并复制到剪贴板，绝不自动替你发送消息。
+- **零延迟自动同步与 Swarm / 子会话分支树**：打开会话即自动同步当前会话本地 `transcript.jsonl`（`3s → 8s → 20s` 自适应退避轮询，失焦暂停），默认 `detail = 2` 展开顶部 3 秒回魂卡；`invoke_subagent` 与 Swarm worker（含二级帮手）以折叠分支挂在发起轮次下，显示模型与状态并支持一键跳转子会话。
+- **轮次详情抽屉与静默 Refine**：点击节点标题展开内嵌详情抽屉（完整提问/回复、待决项、可点击 `toggleAuxPane` 打开的改动文件与命令证据）；点击标题栏 **Refine**（层级树+星花）在后台静默调用本地轻量模型（`Gemini Hydrogen (Low)`），通过 `sourceTurns` 精确保留证据、固定/星标与分支归属，不污染主对话。
+- **图标化界面、工作记忆折叠与默认最新刻度尺**：语义明确的单色内联 SVG 图标、`#1`/`#2`/`#3` 编号（合成话题根不占号）、任意密度下超 5 项折叠可展开；底部加高注意力刻度尺（`20×44` px）默认滚动至最右侧最新块并支持滚轮横向滑动。
+- **严格单会话隔离与零外链沙箱**：绑定 `window.sidecar.conversationId`（无全局 `latest` 回退），全部 MCP 工具强要求 `conversationId`；`sidecars/outline_pane/` 按签名缓存单文档内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），零外链、零凭证读取。
 
-### 安装与双端仓库共存
+### 下载与安装
 
-需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。由于插件清单位于 `.antigravity-plugin/plugin.json`，你可以将本插件文件直接放入 `MatsuriMW/outline-sidebar` 仓库根目录，与原有的 `.claude-plugin/` 原生并存、互不干扰：
+需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。直接下载独立压缩包 [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1)）：
 
 ```bash
-# 1. 在独立插件目录中严格校验（零错误、零警告）：
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip
+unzip -o outline-sidebar-antigravity-v1.2.1.zip
 agy plugin validate --strict ./outline-sidebar
-
-#    若与 .claude-plugin/ 同仓共存，运行标准校验：
-agy plugin validate ./outline-sidebar
-
-# 2. 安装至本地环境（Antigravity App / CLI / IDE 自动同步）：
 agy plugin install ./outline-sidebar
-
-# 3. 查看启用状态：
 agy plugin list
 ```
 
@@ -52,9 +49,9 @@ agy plugin list
 
 本插件严格构建于 Google Antigravity 官方公开的第一方扩展接口之上：
 
-1. **零凭证读取与存储隔离**：绝不读取、提取或代理 `~/.gemini/antigravity` 下的任何 OAuth 令牌或内部日志；大纲元数据仅保存在独立的 `~/.gemini/plugin-data/outline-sidebar/` 目录。
-2. **纯被动本地钩子**：`hooks.json` 仅监听公开的 `SessionStart` 与 `PostToolUse` 事件，读取标准 `stdin` 参数后毫秒级返回 `{}`（退出码恒为 `0`），**零外网请求、无后台隐藏模型调用、不使用 `Stop` 钩子强制续跑循环**。
-3. **零外链沙箱视图**：侧栏 HTML 声明空网络白名单（`connectDomains: []`, `resourceDomains: []`），不加载任何外部 CDN 资源，仅通过标准 SEP-1865 `postMessage` 与宿主通信。
+1. **零凭证读取与存储隔离**：绝不读取、提取或代理 `~/.gemini/antigravity` 下的任何 OAuth 令牌或内部数据库；自动同步与分支发现仅只读当前会话公开落盘的 `transcript.jsonl`、`.system_generated/swarm/` 与子会话尾部状态，静默 Refine 仅在用户显式点击「精细化」时通过本地 `agy` CLI 触发；大纲元数据仅保存在独立的 `~/.gemini/plugin-data/outline-sidebar/` 目录。
+2. **纯被动本地钩子**：`hooks.json` 仅监听公开的 `SessionStart` 与 `PostToolUse` 事件，经轻量 `scripts/session-io.mjs` 处理标准 `stdin` 参数后毫秒级返回 `{}`（退出码恒为 `0`），**零外网请求、无后台隐藏模型调用、不使用 `Stop` 钩子强制续跑循环**。
+3. **零外链本地 Sidecar 沙箱**：`sidecars/outline_pane/` 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，服务端单文档内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），不含任何外部 URL 或 CDN 脚本。
 
 ---
 
@@ -72,23 +69,20 @@ In agentic software engineering, the bottleneck is no longer typing speed—it i
 - **3-Second Context Resume Index**: Pins three live anchors at the top of the panel—**Active Topic**, **Latest Decision**, and **Open / Stale Item**—each clickable to jump straight to that node.
 - **Three Focused Lenses on One Skeleton**: Filter between **All**, **Conclusions**, and **Open** in place; non-matching ancestor nodes dim gracefully so you never lose structural context.
 - **Zero-Token Passive Staleness Radar**: Passively records edited file paths and command exit status via `PostToolUse` hooks. If a later turn modifies a file that an earlier verified conclusion relied on, that node quietly lights up a muted ochre `Stale` badge without blocking your workflow.
-- **One-Way Quote to Composer**: Hover any node, conclusion, or open item and click `Quote` to attach its structured path anchor via `ui/update-model-context` (and copy to clipboard) without auto-submitting a chat turn.
+- **Zero-Latency Auto-Sync & Swarm / Subagent Branches**: Automatically hydrates from the active conversation's local `transcript.jsonl` with adaptive polling (`3s → 8s → 20s`, paused when hidden) and opens at `detail = 2`; `invoke_subagent` calls and Swarm workers (including nested helpers) render as collapsible branch nodes with model badges, live status, and 1-click navigation via `toggleConversation`.
+- **Turn Detail Drawer & Silent Refine**: Click any node title to open an in-pane drawer (full prompt/reply, open items, clickable `toggleAuxPane` files, and command proof); click **Refine** to run a silent backend lightweight-model call (`Gemini Hydrogen (Low)`) that preserves pins, evidence, and branches via `sourceTurns` without polluting the main chat.
+- **Icon-First UI, Working-Memory Folding & Latest-Rightmost Ruler**: Language-neutral monochrome SVG icons, `#1`/`#2`/`#3` numbering (synthetic topic headers omit `#N`), sibling folding across all densities, and an enlarged Attention Ruler (`20×44` px) defaulting scrolled to the rightmost latest block with wheel scrubbing.
+- **Strict Per-Conversation Isolation & Zero-External-URL Sandbox**: Bound directly to `window.sidecar.conversationId` (no global `latest` fallback), with all MCP tools requiring `conversationId` and `sidecars/outline_pane/` assembling `styles.css`/`icons.js`/`app.js` inline with `Cache-Control: no-store`.
 
-### Installation & Multi-Tool Coexistence
+### Download & Installation
 
-Requires **Node.js 18+** and the Antigravity CLI (`agy`). Because the manifest lives at `.antigravity-plugin/plugin.json`, it coexists cleanly alongside `.claude-plugin/` in the same `MatsuriMW/outline-sidebar` repository:
+Requires **Node.js 18+** and the Antigravity CLI (`agy`). Download the standalone ZIP [`outline-sidebar-antigravity-v1.2.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.2.1):
 
 ```bash
-# 1. Validate standalone directory (strict mode, zero warnings):
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.2.1.zip
+unzip -o outline-sidebar-antigravity-v1.2.1.zip
 agy plugin validate --strict ./outline-sidebar
-
-#    Or validate inside a multi-tool repo alongside .claude-plugin/:
-agy plugin validate ./outline-sidebar
-
-# 2. Install locally (syncs across Antigravity App, CLI, and IDE):
 agy plugin install ./outline-sidebar
-
-# 3. Verify installation:
 agy plugin list
 ```
 
@@ -103,6 +97,6 @@ agy plugin list
 
 Built strictly within Google Antigravity's official first-party customization boundaries:
 
-1. **Zero Credential Access & Isolated Storage**: Never reads, scrapes, or proxies `antigravity-oauth-token` or any internal file under `~/.gemini/antigravity`. Session outline metadata lives exclusively in `~/.gemini/plugin-data/outline-sidebar/`.
-2. **Passive, Local-Only Hooks**: `hooks.json` uses only documented `SessionStart` and `PostToolUse` handlers reading standard `stdin` JSON and exiting `0` with `{}`—making **zero network calls, zero hidden background LLM calls, and zero forced `Stop` continuation loops**.
-3. **Strict CSP Sandboxed UI**: `scripts/ui/panel.html` loads zero external scripts or fonts (`connectDomains: []`, `resourceDomains: []`) and communicates solely through standard SEP-1865 JSON-RPC `postMessage`.
+1. **Zero Credential Access & Isolated Storage**: Never reads, scrapes, or proxies `antigravity-oauth-token` or any internal database under `~/.gemini/antigravity`. Automatic sync and branch discovery read only the active conversation's local `transcript.jsonl`, `.system_generated/swarm/`, and child transcript tails; silent Refine runs only when you explicitly click **Refine** via the local `agy` CLI. Session outline metadata lives exclusively in `~/.gemini/plugin-data/outline-sidebar/`.
+2. **Passive, Local-Only Hooks**: `hooks.json` uses only documented `SessionStart` and `PostToolUse` handlers via lightweight `scripts/session-io.mjs`, reading standard `stdin` JSON and exiting `0` with `{}`—making **zero network calls, zero hidden background LLM calls, and zero forced `Stop` continuation loops**.
+3. **Strict Localhost Sidecar UI**: `sidecars/outline_pane/` binds strictly to `127.0.0.1` via `sidecar_sdk`, authenticates mutations with `X-Sidecar-Token`, assembles `styles.css`/`icons.js`/`app.js` inline (`Cache-Control: no-store`), and contains zero external URLs.
