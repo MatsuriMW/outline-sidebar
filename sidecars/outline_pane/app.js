@@ -956,6 +956,16 @@
       function expandNodeFromRuler(node) {
         if (!node) return;
         const id = node.id;
+        // Ensure all collapsed or folded-sibling ancestors are unfolded so the node is visible.
+        const byId = new Map(state.nodes.map((n) => [n.id, n]));
+        let anc = node.parentId ? byId.get(node.parentId) : null;
+        const guard = new Set([id]);
+        while (anc && !guard.has(anc.id)) {
+          guard.add(anc.id);
+          state.collapsedIds.delete(anc.id);
+          state.expandedMoreIds.add(anc.id);
+          anc = anc.parentId ? byId.get(anc.parentId) : null;
+        }
         const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
         const allKids = state.nodes.filter((k) => k && k.parentId === id);
         const hasKids = allKids.length > 0;

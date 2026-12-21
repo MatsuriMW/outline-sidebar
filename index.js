@@ -12,11 +12,17 @@ import {
   refineOutline,
   regroupOutlineNodes,
   resolveSessionId,
+  syncSessionFromDsh,
   toMarkdown,
   updateNodeFlags,
   visibleSessionId
 } from './lib/store.js';
 import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
+import {
+  attachDshBranches,
+  computeDshSyncSig,
+  parseDshMessages
+} from './lib/dsh-sync.mjs';
 import {
   buildRefineSystemInstructions,
   parseRefinedPayloadJson,
@@ -28,11 +34,12 @@ export const name = 'dsh-plugin-outline-sidebar';
 const PKG = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 // 工具落库/读取的会话解析：显式参数 > 侧栏上报的可见聊天会话 > toolCtx 的 agent 会话。
-const sidFor = (args, toolCtx) => (args && args.sessionId) || visibleSessionId() || (toolCtx && toolCtx.sessionId) || undefined;
+const sidFor = (args, toolCtx) =>
+  (args && args.sessionId) || visibleSessionId() || (toolCtx && toolCtx.sessionId) || undefined;
 
 // IMPORTANT (Cordis 4 invariant): `inject` MUST be a plain string array.
-// Optional services (`commands`, `webServer`) are soft-resolved via `ctx.inject` / `ctx.get`
-// so fiber activation succeeds across Web, Desktop, TUI, and headless profiles.
+// Optional services (`commands`, `webServer`, `sessions`, `llm`, `subagents`, `workingDirectory`)
+// are soft-resolved via `ctx.inject` / `ctx.get` so fiber activation succeeds across Web, Desktop, TUI, and headless.
 export const inject = ['tools'];
 
 function buildToolSpec(spec) {
@@ -85,26 +92,104 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+function getOptionalSvc(ctx, key) {
+  try {
+    if (ctx && typeof ctx.get === 'function') {
+      const val = ctx.get(key);
+      if (val !== undefined) return val;
+    }
+    return ctx ? ctx[key] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveDshCwd(ctx, dshSession) {
+  if (!dshSession) return '';
+  try {
+    const wdSvc = getOptionalSvc(ctx, 'workingDirectory');
+    const live = wdSvc && typeof wdSvc.get === 'function' ? wdSvc.get(dshSession) : '';
+    if (typeof live === 'string' && live) return live;
+  } catch {}
+  if (dshSession.header && typeof dshSession.header.cwd === 'string' && dshSession.header.cwd) {
+    return dshSession.header.cwd;
+  }
+  if (typeof dshSession.cwd === 'string' && dshSession.cwd) return dshSession.cwd;
+  return '';
+}
+
+async function listDshDescendants(ctx, sid) {
+  try {
+    const subagents = getOptionalSvc(ctx, 'subagents');
+    if (subagents && typeof subagents.listDescendants === 'function') {
+      const list = await subagents.listDescendants(sid);
+      return Array.isArray(list) ? list : [];
+    }
+  } catch {}
+  return [];
+}
+
+function readDshAgentTeam(ctx, dshSession) {
+  if (!dshSession) return null;
+  try {
+    const projSvc = getOptionalSvc(ctx, 'sessionProjections');
+    if (projSvc && typeof projSvc.snapshot === 'function') {
+      const snap = projSvc.snapshot(dshSession, ['agentTeam']);
+      return (snap && snap.values && snap.values.agentTeam) || null;
+    }
+    if (projSvc && typeof projSvc.getProjections === 'function') {
+      const snap = projSvc.getProjections(dshSession, ['agentTeam']);
+      return (snap && snap.values && snap.values.agentTeam) || null;
+    }
+  } catch {}
+  return null;
+}
+
+function resolveParentSession(dshSession) {
+  if (
+    dshSession &&
+    dshSession.header &&
+    dshSession.header.origin === 'subagent' &&
+    typeof dshSession.header.parentSession === 'string' &&
+    dshSession.header.parentSession
+  ) {
+    return {
+      sessionId: dshSession.header.parentSession,
+      label: String(dshSession.header.label || '')
+    };
+  }
+  return null;
+}
+
+function buildFreshTurns(dshSession, cwd) {
+  if (!dshSession || typeof dshSession.deriveMessages !== 'function') return [];
+  const roots = cwd ? [cwd] : [];
+  const messages = dshSession.deriveMessages();
+  const events = typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
+  const parsed = parseDshMessages(messages, roots, events);
+  return buildNodesFromMessages(parsed, roots);
+}
+
 // ---------------------------------------------------------------------------
 // Conversation-derived outline generation.
-// B (backfill): quick flat nodes from derived messages, no LLM.
-// C (refine): LLM-generated 3-level topic tree.
+// B (backfill): quick flat nodes + tool evidence + branches, no LLM.
+// C (refine): lossless LLM-generated 3-level topic tree (`sourceTurns` + `sessionTitle`).
 // ---------------------------------------------------------------------------
 
+const REFINE_MAX_CHARS = 48000;
 const REFINE_MAX_TOKENS = 4000;
 const REFINE_TIMEOUT_MS = 120000;
-const REFINE_MAX_CHARS = 48000;
 
-async function refineWithLlm(llm, session, messages) {
-  const rc = typeof session.requestContext === 'function' ? session.requestContext() : undefined;
+async function refineWithLlm(llm, dshSession, inputNodes) {
+  const rc = typeof dshSession.requestContext === 'function' ? dshSession.requestContext() : undefined;
   if (!rc || !rc.provider || !rc.model) {
     throw new Error('outline refine: session has no model route (requestContext missing)');
   }
-  const builtTurns = buildNodesFromMessages(messages);
-  const framed = serializeSessionForRefine(builtTurns, REFINE_MAX_CHARS);
+  const framed = serializeSessionForRefine(inputNodes, REFINE_MAX_CHARS);
   if (framed === '[]') {
     throw new Error('outline refine: no user turns in session');
   }
+  const systemPrompt = buildRefineSystemInstructions();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REFINE_TIMEOUT_MS);
   try {
@@ -117,7 +202,7 @@ async function refineWithLlm(llm, session, messages) {
     const userMessage = {
       id: randomUUID(),
       role: 'user',
-      content: [{ type: 'text', text: framed }],
+      content: [{ type: 'text', text: `Conversation turns JSON:\n${framed}` }],
       source: { kind: 'dsh-outline-sidebar' }
     };
     const texts = new Map();
@@ -125,8 +210,8 @@ async function refineWithLlm(llm, session, messages) {
     for await (const chunk of call.stream({
       ...call.config,
       messages: [userMessage],
-      system: buildRefineSystemInstructions(),
-      sessionId: session.id,
+      system: systemPrompt,
+      sessionId: dshSession.id,
       purpose: 'outline-refine',
       signal: controller.signal
     })) {
@@ -151,16 +236,7 @@ async function refineWithLlm(llm, session, messages) {
       .sort((a, b) => a[0] - b[0])
       .map(([, t]) => t)
       .join('');
-    let parsed;
-    try {
-      parsed = parseRefinedPayloadJson(text);
-    } catch (err) {
-      if (err && /empty topics|non-empty topics|Refined topics array/i.test(err.message)) {
-        throw new Error('outline refine: model returned empty topics');
-      }
-      throw new Error('outline refine: invalid JSON from model');
-    }
-    return { topics: parsed.topics, sessionTitle: parsed.sessionTitle, transcriptTurns: builtTurns };
+    return parseRefinedPayloadJson(text);
   } finally {
     clearTimeout(timer);
   }
@@ -182,7 +258,7 @@ export function apply(ctx) {
     }
   });
 
-  // 3. Register model-callable outline directory tools
+  // 3. Register model-callable outline directory tools (6 tools, full parity with AGY)
   const toolSpecs = [
     buildToolSpec({
       name: 'outline_record_turn',
@@ -225,10 +301,19 @@ export function apply(ctx) {
       },
       async execute(args, toolCtx) {
         const sid = sidFor(args, toolCtx);
+        const sessionsSvc = getOptionalSvc(ctx, 'sessions');
+        const dshSession = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
+        let turnCount = 0;
+        if (dshSession) {
+          try {
+            turnCount = buildFreshTurns(dshSession, resolveDshCwd(ctx, dshSession)).length;
+          } catch {}
+        }
         const payload = recordTurnNode({
           ...args,
           sessionId: sid,
-          parentId: args && args.parentId ? args.parentId : null
+          parentId: args && args.parentId ? args.parentId : null,
+          _turnCount: turnCount
         });
         const latest = payload.nodes[payload.nodes.length - 1];
         return `Recorded [${latest.id}] ${latest.title} (${payload.stats.totalTurns} turns, ${payload.stats.topicsCount} topics).`;
@@ -296,6 +381,50 @@ export function apply(ctx) {
       }
     }),
     buildToolSpec({
+      name: 'outline_refine_apply',
+      description:
+        'Apply a refined 3-level topic tree onto the current session outline while preserving pins, importance, manual statuses, tool evidence, and subagent branches.',
+      parameters: {
+        topics: {
+          type: 'array',
+          items: { type: 'object', additionalProperties: true },
+          description: 'Non-empty array of root topic objects ({ title, sourceTurns?, status?, question?, conclusion?, openItems?, children? }).'
+        },
+        sessionTitle: {
+          type: 'string',
+          description: 'Optional short overall session title (<= 20 chars).'
+        },
+        sessionId: {
+          type: 'string',
+          description: 'Optional session ID.'
+        }
+      },
+      async execute(args, toolCtx) {
+        const topics = args && Array.isArray(args.topics) ? args.topics : [];
+        if (topics.length === 0) {
+          throw new Error('outline_refine_apply: topics must be a non-empty array');
+        }
+        const sid = sidFor(args, toolCtx);
+        const sessionsSvc = getOptionalSvc(ctx, 'sessions');
+        const dshSession = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
+        const cwd = resolveDshCwd(ctx, dshSession);
+        const descendants = await listDshDescendants(ctx, sid);
+        const agentTeam = readDshAgentTeam(ctx, dshSession);
+        const transcriptTurns = dshSession ? buildFreshTurns(dshSession, cwd) : [];
+        const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
+        const payload = refineOutline(sid, topics, {
+          cwd,
+          sessionTitle: (args && args.sessionTitle) || '',
+          transcriptTurns,
+          descendants,
+          sessionsService: sessionsSvc,
+          agentTeam,
+          syncSig
+        });
+        return payload.markdown;
+      }
+    }),
+    buildToolSpec({
       name: 'outline_clear',
       description: 'Clear all outline nodes for the current session when explicitly requested.',
       parameters: {
@@ -306,7 +435,11 @@ export function apply(ctx) {
       },
       async execute(args, toolCtx) {
         const sid = sidFor(args, toolCtx);
-        clearOutlineSession(sid);
+        const sessionsSvc = getOptionalSvc(ctx, 'sessions');
+        const dshSession = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
+        const descendants = await listDshDescendants(ctx, sid);
+        const agentTeam = readDshAgentTeam(ctx, dshSession);
+        clearOutlineSession(sid, { syncSig: computeDshSyncSig(dshSession, descendants, agentTeam) });
         return 'Outline cleared for current session.';
       }
     })
@@ -394,8 +527,39 @@ export function apply(ctx) {
             return;
           }
           const lens = url.searchParams.get('lens') || 'all';
-          const session = loadSession(sessionId);
-          sendJson(res, 200, { ok: true, value: buildOutlinePayload(session, lens) });
+          const syncParam = url.searchParams.get('sync');
+          const wantsSync = syncParam === '1' || syncParam === 'true';
+          const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
+          const dshSession =
+            sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sessionId) : undefined;
+          let session;
+          if (wantsSync && dshSession) {
+            const cwd = resolveDshCwd(ctx, dshSession);
+            const descendants = await listDshDescendants(ctx, sessionId);
+            const agentTeam = readDshAgentTeam(ctx, dshSession);
+            session = syncSessionFromDsh(sessionId, {
+              dshSession,
+              cwd,
+              descendants,
+              sessionsService: sessionsSvc,
+              agentTeam
+            });
+          } else {
+            session = loadSession(sessionId);
+          }
+          const since = Number(url.searchParams.get('since'));
+          if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
+            sendJson(res, 200, { ok: true, unchanged: true, updatedAt: session.updatedAt });
+            return;
+          }
+          const parentSession = resolveParentSession(dshSession);
+          sendJson(res, 200, {
+            ok: true,
+            value: buildOutlinePayload(session, lens, {
+              includeMarkdown: !wantsSync,
+              parentSession
+            })
+          });
           return;
         }
 
@@ -413,55 +577,127 @@ export function apply(ctx) {
             sendJson(res, 400, { ok: false, error: 'A sessionId is required.' });
             return;
           }
+          const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
+          const llmSvc = llm || getOptionalSvc(ctx, 'llm');
+          const dshSession =
+            sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
+          const parentSession = resolveParentSession(dshSession);
+
           if (action === 'mark') {
+            if (!body.id || typeof body.id !== 'string' || !body.id.trim()) {
+              sendJson(res, 400, { ok: false, error: 'Marking requires a node id.' });
+              return;
+            }
             const payload = updateNodeFlags(sid, body.id, body);
-            sendJson(res, 200, { ok: true, value: payload });
+            sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
           if (action === 'record') {
             const payload = recordTurnNode({ ...body, sessionId: sid });
-            sendJson(res, 200, { ok: true, value: payload });
+            sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
           if (action === 'regroup') {
             const payload = regroupOutlineNodes(sid, body.mappings || []);
-            sendJson(res, 200, { ok: true, value: payload });
+            sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
           if (action === 'clear') {
-            const payload = clearOutlineSession(sid);
-            sendJson(res, 200, { ok: true, value: payload });
+            const descendants = await listDshDescendants(ctx, sid);
+            const agentTeam = readDshAgentTeam(ctx, dshSession);
+            const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
+            const payload = clearOutlineSession(sid, { syncSig });
+            sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
           if (action === 'backfill') {
-            // B: quick flat nodes from the DSH conversation history (no LLM).
-            const dshSession = sessions && sessions.get ? sessions.get(sid) : undefined;
-            const messages = dshSession && typeof dshSession.deriveMessages === 'function'
-              ? dshSession.deriveMessages()
-              : [];
-            const payload = backfillOutline(sid, messages);
-            sendJson(res, 200, { ok: true, value: payload });
+            // B: quick flat nodes + tool evidence + subagent branches (no LLM).
+            const cwd = resolveDshCwd(ctx, dshSession);
+            const descendants = await listDshDescendants(ctx, sid);
+            const agentTeam = readDshAgentTeam(ctx, dshSession);
+            const messages =
+              dshSession && typeof dshSession.deriveMessages === 'function'
+                ? dshSession.deriveMessages()
+                : [];
+            const events =
+              dshSession && typeof dshSession.snapshotEvents === 'function'
+                ? dshSession.snapshotEvents()
+                : [];
+            const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
+            const payload = backfillOutline(sid, messages, {
+              cwd,
+              events,
+              descendants,
+              sessionsService: sessionsSvc,
+              agentTeam,
+              syncSig
+            });
+            sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
+            return;
+          }
+          if (action === 'refine_apply') {
+            if (!Array.isArray(body.topics) || body.topics.length === 0) {
+              sendJson(res, 400, { ok: false, error: 'refine_apply: topics must be a non-empty array' });
+              return;
+            }
+            try {
+              const cwd = resolveDshCwd(ctx, dshSession);
+              const descendants = await listDshDescendants(ctx, sid);
+              const agentTeam = readDshAgentTeam(ctx, dshSession);
+              const transcriptTurns = dshSession ? buildFreshTurns(dshSession, cwd) : [];
+              const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
+              const payload = refineOutline(sid, body.topics, {
+                cwd,
+                sessionTitle: typeof body.sessionTitle === 'string' ? body.sessionTitle : '',
+                transcriptTurns,
+                descendants,
+                sessionsService: sessionsSvc,
+                agentTeam,
+                syncSig
+              });
+              sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
+            } catch (err) {
+              sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
+            }
             return;
           }
           if (action === 'refine') {
-            // C: LLM-generated 3-level topic tree from the conversation history.
-            const dshSession = sessions && sessions.get ? sessions.get(sid) : undefined;
+            // C: lossless LLM-generated 3-level topic tree from the conversation history.
             if (!dshSession || typeof dshSession.deriveMessages !== 'function') {
               sendJson(res, 400, { ok: false, error: 'refine: conversation session not found' });
               return;
             }
-            if (!llm || typeof llm.prepareCall !== 'function') {
+            if (!llmSvc || typeof llmSvc.prepareCall !== 'function') {
               sendJson(res, 400, { ok: false, error: 'refine: LLM service unavailable' });
               return;
             }
             try {
-              const { topics, sessionTitle, transcriptTurns } = await refineWithLlm(
-                llm,
-                dshSession,
-                dshSession.deriveMessages()
-              );
-              const payload = refineOutline(sid, topics, { transcriptTurns, sessionTitle });
-              sendJson(res, 200, { ok: true, value: payload });
+              const cwd = resolveDshCwd(ctx, dshSession);
+              const descendants = await listDshDescendants(ctx, sid);
+              const agentTeam = readDshAgentTeam(ctx, dshSession);
+              const freshTurns = buildFreshTurns(dshSession, cwd);
+              const existing = loadSession(sid);
+              const inputNodes =
+                freshTurns.length > 0
+                  ? attachDshBranches(freshTurns, {
+                      sessionId: sid,
+                      descendants,
+                      sessionsService: sessionsSvc,
+                      agentTeam
+                    })
+                  : existing.nodes || [];
+              const { topics, sessionTitle } = await refineWithLlm(llmSvc, dshSession, inputNodes);
+              const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
+              const payload = refineOutline(sid, topics, {
+                cwd,
+                sessionTitle,
+                transcriptTurns: freshTurns,
+                descendants,
+                sessionsService: sessionsSvc,
+                agentTeam,
+                syncSig
+              });
+              sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             } catch (err) {
               sendJson(res, 500, { ok: false, error: String((err && err.message) || err) });
             }

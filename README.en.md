@@ -2,15 +2,15 @@
 
 [简体中文](README.md) | English
 
-> **Two Actively Maintained Native Editions in One Repository**: **Google Antigravity (`agy`)** (`v1.3.1`) · **DeepSeek Harness (`dsh`)** (`v1.6.1`). Active manifests and hooks live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition is archived and collapsed at the bottom of this README.)*
+> **Two Actively Maintained Native Editions in One Repository**: **Google Antigravity (`agy`)** (`v1.3.1`) · **DeepSeek Harness (`dsh`)** (`v1.7.0`). Active manifests and hooks live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition is archived and collapsed at the bottom of this README.)*
 
 | Client Platform | Version & Manifest | Status | Highlights | Jump To |
 |---|---|---|---|---|
 | **Google Antigravity** (App / IDE / `agy`) | `v1.3.1` · `.antigravity-plugin/plugin.json` | **Active** | Official Sidecar isolation, zero-latency auto-sync, Swarm/Subagent branches, silent Refine, 20 todoseq status icons, 注意力刻度尺 | [AGY Edition](#google-antigravity-agy-edition) |
-| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.6.1` · `package.json` + `cordis.patch.yml` | **Active** | Zero-build Cordis right sidebar, 5-min local cache, B/C Refresh, double-click chat jump & flash, 20 todoseq status icons, direct `/outline` | [DSH Edition](#deepseek-harness-dsh-edition) |
+| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.7.0` · `package.json` + `cordis.patch.yml` | **Active** | Zero-build Cordis right sidebar, auto-sync + backoff polling, 5-icon header (Refresh / Density / Refine / MD / Fold), tool evidence & subagent branches, clickable files & turn drawer, lossless `sourceTurns` refine, double-click chat jump & flash, 20 todoseq status icons, 6 tools & `/outline` | [DSH Edition](#deepseek-harness-dsh-edition) |
 | **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Legacy / Archived** | 6 views, evidence review gate, 4s auto-feedback loop, macOS CJK IME switching | [Claude Code Archive](#claude-code-edition-legacy--unmaintained) |
 
-> **Quick Downloads:** **Antigravity (`v1.3.1` ZIP)** [`outline-sidebar-antigravity-v1.3.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.1.zip) · **DeepSeek Harness (`v1.6.1` TGZ)** [`dsh-plugin-outline-sidebar-1.6.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.6.1.tgz) · [All releases & SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.1)
+> **Quick Downloads:** **Antigravity (`v1.3.1` ZIP)** [`outline-sidebar-antigravity-v1.3.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.1.zip) · **DeepSeek Harness (`v1.7.0` TGZ)** [`dsh-plugin-outline-sidebar-1.7.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.7.0.tgz) · [All releases & SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.1)
 
 ![Outline Sidebar five-view showcase: What I need to do, Questions and conclusions, What I asked, What it has done, and Technical info](docs/views-showcase.png)
 
@@ -122,7 +122,7 @@ Native right-sidebar extension for **DeepSeek Harness (`dsh`)** on Cordis 4 (`ds
 
 ### Installing on DeepSeek Harness (`dsh`)
 
-- **Desktop**: In **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.6.1.tgz`, install and enable it, then open **Outline** in the right sidebar.
+- **Desktop**: In **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.7.0.tgz`, install and enable it, then open **Outline** in the right sidebar.
 - **Web** (Node.js 20+, 22.19+ recommended):
 
 ```bash
