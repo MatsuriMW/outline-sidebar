@@ -4,7 +4,7 @@
 
 (function () {
   const PLUGIN_ID = 'dsh-plugin-outline-sidebar';
-  const CLIENT_BUILD = '1.7.0';
+  const CLIENT_BUILD = '1.8.0';
   const API_PATH = 'api/dsh-outline-sidebar';
   const MAX_SHOWN = 5;
 

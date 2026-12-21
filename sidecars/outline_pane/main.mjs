@@ -16,7 +16,7 @@ import {
 } from '../../scripts/store.mjs';
 import { refineSessionWithLightweightModel } from '../../scripts/refine-llm.mjs';
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.4.0';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(__dirname, 'index.html');

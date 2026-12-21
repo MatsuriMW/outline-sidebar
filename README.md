@@ -2,31 +2,29 @@
 
 简体中文 | [English](README.en.md)
 
-> **同一仓库现役维护双端 Agent 侧边栏**：**Google Antigravity（`agy`）**（`v1.3.1`） · **DeepSeek Harness（`dsh`）**（`v1.7.0`）。两端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，完整文档折叠归档于文末。）*
+> **同一仓库现役维护三端 Agent 侧边栏**：**Google Antigravity（`agy` `v1.4.0`）** · **OpenAI Codex Desktop（`codex` `v1.1.0`）** · **DeepSeek Harness（`dsh` `v1.8.0`）**。各端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，界面截图与完整文档归档于文末。）*
 
 | 客户端平台 | 版本与入口清单 | 维护状态 | 定位亮点 | 跳转 |
 |---|---|---|---|---|
-| **Google Antigravity**（App / IDE / `agy`） | `v1.3.1` · `.antigravity-plugin/plugin.json` | **现役维护** | 官方 Sidecar 会话隔离、零延迟自动同步、Swarm/子会话分支树、静默 Refine、20 种 todoseq 状态图标、注意力刻度尺 | [AGY 版使用指南](#google-antigravityagy版使用指南) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.7.0` · `package.json` + `cordis.patch.yml` | **现役维护** | 零构建 Cordis 原生右侧栏、自动同步 + 退避轮询、独立 5 图标顶栏（刷新/密度/精细化/MD/折叠）、工具证据与子代理分支、可点开文件与详情抽屉、无损 `sourceTurns` 精细化、双击跳原文闪框、20 种 todoseq 状态图标、6 工具与 `/outline` | [DSH 版使用指南](#deepseek-harnessdsh版使用指南) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.4.0` · `.antigravity-plugin/plugin.json` | **现役维护** | 官方 Sidecar 会话隔离、三档显微镜密度 `[显微镜] 1 2 3`、6 项 Harness 信号（压缩拉链 / 自适应水位 / Gate 冒泡 / 产物卡片 / Worktree 冲突 / 未读微点）、Swarm/子会话分支树、静默 Refine | [安装](#31-google-antigravityagy-v140) · [架构](#google-antigravityagy-v140) |
+| **OpenAI Codex Desktop**（`codex`） | `v1.1.0` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps `type: "thread"` 侧栏、零构建复用 AGY 前端、只读 `node:sqlite`/rollout 同步、精确上下文水位与压缩拉链、单会话选择器、静默 `codex exec --ephemeral` 精排 | [安装](#32-openai-codex-desktopcodex-v110) · [架构](#openai-codex-desktopcodex-v110) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.0` · `package.json` + `cordis.patch.yml` | **现役维护** | 零构建 Cordis 原生右侧栏、三档显微镜密度与大纲折展、6 项 Harness 信号（含精确水位与审批 Gate）、双击跳原文闪框、6 工具与 `/outline` | [安装](#33-deepseek-harnessdsh-v180) · [架构](#deepseek-harnessdsh-v180) |
 | **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 归档** | 6 大视图、证据验收关口、4 秒状态回传、终端中文输入法自动切换 | [Claude Code 归档](#claude-code-版已停止维护--历史归档) |
-
-> **快速下载：** **Antigravity（`v1.3.1` ZIP）** [`outline-sidebar-antigravity-v1.3.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.1.zip) · **DeepSeek Harness（`v1.7.0` TGZ）** [`dsh-plugin-outline-sidebar-1.7.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.7.0.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.1)
-
-![Outline Sidebar 五大视图一览：需要我做的、问题与结论、我让它做的、它已做的、技术信息](docs/views-showcase.png)
-
-*上图自左至右为 Claude Code 桌面版实拍的 5 个代表视图（1 需要我做的 · 2 问题与结论 · 3 我让它做的 · 4 它已做的 · 6 技术信息）；现役 AGY 与 DSH 版在此视觉语言上进一步收敛为更轻量的三层认知目录。*
 
 ## 目录
 
-- [为什么做这个](#为什么做这个)
-- [共同核心能力（AGY & DSH）](#共同核心能力agy--dsh)
-- [Google Antigravity（agy）版使用指南](#google-antigravityagy版使用指南)
-- [DeepSeek Harness（dsh）版使用指南](#deepseek-harnessdsh版使用指南)
-- [本地开发与三端验证](#本地开发与三端验证)
+- [1. 这个插件能解决什么问题？](#1-这个插件能解决什么问题)
+- [2. 怎么使用它？](#2-怎么使用它)
+- [3. 安装说明](#3-安装说明)
+- [平台专属特性与架构](#平台专属特性与架构)
+  - [Google Antigravity（agy v1.4.0）](#google-antigravityagy-v140)
+  - [OpenAI Codex Desktop（codex v1.1.0）](#openai-codex-desktopcodex-v110)
+  - [DeepSeek Harness（dsh v1.8.0）](#deepseek-harnessdsh-v180)
+- [本地开发与四端验证](#本地开发与四端验证)
 - [Claude Code 版（已停止维护 / 历史归档）](#claude-code-版已停止维护--历史归档)
 - [许可证](#许可证)
 
-## 为什么做这个
+## 1. 这个插件能解决什么问题？
 
 AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivided attention）。
 
@@ -36,41 +34,58 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 
 和 AI 编程助手的一场长会话，就是最容易把这种状态切碎的地方。对话是一条只往下长的流，结论、要我拍板的事、交代出去的活、已经做完的事、技术细节全搅在一起。想找回刚才定了什么、还有什么在等我，只能往上翻，每翻一次都在消耗那份装载状态。没有好的 harness engineering，认知债务就会越积越重。
 
-## 共同核心能力（AGY & DSH）
-
-两端现役版本共享同一套零依赖纯核心（`lib/outline-core.mjs` + `lib/status.mjs`），把「看清脉络」和「3 秒接回思路」收敛为轻量、零强制卡口的体验：
+**Outline Sidebar** 在你每个会话的右侧常驻一份零维护成本的三层认知目录，共享同一套零依赖纯核心（`lib/outline-core.mjs` + `lib/status.mjs`），把长对话实时拆解为可扫视的结构脉络：
 
 - **三层有界话题树 & 工作记忆折叠**：同话题轮次并列挂在首块下，换话题另起顶层块，嵌套严格上限 **3 层**（`MAX_DEPTH = 2`）；同层超 5 项自动折叠早期记录，固定/重要节点按时间序常显。
-- **20 种 todoseq 任务状态图标**：每行行首直接显示与 Claude Code 桌面版一致的低饱和 SVG 状态图标（`Doing` 持续旋转、刚切换 2.5s 播一次性出场动效、`CANCELLED` 标题删除线）。点击打开 3 行内联选择器（手动覆写后可重置「自动」），`Shift+Click` 快捷流转并持久化；**无强制验收关口、不自动代发消息**。
-- **顶部 3 秒回魂卡 + 原地三透镜**：置顶锚定「当前话题 / 最新定论 / 待决或复验」，支持在「全览 / 结论 / 待定」间原地过滤与搜索（未命中祖先降暗保留结构）。
-- **整行单击折展 + 标题下小字文件行**：去掉旧 `▸/▾` 箭头与圆点，单击标题行折展（折叠父节点右侧显 `+N` / `↳ N` 角标，点击即可展开）；展开时相关文件以 `10px` 等宽小字行置于标题行下方顶部，避免挤压标题换行，点击展开文件与命令证据。
+- **顶部 3 秒回魂卡 + 原地三透镜**：置顶锚定「当前话题 / 最新定论 / 待决或复验」，切走再回来 3 秒接回思路；在「全览 / 结论 / 待定」间原地过滤与搜索（未命中祖先降暗保留结构）。
+- **20 种 todoseq 任务状态图标**：每行行首直接显示低饱和 SVG 状态图标（`Doing` 持续旋转、刚切换 2.5s 播一次性出场动效、`CANCELLED` 标题删除线），支持手动切换与「自动」重置；**无强制验收关口、不自动代发消息**。
 - **零 Token 被动文件过期雷达**：静默记录文件改动与命令退出状态；已验证定论依赖的文件后续被改时亮起低饱和赭石色 `待复验`，测试重跑通过自动清除。
-- **注意力刻度尺 & 98% 无彩色双主题**：底部加高「注意力刻度尺」（`20×44` px，色块居左、标题与统计居右），点击任意色块只切换**那一条**的折展与详情；暖石墨（`#171716`）/ 暖纸（`#faf9f6`）双主题跟随宿主。
-
-## Google Antigravity（agy）版使用指南
-
-运行在官方 Sidecar（`sidecars/outline_pane/`）中的会话隔离认知目录，绑定 `window.sidecar.conversationId`（绝不回退到全局 `latest` 会话）。
+- **多代理分支 & 注意力刻度尺**：Subagent / Swarm 分支折叠挂在发起轮次下并可一键直达子会话；底部加高「注意力刻度尺」点击任意色块只对**那一条**单向逐层展开（绝不收缩），暖纸（`#faf9f6`）/ 暖石墨（`#171716`）双主题跟随宿主。
 
 <p align="center">
-  <img src="docs/agy-sidebar.png" alt="Google Antigravity 版 Outline Sidebar 双场景实拍：左图展示三层话题树、工作记忆折叠、多种 todoseq 状态图标与注意力刻度尺；右图展示 Swarm 子会话分支、ToReview 状态、文件过期雷达与标题下小字文件行" width="780" />
+  <img src="docs/agy-sidebar.png" alt="Outline Sidebar 实拍（Antigravity 与 Codex Desktop 共享同一套前端）：左图展示三层话题树、工作记忆折叠、多种 todoseq 状态图标与注意力刻度尺；右图展示 Swarm 子会话分支、ToReview 状态、文件过期雷达与标题下小字文件行" width="780" />
 </p>
 
-<p align="center"><em>Google Antigravity（agy）版双场景实拍：左图展示顶部 3 秒回魂卡、三层话题聚类、工作记忆折叠、多种 todoseq 状态图标与底部注意力刻度尺；右图展示 Swarm/子会话分支（<code>carbon-path-review</code> + <code>Carbon M</code> 一键直达）、ToReview 图标、文件过期雷达（<code>⚠</code>）与标题下小字改动文件行。</em></p>
+<p align="center"><em>实拍效果（Google Antigravity 与 Codex Desktop 共享同一套前端源码，DeepSeek Harness v1.8.0 视觉与交互已对齐）：左图展示顶部 3 秒回魂卡、三层话题聚类、工作记忆折叠、多种 todoseq 状态图标与底部注意力刻度尺；右图展示 Swarm/子会话分支（<code>carbon-path-review</code> + <code>Carbon M</code> 一键直达）、ToReview 图标、文件过期雷达（<code>⚠</code>）与标题下小字改动文件行。</em></p>
 
-### AGY 专属特性
+## 2. 怎么使用它？
 
-- **零延迟自动同步与自动弹出**：打开会话即从本地 `transcript.jsonl` 自动水合目录，自适应退避轮询（`3s → 8s → 20s`，失焦暂停），默认 `detail = 2` 展开回魂卡与结论；首轮回复附 `[Outline](sidecar://outline-sidebar/outline_pane/)` 自动打开面板，配合右键 **Pin Tab** 在会话间常驻。
-- **Swarm 与子会话折叠分支树**：`invoke_subagent` 与 Swarm worker（含二级帮手）以折叠分支挂在发起轮次下，显示模型简称，支持一键 `toggleConversation` 直达子会话；worker 会话顶部显示主会话返回栏。
-- **轮次详情抽屉（Turn Detail Drawer）**：双击普通轮次或合成大标题展开内嵌详情抽屉（完整提问/回复、待决项、可点击 `toggleAuxPane` 打开的文件与命令证据）并复制首句定位片段（双击分支直达子会话）。
-- **后端静默轻量模型 Refine**：点击「精细化」在后台静默调用本地 `agy` CLI（`Gemini Hydrogen (Low)`），聚类为 3 层话题树并更新短标题，**零污染主对话**；通过 `sourceTurns` 精确保留证据、固定、手动状态与分支归属。
+### 打开侧栏
 
-### AGY 快速安装
+- **Google Antigravity（`agy`）**：新对话首轮回复末尾会自动附一次 `[Outline](sidecar://outline-sidebar/outline_pane/)` 滑出右侧栏，也可输入 `/outline` 随时打开（建议右键 **Pin Tab** 常驻）。
+- **OpenAI Codex Desktop（`codex`）**：在右侧面板打开 **Outline** 标签页（或在对话中输入 `/outline`）；若静态入口未自动携带当前 `threadId`，点击弹窗内的会话列表绑定当前线程（严格单会话隔离，绝不串台）。
+- **DeepSeek Harness（`dsh`）**：在右侧栏打开 **Outline** 标签页，或输入 `/outline`（零 Token 直接返回当前视图 Markdown）。
 
-需要 **Node.js 18+** 与 Antigravity CLI（`agy`）。推荐直接下载独立压缩包（[GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.3.1) · [`SHA256SUMS.txt`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/SHA256SUMS.txt)）：
+### 日常交互速查（三端统一）
+
+| 操作 | 效果 |
+|---|---|
+| **点击行首状态图标** / **`Shift+Click`** | 弹出 20 状态内联选择器（含「自动」重置） / 按 `Todo → Doing → Done → Todo` 快捷流转并持久化 |
+| **单击标题行** / **双击标题行** | 折展子项或叶子摘要（折叠父节点显 `+N` / `↳ N`） / 查看原文详情抽屉（分支直达子会话；DSH 端优先滚动聊天区并触发 1.6s 高亮闪框） |
+| **点击标题下小字文件行** | 展开改动文件与命令证据；点击具体文件可在宿主侧栏打开（AGY `toggleAuxPane` / Codex `openai/files/open` / DSH `openResource`） |
+| **点击 `…` 或右键卡片** | 在节点下方展开行内动作条（状态 / 固定 / 重要度 0–3 / 引用 / 折叠）；「引用」只写入上下文或草稿，**绝不自动发送** |
+| **顶栏 5 个图标** | 刷新同步 · 显示密度（简/结/全） · 静默 Refine（聚类 3 层话题） · 复制当前视图 Markdown · 全部折展 |
+| **底部注意力刻度尺** | 默认滚至最右最新块，竖滚轮横向滚动；点击色块仅对**那一条**单向逐层展开（子节点 → 摘要 → 早期同级 → 证据 → 抽屉） |
+| **键盘快捷键**（AGY & Codex） | `/` 聚焦搜索、`Esc` 关菜单或清搜索、`↑/↓` 沿可见节点移动、`Enter` 折展高亮节点（带 IME 防误触） |
+
+### 统一斜杠命令
+
+- `/outline`：打开/唤起当前会话右侧栏（DSH 端同步输出 Markdown 文本）。
+- `/outline export [路径]`：按当前筛选导出 Markdown（支持 `all` / `conclusions` / `open`）。
+- `/outline regroup`：按话题重新整理父子归属（仍受 3 层上限钳制）。
+- `/outline clear`：清空当前会话目录（AGY / Codex 工具要求 `confirm: true`）。
+
+## 3. 安装说明
+
+> **快速下载：** **Antigravity（`v1.4.0` ZIP）** [`outline-sidebar-antigravity-v1.4.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.0.zip) · **Codex Desktop（`v1.1.0` ZIP）** [`outline-sidebar-codex-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.0.zip) · **DeepSeek Harness（`v1.8.0` TGZ）** [`dsh-plugin-outline-sidebar-1.8.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.0.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.0)
+
+### 3.1 Google Antigravity（`agy` `v1.4.0`）
+
+需要 **Node.js 18+** 与 Antigravity CLI（`agy`）。推荐下载独立压缩包（[GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.0) · [`SHA256SUMS.txt`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/SHA256SUMS.txt)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.3.1.zip
-unzip -o outline-sidebar-antigravity-v1.3.1.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.0.zip
+unzip -o outline-sidebar-antigravity-v1.4.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -90,39 +105,25 @@ agy plugin list
 
 </details>
 
-### AGY 使用速查
+### 3.2 OpenAI Codex Desktop（`codex` `v1.1.0`）
 
-| 操作 | 效果 |
-|---|---|
-| **点击行首状态图标** / **`Shift+Click`** | 弹出 20 状态内联选择器（含「自动」重置） / 按 `Todo → Doing → Done → Todo` 快捷流转 |
-| **单击标题行** / **双击标题行** | 折展子项或叶子详情（折叠父节点显 `+N` / `↳ N`） / 展开**详情抽屉**并复制定位片段（分支直达子会话） |
-| **点击标题下小字文件行** | 展开改动文件与命令证据，点击具体文件直接用 `toggleAuxPane` 打开 |
-| **点击 `…` 或右键卡片** | 展开行内动作条（状态 / 固定 / 重要度 0–3 / 引用 / 折叠） |
-| **顶栏按钮 / 键盘** | 刷新、密度（简/结/全）、静默 Refine、复制 MD、全部折展；支持 `/` 搜索、`Esc` 清空、`↑/↓` 移动、`Enter` 折展 |
-| **注意力刻度尺** | 默认滚至最右最新块，竖滚轮横向滚动；点击色块仅切换该条折展与详情 |
+需要 **Node.js 22+**（使用内置只读 `node:sqlite`）与 Codex CLI（`codex`）。可下载独立压缩包 [`outline-sidebar-codex-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.0.zip) 或通过本地 marketplace 同步安装：
 
-斜杠命令（`skills/outline/SKILL.md` + 6 个强隔离 `conversationId` 的 MCP 工具）：`/outline`（打开/刷新）、`/outline export [路径]`（导出 Markdown）、`/outline regroup`（按话题重排）、`/outline clear`（清空当前会话）。
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+cd outline-sidebar
+npm run sync:codex
 
-### AGY 合规与账号安全
+# 可选：写入用户级 ~/.codex/hooks.json 的 SessionStart 钩子，让 /outline 自动绑定当前 threadId
+# （首次安装后请在 Codex Settings > Hooks 批准一次）
+npm run sync:codex -- --install-hooks
+```
 
-- **零凭证触碰与隔离存储**：绝不读取或代理 `antigravity-oauth-token` 与内部数据库；数据仅保存在 `~/.gemini/plugin-data/outline-sidebar/`（保留最近 100 会话）。
-- **纯被动本地钩子**：`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse`，处理完立即返回 `{}`（退出码 `0`），零外网、零后台隐藏模型调用、无 `Stop` 强制续跑。
-- **零外链本地 Sidecar**：仅监听 `127.0.0.1` 并校验 `X-Sidecar-Token`，单文档内联组装（`Cache-Control: no-store`），零外部 URL。
+`sync:codex` 会自动将自包含插件同步至 `~/.codex/local-marketplaces/outline-sidebar/`，并在修改前备份 `~/.codex/{config.toml,hooks.json}` 到 `~/Backups/`。
 
-## DeepSeek Harness（dsh）版使用指南
+### 3.3 DeepSeek Harness（`dsh` `v1.8.0`）
 
-面向 **DeepSeek Harness（`dsh`）**（Cordis 4）开发的原生右侧栏扩展（包名 `dsh-plugin-outline-sidebar`），**零构建步骤、零外部运行时依赖**。
-
-### DSH 专属架构特性
-
-- **原生右侧停靠栏与 ModuleLoader 契约**：通过 `ctx.sidebarRightTabs` + `sidebar.right.pane.tab` 注册按会话隔离的 `Outline` 标签页（支持分栏/调宽/浮窗/全屏，外包 React `ErrorBoundary`）；`client.js` 仅请求平台保证的 `react` seed。
-- **Host 侧软注入与零 Token 观察**：严格保持 `export const inject = ['tools']`，软解析 `commands` 与 `webServer`（`/api/dsh-outline-sidebar/*`，强制校验 `sessionId`）；监听 `tools/result` 自动追踪文件改动过期与测试复验。
-- **双击跳原文高亮闪框**：双击标题行直接在聊天区滚动定位原文并触发 1.6s 赭石色高亮闪框（未命中时自动复制定位片段并提示 `⌘F`）。
-- **直达零 Token `/outline` 命令**：在 Web / Desktop / TUI 中直接同步返回 Markdown，不产生模型轮次。
-
-### DSH 快速安装
-
-- **桌面端（Desktop）**：在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.7.0.tgz`，安装启用后在右侧栏打开 **Outline**。
+- **桌面端（Desktop）**：在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.0.tgz`，安装启用后在右侧栏打开 **Outline**。
 - **Web 端**（需 Node.js 20+，推荐 22.19+）：
 
 ```bash
@@ -134,13 +135,40 @@ dsh web
 
 > **开发期快速挂载**：源码联调可用 `pnpm dsh web --patch /abs/path/to/outline-sidebar/cordis.patch.yml`（避免与 `dsh plugin add` 重复写入同 ID）。
 
-### DSH 使用方法、命令与工具
+## 平台专属特性与架构
 
-- **5 分钟本地缓存**：切回会话优先秒出缓存，超过 5 分钟才静默补读一次，不再后台轮询。
-- **「刷新」串联 B + C + 逐级展开**：空目录点 1 下跑 B（零 LLM 快速回填，自动过滤系统指令/记忆/时间戳）；未精细化再点跑 C（调用当前会话模型聚类 3 层树，出错绝不清空旧节点）；已精细化后依次切换**概览 → 结论 → 全部细节 → 重读**。
-- **行内动作条与单向引用**：点击 `…` 或右键展开动作条（状态 / 固定 / 重要度 0–3 / 引用 / 折叠）；「引用」仅将锚点预填到输入框并复制剪贴板，绝不自动发送。
-- **斜杠命令**：`/outline`（查看全部）、`/outline conclusions`（只看结论）、`/outline open`（只看待定）、`/outline clear`（清空当前会话）。
-- **5 个模型工具**：`outline_record_turn`（支持可选 `status`；一个母块 = 一个任务）、`outline_get`、`outline_export`、`outline_regroup`（传 `mappingsJson` 调整父子）、`outline_clear`。工具写入优先绑定侧栏上报的可见聊天会话，防止恢复会话后写错目标。
+### Google Antigravity（`agy` `v1.4.0`）
+
+运行在官方 Sidecar（`sidecars/outline_pane/`）中的会话隔离认知目录，绑定 `window.sidecar.conversationId`（绝不回退到全局 `latest` 会话）。
+
+- **零延迟自动同步与自动弹出**：打开会话即从本地 `transcript.jsonl` 自动水合目录，自适应退避轮询（`3s → 8s → 20s`，失焦暂停），默认 `detail = 2` 展开回魂卡与结论；首轮回复附 `[Outline](sidecar://outline-sidebar/outline_pane/)` 自动打开面板。
+- **Swarm 与子会话折叠分支树**：`invoke_subagent` 与 Swarm worker（含二级帮手）以折叠分支挂在发起轮次下，显示模型简称，支持一键 `toggleConversation` 直达子会话；worker 会话顶部显示主会话返回栏。
+- **轮次详情抽屉（Turn Detail Drawer）**：双击普通轮次或合成大标题展开内嵌详情抽屉（完整提问/回复、待决项、可点击 `toggleAuxPane` 打开的文件与命令证据）并复制首句定位片段（双击分支直达子会话）。
+- **后端静默轻量模型 Refine**：点击「精细化」在后台静默调用本地 `agy` CLI（`Gemini Hydrogen (Low)`），聚类为 3 层话题树并更新短标题，**零污染主对话**；通过 `sourceTurns` 精确保留证据、固定、手动状态与分支归属。
+- **6 项 Agent Harness 信号与三档显微镜密度**：统一集成 `lib/harness-signals.mjs` 与 `lib/density-model.mjs`——支持原生 `CHECKPOINT` 压缩拉链与 Pin 汇总引用浮层、自适应上下文水位（压缩前仅展示真实 token 数，压缩后按阈值估算 `%`）、人机阻塞门冒泡（`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`）、方案/交付产物卡片、Worktree 隔离与 `同改此文件` 冲突检测、异步唤醒未读微点，以及右下角 `[显微镜] 1 2 3` 分段密度与无边框大纲 `▸`/`▾`/`•` 折展（密度 3 合入原始对话区）。
+- **合规与账号安全**：绝不读取或代理 `antigravity-oauth-token` 与内部数据库；数据仅保存在 `~/.gemini/plugin-data/outline-sidebar/`（保留最近 100 会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse` 并以 `{}` 退出码 `0` 返回；Sidecar 仅监听 `127.0.0.1`、校验 `X-Sidecar-Token`、零外链。
+
+### OpenAI Codex Desktop（`codex` `v1.1.0`）
+
+面向 **Codex Desktop** 的原生 MCP Apps 右侧栏插件（`codex/`），通过轻量垫片 `codex/mcp-app-shim.js` **零构建复用** `sidecars/outline_pane/*` 同一套前端界面，实现与 AGY 像素级一致的交互体验。
+
+- **MCP Apps `type: "thread"` 侧栏 + 严格单会话隔离**：提供 UI 资源 `ui://outline-sidebar/panel-v1` 与静态入口 `outline_panel`；未携带 `threadId` 时主动弹出最近线程选择器供手动绑定，**严禁回退到全局 `latest` 会话**；标题栏可随时点击切换绑定线程。
+- **只读 `node:sqlite` + rollout 双源同步**：通过 Node 内置 `node:sqlite`（`DatabaseSync` `readOnly: true`）只读 `~/.codex/{state_5.sqlite,thread_history_1.sqlite}`（缺失时回落 `sessions/**/rollout-*.jsonl`），使用 JSON1 投影剔除大体积命令输出/diff，降低 IO 与内存开销。
+- **原生状态映射与子代理分支**：解析 `thread_turns` 状态（`inProgress→DOING`、`interrupted→PAUSED`、`failed+限额→HITLIMIT`、其余 `failed→ERRORED`）与 `collabAgentToolCall` / `thread_spawn_edges`，将子代理挂载至对应发起轮次，支持 `codex://threads/<id>` 一键跳转及 `openai/files/open` 打开文件。
+- **静默 `codex exec --ephemeral` 精排**：点击「精细化」在后台静默运行只读 ephemeral `codex exec`（`gpt-6-luna`，`--output-schema` 严格校验 JSON），零落盘、零污染主对话、失败零破坏。
+- **可选用户级钩子与 11 个 MCP 工具**：由于 Codex 已移除 `plugin_hooks`，通过 `npm run sync:codex -- --install-hooks` 可选追加 `~/.codex/hooks.json` 的 `SessionStart` 钩子（保留已有其他钩子不动）注入 `session_id`；暴露 `outline_panel` / `outline_open`、3 个 app-only 数据工具及 6 个模型工具。
+- **本地隔离与隐私**：数据仅保存在 `~/.codex/plugin-data/outline-sidebar/`（保留最近 100 会话），零外链、零凭证读取。
+
+### DeepSeek Harness（`dsh` `v1.8.0`）
+
+面向 **DeepSeek Harness（`dsh`）**（Cordis 4）开发的原生右侧栏扩展（包名 `dsh-plugin-outline-sidebar`），**零构建步骤、零外部运行时依赖**，全面对齐 AGY `v1.4.0` 与 Codex `v1.1.0` 视觉交互体验。
+
+- **原生右侧停靠栏与 ModuleLoader 契约**：通过 `ctx.sidebarRightTabs` + `sidebar.right.pane.tab` 注册按会话隔离的 `Outline` 标签页（支持分栏/调宽/浮窗/全屏，外包 React `ErrorBoundary`）；`client.js` 仅请求平台保证的 `react` seed。
+- **自动同步 + 退避轮询 + 本地缓存**：挂载即自动同步 `GET /outline?sync=1`（默认 `detail = 2`），结合事件驱动即时刷新与 `3s → 8s → 20s` `since` 退避轮询，叠加 5 分钟 `localStorage` 缓存实现秒开首帧。
+- **对齐 AGY 的无边框视觉、三档显微镜密度 `[显微镜] 1 2 3` 与证据内嵌**：右下角提供紧凑分段切换器一键直达密度 1/2/3（默认密度 1 仅展开进行中块；密度 3 内嵌展开完整证据框与原始对话区），移除旧顶部密度按钮；监听 `tools/result` 自动追踪文件改动过期、测试复验、方案产物、Worktree 并行 `同改此文件` 冲突与后台未读唤醒微点。
+- **无损 `sourceTurns` 精细化 & 零破坏保护**：调用当前会话模型执行 3 层话题聚类（单轮裁切与 `48000` 字符窗口保护），失败或空输出绝不清空既有目录；成功时按 `sourceTurns` 精确保留证据、固定、重要度与手动状态。
+- **双击跳原文闪框 & 单向 Lexical 引用**：双击标题行直接在聊天区滚动定位原文并触发 1.6s 赭石色高亮闪框（未命中时回退抽屉/复制片段）；「引用」优先调用 DSH `0.3.x` Lexical 草稿 API（降级 `contenteditable` / `<textarea>`）并复制剪贴板，绝不自动发送。
+- **6 个模型工具与直达 `/outline`**：`outline_record_turn`、`outline_get`、`outline_export`、`outline_regroup`、`outline_refine_apply`、`outline_clear`（均兼容 DSH `0.3.0-rc.3+` 显式 `additionalProperties` Schema 校验），以及零 Token 同步返回的 `/outline` 命令。
 
 <details>
 <summary>查看 <code>outline_regroup</code> JSON 示例</summary>
@@ -153,26 +181,37 @@ dsh web
 
 </details>
 
-## 本地开发与三端验证
+## 本地开发与四端验证
 
 | 目录 / 文件 | 职责 |
 |---|---|
-| `lib/{fs-utils,evidence,status,transcript-parser,outline-core}.mjs` | 共享零依赖纯核心（树上限、过期雷达、20 状态模型、B/C 解析与导出） |
-| `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity（`agy`）Sidecar 面板、MCP 与被动钩子 |
-| `index.js` · `client.js` · `lib/store.js` · `locale/` | DeepSeek Harness（`dsh`）Host 服务、React 右侧栏与本地化 |
+| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | 共享零依赖纯核心（树上限、过期雷达、20 状态模型、多端解析、分支工具、精排 Schema、会话存储与 MCP 传输） |
+| `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity（`agy`）Sidecar 面板（Codex 同享前端）、MCP 与被动钩子 |
+| `codex/` | OpenAI Codex Desktop（`codex`）MCP Apps 垫片、只读 SQLite 同步、子代理发现与静默精排 |
+| `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness（`dsh`）Host 服务、自动同步、React 右侧栏与本地化 |
 | `.claude-plugin/` · `hooks/` · `fonts/` · `tools/` · `tests/` | Claude Code 遗留归档（只读保留） |
 
-在仓库根目录执行 `npm run verify`（`node ./scripts/verify-all.mjs`）即可跑通三端一体化校验（20 状态模型、AGY Sidecar/MCP/钩子、DSH Cordis Host/ModuleLoader）。
+在仓库根目录常用验证与同步命令：
+
+```bash
+npm run verify       # 四端一体化校验（Part A–D，含 20 状态、单会话隔离、Schema 与 MCP Apps）
+npm run sync:agy     # 同步 Antigravity 运行态
+npm run sync:codex   # 同步 Codex Desktop 本地 marketplace 与插件缓存
+```
 
 ## Claude Code 版（已停止维护 / 历史归档）
 
-> **维护说明**：Claude Code 版（`v0.15.0`）已冻结归档、停止维护，不再开发新功能。相比现役轻量化的 AGY / DSH 版，它包含完整的**双向验收关口、停手 4 秒自动回传消息与 macOS 终端中文输入法自动切换**。
+> **维护说明**：Claude Code 版（`v0.15.0`）已冻结归档、停止维护，不再开发新功能。相比现役轻量化的 AGY / Codex / DSH 版，它包含完整的**双向验收关口、停手 4 秒自动回传消息与 macOS 终端中文输入法自动切换**。
 
 **安装命令（历史留存）：**
 
 ```text
 /plugin install outline-sidebar --marketplace MatsuriMW/outline-sidebar
 ```
+
+![Claude Code 桌面版五大视图一览：需要我做的、问题与结论、我让它做的、它已做的、技术信息](docs/views-showcase.png)
+
+*上图自左至右为 Claude Code 桌面版实拍的 5 个代表视图（1 需要我做的 · 2 问题与结论 · 3 我让它做的 · 4 它已做的 · 6 技术信息）；现役 AGY / Codex / DSH 版在此视觉语言上进一步收敛为更轻量的三层认知目录。*
 
 <details>
 <summary>展开：Harness 机制、终端与中文输入法优化</summary>
