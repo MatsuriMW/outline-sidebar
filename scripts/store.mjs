@@ -13,6 +13,7 @@ import {
   parseAntigravityTranscript,
   toMarkdown
 } from '../lib/outline-core.mjs';
+import { parseAntigravityTranscriptWithSignals } from '../lib/parsers/agy-transcript.mjs';
 import { clearPendingEvidence, createSyncedOutlineStore } from '../lib/session-store.mjs';
 import {
   attachBranchNodes,
@@ -69,11 +70,14 @@ function readTranscriptStatSig(transcriptPath) {
 function readTranscriptTurns(convId, roots) {
   try {
     const transcriptPath = getTranscriptPath(convId);
-    if (!fs.existsSync(transcriptPath)) return [];
-    const msgs = parseAntigravityTranscript(fs.readFileSync(transcriptPath, 'utf8'), roots);
-    return buildNodesFromMessages(msgs, roots);
+    if (!fs.existsSync(transcriptPath)) return { turns: [], compactions: [], contextUsage: null };
+    const { messages, compactions, contextUsage } = parseAntigravityTranscriptWithSignals(
+      fs.readFileSync(transcriptPath, 'utf8'),
+      roots
+    );
+    return { turns: buildNodesFromMessages(messages, roots), compactions, contextUsage };
   } catch {
-    return [];
+    return { turns: [], compactions: [], contextUsage: null };
   }
 }
 
@@ -107,12 +111,19 @@ const syncedStore = createSyncedOutlineStore({
   },
   readTranscriptTurns,
   attachBranches(builtTurns, convId) {
-    return attachBranchNodes(builtTurns, { conversationId: convId, brainDir: getBrainDir() });
+    const session = loadSession(convId);
+    return attachBranchNodes(builtTurns, {
+      conversationId: convId,
+      brainDir: getBrainDir(),
+      workspaceRoots: session.workspace ? [session.workspace] : []
+    });
   },
   mergeCuratedBranches(nodes, builtTurns, convId) {
+    const session = loadSession(convId);
     return mergeBranchesIntoCuratedNodes(nodes, builtTurns, {
       conversationId: convId,
-      brainDir: getBrainDir()
+      brainDir: getBrainDir(),
+      workspaceRoots: session.workspace ? [session.workspace] : []
     });
   },
   getPayloadExtras(session) {
@@ -142,7 +153,11 @@ export function backfillOutline(conversationId, explicitMessages = null) {
   const nodes = buildNodesFromMessages(explicitMessages, roots);
   if (nodes.length > 0) {
     for (const n of nodes) n.source = 'transcript';
-    const withBranches = attachBranchNodes(nodes, { conversationId: convId, brainDir: getBrainDir() });
+    const withBranches = attachBranchNodes(nodes, {
+      conversationId: convId,
+      brainDir: getBrainDir(),
+      workspaceRoots: roots
+    });
     applyGeneratedOutline(session, withBranches, false);
     clearPendingEvidence(session);
     session.clearedTranscriptSig = '';

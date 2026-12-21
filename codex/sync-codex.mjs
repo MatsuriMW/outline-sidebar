@@ -23,6 +23,8 @@ const SYNC_MAP = [
   ['lib/fs-utils.mjs', 'lib/fs-utils.mjs'],
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
   ['lib/status.mjs', 'lib/status.mjs'],
+  ['lib/harness-signals.mjs', 'lib/harness-signals.mjs'],
+  ['lib/density-model.mjs', 'lib/density-model.mjs'],
   ['lib/ruler.mjs', 'lib/ruler.mjs'],
   ['lib/turn-builder.mjs', 'lib/turn-builder.mjs'],
   ['lib/parsers/agy-transcript.mjs', 'lib/parsers/agy-transcript.mjs'],
