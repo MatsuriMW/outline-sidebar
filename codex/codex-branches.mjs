@@ -1,4 +1,9 @@
 import { clampParent } from '../lib/outline-core.mjs';
+import {
+  indexCuratedNodesBySourceTurn,
+  insertNodeAfterSubtree,
+  renumberWithInheritedBranchTurns
+} from '../lib/branch-utils.mjs';
 import { probeCodexThreadSync, readCodexChildThreads } from './codex-db.mjs';
 
 export function formatCodexShortModel(raw) {
@@ -194,31 +199,10 @@ export function attachCodexBranchNodes(turnNodes, threadId) {
     const branchNode = makeBranchNode(seq, safeParent, child);
     seq += 1;
 
-    const insertIdx = safeParent ? placed.findIndex((n) => n.id === safeParent) : -1;
-    if (insertIdx === -1) {
-      placed.push(branchNode);
-    } else {
-      const subtree = new Set([safeParent]);
-      let endIdx = insertIdx + 1;
-      while (endIdx < placed.length && subtree.has(placed[endIdx].parentId)) {
-        subtree.add(placed[endIdx].id);
-        endIdx += 1;
-      }
-      placed.splice(endIdx, 0, branchNode);
-    }
+    insertNodeAfterSubtree(placed, safeParent, branchNode);
   }
 
-  let realTurn = 0;
-  const turnById = new Map();
-  return placed.map((n) => {
-    if (n.kind === 'subagent' || n.kind === 'swarm') {
-      const parentTurn = n.parentId ? turnById.get(n.parentId) : 0;
-      return { ...n, turn: parentTurn || realTurn || 1 };
-    }
-    realTurn += 1;
-    turnById.set(n.id, realTurn);
-    return { ...n, turn: realTurn };
-  });
+  return renumberWithInheritedBranchTurns(placed);
 }
 
 export function mergeCodexBranchesIntoCuratedNodes(curatedNodes, transcriptTurnNodes, threadId) {
@@ -232,28 +216,11 @@ export function mergeCodexBranchesIntoCuratedNodes(curatedNodes, transcriptTurnN
   const children = mergeChildrenWithCollabCalls(threadId, turnList);
   if (children.length === 0) return baseNodes;
 
-  const baseIdBySourceTurn = new Map();
-  const baseById = new Map();
-  for (const n of baseNodes) {
-    baseById.set(n.id, n);
-    if (Array.isArray(n.sourceTurns)) {
-      for (const st of n.sourceTurns) {
-        if (Number.isFinite(st) && st > 0 && !baseIdBySourceTurn.has(st)) {
-          baseIdBySourceTurn.set(st, n.id);
-        }
-      }
-    }
-    if (!n.isTopicGroup && Number.isFinite(n.turn) && n.turn > 0 && !baseIdBySourceTurn.has(n.turn)) {
-      baseIdBySourceTurn.set(n.turn, n.id);
-    }
-  }
-  const fallbackParentId = baseNodes.length > 0 ? baseNodes[baseNodes.length - 1].id : null;
+  const { baseById, baseIdBySourceTurn, fallbackParentId, maxSeq: initMaxSeq } =
+    indexCuratedNodesBySourceTurn(baseNodes);
 
   const out = [...baseNodes];
-  let maxSeq = out.reduce((m, n) => {
-    const num = Number(String(n.id || '').replace(/^t/, ''));
-    return Number.isFinite(num) && num > m ? num : m;
-  }, out.length);
+  let maxSeq = initMaxSeq;
 
   for (const child of children) {
     const matchedTurn = matchChildToTurn(child, turnList);

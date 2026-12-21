@@ -1,23 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  STORE_KEEP,
-  normalizeRelPath,
-  pruneSessionsDir,
-  readJsonSafe,
-  sanitizeId,
-  writeJsonAtomic
-} from '../lib/fs-utils.mjs';
+import { normalizeRelPath } from '../lib/fs-utils.mjs';
 import {
   clearReverifiedStaleness,
   flagStaleNodesForFile,
   upsertCommandEvidence
 } from '../lib/evidence.mjs';
-
-const INVALID_CONV_IDS = new Set(['', 'auto', 'current', 'default']);
-const SESSION_CACHE_MAX = 16;
-const sessionCache = new Map(); // filePath -> { sig, session }
+import { createSessionPersistence, snapshotStaleState } from '../lib/session-store.mjs';
 
 /**
  * Resolves an isolated, plugin-owned data directory.
@@ -31,96 +21,16 @@ export function getStoreDir() {
   return dir;
 }
 
-export function getSessionPath(conversationId) {
-  return path.join(getStoreDir(), 'sessions', `${sanitizeId(conversationId)}.json`);
-}
+const persistence = createSessionPersistence({
+  getStoreDir,
+  idField: 'conversationId',
+  idErrorMessage: 'A conversationId is required.'
+});
 
-export function requireConversationId(rawId) {
-  const trimmed = String(rawId || '').trim();
-  if (INVALID_CONV_IDS.has(trimmed.toLowerCase())) {
-    throw new Error('A conversationId is required.');
-  }
-  return sanitizeId(trimmed);
-}
-
-function makeFallbackSession(cleanId) {
-  return {
-    conversationId: cleanId,
-    title: '',
-    workspace: '',
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    nextSeq: 1,
-    refined: false,
-    hasUnrefinedTurns: false,
-    transcriptSyncSig: '',
-    clearedTranscriptSig: '',
-    syncedTurnCount: 0,
-    lastUserInput: '',
-    pendingEvidence: {
-      touchedFiles: [],
-      commands: [],
-      subagents: []
-    },
-    nodes: []
-  };
-}
-
-function statFileSig(filePath) {
-  try {
-    const st = fs.statSync(filePath);
-    return `${st.ino}:${Math.floor(st.mtimeMs)}:${st.size}`;
-  } catch {
-    return '';
-  }
-}
-
-function cacheSet(filePath, sig, session) {
-  if (!sig) return;
-  if (sessionCache.has(filePath)) {
-    sessionCache.delete(filePath);
-  } else if (sessionCache.size >= SESSION_CACHE_MAX) {
-    const oldestKey = sessionCache.keys().next().value;
-    if (oldestKey !== undefined) sessionCache.delete(oldestKey);
-  }
-  sessionCache.set(filePath, { sig, session: structuredClone(session) });
-}
-
-export function loadSession(conversationId) {
-  const cleanId = sanitizeId(conversationId);
-  const filePath = getSessionPath(cleanId);
-  const sig = statFileSig(filePath);
-  if (!sig) {
-    sessionCache.delete(filePath);
-    return makeFallbackSession(cleanId);
-  }
-  const cached = sessionCache.get(filePath);
-  if (cached && cached.sig === sig) {
-    // Refresh LRU position
-    sessionCache.delete(filePath);
-    sessionCache.set(filePath, cached);
-    return structuredClone(cached.session);
-  }
-  const loaded = readJsonSafe(filePath, makeFallbackSession(cleanId));
-  cacheSet(filePath, sig, loaded);
-  return loaded;
-}
-
-export function saveSession(session) {
-  session.updatedAt = Date.now();
-  const filePath = getSessionPath(session.conversationId);
-  writeJsonAtomic(filePath, session);
-  pruneSessionsDir(path.join(getStoreDir(), 'sessions'), STORE_KEEP);
-  const sig = statFileSig(filePath);
-  cacheSet(filePath, sig, session);
-}
-
-function snapshotStaleState(nodes) {
-  if (!Array.isArray(nodes) || nodes.length === 0) return '';
-  return nodes
-    .map((n) => (n && n.isStale ? `1:${(n.staleFiles || []).join(',')}` : '0'))
-    .join('|');
-}
+export const getSessionPath = persistence.getSessionPath;
+export const requireConversationId = persistence.requireId;
+export const loadSession = persistence.loadSession;
+export const saveSession = persistence.saveSession;
 
 export function recordHookEvent(payload) {
   if (!payload || typeof payload !== 'object') return;

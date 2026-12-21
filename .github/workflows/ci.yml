@@ -20,6 +20,6 @@ jobs:
         with:
           node-version: "22"
       - name: ESM syntax check
-        run: node --check lib/fs-utils.mjs lib/evidence.mjs lib/status.mjs lib/transcript-parser.mjs lib/outline-core.mjs lib/refine-core.mjs lib/store.js index.js client.js scripts/session-io.mjs scripts/store.mjs scripts/branches.mjs scripts/refine-llm.mjs scripts/mcp-server.mjs scripts/hook-handler.mjs scripts/sync-agy.mjs sidecars/outline_pane/main.mjs sidecars/outline_pane/icons.js sidecars/outline_pane/app.js codex/codex-db.mjs codex/codex-branches.mjs codex/codex-store.mjs codex/codex-refine-llm.mjs codex/codex-hook-handler.mjs codex/mcp-app-shim.js codex/mcp-server.mjs codex/sync-codex.mjs
+        run: node --check lib/fs-utils.mjs lib/evidence.mjs lib/status.mjs lib/turn-builder.mjs lib/parsers/agy-transcript.mjs lib/parsers/codex-transcript.mjs lib/transcript-parser.mjs lib/branch-utils.mjs lib/outline-core.mjs lib/refine-core.mjs lib/session-store.mjs lib/mcp-transport.mjs lib/store.js index.js client.js scripts/session-io.mjs scripts/store.mjs scripts/branches.mjs scripts/refine-llm.mjs scripts/mcp-server.mjs scripts/hook-handler.mjs scripts/sync-agy.mjs sidecars/outline_pane/main.mjs sidecars/outline_pane/icons.js sidecars/outline_pane/app.js codex/codex-db.mjs codex/codex-branches.mjs codex/codex-store.mjs codex/codex-refine-llm.mjs codex/codex-hook-handler.mjs codex/mcp-app-shim.js codex/mcp-server.mjs codex/sync-codex.mjs
       - name: Run verify suite
         run: npm run verify
