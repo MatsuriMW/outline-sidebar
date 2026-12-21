@@ -1,7 +1,10 @@
     (function () {
       const CLIENT_BUILD = '1.3.1';
       const MAX_SHOWN = 5;
+      const TIME_GAP_MS = 30 * 60 * 1000;
       const {
+        CHEVRON_DOWN,
+        CHEVRON_RIGHT,
         OPEN_RING_SVG,
         ICON_REFRESH,
         ICON_DENSITY_1,
@@ -24,8 +27,12 @@
         ICON_FOLD_ONE,
         ICON_UNFOLD_ONE,
         ICON_FILE,
+        ICON_ZIPPER,
+        ICON_PLAN,
+        ZIPPER_RULER_SVG,
         FIRE_MS,
         STATUS_GROUPS,
+        STATUS_GROUP_META,
         getStatusMeta,
         isOpenStatus,
         nextStatus,
@@ -36,6 +43,20 @@
         getRulerNodes,
         getLatestNodeId
       } = window.__OUTLINE_RULER__ || {};
+      const {
+        buildDensityIndexes,
+        createDensityState,
+        getNodeEffectiveDensity,
+        applyAdaptiveStateForDensity1,
+        applyGlobalDensityChange,
+        applyTitleToggle,
+        applyStatusChangeSideEffects,
+        expandNodeFromRulerState,
+        applyDoubleClickElevate,
+        isCompletedAutoDensity1,
+        getAncestorIds,
+        getTopicRootId
+      } = window.__OUTLINE_DENSITY__ || {};
 
       const I18N = {
         zh: {
@@ -43,10 +64,6 @@
           foldSub: '收起',
           unfoldSub: '展开',
           refresh: '刷新',
-          density1: '简',
-          density2: '结',
-          density3: '全',
-          densityTip: '切换显示密度（概览 / 结论 / 全细节）',
           refine: '精细化',
           refining: '整理中…',
           all: '全览',
@@ -57,23 +74,16 @@
           concTag: '定论',
           openTag: '待决',
           staleTag: '复验',
+          gateTag: '阻塞',
           subBadge: '子会话',
           swarmBadge: 'Swarm',
           staleBadge: '待复验',
           verifiedTip: '已通过命令验证',
-          statusRunning: '运行中',
-          statusWaiting: '待命',
-          statusDone: '已完成',
-          statusKilled: '已结束',
-          statusError: '出错',
           openConv: '打开 ↗',
           openConvFull: '打开会话 ↗',
           backToCoordinator: '返回主会话 ↗',
-          branchCount: (n) => `↳ ${n} 分支`,
-          drawerPrompt: '提问 / 任务',
+          drawerPrompt: '提问 / Brief',
           drawerReply: '结论 / 回复',
-          drawerFiles: '改动文件',
-          drawerCmds: '命令证据',
           copiedConvId: '已复制子会话 ID',
           quote: '引用',
           concKind: '结论',
@@ -86,16 +96,15 @@
           imp1: '1 · 低',
           imp2: '2 · 中',
           imp3: '3 · 高',
-          rulerName: '注意力刻度尺',
           moreMenu: '更多（固定 / 重要度 / 引用 / 折叠）',
           toastQuoted: '已引用至对话上下文并复制锚点',
+          toastZipperQuoted: '已汇总引用拉链前锚点（未自动发送）',
+          toastZipperEmpty: '拉链前暂无可引用的 Pin 或结论',
           toastMdCopied: '已复制当前视图 Markdown',
-          backfilled: (n) => n > 0 ? `已快速回填 ${n} 轮` : '暂无可回填对话记录',
-          detail1: '已切换至概览',
-          detail2: '已展开结论',
-          detail3: '已展开全部细节',
+          detail1: '密度 1 · 仅展开进行中',
+          detail2: '密度 2 · 中景摘要',
+          detail3: '密度 3 · 近景全细节',
           synced: (n) => n > 0 ? `已同步 · ${n} 轮` : '暂无可同步对话记录',
-          reloaded: (n) => `已重新读取 · ${n} 轮`,
           openedFile: (name) => `已在侧栏打开 ${name}`,
           copiedFile: '已复制文件路径',
           refineDone: '目录已静默整理为 3 层结构',
@@ -107,15 +116,37 @@
           expandMore: (n) => `··· 展开更早 ${n} 轮同话题记录`,
           collapseMore: '− 收起早期记录',
           footerMeta: (t, r) => `${t} 话题 / ${r} 轮`,
-          titleRowTip: '单击折叠/展开 · 双击查看原文并复制定位片段',
-          branchRowTip: '单击折叠/展开 · 双击打开子会话',
+          titleRowTip: '单击折展（1↔2）· 双击切至密度 3',
+          branchRowTip: '单击折展 · 双击打开子会话',
           statusTip: (label) => `${label} · 点击切换状态 · ⇧点击快捷流转`,
           statusAuto: '自动',
-          statusPickerTitle: '切换任务状态',
+          statusPickerTitle: '切换状态',
           foldedCountTip: (n) => `已折叠 ${n} 项，点击展开`,
           drawerCopied: '已展开原文并复制定位片段（对话区 ⌘F 粘贴定位）',
-          drawerOpened: '已展开该轮原文详情',
+          drawerOpened: '已展开至密度 3',
           noOriginalText: '该条目暂无原文片段',
+          openCountLabel: (n) => `${n} 待定`,
+          cmdFailLabel: (n) => `${n} 失败`,
+          detailsMoreBtn: '细节 ▾',
+          rawOpenBtn: '查看原始对话 ▾',
+          rawCloseBtn: '收起原始对话 ▴',
+          longExpandBtn: '＋ 展开全文',
+          longCollapseBtn: '− 收起全文',
+          compactedBadgeTip: '位于上次上下文压缩前',
+          compactedNote: '已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」',
+          wakeupLabel: '新回报',
+          wakeupTip: '后台分支刚异步回报，点击查看后清除',
+          planLabel: '方案',
+          artifactLabel: '产物',
+          openBtn: '打开',
+          conflictLabel: '同改此文件：',
+          worktreeTip: (ws) => `隔离工作区：${ws}（尚未并回主目录）`,
+          elapsedTip: '已运行时长',
+          staleCauseTip: (turn, f) => `因 #${turn} 修改 ${f} 过期，点击跳转溯源`,
+          staleCausePill: (turn) => `← #${turn} 改动`,
+          filterFilePrefix: '筛选文件：',
+          filterFileBtnTip: (cnt) => `点击筛选所有触碰此文件的 ${cnt} 轮`,
+          turnsCount: (cnt) => `${cnt}轮`,
           pickThreadTitle: '选择当前 Codex 会话',
           pickThreadHint: '点击下方会话绑定到本右侧面板（严格单会话隔离，绝不串台）',
           pickThreadEmpty: '暂无最近 Codex 会话，发送消息后点刷新。',
@@ -128,10 +159,6 @@
           foldSub: 'Collapse',
           unfoldSub: 'Expand',
           refresh: 'Refresh',
-          density1: 'Brief',
-          density2: 'Decided',
-          density3: 'Full',
-          densityTip: 'Cycle display density (Brief / Decided / Full)',
           refine: 'Refine',
           refining: 'Refining…',
           all: 'All',
@@ -142,23 +169,16 @@
           concTag: 'DECIDED',
           openTag: 'OPEN',
           staleTag: 'STALE',
+          gateTag: 'GATE',
           subBadge: 'subagent',
           swarmBadge: 'Swarm',
           staleBadge: 'stale',
           verifiedTip: 'Verified by command',
-          statusRunning: 'running',
-          statusWaiting: 'waiting',
-          statusDone: 'done',
-          statusKilled: 'stopped',
-          statusError: 'error',
           openConv: 'Open ↗',
           openConvFull: 'Open chat ↗',
           backToCoordinator: 'Coordinator ↗',
-          branchCount: (n) => `↳ ${n} branch${n > 1 ? 'es' : ''}`,
           drawerPrompt: 'Prompt / Brief',
           drawerReply: 'Conclusion / Reply',
-          drawerFiles: 'Files',
-          drawerCmds: 'Commands',
           copiedConvId: 'Copied conversation ID',
           quote: 'Quote',
           concKind: 'Decision',
@@ -171,16 +191,15 @@
           imp1: '1 · Low',
           imp2: '2 · Medium',
           imp3: '3 · High',
-          rulerName: '注意力刻度尺',
           moreMenu: 'More: pin / importance / quote / fold',
           toastQuoted: 'Attached to model context & copied anchor',
+          toastZipperQuoted: 'Quoted pre-compaction anchors (not sent)',
+          toastZipperEmpty: 'No pinned anchors or conclusions before compaction',
           toastMdCopied: 'Copied current view Markdown',
-          backfilled: (n) => n > 0 ? `Quick-backfilled ${n} turns` : 'No transcript turns found yet',
-          detail1: 'Overview only',
-          detail2: 'Conclusions shown',
-          detail3: 'All details shown',
+          detail1: 'Density 1 · Active only',
+          detail2: 'Density 2 · Summary',
+          detail3: 'Density 3 · Full detail',
           synced: (n) => n > 0 ? `Synced · ${n} turns` : 'No transcript turns found yet',
-          reloaded: (n) => `Reloaded · ${n} turns`,
           openedFile: (name) => `Opened ${name} in side pane`,
           copiedFile: 'Copied file path',
           refineDone: 'Refined into 3-level outline',
@@ -192,15 +211,37 @@
           expandMore: (n) => `··· Show ${n} earlier sibling turns`,
           collapseMore: '− Hide earlier turns',
           footerMeta: (t, r) => `${t} topics / ${r} turns`,
-          titleRowTip: 'Click: fold/unfold · Double-click: view original & copy snippet',
-          branchRowTip: 'Click: fold/unfold · Double-click: open conversation',
+          titleRowTip: 'Click: toggle (1↔2) · Double-click: density 3',
+          branchRowTip: 'Click: toggle · Double-click: open conversation',
           statusTip: (label) => `${label} · Click to set status · Shift+Click to cycle`,
           statusAuto: 'Auto',
           statusPickerTitle: 'Set status',
           foldedCountTip: (n) => `${n} collapsed — click to expand`,
-          drawerCopied: 'Opened original text & copied snippet (Cmd/Ctrl+F in chat)',
-          drawerOpened: 'Opened original turn details',
+          drawerCopied: 'Opened detail & copied snippet (Cmd/Ctrl+F in chat)',
+          drawerOpened: 'Expanded to density 3',
           noOriginalText: 'No original text snippet available',
+          openCountLabel: (n) => `${n} open`,
+          cmdFailLabel: (n) => `${n} failed`,
+          detailsMoreBtn: 'Details ▾',
+          rawOpenBtn: 'Raw transcript ▾',
+          rawCloseBtn: 'Hide transcript ▴',
+          longExpandBtn: '+ Show more',
+          longCollapseBtn: '− Show less',
+          compactedBadgeTip: 'Prior to last context compaction',
+          compactedNote: 'Compacted · Before last compaction; click Quote to re-reference',
+          wakeupLabel: 'New reply',
+          wakeupTip: 'Background branch reported back; click to mark read',
+          planLabel: 'Plan',
+          artifactLabel: 'Artifact',
+          openBtn: 'Open',
+          conflictLabel: 'Concurrent edit: ',
+          worktreeTip: (ws) => `Isolated worktree: ${ws}`,
+          elapsedTip: 'Elapsed time',
+          staleCauseTip: (turn, f) => `Invalidated by #${turn} modifying ${f}`,
+          staleCausePill: (turn) => `← #${turn} edit`,
+          filterFilePrefix: 'File: ',
+          filterFileBtnTip: (cnt) => `Filter all ${cnt} turns touching this file`,
+          turnsCount: (cnt) => `${cnt}t`,
           pickThreadTitle: 'Bind Codex Thread',
           pickThreadHint: 'Click a thread below to bind this panel (strict single-thread isolation).',
           pickThreadEmpty: 'No recent Codex threads found yet.',
@@ -209,6 +250,33 @@
           failed: 'Action failed, retry'
         }
       };
+
+      const BRANCH_STATUS_MAP = {
+        running: 'DOING',
+        working: 'DOING',
+        waiting: 'WAITING',
+        needok: 'NEEDOK',
+        hitlimit: 'HITLIMIT',
+        error: 'ERRORED',
+        failed: 'ERRORED',
+        killed: 'CANCELLED',
+        cancelled: 'CANCELLED',
+        canceled: 'CANCELLED',
+        done: 'DONE',
+        completed: 'DONE'
+      };
+
+      function getEffectiveStatus(node) {
+        if (!node || typeof node !== 'object') return 'TODO';
+        if (node.effectiveStatus) return String(node.effectiveStatus).toUpperCase();
+        if (node.isStatusManual && node.status) return String(node.status).toUpperCase();
+        if (node.isStale) return 'TOREVIEW';
+        if (node.branchMeta && node.branchMeta.status) {
+          const mapped = BRANCH_STATUS_MAP[String(node.branchMeta.status).trim().toLowerCase()];
+          if (mapped) return mapped;
+        }
+        return node.status ? String(node.status).toUpperCase() : 'TODO';
+      }
 
       const rawSearch =
         (typeof window.__ANTIGRAVITY_SIDECAR_SEARCH__ === 'string' &&
@@ -236,15 +304,74 @@
         return true;
       }
 
+      const readWakeupMemory = new Map();
+      function getWakeupStorageKey(convId) {
+        return `outline-wakeup-read:${convId}`;
+      }
+      function loadReadWakeupMap(convId) {
+        if (!convId) return new Map();
+        if (readWakeupMemory.has(convId)) return readWakeupMemory.get(convId);
+        const map = new Map();
+        try {
+          if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(getWakeupStorageKey(convId));
+            if (raw) {
+              const obj = JSON.parse(raw);
+              if (obj && typeof obj === 'object') {
+                for (const [k, v] of Object.entries(obj)) {
+                  const ts = Number(v);
+                  if (Number.isFinite(ts) && ts > 0) map.set(k, ts);
+                }
+              }
+            }
+          }
+        } catch (_) {}
+        readWakeupMemory.set(convId, map);
+        return map;
+      }
+      function persistReadWakeupMap(convId, map) {
+        if (!convId) return;
+        readWakeupMemory.set(convId, map);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            const obj = {};
+            for (const [k, v] of map.entries()) obj[k] = v;
+            localStorage.setItem(getWakeupStorageKey(convId), JSON.stringify(obj));
+          }
+        } catch (_) {}
+      }
+      function isUnreadWakeup(nodeOrItem) {
+        if (!nodeOrItem || !nodeOrItem.unreadWakeup) return false;
+        const readAt = state.readWakeupMap.get(nodeOrItem.id) || 0;
+        const wakeupAt = Number(nodeOrItem.wakeupAt) || 0;
+        if (readAt <= 0) return true;
+        return wakeupAt > 0 && wakeupAt > readAt;
+      }
+      function markWakeupRead(nodeId) {
+        const node = state.nodes.find((n) => n.id === nodeId);
+        if (!node || !node.unreadWakeup) return false;
+        if (!isUnreadWakeup(node)) return false;
+        const stamp = Math.max(Date.now(), Number(node.wakeupAt) || 0);
+        state.readWakeupMap.set(nodeId, stamp);
+        persistReadWakeupMap(state.conversationId, state.readWakeupMap);
+        return true;
+      }
+
+      const dInit = createDensityState(1);
+      const initialConvId = getCurrentConvId();
+
       let state = {
         lang: defaultLang,
         title: '',
         workspace: '',
         hostWorkspaceRoot: '',
-        conversationId: getCurrentConvId(),
+        conversationId: initialConvId,
         updatedAt: 0,
         nodes: [],
         ruler: null,
+        compactions: [],
+        contextUsage: null,
+        branchFileConflicts: [],
         refined: false,
         hasUnrefinedTurns: false,
         swarmParent: null,
@@ -252,20 +379,27 @@
         stats: { totalTurns: 0, topicsCount: 0, conclusionsCount: 0, staleCount: 0, openItemsCount: 0, branchesCount: 0 },
         lens: 'all',
         query: '',
-        detail: 2,
+        fileFilter: '',
+        hoveredFile: '',
+        hoveredNodeId: null,
+        detail: dInit.detail,
         busy: false,
         refining: false,
         menuNodeId: null,
         statusPickerNodeId: null,
-        collapsedIds: new Set(),
-        expandedMoreIds: new Set(),
-        expandedEvidenceIds: new Set(),
-        expandedDrawerIds: new Set(),
-        nodeDetailOverrides: new Map(),
+        collapsedIds: dInit.collapsedIds,
+        expandedMoreIds: dInit.expandedMoreIds,
+        expandedEvidenceIds: dInit.expandedEvidenceIds,
+        expandedRawIds: dInit.expandedRawIds,
+        nodeDensityOverrides: dInit.nodeDensityOverrides,
+        longTextExpandedIds: new Set(),
+        readWakeupMap: loadReadWakeupMap(initialConvId),
         highlightedId: null,
         hasInitializedScroll: false,
+        hasAppliedAdaptiveInit: false,
         userSelectedNode: false,
         _scrollRulerToEnd: false,
+        _resetTreeScrollTop: false,
         foldAllChildren: false,
         visibleOrderIds: [],
         availableThreads: [],
@@ -273,6 +407,28 @@
         showThreadPicker: false
       };
 
+      function getLatestCompactionTurn() {
+        let max = 0;
+        for (const cp of state.compactions || []) {
+          const t = Number(cp && cp.afterTurn) || 0;
+          if (t > max) max = t;
+        }
+        return max;
+      }
+      function isNodeCompacted(node) {
+        const latest = getLatestCompactionTurn();
+        return Boolean(node && !node.isTopicGroup && latest > 0 && Number(node.turn) > 0 && Number(node.turn) <= latest);
+      }
+      function isTopicFullyCompacted(node, indexes) {
+        if (!node || !node.isTopicGroup) return false;
+        const latest = getLatestCompactionTurn();
+        if (latest <= 0) return false;
+        const kids = (indexes.childrenMap.get(node.id) || []).filter((k) => k && !isBranchNode(k));
+        return kids.length > 0 && kids.every((k) => isNodeCompacted(k));
+      }
+      function isBranchNode(node) {
+        return Boolean(node && (node.kind === 'subagent' || node.kind === 'swarm'));
+      }
       function isCodexHostWithPicker() {
         return Boolean(window.sidecar && typeof window.sidecar.listThreads === 'function');
       }
@@ -290,6 +446,85 @@
         return lang === 'zh' ? `${diffDay}天前` : `${diffDay}d`;
       }
 
+      function formatDurationShort(startMs) {
+        const ms = Number(startMs) || 0;
+        if (ms <= 0) return '';
+        const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+        if (diffSec < 60) return `${diffSec}s`;
+        const min = Math.floor(diffSec / 60);
+        if (min < 60) return `${min}m`;
+        const hr = Math.floor(min / 60);
+        return `${hr}h${min % 60 ? `${min % 60}m` : ''}`;
+      }
+
+      function formatTimeGap(prevMs, curMs) {
+        if (!prevMs || !curMs || curMs - prevMs < TIME_GAP_MS) return '';
+        const mins = Math.round((curMs - prevMs) / 60000);
+        if (mins < 60) return state.lang === 'zh' ? `${mins} 分钟后` : `+${mins}m`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return state.lang === 'zh' ? `${hrs} 小时后` : `+${hrs}h`;
+        const days = Math.floor(hrs / 24);
+        return state.lang === 'zh' ? `${days} 天后` : `+${days}d`;
+      }
+
+      function getNodeTimeRange(node, indexes) {
+        if (!node) return { startMs: 0, endMs: 0 };
+        const ts = Number(node.createdAt || node.updatedAt || 0);
+        if (ts > 0) return { startMs: ts, endMs: ts };
+        const kids = indexes.childrenMap.get(node.id) || [];
+        let startMs = 0;
+        let endMs = 0;
+        for (const k of kids) {
+          if (isBranchNode(k)) continue;
+          const kt = Number(k.createdAt || k.updatedAt || 0);
+          if (kt > 0) {
+            if (!startMs || kt < startMs) startMs = kt;
+            if (!endMs || kt > endMs) endMs = kt;
+          }
+        }
+        return { startMs, endMs };
+      }
+
+      function computeDerivedIndexes(nodes) {
+        const densityIdx = buildDensityIndexes(nodes, getEffectiveStatus);
+        const fileToNodes = new Map();
+        const staleCauseMap = new Map();
+        const branchFileConflicts = new Map();
+
+        for (const n of nodes) {
+          if (!n || n.isTopicGroup) continue;
+          for (const f of n.touchedFiles || []) {
+            if (!fileToNodes.has(f)) fileToNodes.set(f, []);
+            fileToNodes.get(f).push(n);
+          }
+        }
+
+        for (const n of nodes) {
+          if (!n || !n.isStale) continue;
+          for (const sf of n.staleFiles || []) {
+            const owners = fileToNodes.get(sf) || [];
+            let cause = null;
+            for (const o of owners) {
+              if (o.id === n.id) continue;
+              if ((Number(o.turn) || 0) > (Number(n.turn) || 0)) {
+                if (!cause || (Number(o.turn) || 0) < (Number(cause.turn) || 0)) {
+                  cause = { nodeId: o.id, turn: o.turn };
+                }
+              }
+            }
+            if (cause) staleCauseMap.set(`${n.id}::${sf}`, cause);
+          }
+        }
+
+        for (const c of state.branchFileConflicts || []) {
+          if (c && c.file && Array.isArray(c.nodes) && c.nodes.length >= 2) {
+            branchFileConflicts.set(c.file, c.nodes);
+          }
+        }
+
+        return { ...densityIdx, fileToNodes, staleCauseMap, branchFileConflicts };
+      }
+
       function applyBoundConversationId(nextConvId, initialPayload) {
         const cleanId = String(nextConvId || '').trim();
         if (!cleanId) return;
@@ -301,17 +536,28 @@
           state.workspace = '';
           state.updatedAt = 0;
           state.nodes = [];
+          state.ruler = null;
+          state.compactions = [];
+          state.contextUsage = null;
+          state.branchFileConflicts = [];
           state.refined = false;
           state.hasUnrefinedTurns = false;
           state.swarmParent = null;
           state.resumeBanner = null;
+          state.detail = 1;
+          state.fileFilter = '';
+          state.hoveredFile = '';
+          state.hoveredNodeId = null;
           state.collapsedIds.clear();
           state.expandedMoreIds.clear();
           state.expandedEvidenceIds.clear();
-          state.expandedDrawerIds.clear();
-          state.nodeDetailOverrides.clear();
+          state.expandedRawIds.clear();
+          state.nodeDensityOverrides.clear();
+          state.longTextExpandedIds.clear();
+          state.readWakeupMap = loadReadWakeupMap(cleanId);
           state.highlightedId = null;
           state.hasInitializedScroll = false;
+          state.hasAppliedAdaptiveInit = false;
           state.userSelectedNode = false;
           state.menuNodeId = null;
           state.statusPickerNodeId = null;
@@ -359,17 +605,75 @@
         render();
       });
 
+      function quoteTextToComposer(anchorText, uriSuffix, selectionText) {
+        const i18n = t();
+        if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.addArtifactComment === 'function') {
+          window.sidecar.ui.addArtifactComment({
+            uri: `outline://${state.conversationId || 'session'}/${uriSuffix}`,
+            comment: anchorText,
+            selection: selectionText,
+            pageTitle: state.title || i18n.defaultTitle,
+            fallbackConversationId: state.conversationId || undefined
+          });
+        }
+        copyFallback(anchorText);
+      }
+
+      function handleQuoteZipper(cp) {
+        const i18n = t();
+        if (!cp) return;
+        const q = cp.quote || {};
+        const text = state.lang === 'zh' ? (q.zh || q.en || '') : (q.en || q.zh || '');
+        if (!text) {
+          showToast(i18n.toastZipperEmpty);
+          return;
+        }
+        quoteTextToComposer(text, `compaction-${cp.id}`, `Compaction #${cp.index}`);
+        showToast(i18n.toastZipperQuoted);
+      }
+
+      function handleSetDensity(level) {
+        if (!state.conversationId) return;
+        clearPendingTitleClick();
+        const indexes = computeDerivedIndexes(state.nodes);
+        const res = applyGlobalDensityChange(level, state.nodes, state, indexes, getEffectiveStatus);
+        if (res.shouldResetScrollTop) state._resetTreeScrollTop = true;
+        render();
+        const i18n = t();
+        showToast(level === 1 ? i18n.detail1 : level === 2 ? i18n.detail2 : i18n.detail3);
+      }
+
       const attentionRuler = createAttentionRuler({
         trackEl: document.getElementById('sparkTrack'),
-        nameEl: document.getElementById('rulerName'),
         metaEl: document.getElementById('rulerMeta'),
+        railEl: document.getElementById('viewportRail'),
+        scrubEl: document.getElementById('scrubPreview'),
+        zipperPopoverEl: document.getElementById('zipperPopover'),
+        ctxMeterEl: document.getElementById('ctxMeter'),
+        ctxBarEl: document.getElementById('ctxBar'),
+        ctxBarFillEl: document.getElementById('ctxBarFill'),
+        ctxPctEl: document.getElementById('ctxPct'),
+        densitySegEl: document.getElementById('rulerDensitySeg'),
+        densityIconEl: document.getElementById('rulerDensityIcon'),
+        scrollerEl: document.getElementById('treeContainer'),
         getStatusMeta,
+        renderStatusSvg,
         isOpenStatus,
         formatTurn,
         escapeHtml,
+        ICON_DENSITY_1,
+        ICON_DENSITY_2,
+        ICON_DENSITY_3,
+        ICON_ZIPPER,
+        ICON_QUOTE,
+        ZIPPER_RULER_SVG,
+        isUnreadWakeup,
+        onSetDensity: handleSetDensity,
+        onQuoteZipper: handleQuoteZipper,
         onSelectNode: (id) => {
           const node = state.nodes.find((n) => n.id === id);
           if (!node) return;
+          markWakeupRead(id);
           expandNodeFromRuler(node);
           const latestId = getLatestNodeId({ ruler: state.ruler, nodes: state.nodes });
           state.highlightedId = id;
@@ -385,19 +689,44 @@
 
       function t() { return I18N[state.lang] || I18N.zh; }
       function formatTurn(n) { return `#${n}`; }
-      function normTextEq(a, b) {
-        return String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '');
-      }
       function stickyNode(node) { return Boolean(node && (node.pinned || (node.importance || 0) > 0)); }
+      function basename(p) { return String(p || '').split(/[\\/]/).pop() || String(p || ''); }
 
-      function shortFileLabel(files, cmdCount) {
-        if ((!files || !files.length) && !cmdCount) return '';
-        if (files && files.length) {
-          const base = files[0].split('/').pop();
-          const extra = files.length > 1 ? ` +${files.length - 1}` : '';
-          return `${base}${extra}`;
+      function getCmdCounts(node) {
+        let ok = 0;
+        let bad = 0;
+        for (const c of (node && node.commands) || []) {
+          if (c && c.isOk) ok += 1;
+          else bad += 1;
         }
-        return `${cmdCount} cmd`;
+        return { ok, bad, total: ok + bad };
+      }
+
+      function getBranchSummary(kids) {
+        const brs = (kids || []).filter(isBranchNode);
+        if (brs.length === 0 || brs.length !== (kids || []).length) return '';
+        const running = brs.filter((b) => getEffectiveStatus(b) === 'DOING').length;
+        return running > 0 ? `↳ ${brs.length} (${running}▶)` : `↳ ${brs.length}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function highlightText(text, query) {
+        const safe = escapeHtml(text);
+        const q = String(query || '').trim();
+        if (!q) return safe;
+        const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        try {
+          return safe.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="ol-match">$1</mark>');
+        } catch {
+          return safe;
+        }
       }
 
       function apiFetch(url, opts) {
@@ -442,7 +771,7 @@
       function openFileInHost(relOrAbs) {
         const abs = resolveAbsFilePath(relOrAbs);
         if (!abs) return;
-        const base = abs.split(/[\\/]/).pop() || abs;
+        const base = basename(abs);
         const i18n = t();
         if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleAuxPane === 'function' && (abs.startsWith('/') || /^[A-Za-z]:[\\/]/.test(abs))) {
           const uri = pathToFileUri(abs);
@@ -541,11 +870,8 @@
         const body = msg.payload && typeof msg.payload === 'object' ? msg.payload : msg;
         if (msg.type === 'theme-change' || msg.type === 'ag-sidecar-theme') {
           const kind = body.themeType || body.theme;
-          if (kind === 'dark' || kind === 'light') {
-            syncHostScheme(kind);
-          } else {
-            setTimeout(() => syncHostScheme(), 20);
-          }
+          if (kind === 'dark' || kind === 'light') syncHostScheme(kind);
+          else setTimeout(() => syncHostScheme(), 20);
         }
       });
 
@@ -589,7 +915,6 @@
             !state.refined || state.nodes.length === 0
               ? await apiPostAction('backfill')
               : await apiGetOutline({ sync: true, useSince: false });
-          state.nodeDetailOverrides.clear();
           const count = payload && Array.isArray(payload.nodes) ? payload.nodes.length : state.nodes.length;
           showToast(i18n.synced(count));
         } catch (err) {
@@ -598,18 +923,6 @@
           state.busy = false;
           render();
         }
-      }
-
-      function handleDensityClick() {
-        if (!state.conversationId) return;
-        clearPendingTitleClick();
-        const i18n = t();
-        if (state.detail === 2) state.detail = 3;
-        else if (state.detail === 3) state.detail = 1;
-        else state.detail = 2;
-        state.nodeDetailOverrides.clear();
-        render();
-        showToast(state.detail === 1 ? i18n.detail1 : state.detail === 2 ? i18n.detail2 : i18n.detail3);
       }
 
       let livePollTimer = null;
@@ -664,7 +977,12 @@
         showToast(i18n.refineSent);
         try {
           await apiPostAction('refine');
-          state.nodeDetailOverrides.clear();
+          if (state.detail === 1) {
+            const indexes = computeDerivedIndexes(state.nodes);
+            applyAdaptiveStateForDensity1(state.nodes, state, indexes, getEffectiveStatus);
+          } else {
+            state.nodeDensityOverrides.clear();
+          }
           showToast(i18n.refineDone);
         } catch (err) {
           showToast((err && err.message) || i18n.refineCopied);
@@ -677,7 +995,15 @@
       async function markNode(id, patch) {
         if (!state.conversationId) return;
         try {
-          await apiPostAction('mark', { id, ...patch });
+          const payload = await apiPostAction('mark', { id, ...patch });
+          if (patch && Object.prototype.hasOwnProperty.call(patch, 'status')) {
+            const updatedNode = ((payload && payload.nodes) || state.nodes).find((n) => n.id === id);
+            if (updatedNode) {
+              const indexes = computeDerivedIndexes(state.nodes);
+              applyStatusChangeSideEffects(updatedNode, state, indexes, getEffectiveStatus);
+              render();
+            }
+          }
         } catch (err) {
           showToast((err && err.message) || t().failed);
         }
@@ -726,7 +1052,7 @@
           if (!subtreeHas(node)) return;
           const ind = '  '.repeat(depth);
           const flags = [];
-          const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
+          const isBranch = isBranchNode(node);
           if (node.kind === 'subagent') flags.push(`[${i18n.subBadge}]`);
           if (node.kind === 'swarm') flags.push(`[${i18n.swarmBadge}]`);
           if (node.isStale) flags.push(`[${i18n.staleBadge}]`);
@@ -762,17 +1088,7 @@
         const anchor = detailText
           ? `[${i18n.anchorPrefix} ${trail.join(' / ')} — ${detailLabel}: ${detailText}]`
           : `[${i18n.anchorPrefix} ${trail.join(' / ')}]`;
-
-        if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.addArtifactComment === 'function') {
-          window.sidecar.ui.addArtifactComment({
-            uri: `outline://${state.conversationId || 'session'}/${node.id}`,
-            comment: anchor,
-            selection: `${formatTurn(node.turn)} ${node.title}`,
-            pageTitle: state.title || i18n.defaultTitle,
-            fallbackConversationId: state.conversationId || undefined
-          });
-        }
-        copyFallback(anchor);
+        quoteTextToComposer(anchor, node.id, `${formatTurn(node.turn)} ${node.title}`);
         showToast(i18n.toastQuoted);
       }
 
@@ -783,17 +1099,39 @@
         }
         const localeChanged = applyHostLocale(payload.hostLocale);
         if (Array.isArray(payload.nodes)) {
+          const prevStatusMap = new Map(state.nodes.map((n) => [n.id, getEffectiveStatus(n)]));
           const prevSparkCount = getRulerNodes({ ruler: state.ruler, nodes: state.nodes }).length;
           state.title = payload.title || '';
           if (payload.workspace) state.workspace = payload.workspace;
           state.updatedAt = payload.updatedAt || state.updatedAt;
           state.nodes = payload.nodes;
           state.ruler = payload.ruler || null;
+          state.compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
+          state.contextUsage = payload.contextUsage || (state.ruler && state.ruler.contextUsage) || null;
+          state.branchFileConflicts = Array.isArray(payload.branchFileConflicts) ? payload.branchFileConflicts : [];
           state.refined = Boolean(payload.refined);
           state.hasUnrefinedTurns = Boolean(payload.hasUnrefinedTurns);
           state.swarmParent = payload.swarmParent || null;
           state.resumeBanner = payload.resumeBanner || null;
           state.stats = payload.stats || state.stats;
+
+          const indexes = computeDerivedIndexes(state.nodes);
+          if (!state.hasAppliedAdaptiveInit && state.nodes.length > 0) {
+            if (state.detail === 1) {
+              applyAdaptiveStateForDensity1(state.nodes, state, indexes, getEffectiveStatus);
+              state._resetTreeScrollTop = true;
+            }
+            state.hasAppliedAdaptiveInit = true;
+          } else if (prevStatusMap.size > 0) {
+            for (const n of state.nodes) {
+              const prevSt = prevStatusMap.get(n.id);
+              const nextSt = getEffectiveStatus(n);
+              if (prevSt && prevSt !== nextSt) {
+                applyStatusChangeSideEffects(n, state, indexes, getEffectiveStatus);
+              }
+            }
+          }
+
           const nextSpark = getRulerNodes(payload);
           const latestId = getLatestNodeId(payload);
           const stillExists = nextSpark.some((n) => n.id === state.highlightedId);
@@ -825,77 +1163,6 @@
         titleClickPendingId = null;
       }
 
-      function hasVisibleChildren(nodeId) {
-        const byParent = new Map();
-        for (const n of state.nodes) {
-          const pid = n.parentId || '__root__';
-          if (!byParent.has(pid)) byParent.set(pid, []);
-          byParent.get(pid).push(n);
-        }
-        const seen = new Set();
-        function subtreeHas(n) {
-          if (!n || seen.has(n.id)) return false;
-          seen.add(n.id);
-          if (matchesNode(n)) return true;
-          return (byParent.get(n.id) || []).some(subtreeHas);
-        }
-        return (byParent.get(nodeId) || []).some(subtreeHas);
-      }
-
-      function hasInlineSummary(node) {
-        if (!node) return false;
-        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
-        if (!isBranch && state.lens !== 'conclusions') {
-          const cmdLen = (node.commands && node.commands.length) || 0;
-          if (shortFileLabel(node.touchedFiles, cmdLen)) return true;
-        }
-        const headingText =
-          state.lens === 'conclusions' && node.question ? node.question : node.title;
-        if (node.question && !normTextEq(headingText, node.question) && state.lens !== 'open') {
-          return true;
-        }
-        if (node.conclusion && state.lens !== 'open') return true;
-        if (Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
-          return true;
-        }
-        return false;
-      }
-
-      function hasDrawerContent(node) {
-        if (!node) return false;
-        return Boolean(
-          node.userPreview ||
-          node.replyPreview ||
-          node.conclusion ||
-          (Array.isArray(node.openItems) && node.openItems.length > 0) ||
-          (Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) ||
-          (Array.isArray(node.commands) && node.commands.length > 0)
-        );
-      }
-
-      function isLeafDetailCurrentlyVisible(node) {
-        if (!node) return false;
-        if (state.expandedDrawerIds.has(node.id)) return true;
-        const ov = state.nodeDetailOverrides.get(node.id);
-        const showDetail = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 2;
-        const showFull = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 3;
-        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
-        if (!isBranch && showDetail && state.lens !== 'conclusions') {
-          const cmdLen = (node.commands && node.commands.length) || 0;
-          if (shortFileLabel(node.touchedFiles, cmdLen)) return true;
-        }
-        const headingText =
-          state.lens === 'conclusions' && node.question ? node.question : node.title;
-        if (showDetail && node.question && !normTextEq(headingText, node.question) && state.lens !== 'open') {
-          return true;
-        }
-        if (showDetail && node.conclusion && state.lens !== 'open') return true;
-        if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
-          return true;
-        }
-        return false;
-      }
-
       function resolveSourceTargetNode(node) {
         if (!node || !node.isTopicGroup) return node;
         const byParent = new Map();
@@ -913,7 +1180,7 @@
           if (!cur || visited.has(cur.id)) continue;
           visited.add(cur.id);
           if (!firstChild) firstChild = cur;
-          const isRealTurn = !cur.isTopicGroup && cur.kind !== 'subagent' && cur.kind !== 'swarm';
+          const isRealTurn = !cur.isTopicGroup && !isBranchNode(cur);
           if (isRealTurn) {
             if (cur.userPreview || cur.replyPreview || cur.conclusion) return cur;
             if (!firstRealTurn) firstRealTurn = cur;
@@ -936,9 +1203,7 @@
           const parts = String(raw || '').split(/\r?\n+/);
           for (const part of parts) {
             const clean = part.replace(/…+$/g, '').trim();
-            if (clean.length >= 2) {
-              return clean.slice(0, 40).trim();
-            }
+            if (clean.length >= 2) return clean.slice(0, 40).trim();
           }
         }
         return String(node.title || '').trim().slice(0, 40);
@@ -947,27 +1212,10 @@
       function toggleTitleRowFold(id) {
         const node = state.nodes.find((n) => n.id === id);
         if (!node) return;
-        if (hasVisibleChildren(id)) {
-          const willExpand = state.collapsedIds.has(id);
-          if (willExpand) state.collapsedIds.delete(id);
-          else state.collapsedIds.add(id);
-          state.expandedDrawerIds.delete(id);
-          if (!node.isTopicGroup) {
-            state.nodeDetailOverrides.set(id, willExpand ? 'open' : 'closed');
-          }
-        } else {
-          if (isLeafDetailCurrentlyVisible(node)) {
-            state.expandedDrawerIds.delete(id);
-            state.expandedEvidenceIds.delete(id);
-            state.nodeDetailOverrides.set(id, 'closed');
-          } else if (hasInlineSummary(node)) {
-            state.expandedDrawerIds.delete(id);
-            state.nodeDetailOverrides.set(id, 'open');
-          } else if (hasDrawerContent(node)) {
-            state.expandedDrawerIds.add(id);
-          }
-        }
-        const latestId = getLatestNodeId(state.nodes);
+        markWakeupRead(id);
+        const indexes = computeDerivedIndexes(state.nodes);
+        applyTitleToggle(id, state.nodes, state, indexes, getEffectiveStatus);
+        const latestId = getLatestNodeId({ ruler: state.ruler, nodes: state.nodes });
         state.highlightedId = id;
         state.userSelectedNode = Boolean(latestId && id !== latestId);
         render();
@@ -975,87 +1223,19 @@
 
       function expandNodeFromRuler(node) {
         if (!node) return;
-        const id = node.id;
-        // Ensure all collapsed or folded-sibling ancestors are unfolded so the node is visible.
-        const byId = new Map(state.nodes.map((n) => [n.id, n]));
-        let anc = node.parentId ? byId.get(node.parentId) : null;
-        const guard = new Set([id]);
-        while (anc && !guard.has(anc.id)) {
-          guard.add(anc.id);
-          state.collapsedIds.delete(anc.id);
-          state.expandedMoreIds.add(anc.id);
-          anc = anc.parentId ? byId.get(anc.parentId) : null;
-        }
-        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
-        const allKids = state.nodes.filter((k) => k && k.parentId === id);
-        const hasKids = allKids.length > 0;
-        const ov = state.nodeDetailOverrides.get(id);
-        const showDetail = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 2;
-        const showFull = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 3;
-        const hasEvidence =
-          (Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) ||
-          (Array.isArray(node.commands) && node.commands.length > 0);
-        const hasHiddenOpenItems =
-          !showFull &&
-          Array.isArray(node.openItems) &&
-          node.openItems.length > 0 &&
-          state.lens !== 'conclusions';
-        const hasHiddenEvidence =
-          !isBranch &&
-          hasEvidence &&
-          state.lens !== 'conclusions' &&
-          !state.expandedEvidenceIds.has(id);
-
-        // Step 1: If node has collapsed children, unfold them first.
-        if (hasKids && state.collapsedIds.has(id)) {
-          state.collapsedIds.delete(id);
-          if (!node.isTopicGroup && !showDetail) {
-            state.nodeDetailOverrides.set(id, 'open');
-          }
-          return;
-        }
-
-        // Step 2: If node is currently collapsed (no inline detail & drawer closed), expand it.
-        if (!state.expandedDrawerIds.has(id) && !showDetail && !node.isTopicGroup) {
-          if (hasInlineSummary(node)) {
-            state.nodeDetailOverrides.set(id, 'open');
-          } else if (hasDrawerContent(node)) {
-            state.nodeDetailOverrides.set(id, 'open');
-            state.expandedDrawerIds.add(id);
-          }
-          return;
-        }
-
-        // Step 3: Already expanded — progressively reveal more information, never collapse.
-        if (hasKids && allKids.length > MAX_SHOWN && !state.expandedMoreIds.has(id)) {
-          state.expandedMoreIds.add(id);
-          return;
-        }
-
-        if (!state.expandedDrawerIds.has(id) && !node.isTopicGroup) {
-          if (hasHiddenOpenItems || hasHiddenEvidence) {
-            state.nodeDetailOverrides.set(id, 'open');
-            if (hasHiddenEvidence) state.expandedEvidenceIds.add(id);
-            return;
-          }
-          if (hasDrawerContent(node)) {
-            state.nodeDetailOverrides.set(id, 'open');
-            state.expandedDrawerIds.add(id);
-            return;
-          }
-        }
-        // Already at maximum expansion: keep expanded as-is.
+        const indexes = computeDerivedIndexes(state.nodes);
+        return expandNodeFromRulerState(node, state, indexes, {
+          maxShown: MAX_SHOWN,
+          getEffStatus: getEffectiveStatus
+        });
       }
 
       function handleTitleRowDoubleClick(id) {
         const node = state.nodes.find((n) => n.id === id);
         if (!node) return;
-        const latestId = getLatestNodeId(state.nodes);
-        if (
-          (node.kind === 'subagent' || node.kind === 'swarm') &&
-          node.branchMeta &&
-          node.branchMeta.conversationId
-        ) {
+        markWakeupRead(id);
+        const latestId = getLatestNodeId({ ruler: state.ruler, nodes: state.nodes });
+        if (isBranchNode(node) && node.branchMeta && node.branchMeta.conversationId) {
           state.highlightedId = id;
           state.userSelectedNode = Boolean(latestId && id !== latestId);
           render();
@@ -1063,16 +1243,12 @@
           return;
         }
         const target = resolveSourceTargetNode(node);
-        const byId = new Map(state.nodes.map((n) => [n.id, n]));
-        let cur = byId.get(target.id);
-        const guard = new Set();
-        while (cur && cur.parentId && !guard.has(cur.id)) {
-          guard.add(cur.id);
-          state.collapsedIds.delete(cur.parentId);
-          state.expandedMoreIds.add(cur.parentId);
-          cur = byId.get(cur.parentId);
+        const indexes = computeDerivedIndexes(state.nodes);
+        for (const aid of getAncestorIds(target.id, indexes.byId)) {
+          state.collapsedIds.delete(aid);
+          state.expandedMoreIds.add(aid);
         }
-        state.expandedDrawerIds.add(target.id);
+        applyDoubleClickElevate(target, state, indexes, getEffectiveStatus);
         state.highlightedId = target.id;
         state.userSelectedNode = Boolean(latestId && target.id !== latestId);
         render();
@@ -1085,39 +1261,31 @@
           copyFallback(snippet);
           showToast(i18n.drawerCopied);
         } else {
-          showToast(hasDrawerContent(target) ? i18n.drawerOpened : i18n.noOriginalText);
+          showToast(target.userPreview || target.replyPreview ? i18n.drawerOpened : i18n.noOriginalText);
         }
       }
 
       function jumpToNode(nodeId) {
         if (!nodeId) return;
-        const byId = new Map(state.nodes.map((n) => [n.id, n]));
-        let cur = byId.get(nodeId);
-        const guard = new Set();
-        while (cur && cur.parentId && !guard.has(cur.id)) {
-          guard.add(cur.id);
-          state.collapsedIds.delete(cur.parentId);
-          state.expandedMoreIds.add(cur.parentId);
-          cur = byId.get(cur.parentId);
+        markWakeupRead(nodeId);
+        const indexes = computeDerivedIndexes(state.nodes);
+        for (const aid of getAncestorIds(nodeId, indexes.byId)) {
+          state.collapsedIds.delete(aid);
+          state.expandedMoreIds.add(aid);
         }
         state.highlightedId = nodeId;
-        const latestId = getLatestNodeId(state.nodes);
+        const latestId = getLatestNodeId({ ruler: state.ruler, nodes: state.nodes });
         state.userSelectedNode = Boolean(latestId && nodeId !== latestId);
         render();
         const dom = document.querySelector(`[data-node-id="${nodeId}"]`);
-        if (dom) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (dom && dom.scrollIntoView) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         attentionRuler.scrollActiveIntoView(nodeId);
       }
 
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
       function matchesNode(node) {
+        if (state.fileFilter) {
+          if (!(node.touchedFiles || []).includes(state.fileFilter)) return false;
+        }
         const q = state.query.trim().toLowerCase();
         if (q) {
           const hay = [
@@ -1132,10 +1300,48 @@
         if (state.lens === 'conclusions') return Boolean(node.question || node.conclusion);
         if (state.lens === 'open') {
           if (node.isStale) return true;
-          if (node.isStatusManual) return isOpenStatus(node.status);
-          return Boolean(isOpenStatus(node.status) || (node.openItems && node.openItems.length > 0));
+          const effSt = getEffectiveStatus(node);
+          if (node.isStatusManual) return isOpenStatus(effSt);
+          return Boolean(isOpenStatus(effSt) || (node.openItems && node.openItems.length > 0));
         }
         return true;
+      }
+
+      function getActiveLinkedNodeIds(indexes) {
+        const f = state.hoveredFile || state.fileFilter;
+        if (!f) return null;
+        const list = indexes.fileToNodes.get(f) || [];
+        return list.length > 0 ? new Set(list.map((n) => n.id)) : null;
+      }
+
+      function syncInteractiveClasses(indexes) {
+        const linkedIds = getActiveLinkedNodeIds(indexes);
+        const activePathAncestors = state.hoveredNodeId
+          ? getAncestorIds(state.hoveredNodeId, indexes.byId)
+          : null;
+        let pathColor = '';
+        if (state.hoveredNodeId) {
+          const hNode = indexes.byId.get(state.hoveredNodeId);
+          if (hNode) {
+            const stMeta = getStatusMeta(getEffectiveStatus(hNode));
+            pathColor = (stMeta && stMeta.color) || '';
+          }
+        }
+        document.querySelectorAll('[data-card-node]').forEach((card) => {
+          const nid = card.getAttribute('data-card-node');
+          card.classList.toggle('is-file-linked', Boolean(linkedIds && linkedIds.has(nid)));
+        });
+        document.querySelectorAll('.tree-children[data-parent-id]').forEach((el) => {
+          const pid = el.getAttribute('data-parent-id');
+          const active = Boolean(activePathAncestors && (pid === state.hoveredNodeId || activePathAncestors.has(pid)));
+          el.classList.toggle('is-active-path', active);
+          if (active && pathColor) el.style.setProperty('--path-color', pathColor);
+          else el.style.removeProperty('--path-color');
+        });
+        attentionRuler.syncClasses({
+          highlightedId: state.highlightedId,
+          linkedNodeIds: linkedIds
+        });
       }
 
       function render() {
@@ -1162,11 +1368,6 @@
         refreshEl.title = i18n.refresh;
         refreshEl.disabled = !isBound;
         refreshEl.classList.toggle('is-busy', state.busy);
-        const densityEl = document.getElementById('densityBtn');
-        densityEl.innerHTML =
-          state.detail === 1 ? ICON_DENSITY_1 : state.detail === 2 ? ICON_DENSITY_2 : ICON_DENSITY_3;
-        densityEl.title = i18n.densityTip;
-        densityEl.disabled = !isBound;
         const refineEl = document.getElementById('refineBtn');
         if (isBound && state.nodes.length > 0) {
           refineEl.style.display = '';
@@ -1188,17 +1389,32 @@
         document.getElementById('searchInput').title = i18n.search;
 
         const nodes = state.nodes || [];
+        const indexes = computeDerivedIndexes(nodes);
+
+        const ffBar = document.getElementById('fileFilterBar');
+        const ffText = document.getElementById('fileFilterText');
+        if (ffBar && ffText) {
+          if (state.fileFilter) {
+            const cnt = (indexes.fileToNodes.get(state.fileFilter) || []).length;
+            ffText.textContent = `${i18n.filterFilePrefix}${state.fileFilter} (${cnt})`;
+            ffBar.classList.add('visible');
+          } else {
+            ffBar.classList.remove('visible');
+          }
+        }
+
         const nonGroupNodes = nodes.filter((n) => !n.isTopicGroup);
         const countableNodes = nonGroupNodes.length > 0 ? nonGroupNodes : nodes;
         const concCount = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
-        const openOrStaleCount = countableNodes.filter((n) =>
-          Boolean(
+        const openOrStaleCount = countableNodes.filter((n) => {
+          const effSt = getEffectiveStatus(n);
+          return Boolean(
             n.isStale ||
               (n.isStatusManual
-                ? isOpenStatus(n.status)
-                : isOpenStatus(n.status) || (n.openItems && n.openItems.length > 0))
-          )
-        ).length;
+                ? isOpenStatus(effSt)
+                : isOpenStatus(effSt) || (n.openItems && n.openItems.length > 0))
+          );
+        }).length;
         document.getElementById('cntAll').textContent = String(countableNodes.length);
         document.getElementById('cntConc').textContent = String(concCount);
         document.getElementById('cntOpen').textContent = String(openOrStaleCount);
@@ -1206,60 +1422,87 @@
         const spBar = document.getElementById('swarmParentBar');
         if (state.swarmParent && state.swarmParent.coordinatorId) {
           spBar.style.display = 'flex';
-          spBar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${ICON_SWARM}<span>${escapeHtml(state.swarmParent.memberName || 'worker')}</span></span><button class="open-conv-btn" data-open-conv="${escapeHtml(state.swarmParent.coordinatorId)}" title="${escapeHtml(i18n.backToCoordinator)}" aria-label="${escapeHtml(i18n.backToCoordinator)}">${ICON_EXTERNAL}</button>`;
+          spBar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${ICON_SWARM}<span>${escapeHtml(state.swarmParent.memberName || 'worker')}</span></span><button class="open-conv-btn" style="opacity:1;" data-open-conv="${escapeHtml(state.swarmParent.coordinatorId)}" title="${escapeHtml(i18n.backToCoordinator)}" aria-label="${escapeHtml(i18n.backToCoordinator)}">${ICON_EXTERNAL}</button>`;
         } else {
           spBar.style.display = 'none';
         }
 
         const bannerEl = document.getElementById('resumeBanner');
         const rb = state.resumeBanner;
-        if (state.detail >= 2 && rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor)) {
+        if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor)) {
           bannerEl.style.display = 'flex';
+          bannerEl.className = `resume-card is-d${state.detail}`;
           const rows = [];
-          if (rb.activeTopic) {
-            const topicText = rb.activeTopic.isTopicGroup
-              ? escapeHtml(rb.activeTopic.title)
-              : `${formatTurn(rb.activeTopic.turn)}  ${escapeHtml(rb.activeTopic.title)}`;
-            rows.push(
-              `<div class="resume-row" data-jump="${escapeHtml(rb.activeTopic.nodeId)}" title="${escapeHtml(i18n.topicTag)}">
-                <span class="resume-tag">${ICON_TOPIC}</span>
-                <span class="resume-val is-strong">${topicText}</span>
-              </div>`
-            );
-          }
-          if (rb.latestConclusion) {
-            rows.push(
-              `<div class="resume-row" data-jump="${escapeHtml(rb.latestConclusion.nodeId)}" title="${escapeHtml(i18n.concTag)}">
-                <span class="resume-tag">${ICON_DECIDED}</span>
-                <span class="resume-val">${escapeHtml(rb.latestConclusion.text)}</span>
-              </div>`
-            );
-          }
-          if (rb.openAnchor) {
-            const isStaleKind = rb.openAnchor.kind === 'stale';
-            const tagTip = isStaleKind ? i18n.staleTag : i18n.openTag;
-            rows.push(
-              `<div class="resume-row" data-jump="${escapeHtml(rb.openAnchor.nodeId)}" title="${escapeHtml(tagTip)}">
-                <span class="resume-tag ${isStaleKind ? 'is-warn' : ''}">${isStaleKind ? ICON_STALE : ICON_OPEN}</span>
-                <span class="resume-val">${formatTurn(rb.openAnchor.turn)}  ${escapeHtml(rb.openAnchor.text)}</span>
-              </div>`
-            );
+          const renderOpenRow = () => {
+            if (!rb.openAnchor) return '';
+            const kind = rb.openAnchor.kind;
+            const isGate = kind === 'gate';
+            const isStaleKind = kind === 'stale';
+            const tagCls = isGate ? 'is-gate' : isStaleKind ? 'is-warn' : 'is-open';
+            const tagTip = isGate ? i18n.gateTag : isStaleKind ? i18n.staleTag : i18n.openTag;
+            const iconHtml = isGate
+              ? renderStatusSvg(rb.openAnchor.gateStatus || 'NEEDOK', false, 12)
+              : isStaleKind
+                ? ICON_STALE
+                : ICON_OPEN;
+            const extra = isGate && rb.openAnchor.extraGates > 0 ? ` (+${rb.openAnchor.extraGates})` : '';
+            const prefix = rb.openAnchor.isBranch ? '' : `${formatTurn(rb.openAnchor.turn)}  `;
+            return `<div class="resume-row" data-jump="${escapeHtml(rb.openAnchor.nodeId)}" title="${escapeHtml(tagTip)}">
+              <span class="resume-tag ${tagCls}">${iconHtml}</span>
+              <span class="resume-val">${prefix}${escapeHtml(rb.openAnchor.text)}${escapeHtml(extra)}</span>
+            </div>`;
+          };
+          if (state.detail === 1) {
+            if (rb.openAnchor && (rb.openAnchor.kind === 'gate' || rb.openAnchor.kind === 'stale')) {
+              rows.push(renderOpenRow());
+            } else if (rb.activeTopic) {
+              const topicText = rb.activeTopic.isTopicGroup
+                ? escapeHtml(rb.activeTopic.title)
+                : `${formatTurn(rb.activeTopic.turn)}  ${escapeHtml(rb.activeTopic.title)}`;
+              rows.push(
+                `<div class="resume-row" data-jump="${escapeHtml(rb.activeTopic.nodeId)}" title="${escapeHtml(i18n.topicTag)}">
+                  <span class="resume-tag">${ICON_TOPIC}</span>
+                  <span class="resume-val is-strong">${topicText}</span>
+                </div>`
+              );
+            } else if (rb.latestConclusion) {
+              rows.push(
+                `<div class="resume-row" data-jump="${escapeHtml(rb.latestConclusion.nodeId)}" title="${escapeHtml(i18n.concTag)}">
+                  <span class="resume-tag">${ICON_DECIDED}</span>
+                  <span class="resume-val">${escapeHtml(rb.latestConclusion.text)}</span>
+                </div>`
+              );
+            }
+          } else {
+            if (rb.activeTopic) {
+              const topicText = rb.activeTopic.isTopicGroup
+                ? escapeHtml(rb.activeTopic.title)
+                : `${formatTurn(rb.activeTopic.turn)}  ${escapeHtml(rb.activeTopic.title)}`;
+              rows.push(
+                `<div class="resume-row" data-jump="${escapeHtml(rb.activeTopic.nodeId)}" title="${escapeHtml(i18n.topicTag)}">
+                  <span class="resume-tag">${ICON_TOPIC}</span>
+                  <span class="resume-val is-strong">${topicText}</span>
+                </div>`
+              );
+            }
+            if (rb.latestConclusion) {
+              rows.push(
+                `<div class="resume-row" data-jump="${escapeHtml(rb.latestConclusion.nodeId)}" title="${escapeHtml(i18n.concTag)}">
+                  <span class="resume-tag">${ICON_DECIDED}</span>
+                  <span class="resume-val">${escapeHtml(rb.latestConclusion.text)}</span>
+                </div>`
+              );
+            }
+            if (rb.openAnchor) rows.push(renderOpenRow());
           }
           bannerEl.innerHTML = rows.join('');
         } else {
           bannerEl.style.display = 'none';
         }
 
-        const childrenMap = new Map();
-        for (const n of nodes) {
-          const pid = n.parentId || '__root__';
-          if (!childrenMap.has(pid)) childrenMap.set(pid, []);
-          childrenMap.get(pid).push(n);
-        }
-
         function subtreeHasMatch(node) {
           if (matchesNode(node)) return true;
-          return (childrenMap.get(node.id) || []).some(subtreeHasMatch);
+          return (indexes.childrenMap.get(node.id) || []).some(subtreeHasMatch);
         }
 
         state.visibleOrderIds = [];
@@ -1294,75 +1537,124 @@
         } else if (nodes.length === 0) {
           container.innerHTML = `<div class="empty-state">${i18n.emptyWait}</div>`;
         } else {
-          const roots = (childrenMap.get('__root__') || []).filter(subtreeHasMatch);
+          const roots = (indexes.childrenMap.get('__root__') || []).filter(subtreeHasMatch);
           if (roots.length === 0) {
             container.innerHTML = `<div class="empty-state">${i18n.emptyFilter}</div>`;
           } else {
-            container.innerHTML = roots.map((r) => renderNodeHtml(r, 0)).join('');
+            let prevRootEnd = 0;
+            const parts = [];
+            for (const r of roots) {
+              const range = getNodeTimeRange(r, indexes);
+              const gapLabel = prevRootEnd && range.startMs ? formatTimeGap(prevRootEnd, range.startMs) : '';
+              if (gapLabel) parts.push(`<div class="time-divider"><span>${escapeHtml(gapLabel)}</span></div>`);
+              if (range.endMs) prevRootEnd = range.endMs;
+              parts.push(renderNodeHtml(r, 0));
+            }
+            container.innerHTML = parts.join('');
           }
         }
 
         function renderNodeHtml(node, depth) {
           state.visibleOrderIds.push(node.id);
-          const ov = state.nodeDetailOverrides.get(node.id);
-          const showDetail = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 2;
-          const showFull = ov === 'open' ? true : ov === 'closed' ? false : state.detail >= 3;
-
-          const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
+          const effDensity = getNodeEffectiveDensity(node, state, indexes, getEffectiveStatus);
+          const showSummary = effDensity >= 2;
+          const showFull = effDensity >= 3;
+          const isBranch = isBranchNode(node);
           const bm = node.branchMeta || null;
-          const allKids = (childrenMap.get(node.id) || []).filter(subtreeHasMatch);
-          const branchKidCount = allKids.filter((k) => k.kind === 'subagent' || k.kind === 'swarm').length;
+          const allKids = (indexes.childrenMap.get(node.id) || []).filter(subtreeHasMatch);
           const hasKids = allKids.length > 0;
           const isCollapsed = state.collapsedIds.has(node.id);
-          const isDrawerOpen = state.expandedDrawerIds.has(node.id);
-          const directMatch = matchesNode(node);
-          const dimmedClass = !directMatch && (state.lens !== 'all' || state.query.trim()) ? 'dimmed' : '';
-          const hiClass = state.highlightedId === node.id ? 'highlighted' : '';
-          const pinClass = stickyNode(node) ? 'pinned' : '';
-          const branchClass = isBranch ? 'is-branch' : '';
-          const nodeStatus = node.status || 'TODO';
+          const isRaw = state.expandedRawIds.has(node.id);
+          const nodeStatus = getEffectiveStatus(node);
           const stInfo = getStatusMeta(nodeStatus);
           const stLabel = state.lang === 'zh' ? stInfo.zhLabel : stInfo.label;
           const isFire = Boolean(node.statusAt && Date.now() - node.statusAt < FIRE_MS);
-          const cancelledClass = nodeStatus === 'CANCELLED' ? 'is-cancelled' : '';
+          const directMatch = matchesNode(node);
+          const dimmedClass = !directMatch && (state.lens !== 'all' || state.query.trim() || state.fileFilter) ? 'dimmed' : '';
+          const hiClass = state.highlightedId === node.id ? 'highlighted' : '';
+          const branchClass = isBranch ? 'is-branch' : '';
+          const nodeCompacted = node.isTopicGroup
+            ? isTopicFullyCompacted(node, indexes)
+            : isNodeCompacted(node);
+          const isUrgent = nodeStatus === 'DOING' || (isBranch && bm && bm.status === 'running');
+          const urgentCls = isUrgent ? (isBranch ? 'is-branch-running' : 'has-urgent-tint') : '';
+          const minorDoneCls =
+            !isBranch &&
+            !isOpenStatus(nodeStatus) &&
+            !node.isStale &&
+            !stickyNode(node) &&
+            !(node.touchedFiles && node.touchedFiles.length) &&
+            !(node.commands && node.commands.length) &&
+            !(node.openItems && node.openItems.length) &&
+            !hasKids
+              ? 'is-minor-done'
+              : '';
+          const densityCls = `density-${effDensity}${isCompletedAutoDensity1(nodeStatus) ? ' is-completed-card' : ''}${nodeCompacted ? ' is-compacted-card' : ''}`;
+          const hasOpenKids = hasKids && !isCollapsed;
+
+          const headingText = state.lens === 'conclusions' && node.question ? node.question : node.title;
           const stickyKidsCount = hasKids ? allKids.filter(stickyNode).length : 0;
           const hiddenKidsCount = hasKids && isCollapsed ? allKids.length - stickyKidsCount : 0;
 
-          const headingText =
-            state.lens === 'conclusions' && node.question ? node.question : node.title;
-
           const badges = [];
-          if (hiddenKidsCount > 0) {
-            const label = branchKidCount === hiddenKidsCount ? `↳ ${hiddenKidsCount}` : `+${hiddenKidsCount}`;
+          if (nodeCompacted && (node.isTopicGroup || !showSummary)) {
+            badges.push(`<span class="meta-mark mark-compacted" title="${escapeHtml(i18n.compactedBadgeTip)}">${ICON_ZIPPER}</span>`);
+          }
+          if (node.isTopicGroup && allKids.length > 0) {
+            const doneCnt = allKids.filter((k) => !isOpenStatus(getEffectiveStatus(k)) && !k.isStale).length;
+            const openCnt = allKids.length - doneCnt;
+            const hasSticky = allKids.some(stickyNode);
+            if (isCollapsed && hiddenKidsCount > 0) {
+              const extra = openCnt ? (state.lang === 'zh' ? ` · ${openCnt}待` : ` · ${openCnt}`) : (hasSticky ? ' · ★' : '');
+              badges.push(
+                `<button class="mark-folded-count" data-fold-id="${escapeHtml(node.id)}" title="${escapeHtml(i18n.foldedCountTip(hiddenKidsCount))}">+${hiddenKidsCount}${extra}</button>`
+              );
+            } else {
+              const allDone = doneCnt === allKids.length;
+              badges.push(`<span class="meta-mark mark-progress${allDone ? ' is-done' : ''}">${doneCnt}/${allKids.length}</span>`);
+            }
+          } else if (hiddenKidsCount > 0) {
+            const brSum = getBranchSummary(allKids);
             badges.push(
-              `<button class="meta-mark mark-folded-count" data-fold-id="${escapeHtml(node.id)}" title="${escapeHtml(i18n.foldedCountTip(hiddenKidsCount))}">${label}</button>`
+              `<button class="mark-folded-count" data-fold-id="${escapeHtml(node.id)}" title="${escapeHtml(i18n.foldedCountTip(hiddenKidsCount))}">${brSum || `+${hiddenKidsCount}`}</button>`
             );
           }
+
+          const branchMetaParts = [];
           if (isBranch) {
-            const kindTip = node.kind === 'swarm' ? i18n.swarmBadge : i18n.subBadge;
-            badges.push(
-              `<span class="meta-mark ${node.kind === 'swarm' ? 'mark-swarm' : 'mark-sub'}" title="${escapeHtml(kindTip)}">${node.kind === 'swarm' ? ICON_SWARM : ICON_SUBAGENT}</span>`
-            );
-            if (bm && bm.model) {
-              badges.push(`<span class="meta-mark mark-model">${escapeHtml(bm.model)}</span>`);
+            if (isUnreadWakeup(node)) {
+              badges.push(showSummary
+                ? `<span class="meta-mark mark-wakeup" title="${escapeHtml(node.wakeupSummary || i18n.wakeupTip)}"><span class="wakeup-dot-inline"></span>${escapeHtml(i18n.wakeupLabel)}</span>`
+                : `<span class="meta-mark mark-wakeup" title="${escapeHtml(node.wakeupSummary || i18n.wakeupTip)}"><span class="wakeup-dot-inline"></span></span>`);
             }
-          } else {
-            if (
-              showDetail &&
-              !showFull &&
-              Array.isArray(node.openItems) &&
-              node.openItems.length > 0 &&
-              state.lens !== 'conclusions'
-            ) {
-              badges.push(`<span class="meta-mark meta-open-count" title="${escapeHtml(i18n.open)}">${OPEN_RING_SVG}${node.openItems.length}</span>`);
-            }
-            if (showDetail) {
-              if (node.isStale) {
-                badges.push(`<span class="meta-mark mark-stale" title="${escapeHtml(i18n.staleBadge)}">${ICON_STALE}</span>`);
-              } else if (node.verifiedByCommand) {
-                badges.push(`<span class="meta-mark mark-verified" title="${escapeHtml(i18n.verifiedTip)}">✓</span>`);
+            if (showSummary && bm) {
+              if (bm.workspace) {
+                const wsLabel = String(bm.workspace).replace(/^wt-/, '');
+                branchMetaParts.push(`<span class="meta-mark mark-worktree" title="${escapeHtml(i18n.worktreeTip(bm.workspace))}">⎇ ${escapeHtml(wsLabel)}</span>`);
+              }
+              if (bm.model) branchMetaParts.push(`<span class="meta-mark mark-model">${escapeHtml(bm.model)}</span>`);
+              if (bm.status === 'running' && bm.firstPostTime) {
+                const dur = formatDurationShort(bm.firstPostTime);
+                if (dur) branchMetaParts.push(`<span class="meta-mark mark-elapsed" title="${escapeHtml(i18n.elapsedTip)}">${escapeHtml(dur)}</span>`);
               }
             }
+          } else if (showSummary) {
+            if (!showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
+              badges.push(`<span class="meta-mark meta-open-count" title="${escapeHtml(i18n.open)}">${escapeHtml(i18n.openCountLabel(node.openItems.length))}</span>`);
+            }
+            if (node.isStale) {
+              const firstSf = (node.staleFiles || [])[0];
+              const cause = firstSf ? indexes.staleCauseMap.get(`${node.id}::${firstSf}`) : null;
+              if (cause) {
+                badges.push(`<button class="mark-stale-btn" data-jump="${escapeHtml(cause.nodeId)}" title="${escapeHtml(i18n.staleCauseTip(cause.turn, firstSf))}">${ICON_STALE}<span class="stale-ref">←#${cause.turn}</span></button>`);
+              } else {
+                badges.push(`<span class="mark-stale-btn" title="${escapeHtml(i18n.staleBadge)}">${ICON_STALE}</span>`);
+              }
+            } else if (node.verifiedByCommand) {
+              badges.push(`<span class="meta-mark mark-verified" title="${escapeHtml(i18n.verifiedTip)}">✓</span>`);
+            }
+          } else if (node.isStale) {
+            badges.push(`<span class="mark-stale-btn" title="${escapeHtml(i18n.staleBadge)}">${ICON_STALE}</span>`);
           }
 
           const openConvBtnHtml =
@@ -1370,100 +1662,129 @@
               ? `<button class="open-conv-btn" data-open-conv="${escapeHtml(bm.conversationId)}" title="${escapeHtml(i18n.openConvFull)}" aria-label="${escapeHtml(i18n.openConvFull)}">${ICON_EXTERNAL}</button>`
               : '';
 
-          const hasEvidence =
-            (node.touchedFiles && node.touchedFiles.length > 0) ||
-            (node.commands && node.commands.length > 0);
+          const pinMarkHtml = stickyNode(node)
+            ? `<span class="meta-mark mark-pin" title="${escapeHtml(node.importance ? `${i18n.importance} ${node.importance}` : i18n.pin)}">${node.importance ? '★'.repeat(node.importance) : '◉'}</span>`
+            : '';
+
+          const hasFiles = Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0;
+          const hasArtifacts = Array.isArray(node.artifacts) && node.artifacts.length > 0;
+          const cmdCounts = getCmdCounts(node);
+          const hasEvidence = hasFiles || cmdCounts.total > 0 || hasArtifacts;
           const details = [];
-          if (!isDrawerOpen) {
-            if (!isBranch && showDetail && state.lens !== 'conclusions') {
-              const cmdLen = (node.commands && node.commands.length) || 0;
-              const fileHint = shortFileLabel(node.touchedFiles, cmdLen);
-              if (fileHint) {
-                details.push(
-                  `<div class="sub-block sub-files"><button class="meta-file-btn" data-ev-toggle="${escapeHtml(node.id)}" title="${escapeHtml(fileHint)}">${ICON_FILE}<span>${escapeHtml(fileHint)}</span></button></div>`
-                );
-              }
-              if (hasEvidence && state.expandedEvidenceIds.has(node.id)) {
-                const evLines = [];
-                for (const f of node.touchedFiles || []) {
-                  const isStaleFile = (node.staleFiles || []).includes(f);
-                  evLines.push(
-                    `<button class="evidence-file-btn${isStaleFile ? ' is-stale-file' : ''}" data-open-file="${escapeHtml(f)}" title="${escapeHtml(f)}">${isStaleFile ? '! ' : ''}${escapeHtml(f)}</button>`
-                  );
-                }
-                for (const c of node.commands || []) {
-                  evLines.push(`<div>${c.isOk ? '✓' : '×'} $ ${escapeHtml(c.command)}</div>`);
-                }
-                details.push(`<div class="evidence-box">${evLines.join('')}</div>`);
-              }
-            }
-            if (showDetail && node.question && !normTextEq(headingText, node.question) && state.lens !== 'open') {
-              details.push(`<div class="sub-block sub-question"><span>${escapeHtml(node.question)}</span></div>`);
-            }
-            if (showDetail && node.conclusion && state.lens !== 'open') {
-              const staleCls = node.isStale ? 'stale-conc' : '';
-              details.push(
-                `<div class="sub-block sub-conclusion ${staleCls}">
-                  <span>${escapeHtml(node.conclusion)}</span>
-                </div>`
+
+          function buildEvidenceBoxHtml() {
+            const evLines = [];
+            for (const a of node.artifacts || []) {
+              const kindLbl = a.kind === 'plan' ? i18n.planLabel : i18n.artifactLabel;
+              evLines.push(
+                `<div class="artifact-card"><span class="artifact-card-left"><span style="color:var(--text-secondary);display:inline-flex">${ICON_PLAN}</span><span class="artifact-kind">${escapeHtml(kindLbl)}</span><span class="artifact-title" title="${escapeHtml(a.path)}">${escapeHtml(a.label || basename(a.path))}</span></span>${a.path ? `<button class="insp-turn-pill" data-open-file="${escapeHtml(a.path)}">${escapeHtml(i18n.openBtn)}</button>` : ''}</div>`
               );
+            }
+            for (const f of node.touchedFiles || []) {
+              const isStaleFile = (node.staleFiles || []).includes(f);
+              const cause = isStaleFile ? indexes.staleCauseMap.get(`${node.id}::${f}`) : null;
+              const linkedCount = (indexes.fileToNodes.get(f) || []).length;
+              const conflictList = indexes.branchFileConflicts.get(f) || [];
+              const peers = conflictList.filter((x) => x.id !== node.id);
+              const showTargets = isBranch ? peers : conflictList;
+              const conflictHtml = conflictList.length >= 2 && showTargets.length > 0
+                ? `<span class="conflict-note">⚡ ${escapeHtml(i18n.conflictLabel)}${showTargets.map((p) => `<button class="insp-turn-pill is-cause" data-jump="${escapeHtml(p.id)}">↳ ${escapeHtml(p.title)}</button>`).join('')}</span>`
+                : '';
+              const filterPill = linkedCount > 1
+                ? `<button class="insp-turn-pill" data-file-filter="${escapeHtml(f)}" title="${escapeHtml(i18n.filterFileBtnTip(linkedCount))}">${escapeHtml(i18n.turnsCount(linkedCount))}</button>`
+                : '';
+              evLines.push(`<div class="ev-file-row">
+                <button class="evidence-file-btn${isStaleFile ? ' is-stale-file' : ''}" data-open-file="${escapeHtml(f)}" data-file-hover="${escapeHtml(f)}" title="${escapeHtml(f)}">${isStaleFile ? '! ' : ''}${highlightText(f, state.query)}</button>
+                ${filterPill}
+                ${cause ? `<button class="stale-cause-pill" data-jump="${escapeHtml(cause.nodeId)}" title="${escapeHtml(i18n.staleCauseTip(cause.turn, f))}">${escapeHtml(i18n.staleCausePill(cause.turn))}</button>` : ''}
+                ${conflictHtml}
+              </div>`);
+            }
+            for (const c of node.commands || []) {
+              evLines.push(`<div class="${c.isOk ? 'ev-cmd-ok' : 'ev-cmd-bad'}">${c.isOk ? '✓' : '×'} $ ${escapeHtml(c.command)}</div>`);
+            }
+            return `<div class="evidence-box">${evLines.join('')}</div>`;
+          }
+
+          if (showSummary) {
+            if (isBranch && branchMetaParts.length > 0) {
+              details.push(`<div class="sub-branch-meta">${branchMetaParts.join('<span style="opacity:.45">·</span>')}</div>`);
+            }
+            if (showFull && isNodeCompacted(node)) {
+              details.push(`<div class="compacted-note">${ICON_ZIPPER}<span>${escapeHtml(i18n.compactedNote)}</span></div>`);
+            }
+            if (showFull && node.question && node.question !== headingText && state.lens !== 'open') {
+              details.push(`<div class="sub-block sub-question"><span>${highlightText(node.question, state.query)}</span></div>`);
+            }
+            if (node.conclusion && state.lens !== 'open') {
+              const clampCls = showFull ? '' : ' is-clamped-2';
+              const staleCls = node.isStale ? ' stale-conc' : '';
+              details.push(`<div class="sub-block sub-conclusion${staleCls}${clampCls}"><span>${highlightText(node.conclusion, state.query)}</span></div>`);
             }
             if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
               for (const item of node.openItems) {
-                details.push(
-                  `<div class="sub-block">
-                    <span class="sub-open">${OPEN_RING_SVG}<span>${escapeHtml(item)}</span></span>
-                  </div>`
-                );
+                details.push(`<div class="sub-block"><span class="sub-open">${OPEN_RING_SVG}<span>${highlightText(item, state.query)}</span></span></div>`);
               }
             }
-          } else {
-            const drawerParts = [];
-            if (node.userPreview) {
-              drawerParts.push(
-                `<div><div class="drawer-label">${escapeHtml(i18n.drawerPrompt)}</div><div class="drawer-text">${escapeHtml(node.userPreview)}</div></div>`
-              );
-            }
-            const replyText = node.replyPreview || node.conclusion || '';
-            if (replyText) {
-              drawerParts.push(
-                `<div><div class="drawer-label">${escapeHtml(i18n.drawerReply)}</div><div class="drawer-text is-reply">${escapeHtml(replyText)}</div></div>`
-              );
-            }
-            if (Array.isArray(node.openItems) && node.openItems.length > 0) {
-              for (const item of node.openItems) {
-                drawerParts.push(
-                  `<div class="sub-block"><span class="sub-open">${OPEN_RING_SVG}<span>${escapeHtml(item)}</span></span></div>`
-                );
+
+            const hasRaw = Boolean(node.userPreview || node.replyPreview);
+            if (!showFull) {
+              const canElevate = !node.isTopicGroup && (hasEvidence || (node.openItems || []).length > 0 || hasRaw || Boolean(node.conclusion && node.conclusion.length > 56));
+              if ((state.lens !== 'conclusions' && hasEvidence) || canElevate) {
+                const firstArt = hasArtifacts ? node.artifacts[0] : null;
+                const artKindLbl = firstArt && firstArt.kind === 'plan' ? i18n.planLabel : i18n.artifactLabel;
+                const artPart = state.lens !== 'conclusions' && firstArt
+                  ? `<button class="meta-artifact-btn" data-open-file="${escapeHtml(firstArt.path || '')}" title="${escapeHtml(firstArt.path || firstArt.label)}">${ICON_PLAN}<span>${escapeHtml(artKindLbl)} · ${escapeHtml(basename(firstArt.path || firstArt.label))}</span></button>`
+                  : '';
+                const filePart = state.lens !== 'conclusions' && hasFiles
+                  ? `<button class="meta-file-btn" data-ev-toggle="${escapeHtml(node.id)}" data-file-hover="${escapeHtml(node.touchedFiles[0])}" title="${escapeHtml(node.touchedFiles[0])}">${ICON_FILE}<span>${escapeHtml(basename(node.touchedFiles[0]))}${node.touchedFiles.length > 1 ? ` +${node.touchedFiles.length - 1}` : ''}</span></button>`
+                  : '';
+                const cmdSegments = [];
+                if (state.lens !== 'conclusions') {
+                  if (cmdCounts.ok) cmdSegments.push(`<span class="ok"><span class="cmd-prefix">$</span>${cmdCounts.ok}✓</span>`);
+                  if (cmdCounts.bad) cmdSegments.push(`<span class="bad">${escapeHtml(i18n.cmdFailLabel(cmdCounts.bad))}</span>`);
+                }
+                const cmdPart = cmdSegments.length > 0
+                  ? `<span class="cmd-inline">${hasFiles || hasArtifacts ? '<span class="sep">·</span>' : ''}${cmdSegments.join('<span class="sep">·</span>')}</span>`
+                  : '';
+                const sepArt = artPart && filePart ? '<span class="cmd-inline"><span class="sep">·</span></span>' : '';
+                const elevateBtn = canElevate
+                  ? `<button class="d3-more-btn" data-elevate-d3="${escapeHtml(node.id)}" title="${escapeHtml(i18n.detail3)}">${escapeHtml(i18n.detailsMoreBtn)}</button>`
+                  : '';
+                details.push(`<div class="sub-block sub-files">${artPart}${sepArt}${filePart}${cmdPart}${elevateBtn}</div>`);
+              }
+              if (state.lens !== 'conclusions' && hasEvidence && state.expandedEvidenceIds.has(node.id)) {
+                details.push(buildEvidenceBoxHtml());
+              }
+            } else {
+              if (state.lens !== 'conclusions' && hasEvidence) {
+                details.push(buildEvidenceBoxHtml());
+              }
+              if (!node.isTopicGroup) {
+                const rawBtn = hasRaw
+                  ? `<button class="d3-more-btn" style="margin-left:0" data-raw-toggle="${escapeHtml(node.id)}">${escapeHtml(isRaw ? i18n.rawCloseBtn : i18n.rawOpenBtn)}</button>`
+                  : '<span></span>';
+                const quickActs = `<span style="display:inline-flex;align-items:center;gap:4px">
+                  <button class="chip icon-chip" data-ab-action="quote" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(i18n.quote)}">${ICON_QUOTE}</button>
+                  <button class="chip icon-chip${node.pinned ? ' on' : ''}" data-ab-action="pin" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(node.pinned ? i18n.unpin : i18n.pin)}">${ICON_PIN}</button>
+                  ${isBranch && bm && bm.conversationId ? `<button class="chip" data-open-conv="${escapeHtml(bm.conversationId)}" title="${escapeHtml(i18n.openConvFull)}">${escapeHtml(i18n.openConvFull)}</button>` : ''}
+                </span>`;
+                details.push(`<div class="d3-footer">${rawBtn}${quickActs}</div>`);
+              }
+              if (isRaw && hasRaw) {
+                const replyText = node.replyPreview || node.conclusion || '';
+                const isLong = replyText.length > 140;
+                const isLongOpen = state.longTextExpandedIds.has(node.id);
+                const rawParts = [];
+                if (node.userPreview) {
+                  rawParts.push(`<div><div class="drawer-label">${escapeHtml(i18n.drawerPrompt)}</div><div class="drawer-text">${escapeHtml(node.userPreview)}</div></div>`);
+                }
+                if (replyText) {
+                  rawParts.push(`<div><div class="drawer-label">${escapeHtml(i18n.drawerReply)}</div><div class="drawer-text is-reply${isLong && !isLongOpen ? ' is-long-collapsed' : ''}">${escapeHtml(replyText)}</div>${isLong ? `<button class="drawer-toggle-btn" data-long-toggle="${escapeHtml(node.id)}">${escapeHtml(isLongOpen ? i18n.longCollapseBtn : i18n.longExpandBtn)}</button>` : ''}</div>`);
+                }
+                details.push(`<div class="raw-convo-box">${rawParts.join('')}</div>`);
               }
             }
-            if (Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) {
-              const fileBtns = node.touchedFiles
-                .map((f) => {
-                  const isStaleFile = (node.staleFiles || []).includes(f);
-                  const base = f.split(/[\\/]/).pop();
-                  return `<button class="evidence-file-btn${isStaleFile ? ' is-stale-file' : ''}" data-open-file="${escapeHtml(f)}" title="${escapeHtml(f)}">${isStaleFile ? '! ' : ''}${escapeHtml(base)}${f !== base ? ` <span style="opacity:0.6">· ${escapeHtml(f)}</span>` : ''}</button>`;
-                })
-                .join('');
-              drawerParts.push(`<div><div class="drawer-label">${escapeHtml(i18n.drawerFiles)}</div><div class="evidence-box">${fileBtns}</div></div>`);
-            }
-            if (Array.isArray(node.commands) && node.commands.length > 0) {
-              const cmdLines = node.commands
-                .map((c) => `<div>${c.isOk ? '✓' : '×'} $ ${escapeHtml(c.command)}</div>`)
-                .join('');
-              drawerParts.push(`<div><div class="drawer-label">${escapeHtml(i18n.drawerCmds)}</div><div class="evidence-box">${cmdLines}</div></div>`);
-            }
-            const drawerBtns = [
-              `<button class="chip icon-chip" data-ab-action="quote" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(i18n.quote)}" aria-label="${escapeHtml(i18n.quote)}">${ICON_QUOTE}</button>`,
-              `<button class="chip icon-chip${node.pinned ? ' on' : ''}" data-ab-action="pin" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(node.pinned ? i18n.unpin : i18n.pin)}" aria-label="${escapeHtml(node.pinned ? i18n.unpin : i18n.pin)}">${ICON_PIN}</button>`
-            ];
-            if (isBranch && bm && bm.conversationId) {
-              drawerBtns.push(
-                `<button class="open-conv-btn" data-open-conv="${escapeHtml(bm.conversationId)}" title="${escapeHtml(i18n.openConvFull)}" aria-label="${escapeHtml(i18n.openConvFull)}">${ICON_EXTERNAL}</button>`
-              );
-            }
-            drawerParts.push(`<div class="drawer-actions">${drawerBtns.join('')}</div>`);
-            details.push(`<div class="turn-drawer">${drawerParts.join('')}</div>`);
           }
 
           let kidsHtml = '';
@@ -1472,7 +1793,8 @@
             const restKids = allKids.filter((k) => !stickyNode(k));
             if (isCollapsed) {
               if (stickyKids.length > 0) {
-                kidsHtml = `<div class="tree-children pinned-only">${stickyKids
+                const isBranchGroup = stickyKids.every(isBranchNode);
+                kidsHtml = `<div class="tree-children pinned-only${isBranchGroup ? ' is-branch-group' : ''}" data-parent-id="${escapeHtml(node.id)}">${stickyKids
                   .map((k) => renderNodeHtml(k, depth + 1))
                   .join('')}</div>`;
               }
@@ -1483,36 +1805,44 @@
                 ? allKids
                 : allKids.filter((k) => stickyNode(k) || recentRestIds.has(k.id));
               const hiddenCount = !showAll ? allKids.length - visibleKids.length : 0;
+              const isBranchGroup = visibleKids.length > 0 && visibleKids.every(isBranchNode);
               const moreBtn =
                 hiddenCount > 0
                   ? `<button class="more-siblings-btn" data-more-id="${escapeHtml(node.id)}">${i18n.expandMore(hiddenCount)}</button>`
                   : allKids.length > MAX_SHOWN && visibleKids.length === allKids.length
                     ? `<button class="more-siblings-btn" data-less-id="${escapeHtml(node.id)}">${i18n.collapseMore}</button>`
                     : '';
-              kidsHtml = `<div class="tree-children">${moreBtn}${visibleKids
-                .map((k) => renderNodeHtml(k, depth + 1))
-                .join('')}</div>`;
+              let prevKidEnd = 0;
+              const kidParts = [];
+              for (const k of visibleKids) {
+                if (!isBranchNode(k)) {
+                  const range = getNodeTimeRange(k, indexes);
+                  const gapLabel = prevKidEnd && range.startMs ? formatTimeGap(prevKidEnd, range.startMs) : '';
+                  if (gapLabel) kidParts.push(`<div class="time-divider"><span>${escapeHtml(gapLabel)}</span></div>`);
+                  if (range.endMs) prevKidEnd = range.endMs;
+                }
+                kidParts.push(renderNodeHtml(k, depth + 1));
+              }
+              kidsHtml = `<div class="tree-children${isBranchGroup ? ' is-branch-group' : ''}" data-parent-id="${escapeHtml(node.id)}">${moreBtn}${kidParts.join('')}</div>`;
             }
           }
 
-          const statusIconHtml = `<button class="status-icon-btn" data-status-trigger="${escapeHtml(node.id)}" style="color:${stInfo.color}" title="${escapeHtml(i18n.statusTip(stLabel))}" aria-label="${escapeHtml(stLabel)}">${renderStatusSvg(nodeStatus, isFire, 14)}</button>`;
-
-          const pinMarkHtml = stickyNode(node)
-            ? `<span class="meta-mark mark-pin" title="${escapeHtml(node.importance ? `${i18n.importance} ${node.importance}` : i18n.pin)}">${node.importance ? '★'.repeat(node.importance) : '◉'}</span>`
-            : '';
-
           let statusPickerHtml = '';
           if (state.statusPickerNodeId === node.id) {
-            const rowsHtml = (STATUS_GROUPS || [])
-              .map((group) => {
-                const chips = group
+            const groups = Array.isArray(STATUS_GROUP_META) && STATUS_GROUP_META.length > 0
+              ? STATUS_GROUP_META
+              : (STATUS_GROUPS || []).map((keys) => ({ zh: '', en: '', keys }));
+            const groupsHtml = groups
+              .map((g) => {
+                const gLabel = state.lang === 'zh' ? g.zh : g.en;
+                const chips = (g.keys || [])
                   .map((stKey) => {
                     const meta = getStatusMeta(stKey);
                     const lbl = state.lang === 'zh' ? meta.zhLabel : meta.label;
                     return `<button class="status-chip${nodeStatus === stKey ? ' on' : ''}" data-status-set="${stKey}" data-status-node="${escapeHtml(node.id)}" title="${escapeHtml(meta.label)}"><span style="color:${meta.color};display:inline-flex">${renderStatusSvg(stKey, false, 12)}</span><span>${escapeHtml(lbl)}</span></button>`;
                   })
                   .join('');
-                return `<div class="status-picker-row">${chips}</div>`;
+                return `${gLabel ? `<div class="status-group-label">${escapeHtml(gLabel)}</div>` : ''}<div class="status-picker-row">${chips}</div>`;
               })
               .join('');
             const autoBtn = node.isStatusManual
@@ -1524,7 +1854,7 @@
                   <span class="status-picker-title">${escapeHtml(i18n.statusPickerTitle)} · ${escapeHtml(stLabel)}</span>
                   <span style="display:inline-flex;gap:4px">${autoBtn}<button class="chip icon-chip" data-status-close="1" aria-label="Close">×</button></span>
                 </div>
-                ${rowsHtml}
+                ${groupsHtml}
               </div>
             `;
           }
@@ -1552,17 +1882,25 @@
             `;
           }
 
+          const outlinerLeadHtml = hasKids
+            ? `<button type="button" class="fold-toggle-btn" data-fold-toggle="${escapeHtml(node.id)}" title="${escapeHtml(isCollapsed ? i18n.unfoldSub : i18n.foldSub)}" aria-expanded="${isCollapsed ? 'false' : 'true'}">${isCollapsed ? CHEVRON_RIGHT : CHEVRON_DOWN}</button>`
+            : '<span class="leaf-bullet" aria-hidden="true"></span>';
+
+          const statusIconHtml = `<button class="status-icon-btn" data-status-trigger="${escapeHtml(node.id)}" style="color:${stInfo.color}" title="${escapeHtml(i18n.statusTip(stLabel))}" aria-label="${escapeHtml(stLabel)}">${renderStatusSvg(nodeStatus, isFire, 14)}</button>`;
           const turnNumHtml = node.isTopicGroup
             ? ''
-            : `<span class="turn-num">${isBranch ? '↳' : formatTurn(node.turn)}</span>`;
+            : `<span class="turn-num${isBranch ? ' is-branch-glyph' : ''}">${isBranch ? '↳' : formatTurn(node.turn)}</span>`;
+          const clampCls = !state.refined && depth === 0 && String(node.title || '').length > 26 ? 'is-clamped' : '';
+          const headTitleCls = `${depth === 0 ? 'is-root' : ''} ${clampCls} ${nodeStatus === 'CANCELLED' ? 'is-cancelled' : ''}`.trim();
 
           return `
-            <div class="node-wrap ${depth === 0 ? 'root-topic' : ''}" data-node-id="${escapeHtml(node.id)}">
-              <div class="node-card ${dimmedClass} ${hiClass} ${pinClass} ${branchClass}" data-card-node="${escapeHtml(node.id)}">
+            <div class="node-wrap${depth === 0 ? ' root-topic' : ''}${hasOpenKids ? ' has-open-kids' : ''}" data-node-id="${escapeHtml(node.id)}">
+              <div class="node-card ${dimmedClass} ${hiClass} ${branchClass} ${urgentCls} ${minorDoneCls} ${densityCls}" data-card-node="${escapeHtml(node.id)}">
                 <div class="node-head" data-title-row="${escapeHtml(node.id)}" title="${escapeHtml(isBranch && bm && bm.conversationId ? i18n.branchRowTip : i18n.titleRowTip)}">
+                  ${outlinerLeadHtml}
                   ${statusIconHtml}
                   ${turnNumHtml}
-                  <span class="node-title ${depth === 0 ? 'is-root' : ''} ${cancelledClass}">${escapeHtml(headingText)}</span>
+                  <span class="node-title ${headTitleCls}">${highlightText(headingText, state.query)}</span>
                   <span class="badges-inline">${badges.join('')}</span>
                   ${openConvBtnHtml}
                   ${pinMarkHtml}
@@ -1577,10 +1915,19 @@
           `;
         }
 
+        if (state._resetTreeScrollTop) {
+          container.scrollTop = 0;
+          state._resetTreeScrollTop = false;
+        }
+
+        const linkedIds = getActiveLinkedNodeIds(indexes);
         const rulerResult = attentionRuler.render({
           payload: { ruler: state.ruler, nodes },
           nodes,
           highlightedId: state.highlightedId,
+          linkedNodeIds: linkedIds,
+          detail: state.detail,
+          isBound,
           lang: state.lang,
           i18n,
           scrollToEnd: state._scrollRulerToEnd,
@@ -1588,11 +1935,12 @@
         });
         if (rulerResult.scrolledToEnd) {
           if (!state.hasInitializedScroll) {
-            container.scrollTop = container.scrollHeight;
             state.hasInitializedScroll = true;
           }
           state._scrollRulerToEnd = false;
         }
+        syncInteractiveClasses(indexes);
+        attentionRuler.updateViewportRail();
       }
 
       document.addEventListener('keydown', (e) => {
@@ -1607,9 +1955,10 @@
           }
           return;
         }
-        if (e.key === 'Escape' && (state.menuNodeId || state.statusPickerNodeId)) {
+        if (e.key === 'Escape' && (state.menuNodeId || state.statusPickerNodeId || state.fileFilter)) {
           state.menuNodeId = null;
           state.statusPickerNodeId = null;
+          attentionRuler.closeZipperPopover();
           render();
           return;
         }
@@ -1623,12 +1972,10 @@
         const curIdx = order.indexOf(state.highlightedId);
         if (e.key === 'ArrowDown') {
           e.preventDefault();
-          const nextId = order[Math.min(order.length - 1, curIdx + 1)];
-          jumpToNode(nextId);
+          jumpToNode(order[Math.min(order.length - 1, curIdx + 1)]);
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
-          const prevId = order[Math.max(0, curIdx <= 0 ? 0 : curIdx - 1)];
-          jumpToNode(prevId);
+          jumpToNode(order[Math.max(0, curIdx <= 0 ? 0 : curIdx - 1)]);
         } else if (e.key === 'Enter' && state.highlightedId) {
           clearPendingTitleClick();
           toggleTitleRowFold(state.highlightedId);
@@ -1659,6 +2006,28 @@
         render();
       });
 
+      const treeContainerEl = document.getElementById('treeContainer');
+      if (treeContainerEl) {
+        treeContainerEl.addEventListener('mouseover', (e) => {
+          const fEl = e.target && e.target.closest && e.target.closest('[data-file-hover]');
+          const nextFile = fEl ? fEl.getAttribute('data-file-hover') : '';
+          const card = e.target && e.target.closest && e.target.closest('[data-card-node]');
+          const nextNode = card ? card.getAttribute('data-card-node') : null;
+          if (nextFile !== state.hoveredFile || nextNode !== state.hoveredNodeId) {
+            state.hoveredFile = nextFile;
+            state.hoveredNodeId = nextNode;
+            syncInteractiveClasses(computeDerivedIndexes(state.nodes));
+          }
+        });
+        treeContainerEl.addEventListener('mouseleave', () => {
+          if (state.hoveredFile || state.hoveredNodeId) {
+            state.hoveredFile = '';
+            state.hoveredNodeId = null;
+            syncInteractiveClasses(computeDerivedIndexes(state.nodes));
+          }
+        });
+      }
+
       document.addEventListener('click', (e) => {
         const bindThreadEl = e.target.closest('[data-bind-thread]');
         if (bindThreadEl) {
@@ -1675,6 +2044,51 @@
         const reloadThreadsEl = e.target.closest('[data-reload-threads]');
         if (reloadThreadsEl) {
           void loadAvailableThreads();
+          return;
+        }
+        const clearFileEl = e.target.closest('#clearFileFilterBtn');
+        if (clearFileEl) {
+          state.fileFilter = '';
+          render();
+          return;
+        }
+        const fileFilterEl = e.target.closest('[data-file-filter]');
+        if (fileFilterEl) {
+          const fp = fileFilterEl.getAttribute('data-file-filter');
+          state.fileFilter = state.fileFilter === fp ? '' : fp;
+          render();
+          return;
+        }
+        const foldToggleEl = e.target.closest('[data-fold-toggle]');
+        if (foldToggleEl) {
+          clearPendingTitleClick();
+          toggleTitleRowFold(foldToggleEl.getAttribute('data-fold-toggle'));
+          return;
+        }
+        const elevateEl = e.target.closest('[data-elevate-d3]');
+        if (elevateEl) {
+          clearPendingTitleClick();
+          const id = elevateEl.getAttribute('data-elevate-d3');
+          markWakeupRead(id);
+          state.nodeDensityOverrides.set(id, 3);
+          state.highlightedId = id;
+          render();
+          return;
+        }
+        const rawToggleEl = e.target.closest('[data-raw-toggle]');
+        if (rawToggleEl) {
+          const id = rawToggleEl.getAttribute('data-raw-toggle');
+          if (state.expandedRawIds.has(id)) state.expandedRawIds.delete(id);
+          else state.expandedRawIds.add(id);
+          render();
+          return;
+        }
+        const longToggleEl = e.target.closest('[data-long-toggle]');
+        if (longToggleEl) {
+          const id = longToggleEl.getAttribute('data-long-toggle');
+          if (state.longTextExpandedIds.has(id)) state.longTextExpandedIds.delete(id);
+          else state.longTextExpandedIds.add(id);
+          render();
           return;
         }
         const statusCloseEl = e.target.closest('[data-status-close]');
@@ -1725,8 +2139,8 @@
             } else if (action === 'quote') {
               quoteToComposer(node, '', '');
             } else if (action === 'fold') {
-              if (state.collapsedIds.has(id)) state.collapsedIds.delete(id);
-              else state.collapsedIds.add(id);
+              toggleTitleRowFold(id);
+              return;
             }
           }
           render();
@@ -1758,10 +2172,7 @@
         const foldEl = e.target.closest('[data-fold-id]');
         if (foldEl) {
           clearPendingTitleClick();
-          const id = foldEl.getAttribute('data-fold-id');
-          if (state.collapsedIds.has(id)) state.collapsedIds.delete(id);
-          else state.collapsedIds.add(id);
-          render();
+          toggleTitleRowFold(foldEl.getAttribute('data-fold-id'));
           return;
         }
         const moreEl = e.target.closest('[data-more-id]');
@@ -1779,18 +2190,15 @@
         const evEl = e.target.closest('[data-ev-toggle]');
         if (evEl) {
           const id = evEl.getAttribute('data-ev-toggle');
-          if (state.expandedEvidenceIds.has(id)) {
-            state.expandedEvidenceIds.delete(id);
-          } else {
-            state.expandedEvidenceIds.add(id);
-          }
+          if (state.expandedEvidenceIds.has(id)) state.expandedEvidenceIds.delete(id);
+          else state.expandedEvidenceIds.add(id);
           render();
           return;
         }
         const titleRowEl = e.target.closest('[data-title-row]');
         if (
           titleRowEl &&
-          !e.target.closest('[data-status-trigger], .status-picker, [data-fold-id], [data-ev-toggle], [data-more-menu], [data-open-conv]')
+          !e.target.closest('[data-fold-toggle], [data-status-trigger], .status-picker, [data-fold-id], [data-ev-toggle], [data-more-menu], [data-open-conv]')
         ) {
           const targetId = titleRowEl.getAttribute('data-title-row');
           if (e.detail >= 2) {
@@ -1829,7 +2237,7 @@
         const titleRowEl = e.target && e.target.closest && e.target.closest('[data-title-row]');
         if (
           !titleRowEl ||
-          e.target.closest('[data-status-trigger], .status-picker, [data-fold-id], [data-ev-toggle], [data-more-menu], [data-open-conv]')
+          e.target.closest('[data-fold-toggle], [data-status-trigger], .status-picker, [data-fold-id], [data-ev-toggle], [data-more-menu], [data-open-conv]')
         ) {
           return;
         }
@@ -1872,7 +2280,6 @@
       });
 
       document.getElementById('refreshBtn').addEventListener('click', () => { void handleRefreshClick(); });
-      document.getElementById('densityBtn').addEventListener('click', handleDensityClick);
       document.getElementById('refineBtn').addEventListener('click', () => { void handleRefineClick(); });
       document.getElementById('sessionTitle').addEventListener('click', () => {
         if (!isCodexHostWithPicker() || !state.conversationId) return;
@@ -1920,4 +2327,3 @@
         startLivePoll();
       }
     })();
-  

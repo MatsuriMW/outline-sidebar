@@ -103,24 +103,37 @@ assert(sidecarHtml.includes('/preload.js'), 'sidecar index.html loads /preload.j
 assert(
   sidecarHtml.includes('__OUTLINE_STYLES__') &&
     sidecarHtml.includes('__OUTLINE_ICONS__') &&
+    sidecarHtml.includes('__OUTLINE_DENSITY__') &&
     sidecarHtml.includes('__OUTLINE_RULER__') &&
     sidecarHtml.includes('__OUTLINE_APP__'),
   'sidecar index.html uses inline assembly markers'
 );
 assert(sidecarRuler.includes('window.__OUTLINE_RULER__') && sidecarRuler.includes('createAttentionRuler'), 'sidecar ruler.js exports Attention Ruler helper');
-assert(sidecarIcons.includes('ICON_REFRESH') && sidecarIcons.includes('ICON_DECIDED') && sidecarIcons.includes('ICON_OPEN') && sidecarIcons.includes('ICON_REFINE'), 'sidecar icons.js defines inline SVG icons');
+assert(
+  sidecarIcons.includes('ICON_REFRESH') &&
+    sidecarIcons.includes('ICON_DECIDED') &&
+    sidecarIcons.includes('ICON_OPEN') &&
+    sidecarIcons.includes('ICON_REFINE') &&
+    sidecarIcons.includes('ICON_ZIPPER') &&
+    sidecarIcons.includes('ICON_PLAN') &&
+    sidecarIcons.includes('ZIPPER_RULER_SVG') &&
+    sidecarIcons.includes('STATUS_GROUP_META'),
+  'sidecar icons.js defines inline SVG icons including zipper, plan, and status groups'
+);
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
 assert(sidecarApp.includes("'1.3.1'"), 'sidecar app.js version constant present');
 assert(!sidecarApp.includes('v${CLIENT_BUILD}'), 'sidecar app.js must not display version number in UI');
-assert(sidecarApp.includes('detail: 2'), 'sidecar app.js defaults to detail: 2');
-assert(sidecarHtml.includes('densityBtn'), 'sidecar index.html includes densityBtn');
+assert(sidecarApp.includes('createDensityState(1)'), 'sidecar app.js defaults to detail: 1 via density-model');
+assert(!sidecarHtml.includes('densityBtn') && sidecarHtml.includes('rulerDensitySeg'), 'sidecar removes header densityBtn and keeps bottom-right rulerDensitySeg');
+assert(sidecarHtml.includes('zipperPopover') && sidecarHtml.includes('scrubPreview') && sidecarHtml.includes('ctxMeter') && sidecarHtml.includes('viewportRail'), 'sidecar index.html includes upgraded Attention Ruler DOM');
+assert(sidecarHtml.includes('fileFilterBar') && !sidecarHtml.includes('ol-inspector'), 'sidecar index.html includes fileFilterBar and stays single-column');
 assert(sidecarApp.includes('function formatTurn(n) { return `#${n}`; }'), 'sidecar app.js formats turns as #1, #2, #3');
 assert(!sidecarApp.includes("padStart(2, '0')"), 'sidecar app.js does not zero-pad turn numbers');
 assert(sidecarApp.includes('data-open-file'), 'sidecar app.js includes clickable data-open-file');
 assert(sidecarApp.includes('toggleAuxPane'), 'sidecar app.js calls toggleAuxPane');
 assert(sidecarApp.includes('toggleConversation'), 'sidecar app.js calls toggleConversation');
 assert(sidecarApp.includes('data-open-conv'), 'sidecar app.js includes data-open-conv');
-assert(sidecarApp.includes('turn-drawer'), 'sidecar app.js includes turn-drawer');
+assert(sidecarApp.includes('raw-convo-box') && !sidecarApp.includes('turn-drawer'), 'sidecar app.js consolidates turn-drawer into Density 3 raw-convo-box');
 assert(sidecarApp.includes("apiPostAction('refine')"), 'sidecar app.js triggers silent backend refine');
 assert(!sidecarApp.includes('agent.sendMessage'), 'sidecar app.js refine does not pollute main chat via sendMessage');
 assert(sidecarApp.includes("qs.set('sync', '1')"), 'sidecar app.js polls with sync=1');
@@ -140,13 +153,14 @@ assert(sidecarApp.includes('handleTitleRowDoubleClick'), 'sidecar app.js defines
 assert(sidecarApp.includes('extractLocateSnippet'), 'sidecar app.js defines extractLocateSnippet');
 assert(sidecarApp.includes('resolveSourceTargetNode'), 'sidecar app.js defines resolveSourceTargetNode');
 assert(sidecarStyles.includes('user-select: none'), 'sidecar styles.css disables accidental text selection on title rows');
+assert(!sidecarStyles.includes('bottom: 40px'), 'sidecar styles.css has no bottom: 40px overlay');
 assert(sidecarApp.includes('status-icon-btn') && sidecarApp.includes('status-picker') && sidecarApp.includes('mark-folded-count'), 'sidecar app.js renders 20-status leading icons, picker, and folded count pill');
 assert(sidecarStyles.includes('.status-icon-btn') && sidecarStyles.includes('.status-picker') && sidecarStyles.includes('.mark-folded-count'), 'sidecar styles.css defines status icon, picker, and folded count styles');
-assert(!sidecarApp.includes('fold-bullet') && !sidecarApp.includes('fold-toggle') && !sidecarApp.includes('class="dot'), 'sidecar app.js replaces legacy dots and chevrons with status icons');
+assert(sidecarApp.includes('fold-toggle-btn') && sidecarApp.includes('leaf-bullet') && sidecarStyles.includes('.fold-toggle-btn') && sidecarStyles.includes('.leaf-bullet'), 'sidecar renders outliner chevrons and leaf bullets');
+assert(sidecarApp.includes('同改此文件'), 'sidecar uses 同改此文件 conflict label');
 assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStatusSvg'), 'sidecar icons.js exports todoseq status icons');
 assert(sidecarIcons.includes('ICON_FILE'), 'sidecar icons.js defines inline file icon');
 assert(sidecarApp.includes('sub-files') && sidecarStyles.includes('.sub-files'), 'sidecar renders related files row beneath title when expanded');
-assert(!sidecarApp.includes("'Attention ruler'") && sidecarApp.includes("rulerName: '注意力刻度尺'"), 'sidecar uses 注意力刻度尺 label');
 assert(sidecarApp.includes('function expandNodeFromRuler(node)'), 'sidecar defines expandNodeFromRuler helper');
 const sidecarExpandStart = sidecarApp.indexOf('function expandNodeFromRuler(node)');
 const sidecarExpandEnd = sidecarApp.indexOf('function handleTitleRowDoubleClick', sidecarExpandStart);
@@ -154,12 +168,8 @@ const sidecarExpandBody = sidecarApp.slice(sidecarExpandStart, sidecarExpandEnd)
 assert(
   sidecarExpandStart > 0 &&
     sidecarExpandEnd > sidecarExpandStart &&
-    !sidecarExpandBody.includes("nodeDetailOverrides.set(id, 'closed')") &&
-    !sidecarExpandBody.includes('collapsedIds.add') &&
-    !sidecarExpandBody.includes('expandedEvidenceIds.delete'),
-    sidecarExpandBody.includes('state.collapsedIds.delete(anc.id);') &&
-    sidecarExpandBody.includes('state.expandedMoreIds.add(anc.id);'),
-  'sidecar Attention Ruler click is strictly expand-only (never collapses)'
+    sidecarExpandBody.includes('expandNodeFromRulerState'),
+  'sidecar Attention Ruler click delegates to expandNodeFromRulerState (strictly expand-only)'
 );
 assert(
   sidecarApp.includes('expandNodeFromRuler(node);'),
@@ -2940,6 +2950,68 @@ for (const rel of [
   assert.deepEqual(dshSub.touchedFiles, ['src/a.js']);
   assert.equal(dshSub.unreadWakeup, true);
   assert.equal(dshSub.wakeupAt, 9999);
+
+  // 8) PR 2: wrapZeroImportEsmAsGlobal parity + AGY/Codex HTML assembly + ruler compaction quote
+  const { wrapZeroImportEsmAsGlobal } = await import(path.join(ROOT, 'lib/fs-utils.mjs'));
+  assert.throws(() => wrapZeroImportEsmAsGlobal("import fs from 'node:fs';\nexport const x = 1;", '__BAD__'));
+  const densitySrc = fs.readFileSync(path.join(ROOT, 'lib/density-model.mjs'), 'utf8');
+  const wrappedDensity = wrapZeroImportEsmAsGlobal(densitySrc, '__OUTLINE_DENSITY__');
+  const sandbox = { window: {} };
+  vm.runInNewContext(wrappedDensity, sandbox);
+  const inlinedDm = sandbox.window.__OUTLINE_DENSITY__;
+  assert(inlinedDm && typeof inlinedDm.createDensityState === 'function', 'wrapped density-model exposes API on window.__OUTLINE_DENSITY__');
+  const pNodes = [
+    { id: 'tA', turn: 0, parentId: null, isTopicGroup: true, title: 'A', status: 'DONE' },
+    { id: 'a1', turn: 1, parentId: 'tA', kind: 'turn', title: 'Done 1', status: 'DONE', pinned: true, conclusion: 'Shipped A1' },
+    { id: 'tB', turn: 0, parentId: null, isTopicGroup: true, title: 'B', status: 'DOING' },
+    { id: 'b1', turn: 2, parentId: 'tB', kind: 'turn', title: 'Doing 2', status: 'DOING', userPreview: 'run' }
+  ];
+  const sEsm = dmMod.createDensityState(1);
+  const sInline = inlinedDm.createDensityState(1);
+  const iEsm = dmMod.buildDensityIndexes(pNodes);
+  const iInline = inlinedDm.buildDensityIndexes(pNodes);
+  dmMod.applyAdaptiveStateForDensity1(pNodes, sEsm, iEsm);
+  inlinedDm.applyAdaptiveStateForDensity1(pNodes, sInline, iInline);
+  assert.deepEqual([...sInline.collapsedIds], [...sEsm.collapsedIds]);
+  assert.equal(inlinedDm.getNodeEffectiveDensity(pNodes[1], sInline, iInline), dmMod.getNodeEffectiveDensity(pNodes[1], sEsm, iEsm));
+  assert.equal(inlinedDm.getNodeEffectiveDensity(pNodes[3], sInline, iInline), dmMod.getNodeEffectiveDensity(pNodes[3], sEsm, iEsm));
+  assert.equal(inlinedDm.applyTitleToggle('tA', pNodes, sInline, iInline), dmMod.applyTitleToggle('tA', pNodes, sEsm, iEsm));
+  assert.equal(inlinedDm.expandNodeFromRulerState(pNodes[3], sInline, iInline), dmMod.expandNodeFromRulerState(pNodes[3], sEsm, iEsm));
+
+  // Verify ruler compaction entries carry precomputed quote { kind, count, turns, filesCount, zh, en }
+  const qRuler = rulerMod.buildRulerModel(pNodes, {
+    compactions: [{ id: 'cp-q1', index: 1, afterTurn: 1, compactedTurns: 1 }]
+  });
+  assert.equal(qRuler.compactions.length, 1);
+  assert.equal(qRuler.compactions[0].quote.kind, 'pins');
+  assert.equal(qRuler.compactions[0].quote.count, 1);
+  assert(qRuler.compactions[0].quote.zh.includes('Shipped A1'), 'zipper zh quote includes pinned conclusion');
+  assert(qRuler.compactions[0].quote.en.includes('Shipped A1'), 'zipper en quote includes pinned conclusion');
+
+  // Verify both AGY readIndexHtml() and Codex readAssembledPanelHtml() inline __OUTLINE_DENSITY__ cleanly
+  process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
+  process.env.OUTLINE_CODEX_NO_LISTEN = '1';
+  const agyMainMod = await import(path.join(ROOT, 'sidecars/outline_pane/main.mjs'));
+  const codexMainMod = await import(path.join(ROOT, 'codex/mcp-server.mjs'));
+  const agyAssembled = agyMainMod.readIndexHtml();
+  const codexAssembled = codexMainMod.readAssembledPanelHtml();
+  for (const [label, html] of [['AGY', agyAssembled], ['Codex', codexAssembled]]) {
+    assert(html.includes('window.__OUTLINE_DENSITY__'), `${label} assembled HTML inlines window.__OUTLINE_DENSITY__`);
+    assert(html.includes('window.__OUTLINE_RULER__'), `${label} assembled HTML inlines window.__OUTLINE_RULER__`);
+    assert(
+      !html.includes('/* __OUTLINE_STYLES__ */') &&
+        !html.includes('/* __OUTLINE_ICONS__ */') &&
+        !html.includes('/* __OUTLINE_DENSITY__ */') &&
+        !html.includes('/* __OUTLINE_RULER__ */') &&
+        !html.includes('/* __OUTLINE_APP__ */'),
+      `${label} assembled HTML has no unresolved markers`
+    );
+    const scrubbed = label === 'Codex'
+      ? html.replaceAll("new URL(url, 'http://localhost')", '')
+      : html;
+    assert(!scrubbed.includes('http://') && !scrubbed.includes('https://'), `${label} assembled HTML has zero external URLs`);
+    assert(!html.includes('bottom: 40px'), `${label} assembled HTML has no bottom: 40px overlay`);
+  }
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');

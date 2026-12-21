@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { wrapZeroImportEsmAsGlobal } from '../lib/fs-utils.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
@@ -36,6 +37,7 @@ const ASSET_PATHS = {
   html: path.join(SIDECAR_DIR, 'index.html'),
   styles: path.join(SIDECAR_DIR, 'styles.css'),
   icons: path.join(SIDECAR_DIR, 'icons.js'),
+  density: path.join(REPO_ROOT, 'lib', 'density-model.mjs'),
   ruler: path.join(SIDECAR_DIR, 'ruler.js'),
   app: path.join(SIDECAR_DIR, 'app.js'),
   shim: path.join(__dirname, 'mcp-app-shim.js')
@@ -167,6 +169,10 @@ export function readAssembledPanelHtml() {
   const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
   const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
   const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
+  const density = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.density, 'utf8'),
+    '__OUTLINE_DENSITY__'
+  );
   const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const shim = fs.readFileSync(ASSET_PATHS.shim, 'utf8');
@@ -174,6 +180,7 @@ export function readAssembledPanelHtml() {
     .replace('<script src="/preload.js"></script>', () => `<script>\n${shim}\n</script>`)
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
+    .replace('/* __OUTLINE_DENSITY__ */', () => density)
     .replace('/* __OUTLINE_RULER__ */', () => ruler)
     .replace('/* __OUTLINE_APP__ */', () => app);
   assetCache.sig = sig;

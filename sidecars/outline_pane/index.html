@@ -16,7 +16,6 @@
         <div class="session-title" id="sessionTitle">会话认知目录</div>
         <div class="header-actions">
           <button class="icon-btn" id="refreshBtn" aria-label="Refresh"></button>
-          <button class="icon-btn" id="densityBtn" aria-label="Density"></button>
           <button class="icon-btn" id="refineBtn" style="display:none;" aria-label="Refine"></button>
           <button class="icon-btn" id="copyMdQuickBtn" aria-label="Copy Markdown"></button>
           <button class="icon-btn" id="foldAllBtn" aria-label="Collapse or Expand"></button>
@@ -39,16 +38,37 @@
           <input type="search" class="search-input" id="searchInput" />
         </div>
       </div>
+
+      <div class="file-filter-bar" id="fileFilterBar">
+        <span id="fileFilterText"></span>
+        <button type="button" id="clearFileFilterBtn" aria-label="Clear file filter">×</button>
+      </div>
     </div>
 
     <div class="tree-scroll" id="treeContainer"></div>
 
-    <div class="ruler-bar">
-      <div class="spark-track" id="sparkTrack"></div>
-      <div class="ruler-side">
-        <span class="ruler-name" id="rulerName"></span>
-        <div class="ruler-meta" id="rulerMeta"></div>
+    <div class="ruler-wrap">
+      <div class="zipper-popover" id="zipperPopover"></div>
+      <div class="ruler-bar">
+        <div class="spark-viewport-box">
+          <div class="spark-track" id="sparkTrack"></div>
+          <div class="spark-viewport-rail" id="viewportRail"></div>
+        </div>
+        <div class="ruler-side">
+          <div class="density-seg" id="rulerDensitySeg" role="group" aria-label="Display density">
+            <span class="density-seg-icon" id="rulerDensityIcon"></span>
+            <button type="button" class="density-seg-btn" data-set-density="1" aria-label="Density 1">1</button>
+            <button type="button" class="density-seg-btn" data-set-density="2" aria-label="Density 2">2</button>
+            <button type="button" class="density-seg-btn" data-set-density="3" aria-label="Density 3">3</button>
+          </div>
+          <div class="ruler-meta" id="rulerMeta"></div>
+          <div class="ctx-meter" id="ctxMeter" style="display:none;">
+            <div class="ctx-bar" id="ctxBar"><div class="ctx-bar-fill" id="ctxBarFill"></div></div>
+            <span class="ctx-pct" id="ctxPct"></span>
+          </div>
+        </div>
       </div>
+      <div class="ruler-scrub-preview" id="scrubPreview"></div>
     </div>
   </div>
 
@@ -56,6 +76,9 @@
 
   <script>
 /* __OUTLINE_ICONS__ */
+  </script>
+  <script>
+/* __OUTLINE_DENSITY__ */
   </script>
   <script>
 /* __OUTLINE_RULER__ */
