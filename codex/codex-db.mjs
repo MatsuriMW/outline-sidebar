@@ -190,10 +190,10 @@ function openReadOnlyDb(dbPath) {
 }
 
 function cleanThreadTitle(raw, fallbackId) {
-  const cleaned = cleanCodexUserText(raw);
+  const cleaned = stripMarkdownNoise(cleanCodexUserText(raw));
   const lines = String(cleaned || '')
     .split(/\r?\n+/)
-    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .map((l) => l.replace(/^\s*#{1,6}\s+/, '').replace(/\s+/g, ' ').trim())
     .filter((l) => l && !isCodexBoilerplateUserText(l));
   const picked = lines[0] || '';
   if (picked) return picked.slice(0, 60);

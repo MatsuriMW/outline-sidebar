@@ -218,7 +218,9 @@
       .dsh-ol-fbtn svg { flex-shrink: 0; opacity: 0.8; }
       .dsh-ol-fbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .dsh-ol-fbtn:hover { color: var(--dsh-ol-text); text-decoration: underline; }
-      .dsh-ol-artbtn { border: none; background: transparent; color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.4; cursor: pointer; padding: 0; display: inline-flex; align-items: center; gap: 3px; }
+      .dsh-ol-artbtn { border: none; background: transparent; color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.4; cursor: pointer; padding: 0; max-width: 100%; min-width: 0; text-align: left; display: inline-flex; align-items: center; gap: 3px; overflow: hidden; }
+      .dsh-ol-artbtn svg { flex-shrink: 0; }
+      .dsh-ol-artbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
       .dsh-ol-artbtn:hover { color: var(--dsh-ol-text); text-decoration: underline; }
       .dsh-ol-cmdinline { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; display: inline-flex; align-items: center; gap: 3px; color: var(--dsh-ol-muted); }
       .dsh-ol-cmdinline .sep { opacity: 0.5; margin-right: 1px; }
@@ -391,11 +393,15 @@
 
     function ensureStylesMounted() {
       if (typeof document === 'undefined') return;
-      if (document.getElementById('dsh-outline-sidebar-styles')) return;
-      const style = document.createElement('style');
-      style.id = 'dsh-outline-sidebar-styles';
-      style.textContent = STYLE_CSS;
-      document.head.appendChild(style);
+      let style = document.getElementById('dsh-outline-sidebar-styles');
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'dsh-outline-sidebar-styles';
+        document.head.appendChild(style);
+      }
+      if (style.textContent !== STYLE_CSS) {
+        style.textContent = STYLE_CSS;
+      }
     }
 
     // Sync boot fallback mirroring locale/{zh,en}.json; refreshed live from GET /api/dsh-outline-sidebar/locale.

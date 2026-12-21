@@ -863,9 +863,20 @@
       line-height: 1.4;
       cursor: pointer;
       padding: 0;
+      max-width: 100%;
+      min-width: 0;
+      text-align: left;
       display: inline-flex;
       align-items: center;
       gap: 3px;
+      overflow: hidden;
+    }
+    .meta-artifact-btn svg { flex-shrink: 0; }
+    .meta-artifact-btn span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
     }
     .meta-artifact-btn:hover { color: var(--text); text-decoration: underline; }
     .cmd-inline {

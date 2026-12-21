@@ -3038,6 +3038,24 @@ for (const rel of [
     assert(!scrubbed.includes('http://') && !scrubbed.includes('https://'), `${label} assembled HTML has zero external URLs`);
     assert(!html.includes('bottom: 40px'), `${label} assembled HTML has no bottom: 40px overlay`);
   }
+
+  // Real-device QA regression checks: HTML entity + markdown link/heading cleanup & DSH style refresh
+  const { stripMarkdownNoise } = await import(path.join(ROOT, 'lib/turn-builder.mjs'));
+  assert.equal(stripMarkdownNoise('&#x20;[Spec](/path/to/spec.md)'), ' Spec', 'stripMarkdownNoise decodes &#x20; and unwraps markdown links');
+  assert.equal(stripMarkdownNoise('&nbsp;[Docs](/docs)&nbsp;ok'), ' Docs ok', 'stripMarkdownNoise decodes &nbsp;');
+  const cleanedTurnNodes = buildNodesFromMessages([
+    { role: 'user', source: { kind: 'user' }, content: '&#x20;[架构优化与业务契约进度 Spec](/Users/example/spec.md)，按记录做。' },
+    { role: 'assistant', content: '已完成。' },
+    { role: 'user', source: { kind: 'user' }, content: '# 任务：将原型落地到三端' },
+    { role: 'assistant', content: '好的。' }
+  ]);
+  assert(!cleanedTurnNodes[0].title.includes('&#x20;') && !cleanedTurnNodes[0].title.includes('/Users/example/spec.md'), 'buildNodesFromMessages cleans HTML entity and markdown URL from turn title');
+  assert(!cleanedTurnNodes[1].title.startsWith('# '), 'buildNodesFromMessages strips leading ATX heading marker from turn title');
+  const dshClientSrc = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+  assert(dshClientSrc.includes('if (style.textContent !== STYLE_CSS)'), 'DSH ensureStylesMounted refreshes stale style element on reload');
+  assert(dshClientSrc.includes('.dsh-ol-artbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'), 'DSH artifact button truncates cleanly on single line');
+  const agyCssSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+  assert(agyCssSrc.includes('.meta-artifact-btn span {') && agyCssSrc.includes('text-overflow: ellipsis;'), 'AGY/Codex artifact button truncates cleanly on single line');
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
