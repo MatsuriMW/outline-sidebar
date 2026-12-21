@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-outline-sidebar",
-  "version": "1.1.0",
-  "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh), coexisting with Claude Code and Google Antigravity editions. · 面向 DeepSeek Harness 的三层话题认知目录侧边栏插件。",
+  "version": "1.5.2",
+  "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh) and Google Antigravity. · 面向 DeepSeek Harness 与 Google Antigravity 的三层话题认知目录侧边栏插件。",
   "type": "module",
   "main": "./index.js",
   "license": "MIT",
@@ -31,7 +31,8 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "verify": "node ./scripts/verify-all.mjs"
+    "verify": "node ./scripts/verify-all.mjs",
+    "sync:agy": "node ./scripts/sync-agy.mjs"
   },
   "dsh": {
     "bundle": {

@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const DEST =
+  process.env.OUTLINE_AGY_DEST ||
+  path.join(os.homedir(), '.gemini', 'config', 'plugins', 'outline-sidebar');
+
+const SYNC_MAP = [
+  ['.antigravity-plugin/plugin.json', 'plugin.json'],
+  ['.antigravity-plugin/README.md', 'README.md'],
+  ['hooks.json', 'hooks.json'],
+  ['mcp_config.json', 'mcp_config.json'],
+  ['assets/logo.svg', 'assets/logo.svg'],
+  ['rules/outline-sync.md', 'rules/outline-sync.md'],
+  ['skills/outline/SKILL.md', 'skills/outline/SKILL.md'],
+  ['lib/fs-utils.mjs', 'lib/fs-utils.mjs'],
+  ['lib/evidence.mjs', 'lib/evidence.mjs'],
+  ['lib/transcript-parser.mjs', 'lib/transcript-parser.mjs'],
+  ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
+  ['scripts/session-io.mjs', 'scripts/session-io.mjs'],
+  ['scripts/store.mjs', 'scripts/store.mjs'],
+  ['scripts/branches.mjs', 'scripts/branches.mjs'],
+  ['scripts/refine-llm.mjs', 'scripts/refine-llm.mjs'],
+  ['scripts/mcp-server.mjs', 'scripts/mcp-server.mjs'],
+  ['scripts/hook-handler.mjs', 'scripts/hook-handler.mjs'],
+  ['sidecars/outline_pane/sidecar.json', 'sidecars/outline_pane/sidecar.json'],
+  ['sidecars/outline_pane/main.mjs', 'sidecars/outline_pane/main.mjs'],
+  ['sidecars/outline_pane/index.html', 'sidecars/outline_pane/index.html'],
+  ['sidecars/outline_pane/styles.css', 'sidecars/outline_pane/styles.css'],
+  ['sidecars/outline_pane/icons.js', 'sidecars/outline_pane/icons.js'],
+  ['sidecars/outline_pane/app.js', 'sidecars/outline_pane/app.js']
+];
+
+const EXECUTABLE_TARGETS = new Set([
+  'scripts/hook-handler.mjs',
+  'scripts/mcp-server.mjs'
+]);
+
+const shouldRestart = process.argv.includes('--restart');
+
+for (const [srcRel, dstRel] of SYNC_MAP) {
+  const src = path.join(ROOT, srcRel);
+  const dst = path.join(DEST, dstRel);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);
+  if (EXECUTABLE_TARGETS.has(dstRel)) {
+    fs.chmodSync(dst, 0o755);
+  }
+}
+
+if (shouldRestart) {
+  const mainDst = path.join(DEST, 'sidecars/outline_pane/main.mjs');
+  const now = new Date();
+  fs.utimesSync(mainDst, now, now);
+}
+
+console.log(`Synced ${SYNC_MAP.length} files to ${DEST}${shouldRestart ? ' (triggered sidecar restart)' : ''}`);

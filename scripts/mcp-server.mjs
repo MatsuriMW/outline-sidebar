@@ -1,52 +1,82 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   buildOutlinePayload,
   clearOutlineSession,
   loadSession,
   recordTurnNode,
+  refineOutline,
   regroupOutlineNodes,
-  resolveActiveConversationId,
+  requireConversationId,
   toMarkdown
 } from './store.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const UI_URI = 'ui://outline-sidebar/panel.html';
-const UI_HTML_PATH = path.join(__dirname, 'ui', 'panel.html');
+const CONV_ID_DESC =
+  'Exact Conversation ID from <user_information> (required to isolate per-conversation outlines).';
 
-const UI_TOOL_META = {
-  ui: {
-    resourceUri: UI_URI,
-    visibility: ['model', 'app']
+const LEVEL2_TOPIC_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    sourceTurns: { type: 'array', items: { type: 'integer' } },
+    question: { type: 'string' },
+    conclusion: { type: 'string' },
+    openItems: { type: 'array', items: { type: 'string' } }
   },
-  'com.google.antigravity/ui': {
-    entrypoints: [
-      {
-        type: 'aux_pane',
-        title: 'Outline'
-      }
-    ]
-  }
+  required: ['title']
 };
+
+const LEVEL1_TOPIC_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    sourceTurns: { type: 'array', items: { type: 'integer' } },
+    question: { type: 'string' },
+    conclusion: { type: 'string' },
+    openItems: { type: 'array', items: { type: 'string' } },
+    children: { type: 'array', items: LEVEL2_TOPIC_SCHEMA }
+  },
+  required: ['title']
+};
+
+const TOPIC_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    sourceTurns: { type: 'array', items: { type: 'integer' } },
+    question: { type: 'string' },
+    conclusion: { type: 'string' },
+    openItems: { type: 'array', items: { type: 'string' } },
+    children: { type: 'array', items: LEVEL1_TOPIC_SCHEMA }
+  },
+  required: ['title']
+};
+
+function resolveScopedConvId(args) {
+  try {
+    return requireConversationId((args && args.conversationId) || process.env.ANTIGRAVITY_CONVERSATION_ID);
+  } catch {
+    throw new Error(
+      'conversationId is required (pass Conversation ID from <user_information>) to avoid cross-conversation leakage.'
+    );
+  }
+}
 
 const TOOLS = [
   {
     name: 'outline_record_turn',
     description:
-      'Record or update a turn node in the persistent Outline Sidebar directory (aux_pane). Call once at the end of substantive turns to keep the 3-level topic cognitive map up to date.',
+      'Record a turn node in the persistent 3-level Outline Sidebar cognitive map. Each root block is ONE task: start a new root (parentId: null) whenever this turn belongs to a different task than the root\'s, and never attach an unrelated task under an existing root. Use the topic root ID only for later turns continuing that same task. Max 3 levels.',
     inputSchema: {
       type: 'object',
       properties: {
         title: {
           type: 'string',
-          description: 'Verb-first short title of what this turn accomplished or explored (<= 24 chars).'
+          description: 'Short title (<= 24 chars). For a new root use a task/goal noun phrase; for a turn inside a task use a verb-first phrase of what it accomplished.'
         },
         parentId: {
-          type: ['string', 'null'],
+          type: 'string',
           description:
-            'null to start a new top-level topic; topic root ID (e.g. "t1") for sibling turns on the same topic; child turn ID only for direct sub-problems (capped at 3 levels).'
+            'Omit (or pass empty string) to start a new top-level topic; pass a topic root ID (e.g. "t1") for sibling turns on the same topic; pass a child turn ID only for direct sub-problems (capped at 3 levels).'
         },
         kind: {
           type: 'string',
@@ -68,17 +98,16 @@ const TOOLS = [
         },
         conversationId: {
           type: 'string',
-          description: 'Optional explicit conversation ID (auto-detected from active workspace session if omitted).'
+          description: CONV_ID_DESC
         }
       },
-      required: ['title']
-    },
-    _meta: UI_TOOL_META
+      required: ['title', 'conversationId']
+    }
   },
   {
     name: 'outline_get',
     description:
-      'Open or refresh the Outline Sidebar cognitive map in the side panel (aux_pane) and return the current 3-level topic hierarchy.',
+      'Return the current 3-level topic hierarchy and Markdown outline for a single conversation.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -89,15 +118,15 @@ const TOOLS = [
         },
         conversationId: {
           type: 'string',
-          description: 'Optional conversation ID.'
+          description: CONV_ID_DESC
         }
-      }
-    },
-    _meta: UI_TOOL_META
+      },
+      required: ['conversationId']
+    }
   },
   {
     name: 'outline_export',
-    description: 'Export the current session cognitive outline as clean Logseq-style indented Markdown.',
+    description: 'Export a single conversation cognitive outline as clean Logseq-style indented Markdown.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,9 +136,11 @@ const TOOLS = [
           description: 'Lens to export ("all", "conclusions", or "open").'
         },
         conversationId: {
-          type: 'string'
+          type: 'string',
+          description: CONV_ID_DESC
         }
-      }
+      },
+      required: ['conversationId']
     }
   },
   {
@@ -125,31 +156,59 @@ const TOOLS = [
             type: 'object',
             properties: {
               id: { type: 'string' },
-              parentId: { type: ['string', 'null'] }
+              parentId: {
+                type: 'string',
+                description: 'Omit or pass empty string to promote node to a top-level root.'
+              }
             },
             required: ['id']
           }
         },
         conversationId: {
-          type: 'string'
+          type: 'string',
+          description: CONV_ID_DESC
         }
       },
-      required: ['mappings']
-    },
-    _meta: UI_TOOL_META
+      required: ['mappings', 'conversationId']
+    }
   },
   {
-    name: 'outline_clear',
-    description: 'Clear all outline nodes for the current conversation when explicitly requested by the user.',
+    name: 'outline_refine_apply',
+    description:
+      'Replace the current conversation outline with a refined 3-level topic tree ({ topics: [{ title, question?, conclusion?, openItems?, children? }] }), preserving pinned/importance marks.',
     inputSchema: {
       type: 'object',
       properties: {
         conversationId: {
-          type: 'string'
+          type: 'string',
+          description: CONV_ID_DESC
+        },
+        topics: {
+          type: 'array',
+          description: 'Top-level topic objects, nested up to 3 levels total.',
+          items: TOPIC_ITEM_SCHEMA
         }
-      }
-    },
-    _meta: UI_TOOL_META
+      },
+      required: ['topics', 'conversationId']
+    }
+  },
+  {
+    name: 'outline_clear',
+    description: 'Clear an outline only after the user confirms.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        conversationId: {
+          type: 'string',
+          description: CONV_ID_DESC
+        },
+        confirm: {
+          type: 'boolean',
+          description: 'Must be true to confirm clearing the outline.'
+        }
+      },
+      required: ['conversationId', 'confirm']
+    }
   }
 ];
 
@@ -164,15 +223,11 @@ function handleRpcRequest(msg) {
       result: {
         protocolVersion: clientVersion,
         capabilities: {
-          tools: { listChanged: false },
-          resources: { listChanged: false },
-          extensions: {
-            'io.modelcontextprotocol/ui': {}
-          }
+          tools: { listChanged: false }
         },
         serverInfo: {
           name: 'outline-sidebar',
-          version: '1.1.0'
+          version: '1.2.1'
         }
       }
     };
@@ -186,63 +241,14 @@ function handleRpcRequest(msg) {
     return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
   }
 
-  if (method === 'resources/list') {
-    return {
-      jsonrpc: '2.0',
-      id,
-      result: {
-        resources: [
-          {
-            uri: UI_URI,
-            name: 'Outline Sidebar Panel',
-            description: 'Lightweight 3-level topic directory and context resume view for Antigravity side panel.',
-            mimeType: 'text/html;profile=mcp-app'
-          }
-        ]
-      }
-    };
-  }
-
-  if (method === 'resources/read') {
-    const uri = params && params.uri;
-    if (uri !== UI_URI) {
-      return {
-        jsonrpc: '2.0',
-        id,
-        error: { code: -32602, message: `Unknown resource URI: ${uri}` }
-      };
-    }
-    const html = fs.readFileSync(UI_HTML_PATH, 'utf8');
-    return {
-      jsonrpc: '2.0',
-      id,
-      result: {
-        contents: [
-          {
-            uri: UI_URI,
-            mimeType: 'text/html;profile=mcp-app',
-            text: html,
-            _meta: {
-              ui: {
-                csp: {
-                  connectDomains: [],
-                  resourceDomains: []
-                }
-              }
-            }
-          }
-        ]
-      }
-    };
-  }
-
   if (method === 'tools/call') {
     const toolName = params && params.name;
     const args = (params && params.arguments) || {};
 
     try {
       if (toolName === 'outline_record_turn') {
-        const payload = recordTurnNode(args);
+        const convId = resolveScopedConvId(args);
+        const payload = recordTurnNode({ ...args, conversationId: convId });
         const latest = payload.nodes[payload.nodes.length - 1];
         return {
           jsonrpc: '2.0',
@@ -261,7 +267,7 @@ function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_get') {
-        const convId = resolveActiveConversationId(args.conversationId, process.cwd());
+        const convId = resolveScopedConvId(args);
         const session = loadSession(convId);
         const payload = buildOutlinePayload(session, args.lens || 'all');
         return {
@@ -276,7 +282,7 @@ function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_export') {
-        const convId = resolveActiveConversationId(args.conversationId, process.cwd());
+        const convId = resolveScopedConvId(args);
         const session = loadSession(convId);
         const md = toMarkdown(session, args.lens || 'all');
         return {
@@ -290,7 +296,22 @@ function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_regroup') {
-        const payload = regroupOutlineNodes(args.conversationId, args.mappings || []);
+        const convId = resolveScopedConvId(args);
+        const payload = regroupOutlineNodes(convId, args.mappings || []);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [{ type: 'text', text: payload.markdown }],
+            structuredContent: payload,
+            isError: false
+          }
+        };
+      }
+
+      if (toolName === 'outline_refine_apply') {
+        const convId = resolveScopedConvId(args);
+        const payload = refineOutline(convId, args.topics);
         return {
           jsonrpc: '2.0',
           id,
@@ -303,7 +324,11 @@ function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_clear') {
-        const payload = clearOutlineSession(args.conversationId);
+        const convId = resolveScopedConvId(args);
+        if (args.confirm !== true) {
+          throw new Error('Clearing requires confirm: true.');
+        }
+        const payload = clearOutlineSession(convId);
         return {
           jsonrpc: '2.0',
           id,

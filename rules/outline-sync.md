@@ -3,15 +3,8 @@ trigger: always_on
 ---
 # Conversation Outline Directory Sync
 
-Maintain the user's lightweight cognitive map in the Outline Sidebar (`outline_record_turn`) at the end of substantive turns (skip trivial one-word acknowledgments):
+The Outline Sidebar automatically syncs turns, file edits, test verification, subagents, and swarm branches from session transcripts in the background with zero added turn latency.
 
-1. **Hierarchy rule (max 3 levels)**:
-   - Start a **new top-level topic** (`parentId: null`) when the user switches subjects or starts a distinct goal.
-   - Hang follow-up turns continuing the **same topic as siblings** under that topic's opening root block (`parentId: "<topic-root-id>"`), rather than chaining turn-inside-turn infinitely.
-   - Hang a turn under a specific child turn (`parentId: "<child-id>"`) **only** when drilling into a concrete sub-problem raised by that child turn, or recording a delegated `subagent` branch.
-2. **Concise node fields**:
-   - `title`: Verb-first summary in the user's language (max 24 chars, e.g., `"重构鉴权流为 PKCE"` or `"排查登录重定向循环"`).
-   - `question`: If the user asked an analytical or conceptual question, phrase it as a concise question ending with `?` / `？` (max 36 chars); otherwise omit.
-   - `conclusion`: One crisp sentence stating what was decided, proven, or answered in this turn; omit if exploratory with no conclusion yet.
-   - `openItems`: Array of short unresolved choices, caveats, or next decision points waiting on the user (if any); keep purely informational—never treat them as blocking gates.
-3. Call `outline_record_turn` once right before delivering your final answer so the side panel directory updates live in place.
+1. **Do NOT call `outline_record_turn` on routine turns** — automatic transcript sync keeps the directory fresh without slowing responses.
+2. **Use `outline_*` MCP tools only on demand** (when the user invokes `/outline`, asks to record a major topic pivot, regroup, refine, export, or clear). Always pass `conversationId` from `<user_information>` on every `outline_*` call, and omit `parentId` (or pass `""`) when creating a new top-level topic root.
+3. **Auto-open panel once per conversation**: On the **first substantive reply** of a conversation (only once; do NOT repeat on later turns), append `[Outline](sidecar://outline-sidebar/outline_pane/)` at the very end of the reply so Antigravity automatically opens the per-conversation Outline side panel.

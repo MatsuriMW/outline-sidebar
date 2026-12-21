@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { recordHookEvent } from './store.mjs';
+import { recordHookEvent } from './session-io.mjs';
 
 /**
  * Official Antigravity Lifecycle Hook Handler (SessionStart & PostToolUse).

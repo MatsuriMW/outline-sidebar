@@ -4,12 +4,7 @@
       "command": "node",
       "args": [
         "${PLUGIN_ROOT}/scripts/mcp-server.mjs"
-      ],
-      "tools": {
-        "outline_record_turn": {
-          "eager": true
-        }
-      }
+      ]
     }
   }
 }

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Outline</title>
+  <script src="/preload.js"></script>
+  <style>
+/* __OUTLINE_STYLES__ */
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="top-zone">
+      <div class="title-bar">
+        <div class="session-title" id="sessionTitle">会话认知目录</div>
+        <div class="header-actions">
+          <button class="icon-btn" id="refreshBtn" aria-label="Refresh"></button>
+          <button class="icon-btn" id="densityBtn" aria-label="Density"></button>
+          <button class="icon-btn" id="refineBtn" style="display:none;" aria-label="Refine"></button>
+          <button class="icon-btn" id="copyMdQuickBtn" aria-label="Copy Markdown"></button>
+          <button class="icon-btn" id="foldAllBtn" aria-label="Collapse or Expand"></button>
+        </div>
+      </div>
+
+      <div class="swarm-parent-bar" id="swarmParentBar" style="display:none;"></div>
+      <div class="resume-card" id="resumeBanner" style="display:none;"></div>
+
+      <div class="controls-row">
+        <div class="lens-group" role="tablist">
+          <button class="lens-btn active" data-lens="all" id="lensAllBtn" aria-label="All"><span id="lblAll"></span><span class="lens-count" id="cntAll">0</span></button>
+          <button class="lens-btn" data-lens="conclusions" id="lensConcBtn" aria-label="Decisions"><span id="lblConc"></span><span class="lens-count" id="cntConc">0</span></button>
+          <button class="lens-btn" data-lens="open" id="lensOpenBtn" aria-label="Open"><span id="lblOpen"></span><span class="lens-count" id="cntOpen">0</span></button>
+        </div>
+        <div class="search-wrap">
+          <span class="search-icon">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><circle cx="5.2" cy="5.2" r="3.8" stroke="currentColor" stroke-width="1.3"/><path d="M8.1 8.1L10.6 10.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </span>
+          <input type="search" class="search-input" id="searchInput" />
+        </div>
+      </div>
+    </div>
+
+    <div class="tree-scroll" id="treeContainer"></div>
+
+    <div class="ruler-bar">
+      <div class="spark-track" id="sparkTrack"></div>
+      <div class="ruler-side">
+        <span class="ruler-name" id="rulerName"></span>
+        <div class="ruler-meta" id="rulerMeta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+/* __OUTLINE_ICONS__ */
+  </script>
+  <script>
+/* __OUTLINE_APP__ */
+  </script>
+</body>
+</html>
