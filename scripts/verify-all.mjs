@@ -1722,8 +1722,8 @@ assert(!clientCode.includes("padStart(2, '0')"), 'client.js does not zero-pad tu
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
 assert(!clientCode.includes('if (detail < 2) void load(2)'), 'client.js ruler click does not trigger global load(2)');
 assert(!clientCode.includes('showFull && !showAll'), 'client.js allows expanding earlier siblings at all densities');
-assert(clientCode.includes('useState(2)'), 'client.js defaults to detail: 2');
-assert(clientCode.includes('ICON_REFRESH') && clientCode.includes('ICON_DENSITY_2') && clientCode.includes('ICON_REFINE') && clientCode.includes('ICON_MD') && clientCode.includes('ICON_FOLD_ALL'), 'client.js uses 5 monochrome SVG header icons');
+assert(clientCode.includes('createDensityState(1)'), 'client.js defaults to detail: 1 via DENSITY_HELPERS');
+assert(clientCode.includes('ICON_REFRESH') && clientCode.includes('ICON_DENSITY_2') && clientCode.includes('ICON_REFINE') && clientCode.includes('ICON_MD') && clientCode.includes('ICON_FOLD_ALL') && clientCode.includes('ICON_ZIPPER') && clientCode.includes('ICON_PLAN'), 'client.js uses monochrome SVG icons including zipper and plan');
 assert(!clientCode.includes("lang === 'zh' ? 'EN' : '中'"), 'client.js removes manual language switcher button');
 assert(clientCode.includes('buildLocalMarkdown'), 'client.js copies filtered local Markdown');
 assert(clientCode.includes('openResource'), 'client.js uses native sidebarRight.openResource');
@@ -1734,13 +1734,15 @@ assert(!clientCode.includes("attributeFilter: ['style'"), 'client.js avoids obse
 assert(clientCode.includes('idleStreakRef'), 'client.js uses adaptive polling backoff');
 assert(clientCode.includes('scrollWidth'), 'client.js scrolls attention ruler to rightmost latest block');
 assert(clientCode.includes("'wheel'"), 'client.js supports horizontal wheel scrubbing on attention ruler');
-assert(clientCode.includes('dsh-ol-drawer'), 'client.js includes Turn Detail Drawer');
+assert(clientCode.includes('dsh-ol-rawbox') && !clientCode.includes("className: 'dsh-ol-drawer'"), 'client.js consolidates turn drawer into Density 3 dsh-ol-rawbox');
+assert(clientCode.includes('dsh-ol-dseg') && clientCode.includes('dsh-ol-zipper') && clientCode.includes('dsh-ol-ctxmeter') && clientCode.includes('dsh-ol-scrub') && clientCode.includes('dsh-ol-ffbar'), 'client.js includes prototype ruler switcher, zipper, ctx meter, scrub preview, and file filter bar');
+assert(clientCode.includes('同改此文件'), 'client.js uses 同改此文件 conflict label');
 assert(clientCode.includes('onDoubleClick'), 'client.js binds onDoubleClick on title rows');
 assert(clientCode.includes('toggleNodeFold'), 'client.js defines toggleNodeFold');
 assert(clientCode.includes('scrollDshChatToNode'), 'client.js defines scrollDshChatToNode');
 assert(clientCode.includes('dsh-ol-chat-flash'), 'client.js includes chat flash highlight class');
 assert(clientCode.includes('dsh-ol-stbtn') && clientCode.includes('dsh-ol-statuspicker') && clientCode.includes('dsh-ol-mark folded'), 'client.js renders 20-status icons, picker, and folded pill');
-assert(!clientCode.includes('dsh-ol-fold') && !clientCode.includes('dsh-ol-bullet') && !clientCode.includes('dsh-ol-dot'), 'client.js replaces legacy dots and chevrons with status icons');
+assert(clientCode.includes('dsh-ol-foldbtn') && clientCode.includes('dsh-ol-leafbullet'), 'client.js renders outliner chevrons and leaf bullets');
 assert(clientCode.includes('dsh-ol-sfiles') && !clientCode.includes('.dsh-ol-nhead:hover .dsh-ol-fbtn'), 'client.js renders related files row beneath title when expanded');
 assert(!clientCode.includes("'Attention ruler'") && clientCode.includes("rulerName: '注意力刻度尺'"), 'client.js uses 注意力刻度尺 label');
 assert(clientCode.includes('点击展开此条') && !clientCode.includes('点击展开/折叠此条'), 'client.js ruler tooltip reflects expand-only behavior');
@@ -1750,12 +1752,8 @@ const dshExpandBody = clientCode.slice(dshExpandStart, dshExpandEnd);
 assert(
   dshExpandStart > 0 &&
     dshExpandEnd > dshExpandStart &&
-    dshExpandBody.includes('nextCol[anc.id] = false;') &&
-    dshExpandBody.includes('nextMore[anc.id] = true;') &&
-    !dshExpandBody.includes(": 'closed'") &&
-    !dshExpandBody.includes('setExpandedEv((p) => ({ ...p, [id]: false }))') &&
-    !dshExpandBody.includes('setExpandedDrawer((p) => ({ ...p, [id]: false }))'),
-  'client.js expandNodeFromRuler is strictly expand-only and unfolds ancestors'
+    dshExpandBody.includes('expandNodeFromRulerState'),
+  'client.js expandNodeFromRuler delegates to DENSITY_HELPERS.expandNodeFromRulerState (strictly expand-only)'
 );
 const dshRulerIdx = clientCode.indexOf('function AttentionRuler(');
 const dshRulerEnd = clientCode.indexOf('function OutlinePanelInner(', dshRulerIdx);
@@ -1851,6 +1849,34 @@ assert.deepEqual(dshLocaleResp.json.value.zh, locZh, 'GET /locale zh matches loc
 assert.deepEqual(dshLocaleResp.json.value.en, locEn, 'GET /locale en matches locale/en.json');
 assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.zh)), locZh, 'client.js COPY_STRINGS.zh matches locale/zh.json verbatim');
 assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locEn, 'client.js COPY_STRINGS.en matches locale/en.json verbatim');
+
+// Behavioral parity check: client.js DENSITY_HELPERS matches lib/density-model.mjs
+{
+  const dm = await import(path.join(ROOT, 'lib/density-model.mjs'));
+  const dshDm = clientExports.DENSITY_HELPERS;
+  assert(dshDm && typeof dshDm.createDensityState === 'function', 'client.js exports DENSITY_HELPERS');
+  const pNodes = [
+    { id: 'tA', turn: 0, parentId: null, isTopicGroup: true, title: 'Topic A', status: 'DONE' },
+    { id: 'a1', turn: 1, parentId: 'tA', kind: 'turn', title: 'Turn 1', status: 'DONE', pinned: true, conclusion: 'C1' },
+    { id: 'tB', turn: 0, parentId: null, isTopicGroup: true, title: 'Topic B', status: 'DOING' },
+    { id: 'b1', turn: 2, parentId: 'tB', kind: 'turn', title: 'Turn 2', status: 'DONE' },
+    { id: 'b2', turn: 3, parentId: 'tB', kind: 'turn', title: 'Turn 3', status: 'DOING', userPreview: 'run' }
+  ];
+  const s1 = dm.createDensityState(1);
+  const s2 = dshDm.createDensityState(1);
+  const i1 = dm.buildDensityIndexes(pNodes);
+  const i2 = dshDm.buildDensityIndexes(pNodes);
+  dm.applyAdaptiveStateForDensity1(pNodes, s1, i1);
+  dshDm.applyAdaptiveStateForDensity1(pNodes, s2, i2);
+  assert.deepEqual([...s2.collapsedIds], [...s1.collapsedIds]);
+  for (const n of pNodes) {
+    assert.equal(dshDm.getNodeEffectiveDensity(n, s2, i2), dm.getNodeEffectiveDensity(n, s1, i1));
+  }
+  assert.equal(dshDm.applyTitleToggle('tA', pNodes, s2, i2), dm.applyTitleToggle('tA', pNodes, s1, i1));
+  assert.equal(dshDm.applyStatusChangeSideEffects({ ...pNodes[4], status: 'DONE' }, s2, i2), dm.applyStatusChangeSideEffects({ ...pNodes[4], status: 'DONE' }, s1, i1));
+  assert.equal(dshDm.expandNodeFromRulerState(pNodes[4], s2, i2), dm.expandNodeFromRulerState(pNodes[4], s1, i1));
+  assert.equal(dshDm.applyDoubleClickElevate(pNodes[1], s2, i2), dm.applyDoubleClickElevate(pNodes[1], s1, i1));
+}
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');

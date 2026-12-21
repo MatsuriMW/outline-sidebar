@@ -42,6 +42,9 @@
         --dsh-ol-warn: #9a6328;
         --dsh-ol-warn-soft: rgba(154, 99, 40, 0.07);
         --dsh-ol-warn-border: rgba(154, 99, 40, 0.26);
+        --dsh-ol-err: #c8635f;
+        --dsh-ol-err-soft: rgba(200, 99, 95, 0.06);
+        --dsh-ol-mark-bg: rgba(197, 146, 91, 0.24);
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -54,6 +57,8 @@
         font-feature-settings: "tnum" 1;
         overflow: hidden;
         box-sizing: border-box;
+        container-type: inline-size;
+        container-name: dsh-ol-shell;
       }
       @media (prefers-color-scheme: dark) {
         html:not([data-theme="light"]):not(.light) .dsh-outline-root:not([data-force-theme="light"]) {
@@ -64,16 +69,19 @@
           --dsh-ol-border: #272724;
           --dsh-ol-border-strong: #363632;
           --dsh-ol-rule: #474641;
-          --dsh-ol-tree: #292926;
+          --dsh-ol-tree: #2e2e2b;
           --dsh-ol-text: #e6e5e0;
           --dsh-ol-conc: #cecdc6;
           --dsh-ol-sec: #989790;
-          --dsh-ol-muted: #6c6b65;
+          --dsh-ol-muted: #76756f;
           --dsh-ol-faint: #464541;
           --dsh-ol-ok: #7e9681;
           --dsh-ol-warn: #c5925b;
-          --dsh-ol-warn-soft: rgba(197, 146, 91, 0.08);
-          --dsh-ol-warn-border: rgba(197, 146, 91, 0.28);
+          --dsh-ol-warn-soft: rgba(197, 146, 91, 0.09);
+          --dsh-ol-warn-border: rgba(197, 146, 91, 0.30);
+          --dsh-ol-err: #d2736f;
+          --dsh-ol-err-soft: rgba(200, 99, 95, 0.09);
+          --dsh-ol-mark-bg: rgba(197, 146, 91, 0.32);
         }
       }
       html[data-theme="dark"] .dsh-outline-root:not([data-force-theme="light"]),
@@ -87,20 +95,23 @@
         --dsh-ol-border: #272724;
         --dsh-ol-border-strong: #363632;
         --dsh-ol-rule: #474641;
-        --dsh-ol-tree: #292926;
+        --dsh-ol-tree: #2e2e2b;
         --dsh-ol-text: #e6e5e0;
         --dsh-ol-conc: #cecdc6;
         --dsh-ol-sec: #989790;
-        --dsh-ol-muted: #6c6b65;
+        --dsh-ol-muted: #76756f;
         --dsh-ol-faint: #464541;
         --dsh-ol-ok: #7e9681;
         --dsh-ol-warn: #c5925b;
-        --dsh-ol-warn-soft: rgba(197, 146, 91, 0.08);
-        --dsh-ol-warn-border: rgba(197, 146, 91, 0.28);
+        --dsh-ol-warn-soft: rgba(197, 146, 91, 0.09);
+        --dsh-ol-warn-border: rgba(197, 146, 91, 0.30);
+        --dsh-ol-err: #d2736f;
+        --dsh-ol-err-soft: rgba(200, 99, 95, 0.09);
+        --dsh-ol-mark-bg: rgba(197, 146, 91, 0.32);
       }
       .dsh-outline-root * { box-sizing: border-box; }
-      .dsh-ol-top { flex-shrink: 0; padding: 12px 15px 10px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); }
-      .dsh-ol-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+      .dsh-ol-top { flex-shrink: 0; padding: 12px 14px 9px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); }
+      .dsh-ol-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
       .dsh-ol-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
       .dsh-ol-ibtn { position: relative; background: transparent; border: none; color: var(--dsh-ol-muted); border-radius: 4px; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
@@ -114,39 +125,74 @@
       @keyframes dsh-ol-spin { to { transform: rotate(360deg); } }
       @keyframes dsh-ol-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
       .dsh-ol-parentbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border); border-radius: 5px; padding: 5px 9px; margin-bottom: 8px; font-size: 11px; color: var(--dsh-ol-sec); }
-      .dsh-ol-resume { background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border); border-radius: 5px; padding: 7px 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 3px; }
-      .dsh-ol-rrow { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 7px; font-size: 11.5px; line-height: 1.45; cursor: pointer; border-radius: 3px; padding: 2px 4px; margin: 0 -4px; }
+      .dsh-ol-resume { background: var(--dsh-ol-elevated); border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 1px; }
+      .dsh-ol-resume.d1 { padding: 3px 8px; gap: 0; }
+      .dsh-ol-resume.d3 .dsh-ol-rval { white-space: normal; overflow: visible; text-overflow: clip; }
+      .dsh-ol-rrow { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 6px; font-size: 11.5px; line-height: 1.45; cursor: pointer; border-radius: 3px; padding: 2px 4px; margin: 0 -4px; }
       .dsh-ol-rrow:hover { background: var(--dsh-ol-hover); }
       .dsh-ol-rtag { color: var(--dsh-ol-muted); display: inline-flex; align-items: center; justify-content: center; }
       .dsh-ol-rtag.warn { color: var(--dsh-ol-warn); }
+      .dsh-ol-rtag.gate { color: var(--dsh-ol-err); }
+      .dsh-ol-rtag.open { color: #b39a3e; }
       .dsh-ol-rval { color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .dsh-ol-rval.strong { color: var(--dsh-ol-text); font-weight: 500; }
+      .dsh-ol-rval.strong { color: var(--dsh-ol-text); font-weight: 550; }
       .dsh-ol-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .dsh-ol-lenses { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
       .dsh-ol-lbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: inherit; font-size: 11px; height: 25px; padding: 0 7px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: color 0.12s ease, background 0.12s ease; }
       .dsh-ol-lbtn:hover { color: var(--dsh-ol-sec); }
       .dsh-ol-lbtn.active { background: var(--dsh-ol-elevated); color: var(--dsh-ol-text); font-weight: 500; }
       .dsh-ol-lcnt { font-size: 10px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; }
-      .dsh-ol-searchwrap { position: relative; flex: 1; max-width: 150px; display: flex; align-items: center; }
+      .dsh-ol-searchwrap { position: relative; flex: 1; max-width: 155px; min-width: 68px; display: flex; align-items: center; }
       .dsh-ol-searchicon { position: absolute; left: 7px; color: var(--dsh-ol-muted); pointer-events: none; display: inline-flex; }
-      .dsh-ol-search { width: 100%; height: 25px; background: transparent; border: 1px solid var(--dsh-ol-border); color: var(--dsh-ol-text); border-radius: 4px; padding: 0 8px 0 23px; font-size: 11.5px; outline: none; transition: border-color 0.12s ease, background 0.12s ease; }
+      .dsh-ol-search { width: 100%; height: 25px; background: transparent; border: 1px solid var(--dsh-ol-border); color: var(--dsh-ol-text); border-radius: 4px; padding: 0 8px 0 22px; font-size: 11.5px; outline: none; transition: border-color 0.12s ease, background 0.12s ease; }
       .dsh-ol-search::placeholder { color: var(--dsh-ol-muted); }
       .dsh-ol-search:focus { background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-border-strong); }
-      .dsh-ol-scroll { flex: 1; overflow-y: auto; padding: 8px 15px 20px; contain: layout style; }
+      .dsh-ol-ffbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 7px; padding: 3px 8px; border-radius: 4px; background: var(--dsh-ol-warn-soft); border: 1px solid var(--dsh-ol-warn-border); font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dsh-ol-warn); }
+      .dsh-ol-ffbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-ffbar button { border: none; background: transparent; color: var(--dsh-ol-warn); cursor: pointer; font-size: 12px; line-height: 1; padding: 0 2px; flex-shrink: 0; }
+      .dsh-ol-scroll { flex: 1; overflow-y: auto; padding: 8px 14px 20px; contain: layout style; }
       .dsh-ol-empty { text-align: center; padding: 40px 16px; color: var(--dsh-ol-muted); font-size: 12px; }
+      .dsh-ol-time-div { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; opacity: 0.78; user-select: none; }
+      .dsh-ol-time-div::before, .dsh-ol-time-div::after { content: ''; flex: 1; height: 1px; background: var(--dsh-ol-border); }
       .dsh-ol-nwrap { margin-bottom: 2px; }
-      .dsh-ol-nwrap.root { padding-top: 9px; margin-top: 9px; border-top: 1px solid var(--dsh-ol-border); }
+      .dsh-ol-nwrap.root { padding-top: 10px; margin-top: 13px; border-top: 1px solid var(--dsh-ol-border); }
       .dsh-ol-nwrap.root:first-child { padding-top: 2px; margin-top: 0; border-top: none; }
-      .dsh-ol-kids { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--dsh-ol-tree); margin-top: 3px; }
-      .dsh-ol-ncard { position: relative; border-radius: 4px; padding: 4px 6px; margin: 0 -6px; contain: layout style; transition: background 0.12s ease, opacity 0.14s ease; }
+      .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard { position: sticky; top: 0; z-index: 5; background: var(--dsh-ol-bg); border: none; border-bottom: 1px solid var(--dsh-ol-border); border-radius: 0; margin: 0 -14px; padding: 6px 14px; }
+      .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard:hover { background: var(--dsh-ol-elevated); }
+      .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard.hi { background: var(--dsh-ol-active); }
+      .dsh-ol-kids { margin-left: 7px; padding-left: 12px; border-left: 1px solid var(--dsh-ol-tree); margin-top: 3px; transition: border-color 0.14s ease; }
+      .dsh-ol-kids.branch-group { border-left-style: dashed; }
+      .dsh-ol-kids.active-path { border-left-color: var(--path-color, var(--dsh-ol-rule)); border-left-width: 1.5px; padding-left: 11px; }
+      .dsh-ol-ncard { position: relative; border-radius: 5px; padding: 4px 6px 4px 7px; margin: 0 -6px; border: 1px solid transparent; contain: layout style; transition: background 0.12s ease, opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
+      .dsh-ol-ncard.d1 { padding: 3px 7px; }
+      .dsh-ol-ncard.d1 .dsh-ol-ntitle { font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-ncard.d1 .dsh-ol-ntitle.root { font-size: 12.5px; font-weight: 600; }
+      .dsh-ol-ncard.d1 .dsh-ol-tnum { font-size: 10px; opacity: 0.65; }
+      .dsh-ol-ncard.d1.completed { opacity: 0.82; }
+      .dsh-ol-ncard.d1.compacted { opacity: 0.78; }
+      .dsh-ol-ncard.d1.completed:hover, .dsh-ol-ncard.d1.completed.hi, .dsh-ol-ncard.d1.compacted:hover, .dsh-ol-ncard.d1.compacted.hi { opacity: 1; }
+      .dsh-ol-ncard.d2 { padding: 6px 8px; }
+      .dsh-ol-ncard.d2 .dsh-ol-ntitle { font-size: 12.5px; font-weight: 480; line-height: 1.45; }
+      .dsh-ol-ncard.d3 { padding: 8px 10px; margin: 2px -6px; background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-border); }
+      .dsh-ol-ncard.d3 .dsh-ol-ntitle { font-size: 13px; font-weight: 560; line-height: 1.45; }
+      .dsh-ol-ncard.d3 .dsh-ol-evbox { margin-top: 4px; padding-top: 6px; }
       .dsh-ol-ncard:hover { background: var(--dsh-ol-hover); }
       .dsh-ol-ncard.hi { background: var(--dsh-ol-active); }
-      .dsh-ol-ncard.pinned { box-shadow: inset 2px 0 0 var(--dsh-ol-warn); }
-      .dsh-ol-ncard.dim { opacity: 0.38; }
-      .dsh-ol-ncard.dim:hover { opacity: 0.9; }
-      .dsh-ol-ncard.branch { background: transparent; border-left: 1.5px solid var(--dsh-ol-border-strong); padding-left: 7px; border-radius: 0 4px 4px 0; }
-      .dsh-ol-ncard.branch:hover { background: var(--dsh-ol-hover); }
-      .dsh-ol-nhead { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+      .dsh-ol-ncard.dim { opacity: 0.36; }
+      .dsh-ol-ncard.dim:hover { opacity: 0.92; }
+      .dsh-ol-ncard.urgent, .dsh-ol-ncard.br-running { background: var(--dsh-ol-err-soft); border-color: rgba(200, 99, 95, 0.24); }
+      .dsh-ol-ncard.d3.urgent, .dsh-ol-ncard.d3.br-running { background: var(--dsh-ol-err-soft); border-color: rgba(200, 99, 95, 0.28); }
+      .dsh-ol-ncard.urgent:hover, .dsh-ol-ncard.br-running:hover { background: var(--dsh-ol-hover); }
+      .dsh-ol-ncard.urgent.hi, .dsh-ol-ncard.br-running.hi { background: var(--dsh-ol-active); }
+      .dsh-ol-ncard.file-linked { box-shadow: inset 0 0 0 1px var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); }
+      .dsh-ol-ncard.minor-done .dsh-ol-ntitle { color: var(--dsh-ol-sec); font-weight: 400; }
+      .dsh-ol-ncard.branch { margin-left: 0; }
+      .dsh-ol-nhead { display: flex; align-items: flex-start; gap: 4px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+      .dsh-ol-foldbtn { width: 14px; height: 18px; margin-top: 1px; border: none; background: transparent; color: var(--dsh-ol-muted); border-radius: 3px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-foldbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-leafbullet { width: 14px; height: 18px; margin-top: 1px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .dsh-ol-leafbullet::before { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-border-strong); transition: background 0.12s ease; }
+      .dsh-ol-ncard:hover .dsh-ol-leafbullet::before, .dsh-ol-ncard.d2 .dsh-ol-leafbullet::before, .dsh-ol-ncard.d3 .dsh-ol-leafbullet::before { background: var(--dsh-ol-muted); }
       .dsh-ol-stbtn { width: 18px; height: 18px; margin-top: 1px; border: none; background: transparent; border-radius: 4px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; transition: background 0.12s ease, transform 0.12s ease; }
       .dsh-ol-stbtn:hover { background: var(--dsh-ol-active); transform: scale(1.08); }
       .dsh-ol-st-svg { display: block; flex-shrink: 0; }
@@ -161,74 +207,175 @@
       .dsh-ol-st-svg.fire .seg { animation: dsh-ol-st-seg 0.3s ease-out both; animation-delay: calc((var(--i) + 1) * 0.1s); }
       @keyframes dsh-ol-st-seg { from { opacity: 0; } to { opacity: 1; } }
       .dsh-ol-tnum { margin-top: 2px; font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dsh-ol-muted); flex-shrink: 0; min-width: 22px; }
+      .dsh-ol-tnum.branch-glyph { min-width: auto; margin-right: 1px; }
       .dsh-ol-ntitle { font-size: 12.5px; font-weight: 450; color: var(--dsh-ol-text); flex: 1; min-width: 0; cursor: pointer; line-height: 1.45; word-break: break-word; }
       .dsh-ol-ntitle.root { font-weight: 600; font-size: 13px; letter-spacing: -0.01em; }
-      .dsh-ol-ntitle.cancelled { text-decoration: line-through; opacity: 0.6; }
-      .dsh-ol-badges { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-top: 2px; }
+      .dsh-ol-ntitle.clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-ntitle.cancelled { text-decoration: line-through; opacity: 0.58; }
+      mark.dsh-ol-match { background: var(--dsh-ol-mark-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
+      .dsh-ol-badges { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 2px; }
       .dsh-ol-fbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.4; cursor: pointer; padding: 0; max-width: 100%; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .dsh-ol-fbtn svg { flex-shrink: 0; opacity: 0.8; }
       .dsh-ol-fbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dsh-ol-fbtn:hover { color: var(--dsh-ol-sec); text-decoration: underline; }
-      .dsh-ol-mark { font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.3; white-space: nowrap; }
-      .dsh-ol-mark.ok { color: var(--dsh-ol-ok); }
-      .dsh-ol-mark.pin { color: var(--dsh-ol-warn); }
-      .dsh-ol-mark.sub { color: var(--dsh-ol-muted); border: 1px solid var(--dsh-ol-border); padding: 1px 3px; border-radius: 3px; display: inline-flex; align-items: center; }
-      .dsh-ol-mark.swarm { color: var(--dsh-ol-sec); border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); padding: 1px 3px; border-radius: 3px; display: inline-flex; align-items: center; }
-      .dsh-ol-mark.model { color: var(--dsh-ol-muted); font-size: 9.5px; }
-      .dsh-ol-mark.stale { color: var(--dsh-ol-warn); background: var(--dsh-ol-warn-soft); border: 1px solid var(--dsh-ol-warn-border); padding: 1px 3px; border-radius: 3px; display: inline-flex; align-items: center; }
-      .dsh-ol-mark.opencnt { color: var(--dsh-ol-warn); opacity: 0.88; display: inline-flex; align-items: center; gap: 2px; }
-      .dsh-ol-mark.folded { color: var(--dsh-ol-muted); background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border); padding: 0 4px; border-radius: 3px; line-height: 1.5; font-size: 9.5px; cursor: pointer; }
+      .dsh-ol-fbtn:hover { color: var(--dsh-ol-text); text-decoration: underline; }
+      .dsh-ol-artbtn { border: none; background: transparent; color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.4; cursor: pointer; padding: 0; display: inline-flex; align-items: center; gap: 3px; }
+      .dsh-ol-artbtn:hover { color: var(--dsh-ol-text); text-decoration: underline; }
+      .dsh-ol-cmdinline { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; display: inline-flex; align-items: center; gap: 3px; color: var(--dsh-ol-muted); }
+      .dsh-ol-cmdinline .sep { opacity: 0.5; margin-right: 1px; }
+      .dsh-ol-cmdinline .ok { color: var(--dsh-ol-ok); font-weight: 500; }
+      .dsh-ol-cmdinline .bad { color: var(--dsh-ol-err); font-weight: 550; }
+      .dsh-ol-cmdinline .pfx { opacity: 0.65; margin-right: 1px; }
+      .dsh-ol-mark { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; line-height: 1.35; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+      .dsh-ol-mark.ok { color: var(--dsh-ol-ok); font-size: 10.5px; }
+      .dsh-ol-mark.pin { color: var(--dsh-ol-warn); font-size: 9.5px; opacity: 0.75; }
+      .dsh-ol-mark.progress { color: var(--dsh-ol-muted); font-size: 10px; padding: 0 1px; }
+      .dsh-ol-mark.progress.done { color: var(--dsh-ol-ok); opacity: 0.85; }
+      .dsh-ol-mark.compacted { color: var(--dsh-ol-muted); opacity: 0.65; }
+      .dsh-ol-mark.worktree { color: var(--dsh-ol-muted); font-size: 9.5px; opacity: 0.82; }
+      .dsh-ol-mark.elapsed { color: var(--dsh-ol-err); font-size: 9.5px; }
+      .dsh-ol-mark.wakeup { color: var(--dsh-ol-ok); font-size: 9.5px; gap: 3px; }
+      .dsh-ol-wakeupdot { width: 5px; height: 5px; border-radius: 50%; background: var(--dsh-ol-ok); animation: dsh-ol-pulse 2s ease-in-out infinite; }
+      .dsh-ol-mark.model { color: var(--dsh-ol-muted); font-size: 9.5px; opacity: 0.85; }
+      .dsh-ol-mark.stale { color: var(--dsh-ol-warn); background: var(--dsh-ol-warn-soft); border: 1px solid var(--dsh-ol-warn-border); padding: 1px 3px; border-radius: 3px; }
+      .dsh-ol-stalebtn { color: var(--dsh-ol-warn); background: transparent; border: none; padding: 0 2px; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; opacity: 0.9; }
+      .dsh-ol-stalebtn:hover { opacity: 1; text-decoration: underline; }
+      .dsh-ol-stalebtn .ref { opacity: 0.7; }
+      .dsh-ol-ncard:hover .dsh-ol-stalebtn .ref, .dsh-ol-ncard.hi .dsh-ol-stalebtn .ref { opacity: 1; }
+      .dsh-ol-mark.opencnt { color: var(--dsh-ol-warn); opacity: 0.92; padding: 0 2px; }
+      .dsh-ol-mark.folded { color: var(--dsh-ol-muted); background: transparent; border: 1px solid var(--dsh-ol-border); padding: 0 4px; border-radius: 3px; line-height: 1.45; font-size: 9.5px; cursor: pointer; }
       .dsh-ol-mark.folded:hover { border-color: var(--dsh-ol-border-strong); color: var(--dsh-ol-text); }
-      .dsh-ol-openbtn { border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); width: 20px; height: 18px; padding: 0; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .dsh-ol-openbtn { border: none; background: transparent; color: var(--dsh-ol-muted); width: 18px; height: 18px; padding: 0; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; opacity: 0; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease; }
       .dsh-ol-openbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
-      .dsh-ol-morebtn { background: transparent; border: none; color: var(--dsh-ol-faint); font-size: 14px; line-height: 1; padding: 0 7px; border-radius: 3px; cursor: pointer; flex-shrink: 0; }
-      .dsh-ol-morebtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-sec); }
+      .dsh-ol-morebtn { background: transparent; border: none; color: var(--dsh-ol-muted); font-size: 14px; line-height: 1; padding: 0 5px; border-radius: 3px; cursor: pointer; flex-shrink: 0; opacity: 0; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-morebtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-ncard:hover .dsh-ol-morebtn, .dsh-ol-ncard.hi .dsh-ol-morebtn, .dsh-ol-ncard:hover .dsh-ol-openbtn, .dsh-ol-ncard.hi .dsh-ol-openbtn, .dsh-ol-morebtn:focus-visible, .dsh-ol-openbtn:focus-visible { opacity: 1; }
+      @media (hover: none) { .dsh-ol-morebtn, .dsh-ol-openbtn { opacity: 0.7; } }
       .dsh-ol-actionbar { margin: 6px 0 2px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; }
-      .dsh-ol-statuspicker { margin: 6px 0 2px 24px; padding: 6px 7px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; display: flex; flex-direction: column; gap: 5px; }
+      .dsh-ol-statuspicker { margin: 6px 0 2px 24px; padding: 7px 8px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; display: flex; flex-direction: column; gap: 5px; }
       .dsh-ol-sthead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
       .dsh-ol-sttitle { font-size: 10.5px; color: var(--dsh-ol-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dsh-ol-stglbl { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); margin-top: 2px; letter-spacing: 0.03em; }
       .dsh-ol-strow { display: flex; flex-wrap: wrap; gap: 3px; }
       .dsh-ol-stchip { height: 22px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
       .dsh-ol-stchip:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); border-color: var(--dsh-ol-border-strong); }
       .dsh-ol-stchip.on { border-color: var(--dsh-ol-warn); color: var(--dsh-ol-text); background: var(--dsh-ol-active); font-weight: 500; }
-      .dsh-ol-ab-title { flex: 1; min-width: 90px; font-size: 10.5px; color: var(--dsh-ol-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dsh-ol-chip { font-size: 10px; line-height: 1; height: 22px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); display: inline-flex; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+      .dsh-ol-ab-title { flex: 1; min-width: 80px; font-size: 10.5px; color: var(--dsh-ol-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dsh-ol-chip { font-size: 10px; line-height: 1; height: 22px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); display: inline-flex; align-items: center; justify-content: center; gap: 2px; cursor: pointer; white-space: nowrap; }
       .dsh-ol-chip.icon { width: 22px; padding: 0; }
       .dsh-ol-chip:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
       .dsh-ol-chip.on { border-color: var(--dsh-ol-warn); color: var(--dsh-ol-warn); background: var(--dsh-ol-active); }
-      .dsh-ol-details { margin-left: 24px; margin-top: 3px; display: flex; flex-direction: column; gap: 4px; }
-      .dsh-ol-sblock { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11.5px; line-height: 1.5; }
-      .dsh-ol-sfiles { display: flex; align-items: center; line-height: 1.35; }
+      .dsh-ol-details { margin-left: 40px; margin-top: 3px; display: flex; flex-direction: column; gap: 3px; }
+      .dsh-ol-sblock { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11.5px; line-height: 1.48; }
+      .dsh-ol-brmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); line-height: 1.35; }
+      .dsh-ol-sfiles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; line-height: 1.35; }
       .dsh-ol-sq { color: var(--dsh-ol-muted); }
-      .dsh-ol-sconc { color: var(--dsh-ol-conc); border-left: 1.5px solid var(--dsh-ol-rule); padding-left: 8px; }
-      .dsh-ol-sconc.stale { color: var(--dsh-ol-warn); border-left-color: var(--dsh-ol-warn); }
+      .dsh-ol-sconc { color: var(--dsh-ol-conc); }
+      .dsh-ol-sconc.clamp2 > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-sconc.stale { color: var(--dsh-ol-warn); }
       .dsh-ol-sopen { color: var(--dsh-ol-sec); display: flex; align-items: baseline; gap: 6px; }
       .dsh-ol-opendot { flex-shrink: 0; color: var(--dsh-ol-warn); transform: translateY(1.5px); }
-      .dsh-ol-evbox { margin: 2px 0; padding: 4px 8px; border-left: 1px solid var(--dsh-ol-border-strong); font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--dsh-ol-muted); display: flex; flex-direction: column; gap: 2px; }
-      .dsh-ol-evfile { border: none; background: transparent; color: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 10px; text-align: left; padding: 0; cursor: pointer; word-break: break-all; }
+      .dsh-ol-compacted-note { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--dsh-ol-muted); padding: 4px 7px; border-radius: 4px; border: 1px dashed var(--dsh-ol-border-strong); background: transparent; line-height: 1.4; }
+      .dsh-ol-evbox { margin: 3px 0 0; padding: 5px 0 0; border-top: 1px dashed var(--dsh-ol-border); font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--dsh-ol-muted); display: flex; flex-direction: column; gap: 3px; }
+      .dsh-ol-artcard { padding: 5px 8px; background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border); border-radius: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; }
+      .dsh-ol-artleft { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--dsh-ol-text); }
+      .dsh-ol-artkind { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); flex-shrink: 0; }
+      .dsh-ol-arttitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-evrow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+      .dsh-ol-evfile { border: none; background: transparent; color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 10px; text-align: left; padding: 0; cursor: pointer; word-break: break-all; }
       .dsh-ol-evfile:hover { color: var(--dsh-ol-text); text-decoration: underline; }
-      .dsh-ol-evfile.stale { color: var(--dsh-ol-warn); }
-      .dsh-ol-drawer { margin-top: 5px; padding: 7px 9px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border); border-radius: 5px; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; line-height: 1.5; }
+      .dsh-ol-evfile.stale { color: var(--dsh-ol-warn); font-weight: 500; }
+      .dsh-ol-pill { border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); border-radius: 3px; padding: 0 5px; font-family: ui-monospace, Menlo, monospace; font-size: 9px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-pill.cause { border-color: var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); color: var(--dsh-ol-warn); }
+      .dsh-ol-pill:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-conflict { color: var(--dsh-ol-warn); font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+      .dsh-ol-cmdok { color: var(--dsh-ol-ok); word-break: break-all; }
+      .dsh-ol-cmdbad { color: var(--dsh-ol-err); word-break: break-all; }
+      .dsh-ol-d3btn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10px; padding: 0 3px; border-radius: 3px; cursor: pointer; margin-left: auto; white-space: nowrap; flex-shrink: 0; transition: color 0.12s ease, background 0.12s ease; }
+      .dsh-ol-d3btn:hover { color: var(--dsh-ol-text); background: var(--dsh-ol-hover); }
+      .dsh-ol-d3foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; padding-top: 5px; border-top: 1px dashed var(--dsh-ol-border); }
+      .dsh-ol-rawbox { margin-top: 4px; padding: 6px 8px; background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border); border-radius: 5px; display: flex; flex-direction: column; gap: 5px; font-size: 11px; line-height: 1.5; }
       .dsh-ol-drawer-label { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); margin-bottom: 1px; }
       .dsh-ol-drawer-text { color: var(--dsh-ol-sec); white-space: pre-wrap; word-break: break-word; }
       .dsh-ol-drawer-text.reply { color: var(--dsh-ol-conc); }
-      .dsh-ol-drawer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 4px; border-top: 1px solid var(--dsh-ol-border); }
-      .dsh-ol-more { margin: 2px 0 4px 18px; border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; padding: 2px 4px; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+      .dsh-ol-drawer-text.collapsed { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-drawertoggle { align-self: flex-start; border: none; background: transparent; color: var(--dsh-ol-warn); font-family: ui-monospace, Menlo, monospace; font-size: 10px; cursor: pointer; padding: 0; }
+      .dsh-ol-more { margin: 3px 0 4px 12px; border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10px; padding: 2px 5px; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
       .dsh-ol-more:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-sec); }
-      .dsh-ol-ruler { flex-shrink: 0; border-top: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); padding: 14px 15px 16px; display: flex; align-items: center; gap: 14px; }
-      .dsh-ol-ruler__side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
-      .dsh-ol-ruler__name { font-size: 12px; letter-spacing: 0.06em; color: var(--dsh-ol-muted); white-space: nowrap; }
-      .dsh-ol-spark { display: flex; align-items: flex-end; gap: 8px; flex: 1; min-width: 0; min-height: 64px; overflow-x: auto; padding: 3px 0; }
-      .dsh-ol-scell { width: 20px; height: 44px; border-radius: 5px; background: var(--dsh-ol-border-strong); opacity: 0.45; cursor: pointer; flex-shrink: 0; transition: opacity 0.12s ease; }
-      .dsh-ol-scell:hover { opacity: 0.9; }
-      .dsh-ol-scell.conc, .dsh-ol-scell.verified { background: var(--dsh-ol-sec); opacity: 0.72; }
-      .dsh-ol-scell.open { background: var(--dsh-ol-warn); opacity: 0.75; }
-      .dsh-ol-scell.running { background: var(--dsh-ol-warn); opacity: 0.9; animation: dsh-ol-pulse 1.4s ease-in-out infinite; }
-      .dsh-ol-scell.stale { background: var(--dsh-ol-warn); opacity: 1; height: 52px; }
-      .dsh-ol-scell.pin { background: var(--dsh-ol-warn); opacity: 1; height: 54px; }
-      .dsh-ol-scell.active { background: var(--dsh-ol-text); opacity: 1; height: 56px; }
-      .dsh-ol-rmeta { font-size: 11px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
-      .dsh-ol-toast { position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%); background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); color: var(--dsh-ol-text); padding: 5px 12px; border-radius: 5px; font-size: 11px; z-index: 30; pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-rulerwrap { flex-shrink: 0; position: relative; border-top: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); }
+      .dsh-ol-scrub { height: 24px; padding: 0 14px 5px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dsh-ol-text); pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity 0.12s ease, transform 0.12s ease; }
+      .dsh-ol-scrub.visible { opacity: 1; transform: translateY(0); }
+      .dsh-ol-scrub-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+      .dsh-ol-scrub-meta { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--dsh-ol-muted); white-space: nowrap; flex-shrink: 0; }
+      .dsh-ol-ruler { padding: 9px 14px 4px; display: flex; align-items: flex-end; gap: 12px; }
+      .dsh-ol-sparkbox { position: relative; flex: 1; min-width: 0; }
+      .dsh-ol-spark { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding: 8px 2px 7px; position: relative; scrollbar-width: none; }
+      .dsh-ol-spark::-webkit-scrollbar { display: none; }
+      .dsh-ol-tgroup { display: flex; align-items: flex-end; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--dsh-ol-border); flex-shrink: 0; position: relative; }
+      .dsh-ol-tgroup.compacted { border-bottom-style: dashed; }
+      .dsh-ol-tunit { display: inline-flex; align-items: flex-end; flex-shrink: 0; margin-right: 3px; }
+      .dsh-ol-bcluster { position: relative; display: inline-flex; align-items: flex-end; gap: 3px; padding: 0 2px 3px 6px; margin-bottom: 3px; }
+      .dsh-ol-bcluster::before { content: ''; position: absolute; left: 0; right: 2px; bottom: 0; height: 1px; background: var(--dsh-ol-tree); pointer-events: none; }
+      .dsh-ol-scell { width: 14px; height: 22px; border-radius: 3px; background: var(--spark-color, var(--dsh-ol-border-strong)); opacity: 0.34; cursor: pointer; flex-shrink: 0; position: relative; transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease, outline-color 0.12s ease; }
+      .dsh-ol-scell.s-done-minor { height: 16px; opacity: 0.22; }
+      .dsh-ol-scell.s-done { height: 22px; opacity: 0.34; }
+      .dsh-ol-scell.s-done-rich { height: 26px; opacity: 0.42; }
+      .dsh-ol-scell.s-open { height: 32px; opacity: 0.76; }
+      .dsh-ol-scell.s-focus { height: 38px; opacity: 0.90; }
+      .dsh-ol-scell.s-focus-hi { height: 42px; opacity: 0.95; }
+      .dsh-ol-scell.doing-motion { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.16) 0px, rgba(255,255,255,0.16) 3px, transparent 3px, transparent 6px); animation: dsh-ol-pulse 1.8s ease-in-out infinite; }
+      .dsh-ol-scell.branch { width: 6px; height: 18px; border-radius: 999px; margin-left: 0; }
+      .dsh-ol-scell.branch.h-br-run { height: 24px; opacity: 0.90; }
+      .dsh-ol-scell.branch.h-br-wait { height: 20px; opacity: 0.80; }
+      .dsh-ol-scell.branch.h-br-done { height: 14px; opacity: 0.34; }
+      .dsh-ol-scell.compacted { background: color-mix(in srgb, var(--spark-color, var(--dsh-ol-border-strong)) 11%, transparent); border: 1.25px solid color-mix(in srgb, var(--spark-color, var(--dsh-ol-border-strong)) 54%, transparent); opacity: 1; }
+      .dsh-ol-scell.compacted.s-done-minor { background: color-mix(in srgb, var(--spark-color) 7%, transparent); border-color: color-mix(in srgb, var(--spark-color) 34%, transparent); }
+      .dsh-ol-scell.compacted.s-open, .dsh-ol-scell.compacted.s-focus, .dsh-ol-scell.compacted.s-focus-hi, .dsh-ol-scell.compacted.branch.h-br-run, .dsh-ol-scell.compacted.branch.h-br-wait { background: color-mix(in srgb, var(--spark-color) 18%, transparent); border-color: color-mix(in srgb, var(--spark-color) 80%, transparent); }
+      .dsh-ol-scell.compacted.pin::after { background: var(--spark-color); opacity: 0.85; }
+      .dsh-ol-spark.zipper-hover .dsh-ol-scell.compacted { background: color-mix(in srgb, var(--spark-color) 22%, transparent); border-color: var(--spark-color); }
+      .dsh-ol-scell.pin::after { content: ''; position: absolute; top: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-bg); opacity: 0.92; pointer-events: none; }
+      .dsh-ol-scell.imp-hi::after { border-radius: 1px; transform: rotate(45deg); }
+      .dsh-ol-scell.branch.pin::after { width: 3px; height: 3px; margin-left: -1.5px; }
+      .dsh-ol-scell.active { outline: 1.5px solid var(--dsh-ol-text); outline-offset: 1px; opacity: 0.96; }
+      .dsh-ol-scell.s-done-minor.active, .dsh-ol-scell.s-done.active, .dsh-ol-scell.s-done-rich.active, .dsh-ol-scell.branch.h-br-done.active { opacity: 0.68; }
+      .dsh-ol-scell.file-linked::before { content: ''; position: absolute; top: -6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-warn); }
+      .dsh-ol-sparkwakeup { position: absolute; top: -6px; left: 50%; width: 4.5px; height: 4.5px; margin-left: -2.25px; border-radius: 50%; background: var(--dsh-ol-ok); pointer-events: none; animation: dsh-ol-pulse 2s ease-in-out infinite; }
+      .dsh-ol-scell.file-linked .dsh-ol-sparkwakeup { left: calc(50% + 4px); }
+      .dsh-ol-scell.dock-hover { transform: translateY(-3px); opacity: 1; }
+      .dsh-ol-scell.dock-near { transform: translateY(-1.5px); opacity: 0.92; }
+      .dsh-ol-zipper { border: none; background: transparent; padding: 0; width: 14px; height: 46px; display: inline-flex; align-items: flex-end; justify-content: center; flex-shrink: 0; align-self: flex-end; color: var(--dsh-ol-muted); opacity: 0.88; cursor: pointer; transition: color 0.14s ease, opacity 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1); }
+      .dsh-ol-spark > .dsh-ol-zipper { margin: 0 -4px 1px; }
+      .dsh-ol-tgroup > .dsh-ol-zipper { margin: 0 2px; }
+      .dsh-ol-zipper.older { opacity: 0.45; }
+      .dsh-ol-zipper:hover, .dsh-ol-zipper:focus-visible { color: var(--dsh-ol-text); opacity: 1; transform: translateY(-1px); outline: none; }
+      .dsh-ol-zippop { position: absolute; left: 10px; right: 10px; bottom: 100%; margin-bottom: 6px; padding: 6px 9px; border-radius: 6px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--dsh-ol-text); z-index: 25; }
+      .dsh-ol-zippop-info { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--dsh-ol-sec); }
+      .dsh-ol-zippop-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-zippop-acts { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+      .dsh-ol-vrail { position: absolute; left: 0; bottom: 0; height: 2.5px; border-radius: 999px; background: var(--dsh-ol-text); opacity: 0.55; pointer-events: none; transition: left 0.08s linear, width 0.08s linear; }
+      .dsh-ol-ruler__side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; padding-bottom: 3px; }
+      .dsh-ol-dseg { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px; border-radius: 5px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border); }
+      .dsh-ol-dseg-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--dsh-ol-muted); padding: 0 2px 0 3px; }
+      .dsh-ol-dseg-icon svg { width: 12px; height: 12px; }
+      .dsh-ol-dseg-btn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1; width: 17px; height: 16px; border-radius: 3px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-dseg-btn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-dseg-btn.on { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: 600; box-shadow: 0 0 0 1px var(--dsh-ol-border-strong); }
+      .dsh-ol-dseg-btn:disabled { opacity: 0.4; pointer-events: none; }
+      .dsh-ol-rmeta { font-size: 10.5px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
+      .dsh-ol-ctxmeter { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; cursor: default; }
+      .dsh-ol-ctxbar { width: 54px; height: 3px; border-radius: 999px; background: var(--dsh-ol-border); overflow: hidden; }
+      .dsh-ol-ctxfill { height: 100%; border-radius: 999px; background: var(--dsh-ol-muted); opacity: 0.55; transition: width 0.2s ease, background-color 0.2s ease, opacity 0.2s ease; }
+      .dsh-ol-ctxpct { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); line-height: 1; }
+      .dsh-ol-ctxmeter.warm .dsh-ol-ctxfill { background: var(--dsh-ol-warn); opacity: 0.80; }
+      .dsh-ol-ctxmeter.warm .dsh-ol-ctxpct { color: var(--dsh-ol-warn); }
+      .dsh-ol-ctxmeter.high .dsh-ol-ctxfill { background: var(--dsh-ol-err); opacity: 0.90; }
+      .dsh-ol-ctxmeter.high .dsh-ol-ctxpct { color: var(--dsh-ol-err); font-weight: 500; }
+      @container dsh-ol-shell (max-width: 320px) {
+        .dsh-ol-ctxbar { display: none; }
+        .dsh-ol-ruler { padding: 8px 10px 4px; gap: 8px; }
+        .dsh-ol-scrub { padding: 0 10px 5px; }
+        .dsh-ol-searchwrap { max-width: 100px; }
+      }
+      .dsh-ol-toast { position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%); background: var(--dsh-ol-text); color: var(--dsh-ol-bg); padding: 5px 12px; border-radius: 6px; font-size: 11px; z-index: 30; pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; opacity: 0.94; }
       @keyframes dsh-ol-chat-flash {
         0% { box-shadow: 0 0 0 2px rgba(154, 99, 40, 0.58); border-radius: 6px; }
         100% { box-shadow: 0 0 0 2px rgba(154, 99, 40, 0); border-radius: 6px; }
@@ -263,6 +410,7 @@
         noActiveSession: '当前无打开会话',
         sparkClickTip: '点击展开此条',
         blockedTag: '阻塞',
+        gateTag: '阻塞',
         defaultTitle: '会话认知目录',
         fold: '收起',
         unfold: '展开',
@@ -296,7 +444,7 @@
         copiedConvId: '已复制子会话 ID',
         openedFile: '已在侧栏打开 {name}',
         copiedFile: '已复制文件路径',
-        drawerPrompt: '提问 / 任务',
+        drawerPrompt: '提问 / Brief',
         drawerReply: '结论 / 回复',
         drawerFiles: '改动文件',
         drawerCmds: '命令证据',
@@ -311,24 +459,63 @@
         moreMenu: '更多（固定 / 重要度 / 引用 / 折叠）',
         synced: '已同步 · {n} 轮',
         syncedEmpty: '暂无可同步对话记录',
-        detail1: '已切换至概览',
-        detail2: '已展开结论',
-        detail3: '已展开全部细节',
+        detail1: '密度 1 · 仅展开进行中',
+        detail2: '密度 2 · 中景摘要',
+        detail3: '密度 3 · 近景全细节',
         empty: '发送首条消息后会自动同步本会话目录；也可点「刷新」立即读取。',
         noMatch: '当前过滤条件下无匹配目录项',
         more: '··· 展开更早 {n} 轮同话题记录',
         less: '− 收起早期记录',
         footer: '{t} 话题 / {r} 轮',
-        titleRowTip: '单击折叠/展开 · 双击跳转到对话原文',
+        titleRowTip: '单击折展（1↔2）· 双击跳转到对话原文',
         branchRowTip: '单击折叠/展开 · 双击打开子会话',
         statusTip: '{label} · 点击切换状态 · ⇧点击快捷流转',
         statusAuto: '自动',
-        statusPickerTitle: '切换任务状态',
+        statusPickerTitle: '切换状态',
         foldedCountTip: '已折叠 {n} 项，点击展开',
         jumpedChat: '已跳转到对话原文位置',
         jumpFallbackCopied: '已展开原文详情并复制定位片段（⌘F 定位）',
         noOriginalText: '该条目暂无原文片段',
-        failed: '操作失败，请重试'
+        failed: '操作失败，请重试',
+        openCountLabel: '{n} 待定',
+        cmdFailLabel: '{n} 失败',
+        detailsMoreBtn: '细节 ▾',
+        rawOpenBtn: '查看原始对话 ▾',
+        rawCloseBtn: '收起原始对话 ▴',
+        longExpandBtn: '＋ 展开全文',
+        longCollapseBtn: '− 收起全文',
+        compactedBadgeTip: '位于上次上下文压缩前',
+        compactedNote: '已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」',
+        wakeupLabel: '新回报',
+        wakeupTip: '后台分支刚异步回报，点击查看后清除',
+        planLabel: '方案',
+        artifactLabel: '产物',
+        openBtn: '打开',
+        conflictLabel: '同改此文件：',
+        worktreeTip: '隔离工作区：{ws}（尚未并回主目录）',
+        elapsedTip: '已运行时长',
+        staleCauseTip: '因 #{turn} 修改 {file} 过期，点击跳转溯源',
+        staleCausePill: '← #{turn} 改动',
+        filterFilePrefix: '筛选文件：',
+        filterFileBtnTip: '点击筛选所有触碰此文件的 {n} 轮',
+        turnsCount: '{n}轮',
+        toastZipperQuoted: '已汇总引用拉链前锚点（未自动发送）',
+        toastZipperEmpty: '拉链前暂无可引用的 Pin 或结论',
+        statusGroupActive: '执行中',
+        statusGroupAttention: '待我处理',
+        statusGroupDone: '已了结',
+        zipperInfo: '压缩点 #{index} · 前 {turns} 轮已折叠',
+        zipperHoverTitle: '上下文压缩点 #{index} · 前 {turns} 轮已折叠进摘要',
+        zipperHoverHint: '点击可汇总引用 Pin 锚点',
+        zipperQuotePins: '引用拉链前 {n} 条 Pin 锚点',
+        zipperQuoteConc: '引用拉链前最近结论',
+        ctxTokensOnly: '上下文已累计 {used} tokens',
+        ctxUnknownCap: '窗口上限未知 · 首次压缩后启用估算',
+        ctxUsedExact: '上下文窗口已用 {pct}%（{used}{cap}）',
+        ctxHintNormal: '正常范围',
+        ctxHintWarm: '85%+ 接近自动压缩，可先 Pin 关键结论',
+        ctxHintHigh: '90%+ 即将触发压缩拉链',
+        close: '关闭'
       },
       en: {
         title: 'Outline Sidebar',
@@ -340,6 +527,7 @@
         noActiveSession: 'No active session',
         sparkClickTip: 'Click to expand',
         blockedTag: 'Blocked',
+        gateTag: 'GATE',
         defaultTitle: 'Session Outline',
         fold: 'Collapse',
         unfold: 'Expand',
@@ -388,15 +576,15 @@
         moreMenu: 'More: pin / importance / quote / fold',
         synced: 'Synced · {n} turns',
         syncedEmpty: 'No transcript turns found yet',
-        detail1: 'Overview only',
-        detail2: 'Conclusions shown',
-        detail3: 'All details shown',
+        detail1: 'Density 1 · Active only',
+        detail2: 'Density 2 · Summary',
+        detail3: 'Density 3 · Full detail',
         empty: 'Outline syncs automatically once this session has turns, or click Refresh.',
         noMatch: 'No matching outline entries',
         more: '··· Show {n} earlier sibling turns',
         less: '− Hide earlier turns',
         footer: '{t} topics / {r} turns',
-        titleRowTip: 'Click: fold/unfold · Double-click: jump to original message',
+        titleRowTip: 'Click: toggle (1↔2) · Double-click: jump to original message',
         branchRowTip: 'Click: fold/unfold · Double-click: open sub-session',
         statusTip: '{label} · Click to set status · Shift+Click to cycle',
         statusAuto: 'Auto',
@@ -405,7 +593,46 @@
         jumpedChat: 'Jumped to original message',
         jumpFallbackCopied: 'Opened turn details & copied snippet for Find',
         noOriginalText: 'No original text snippet available',
-        failed: 'Action failed, retry'
+        failed: 'Action failed, retry',
+        openCountLabel: '{n} open',
+        cmdFailLabel: '{n} failed',
+        detailsMoreBtn: 'Details ▾',
+        rawOpenBtn: 'Raw transcript ▾',
+        rawCloseBtn: 'Hide transcript ▴',
+        longExpandBtn: '+ Show more',
+        longCollapseBtn: '− Show less',
+        compactedBadgeTip: 'Prior to last context compaction',
+        compactedNote: 'Compacted · Before last compaction; click Quote to re-reference',
+        wakeupLabel: 'New reply',
+        wakeupTip: 'Background branch reported back; click to mark read',
+        planLabel: 'Plan',
+        artifactLabel: 'Artifact',
+        openBtn: 'Open',
+        conflictLabel: 'Concurrent edit: ',
+        worktreeTip: 'Isolated worktree: {ws}',
+        elapsedTip: 'Elapsed time',
+        staleCauseTip: 'Invalidated by #{turn} modifying {file}',
+        staleCausePill: '← #{turn} edit',
+        filterFilePrefix: 'File: ',
+        filterFileBtnTip: 'Filter all {n} turns touching this file',
+        turnsCount: '{n}t',
+        toastZipperQuoted: 'Quoted pre-compaction anchors (not sent)',
+        toastZipperEmpty: 'No pinned anchors or conclusions before compaction',
+        statusGroupActive: 'Active',
+        statusGroupAttention: 'Needs attention',
+        statusGroupDone: 'Completed',
+        zipperInfo: 'Compaction #{index} · {turns} turns folded',
+        zipperHoverTitle: 'Compaction #{index} · {turns} turns summarized',
+        zipperHoverHint: 'Click to quote pinned anchors',
+        zipperQuotePins: 'Quote {n} pinned anchors',
+        zipperQuoteConc: 'Quote latest conclusion',
+        ctxTokensOnly: 'Context used: {used} tokens',
+        ctxUnknownCap: 'Window cap unknown',
+        ctxUsedExact: 'Context window {pct}% ({used}{cap})',
+        ctxHintNormal: 'Normal',
+        ctxHintWarm: '85%+ consider pinning key decisions',
+        ctxHintHigh: '90%+ compaction imminent',
+        close: 'Close'
       }
     };
 
@@ -461,29 +688,79 @@
         more: (n) => formatTpl(d.more, { n }),
         footer: (t, r) => formatTpl(d.footer, { t, r }),
         statusTip: (label) => formatTpl(d.statusTip, { label }),
-        foldedCountTip: (n) => formatTpl(d.foldedCountTip, { n })
+        foldedCountTip: (n) => formatTpl(d.foldedCountTip, { n }),
+        openCountLabel: (n) => formatTpl(d.openCountLabel, { n }),
+        cmdFailLabel: (n) => formatTpl(d.cmdFailLabel, { n }),
+        worktreeTip: (ws) => formatTpl(d.worktreeTip, { ws }),
+        staleCauseTip: (turn, file) => formatTpl(d.staleCauseTip, { turn, file }),
+        staleCausePill: (turn) => formatTpl(d.staleCausePill, { turn }),
+        filterFileBtnTip: (n) => formatTpl(d.filterFileBtnTip, { n }),
+        turnsCount: (n) => formatTpl(d.turnsCount, { n }),
+        zipperInfo: (index, turns) => formatTpl(d.zipperInfo, { index, turns }),
+        zipperHoverTitle: (index, turns) => formatTpl(d.zipperHoverTitle, { index, turns }),
+        zipperQuotePins: (n) => formatTpl(d.zipperQuotePins, { n }),
+        ctxTokensOnly: (used) => formatTpl(d.ctxTokensOnly, { used }),
+        ctxUsedExact: (pct, used, cap) => formatTpl(d.ctxUsedExact, { pct, used, cap })
       };
     }
 
     // Inline SVG UI icons (ported 1:1 from sidecars/outline_pane/icons.js)
     const svgIcon = (size, viewBox, children, cls) =>
       h('svg', { width: size, height: size, viewBox, fill: 'none', className: cls || undefined, 'aria-hidden': 'true' }, children);
+    const CHEVRON_DOWN = () => svgIcon(10, '0 0 10 10', [
+      h('path', { key: 'a', d: 'M2.2 3.6L5 6.4L7.8 3.6', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
+    const CHEVRON_RIGHT = () => svgIcon(10, '0 0 10 10', [
+      h('path', { key: 'a', d: 'M3.6 2.2L6.4 5L3.6 7.8', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
     const ICON_REFRESH = () => svgIcon(14, '0 0 16 16', [
       h('path', { key: 'a', d: 'M13.2 8a5.2 5.2 0 1 1-1.4-3.55', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
       h('path', { key: 'b', d: 'M13.4 2.7v2.4H11', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })
     ]);
     const ICON_DENSITY_1 = () => svgIcon(14, '0 0 16 16', [
-      h('rect', { key: 'a', x: 2.5, y: 5, width: 11, height: 6, rx: 1.5, stroke: 'currentColor', strokeWidth: 1.35 }),
-      h('path', { key: 'b', d: 'M5 8h6', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+      h('path', { key: 'a', d: 'M5.4 2h3.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+      h('rect', { key: 'b', x: 5.6, y: 2.2, width: 2.8, height: 5.4, rx: 0.8, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'c', d: 'M7 7.6v1.3', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'd', d: 'M8.4 5.2h1.2a4.3 4.3 0 0 1 0 8.6', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'e', d: 'M3.4 11.2h6.2', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'f', d: 'M2.5 13.8h10.8', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
     ]);
     const ICON_DENSITY_2 = () => svgIcon(14, '0 0 16 16', [
-      h('rect', { key: 'a', x: 2.5, y: 3.5, width: 11, height: 9, rx: 1.5, stroke: 'currentColor', strokeWidth: 1.35 }),
-      h('path', { key: 'b', d: 'M5 6.5h6M5 9.5h4.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+      h('path', { key: 'a', d: 'M5.4 2h3.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+      h('rect', { key: 'b', x: 5.6, y: 2.2, width: 2.8, height: 5.4, rx: 0.8, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'c', d: 'M7 7.6v1.3', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'd', d: 'M8.4 5.2h1.2a4.3 4.3 0 0 1 0 8.6', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'e', d: 'M3.4 11.2h6.2', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'f', d: 'M2.5 13.8h10.8', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+      h('circle', { key: 'g', cx: 7, cy: 10.1, r: 0.85, fill: 'currentColor' })
     ]);
     const ICON_DENSITY_3 = () => svgIcon(14, '0 0 16 16', [
-      h('rect', { key: 'a', x: 2.5, y: 2.2, width: 11, height: 11.6, rx: 1.5, stroke: 'currentColor', strokeWidth: 1.35 }),
-      h('path', { key: 'b', d: 'M5 5.2h6M5 8h6M5 10.8h4', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+      h('path', { key: 'a', d: 'M5.4 2h3.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+      h('rect', { key: 'b', x: 5.6, y: 2.2, width: 2.8, height: 5.4, rx: 0.8, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'c', d: 'M7 7.6v1.3', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'd', d: 'M8.4 5.2h1.2a4.3 4.3 0 0 1 0 8.6', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'e', d: 'M3.4 11.2h6.2', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('path', { key: 'f', d: 'M2.5 13.8h10.8', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+      h('circle', { key: 'g', cx: 7, cy: 10.1, r: 0.85, fill: 'currentColor' }),
+      h('path', { key: 'h', d: 'M5.1 9.9l.9-.55M8.9 9.9l-.9-.55', stroke: 'currentColor', strokeWidth: 1.15, strokeLinecap: 'round' })
     ]);
+    const ICON_ZIPPER = () => svgIcon(11, '0 0 16 16', [
+      h('rect', { key: 'a', x: 5.2, y: 1.5, width: 5.6, height: 4.2, rx: 1.1, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'b', d: 'M8 5.7v8.8', stroke: 'currentColor', strokeWidth: 1, strokeOpacity: 0.45 }),
+      h('path', { key: 'c', d: 'M5.2 7.5h2.8M8 9.2h2.8M5.2 10.9h2.8M8 12.6h2.8', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+    ]);
+    const ICON_PLAN = () => svgIcon(10, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M8 1.8L13.5 8 8 14.2 2.5 8 8 1.8z', stroke: 'currentColor', strokeWidth: 1.35, strokeLinejoin: 'round' })
+    ]);
+    const ZIPPER_RULER_SVG = () => h('svg', { width: 14, height: 46, viewBox: '0 0 14 46', fill: 'none', 'aria-hidden': 'true' },
+      h('rect', { x: 4, y: 1.5, width: 6, height: 5.5, rx: 1.4, fill: 'var(--dsh-ol-bg)', stroke: 'currentColor', strokeWidth: 1.25 }),
+      h('rect', { x: 5.2, y: 7, width: 3.6, height: 5.2, rx: 1.2, fill: 'var(--dsh-ol-bg)', stroke: 'currentColor', strokeWidth: 1.15 }),
+      h('circle', { cx: 7, cy: 10.2, r: 0.7, fill: 'currentColor' }),
+      h('line', { x1: 7, y1: 13, x2: 7, y2: 45, stroke: 'currentColor', strokeWidth: 0.9, strokeOpacity: 0.28 }),
+      ...[14.5, 17, 19.5, 22, 24.5, 27, 29.5, 32, 34.5, 37, 39.5, 42].map((y, idx) =>
+        h('rect', { key: idx, x: idx % 2 === 0 ? 3.5 : 7, y, width: 3.5, height: 1.7, rx: 0.55, fill: 'currentColor' })
+      )
+    );
     const ICON_REFINE = () => svgIcon(14, '0 0 16 16', [
       h('path', { key: 'a', d: 'M2.5 3.5h5.2M4.5 3.5v8.2h6.8M4.5 7.7h5.6', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' }),
       h('path', { key: 'b', d: 'M12.3 1.8l.55 1.5 1.5.55-1.5.55-.55 1.5-.55-1.5-1.5-.55 1.5-.55.55-1.5z', fill: 'currentColor' })
@@ -756,7 +1033,435 @@
     }
 
     function stickyNode(node) { return Boolean(node && (node.pinned || (node.importance || 0) > 0)); }
+    function isBranchNode(node) { return Boolean(node && (node.kind === 'subagent' || node.kind === 'swarm')); }
     function formatTurn(n) { return `#${n}`; }
+    function basenameOf(p) { return String(p || '').split(/[\\/]/).pop() || String(p || ''); }
+    function formatTokensK(tokens) {
+      const n = Math.max(0, Math.round(Number(tokens) || 0));
+      if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+      if (n >= 1000) return `${Math.round(n / 1000)}k`;
+      return String(n);
+    }
+    function formatDurationShort(startMs) {
+      const ms = Number(startMs) || 0;
+      if (ms <= 0) return '';
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 60) return `${diffSec}s`;
+      const min = Math.floor(diffSec / 60);
+      if (min < 60) return `${min}m`;
+      const hr = Math.floor(min / 60);
+      return `${hr}h${min % 60 ? `${min % 60}m` : ''}`;
+    }
+    const TIME_GAP_MS = 30 * 60 * 1000;
+    function formatTimeGap(prevMs, curMs, lang) {
+      if (!prevMs || !curMs || curMs - prevMs < TIME_GAP_MS) return '';
+      const mins = Math.round((curMs - prevMs) / 60000);
+      if (mins < 60) return lang === 'zh' ? `${mins} 分钟后` : `+${mins}m`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return lang === 'zh' ? `${hrs} 小时后` : `+${hrs}h`;
+      const days = Math.floor(hrs / 24);
+      return lang === 'zh' ? `${days} 天后` : `+${days}d`;
+    }
+    function getCmdCounts(node) {
+      let ok = 0;
+      let bad = 0;
+      for (const c of (node && node.commands) || []) {
+        if (c && c.isOk) ok += 1;
+        else bad += 1;
+      }
+      return { ok, bad, total: ok + bad };
+    }
+    function highlightTextEl(text, query) {
+      const str = String(text || '');
+      const q = String(query || '').trim();
+      if (!q) return str;
+      const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      try {
+        const parts = str.split(new RegExp(`(${escapedQ})`, 'gi'));
+        if (parts.length <= 1) return str;
+        const qLower = q.toLowerCase();
+        return parts.map((part, idx) =>
+          part.toLowerCase() === qLower ? h('mark', { key: idx, className: 'dsh-ol-match' }, part) : part
+        );
+      } catch {
+        return str;
+      }
+    }
+
+    // 1:1 parity adapter mirroring lib/density-model.mjs (zero external imports)
+    const DENSITY_HELPERS = (() => {
+      const COMPLETED_DENSITY1_STATUSES = ['DONE', 'YES', 'NO', 'SKIP', 'CANCELLED'];
+      const COMPLETED_DENSITY1_SET = new Set(COMPLETED_DENSITY1_STATUSES);
+      const DENSITY_BRANCH_STATUS_MAP = {
+        running: 'DOING',
+        working: 'DOING',
+        waiting: 'WAITING',
+        needok: 'NEEDOK',
+        hitlimit: 'HITLIMIT',
+        error: 'ERRORED',
+        failed: 'ERRORED',
+        killed: 'CANCELLED',
+        cancelled: 'CANCELLED',
+        canceled: 'CANCELLED',
+        done: 'DONE',
+        completed: 'DONE'
+      };
+      function defaultGetEffStatus(node) {
+        if (!node || typeof node !== 'object') return 'TODO';
+        if (node.isStatusManual && node.status) return String(node.status).toUpperCase();
+        if (node.isStale) return 'TOREVIEW';
+        if (node.branchMeta && node.branchMeta.status) {
+          const mapped = DENSITY_BRANCH_STATUS_MAP[String(node.branchMeta.status).trim().toLowerCase()];
+          if (mapped) return mapped;
+        }
+        return node.status ? String(node.status).toUpperCase() : 'TODO';
+      }
+      function isCompletedAutoDensity1(effStatus) {
+        return COMPLETED_DENSITY1_SET.has(String(effStatus || '').toUpperCase());
+      }
+      function getTopicRootId(nodeId, byId) {
+        let cur = byId && byId.get(nodeId);
+        const guard = new Set();
+        while (cur && cur.parentId && byId.has(cur.parentId) && !guard.has(cur.id)) {
+          guard.add(cur.id);
+          cur = byId.get(cur.parentId);
+        }
+        return cur ? cur.id : nodeId;
+      }
+      function getAncestorIds(nodeId, byId) {
+        const ids = new Set();
+        let cur = byId && byId.get(nodeId);
+        while (cur && cur.parentId && byId.has(cur.parentId)) {
+          if (ids.has(cur.parentId)) break;
+          ids.add(cur.parentId);
+          cur = byId.get(cur.parentId);
+        }
+        return ids;
+      }
+      function buildDensityIndexes(nodes = [], getEffStatus = defaultGetEffStatus) {
+        const list = Array.isArray(nodes) ? nodes.filter(Boolean) : [];
+        const byId = new Map();
+        const childrenMap = new Map();
+        for (const n of list) {
+          byId.set(n.id, n);
+          const pid = n.parentId || '__root__';
+          if (!childrenMap.has(pid)) childrenMap.set(pid, []);
+          childrenMap.get(pid).push(n);
+        }
+        let activeTurnNode = null;
+        for (const n of list) {
+          if (!n || n.isTopicGroup || n.kind === 'subagent' || n.kind === 'swarm') continue;
+          if (!activeTurnNode || (Number(n.turn) || 0) >= (Number(activeTurnNode.turn) || 0)) {
+            activeTurnNode = n;
+          }
+        }
+        const activeTurnId = activeTurnNode ? activeTurnNode.id : null;
+        const activeRootId = activeTurnId ? getTopicRootId(activeTurnId, byId) : null;
+        const doingPathIds = new Set();
+        const doingRootIds = new Set();
+        for (const n of list) {
+          if (getEffStatus(n) === 'DOING') {
+            doingPathIds.add(n.id);
+            doingRootIds.add(getTopicRootId(n.id, byId));
+            for (const aid of getAncestorIds(n.id, byId)) doingPathIds.add(aid);
+          }
+        }
+        return { byId, childrenMap, activeTurnId, activeRootId, doingPathIds, doingRootIds };
+      }
+      function createDensityState(initialDetail = 1) {
+        const d = initialDetail === 2 || initialDetail === 3 ? initialDetail : 1;
+        return {
+          detail: d,
+          collapsedIds: new Set(),
+          expandedMoreIds: new Set(),
+          expandedEvidenceIds: new Set(),
+          expandedRawIds: new Set(),
+          nodeDensityOverrides: new Map()
+        };
+      }
+      function cloneDensityState(s) {
+        return {
+          detail: s.detail,
+          collapsedIds: new Set(s.collapsedIds),
+          expandedMoreIds: new Set(s.expandedMoreIds),
+          expandedEvidenceIds: new Set(s.expandedEvidenceIds),
+          expandedRawIds: new Set(s.expandedRawIds),
+          nodeDensityOverrides: new Map(s.nodeDensityOverrides)
+        };
+      }
+      function clearDescendantDensityOverrides(nodeId, overrides, indexes) {
+        if (!overrides || !indexes || !indexes.childrenMap) return;
+        const kids = indexes.childrenMap.get(nodeId) || [];
+        for (const k of kids) {
+          overrides.delete(k.id);
+          clearDescendantDensityOverrides(k.id, overrides, indexes);
+        }
+      }
+      function getNodeEffectiveDensity(node, state, indexes, getEffStatus = defaultGetEffStatus) {
+        if (!node) return 1;
+        const overrides = state.nodeDensityOverrides;
+        if (overrides && overrides.has(node.id)) return overrides.get(node.id);
+        const effSt = getEffStatus(node);
+        const rootId = indexes && indexes.byId ? getTopicRootId(node.id, indexes.byId) : node.id;
+        if (node.parentId && overrides && overrides.has(node.parentId)) {
+          const pOv = overrides.get(node.parentId);
+          if (pOv >= 2) return pOv;
+        }
+        if (rootId !== node.id && overrides && overrides.has(rootId)) {
+          const rOv = overrides.get(rootId);
+          if (rOv >= 2) return rOv;
+        }
+        if (state.detail === 1) {
+          if (isCompletedAutoDensity1(effSt)) return 1;
+          if (indexes && indexes.doingRootIds && indexes.doingRootIds.size > 0) {
+            if (indexes.doingRootIds.has(rootId) && !state.collapsedIds.has(rootId)) return 2;
+            return 1;
+          }
+          if (indexes && (node.id === indexes.activeTurnId || (rootId === indexes.activeRootId && !state.collapsedIds.has(rootId)))) {
+            return 2;
+          }
+          return 1;
+        }
+        return state.detail === 3 ? 3 : 2;
+      }
+      function applyAdaptiveStateForDensity1(nodes, state, indexes, getEffStatus = defaultGetEffStatus) {
+        const list = Array.isArray(nodes) ? nodes.filter(Boolean) : [];
+        state.collapsedIds.clear();
+        state.nodeDensityOverrides.clear();
+        state.expandedRawIds.clear();
+        state.expandedEvidenceIds.clear();
+        const hasDoing = indexes.doingRootIds.size > 0;
+        for (const n of list) {
+          const kids = indexes.childrenMap.get(n.id) || [];
+          if (kids.length > 0) {
+            const stayOpen = hasDoing ? indexes.doingPathIds.has(n.id) : n.id === indexes.activeRootId;
+            if (!stayOpen) state.collapsedIds.add(n.id);
+          }
+        }
+        for (const n of list) {
+          if (getEffStatus(n) === 'DOING') {
+            state.collapsedIds.delete(n.id);
+            for (const aid of getAncestorIds(n.id, indexes.byId)) {
+              state.collapsedIds.delete(aid);
+              state.expandedMoreIds.add(aid);
+            }
+          }
+        }
+      }
+      function applyGlobalDensityChange(nextLevel, nodes, state, indexes, getEffStatus = defaultGetEffStatus) {
+        const detail = nextLevel === 2 || nextLevel === 3 ? nextLevel : 1;
+        state.detail = detail;
+        state.nodeDensityOverrides.clear();
+        if (detail === 1) applyAdaptiveStateForDensity1(nodes, state, indexes, getEffStatus);
+        else state.collapsedIds.clear();
+        return { detail, shouldResetScrollTop: detail === 1 };
+      }
+      function applyTitleToggle(nodeId, nodes, state, indexes, getEffStatus = defaultGetEffStatus) {
+        const node = indexes && indexes.byId ? indexes.byId.get(nodeId) : null;
+        if (!node) return '';
+        const allKids = indexes.childrenMap.get(nodeId) || [];
+        if (allKids.length > 0) {
+          const willExpand = state.collapsedIds.has(nodeId);
+          if (willExpand) {
+            state.collapsedIds.delete(nodeId);
+            clearDescendantDensityOverrides(nodeId, state.nodeDensityOverrides, indexes);
+            state.nodeDensityOverrides.set(nodeId, 2);
+            return 'expanded-d2';
+          }
+          state.collapsedIds.add(nodeId);
+          state.nodeDensityOverrides.delete(nodeId);
+          clearDescendantDensityOverrides(nodeId, state.nodeDensityOverrides, indexes);
+          return 'collapsed';
+        }
+        const curD = getNodeEffectiveDensity(node, state, indexes, getEffStatus);
+        if (curD <= 1) {
+          state.nodeDensityOverrides.set(nodeId, 2);
+          return 'leaf-d2';
+        }
+        state.nodeDensityOverrides.set(nodeId, 1);
+        state.expandedEvidenceIds.delete(nodeId);
+        state.expandedRawIds.delete(nodeId);
+        return 'leaf-d1';
+      }
+      function applyStatusChangeSideEffects(node, state, indexes, getEffStatus = defaultGetEffStatus) {
+        if (!node) return '';
+        const effSt = getEffStatus(node);
+        if (isCompletedAutoDensity1(effSt)) {
+          state.nodeDensityOverrides.set(node.id, 1);
+          state.expandedRawIds.delete(node.id);
+          state.expandedEvidenceIds.delete(node.id);
+          if (node.isTopicGroup) {
+            clearDescendantDensityOverrides(node.id, state.nodeDensityOverrides, indexes);
+            if (state.detail === 1 && !indexes.doingPathIds.has(node.id)) state.collapsedIds.add(node.id);
+          }
+          return 'completed-d1';
+        }
+        if (effSt === 'DOING') {
+          for (const aid of getAncestorIds(node.id, indexes.byId)) {
+            state.collapsedIds.delete(aid);
+            state.expandedMoreIds.add(aid);
+          }
+          state.collapsedIds.delete(node.id);
+          const targetD = state.detail === 3 ? 3 : 2;
+          state.nodeDensityOverrides.set(node.id, targetD);
+          return targetD === 3 ? 'doing-d3' : 'doing-d2';
+        }
+        if (state.nodeDensityOverrides.get(node.id) === 3) state.nodeDensityOverrides.delete(node.id);
+        return '';
+      }
+      function expandNodeFromRulerState(node, state, indexes, { maxShown = 5, getEffStatus = defaultGetEffStatus } = {}) {
+        if (!node) return 'max';
+        const id = node.id;
+        for (const aid of getAncestorIds(id, indexes.byId)) {
+          state.collapsedIds.delete(aid);
+          state.expandedMoreIds.add(aid);
+        }
+        const kids = indexes.childrenMap.get(id) || [];
+        const curD = getNodeEffectiveDensity(node, state, indexes, getEffStatus);
+        if (kids.length > 0 && state.collapsedIds.has(id)) {
+          state.collapsedIds.delete(id);
+          clearDescendantDensityOverrides(id, state.nodeDensityOverrides, indexes);
+          state.nodeDensityOverrides.set(id, 2);
+          return 'unfolded-d2';
+        }
+        if (!node.isTopicGroup && curD < 2) {
+          state.nodeDensityOverrides.set(id, 2);
+          return 'elevated-d2';
+        }
+        if (kids.length > maxShown && !state.expandedMoreIds.has(id)) {
+          state.expandedMoreIds.add(id);
+          return 'expanded-more';
+        }
+        if (!node.isTopicGroup && curD < 3) {
+          state.nodeDensityOverrides.set(id, 3);
+          return 'elevated-d3';
+        }
+        if (!state.expandedRawIds.has(id) && !node.isTopicGroup && (node.userPreview || node.replyPreview)) {
+          state.expandedRawIds.add(id);
+          return 'expanded-raw';
+        }
+        return 'max';
+      }
+      function applyDoubleClickElevate(node, state, indexes, getEffStatus = defaultGetEffStatus) {
+        if (!node) return '';
+        const id = node.id;
+        if (node.isTopicGroup) {
+          state.collapsedIds.delete(id);
+          clearDescendantDensityOverrides(id, state.nodeDensityOverrides, indexes);
+          state.nodeDensityOverrides.set(id, 3);
+          return 'topic-d3';
+        }
+        const curD = getNodeEffectiveDensity(node, state, indexes, getEffStatus);
+        if (curD < 3) {
+          state.nodeDensityOverrides.set(id, 3);
+          return 'elevated-d3';
+        }
+        if ((node.userPreview || node.replyPreview) && !state.expandedRawIds.has(id)) {
+          state.expandedRawIds.add(id);
+          return 'expanded-raw';
+        }
+        state.expandedRawIds.delete(id);
+        state.nodeDensityOverrides.set(id, 2);
+        return 'reverted-d2';
+      }
+      return {
+        COMPLETED_DENSITY1_STATUSES,
+        isCompletedAutoDensity1,
+        getTopicRootId,
+        getAncestorIds,
+        buildDensityIndexes,
+        createDensityState,
+        cloneDensityState,
+        clearDescendantDensityOverrides,
+        getNodeEffectiveDensity,
+        applyAdaptiveStateForDensity1,
+        applyGlobalDensityChange,
+        applyTitleToggle,
+        applyStatusChangeSideEffects,
+        expandNodeFromRulerState,
+        applyDoubleClickElevate,
+        defaultGetEffStatus
+      };
+    })();
+
+    const DSH_BRANCH_STATUS_MAP = {
+      running: 'DOING',
+      working: 'DOING',
+      waiting: 'WAITING',
+      needok: 'NEEDOK',
+      hitlimit: 'HITLIMIT',
+      error: 'ERRORED',
+      failed: 'ERRORED',
+      killed: 'CANCELLED',
+      cancelled: 'CANCELLED',
+      canceled: 'CANCELLED',
+      done: 'DONE',
+      completed: 'DONE'
+    };
+    function getEffectiveStatus(node) {
+      if (!node || typeof node !== 'object') return 'TODO';
+      if (node.effectiveStatus) return String(node.effectiveStatus).toUpperCase();
+      if (node.isStatusManual && node.status) return String(node.status).toUpperCase();
+      if (node.isStale) return 'TOREVIEW';
+      if (node.branchMeta && node.branchMeta.status) {
+        const mapped = DSH_BRANCH_STATUS_MAP[String(node.branchMeta.status).trim().toLowerCase()];
+        if (mapped) return mapped;
+      }
+      return node.status ? String(node.status).toUpperCase() : 'TODO';
+    }
+
+    const wakeupReadMemory = new Map();
+    function wakeupStorageKey(sid) { return `dsh-ol-wakeup-read:${sid}`; }
+    function loadWakeupReadMap(sid) {
+      if (!sid) return new Map();
+      if (wakeupReadMemory.has(sid)) return wakeupReadMemory.get(sid);
+      const map = new Map();
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const raw = window.localStorage.getItem(wakeupStorageKey(sid));
+          if (raw) {
+            const obj = JSON.parse(raw);
+            if (obj && typeof obj === 'object') {
+              for (const [k, v] of Object.entries(obj)) {
+                const ts = Number(v);
+                if (Number.isFinite(ts) && ts > 0) map.set(k, ts);
+              }
+            }
+          }
+        }
+      } catch {}
+      wakeupReadMemory.set(sid, map);
+      return map;
+    }
+    function saveWakeupReadMap(sid, map) {
+      if (!sid) return;
+      wakeupReadMemory.set(sid, map);
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const obj = {};
+          for (const [k, v] of map.entries()) obj[k] = v;
+          window.localStorage.setItem(wakeupStorageKey(sid), JSON.stringify(obj));
+        }
+      } catch {}
+    }
+
+    function getNodeTimeRange(node, indexes) {
+      if (!node) return { startMs: 0, endMs: 0 };
+      const ts = Number(node.createdAt || node.updatedAt || 0);
+      if (ts > 0) return { startMs: ts, endMs: ts };
+      const kids = indexes.childrenMap.get(node.id) || [];
+      let startMs = 0;
+      let endMs = 0;
+      for (const k of kids) {
+        if (isBranchNode(k)) continue;
+        const kt = Number(k.createdAt || k.updatedAt || 0);
+        if (kt > 0) {
+          if (!startMs || kt < startMs) startMs = kt;
+          if (!endMs || kt > endMs) endMs = kt;
+        }
+      }
+      return { startMs, endMs };
+    }
     function normTextEq(a, b) {
       return String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '');
     }
@@ -1454,37 +2159,138 @@
       } catch {}
     }
 
+    function deriveFallbackEntries(items) {
+      if (!Array.isArray(items) || items.length === 0) return [];
+      const groupItems = [];
+      let i = 0;
+      while (i < items.length) {
+        const it = items[i];
+        if (!isBranchNode(it)) {
+          const branches = [];
+          let j = i + 1;
+          while (j < items.length && isBranchNode(items[j])) {
+            branches.push(items[j]);
+            j += 1;
+          }
+          groupItems.push({ kind: 'unit', main: it, branches, compacted: Boolean(it.compacted) });
+          i = j;
+        } else {
+          groupItems.push({ kind: 'unit', main: it, branches: [], compacted: Boolean(it.compacted) });
+          i += 1;
+        }
+      }
+      return [{ kind: 'group', rootId: '__fallback__', items: groupItems, isCompactedGroup: false }];
+    }
+
     function AttentionRuler({
       ruler,
       nodes,
       highlightedId,
+      linkedNodeIds,
+      detail,
+      isBound,
       lang,
       i18n,
+      scrollerRef,
       scrollToEndRef,
       hasInitScrollRef,
-      onSelectNode
+      isUnreadWakeup,
+      onSelectNode,
+      onSetDensity,
+      onQuoteZipper
     }) {
       const sparkRef = useRef(null);
-      const items = useMemo(
-        () => getRulerItems({ ruler, nodes }),
-        [ruler, nodes]
-      );
+      const railRef = useRef(null);
+      const [hoveredSparkId, setHoveredSparkId] = useState(null);
+      const [hoveredZipperId, setHoveredZipperId] = useState(null);
+      const [hoveredCtx, setHoveredCtx] = useState(false);
+      const [openZipperId, setOpenZipperId] = useState(null);
 
-      // Horizontal wheel scrubbing on attention ruler
+      const items = useMemo(() => getRulerItems({ ruler, nodes }), [ruler, nodes]);
+      const itemMap = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+      const entries = useMemo(() => {
+        if (ruler && Array.isArray(ruler.entries) && ruler.entries.length > 0) return ruler.entries;
+        return deriveFallbackEntries(items);
+      }, [ruler, items]);
+      const compactions = useMemo(
+        () => (ruler && Array.isArray(ruler.compactions) ? ruler.compactions : []),
+        [ruler]
+      );
+      const contextUsage = ruler && ruler.contextUsage ? ruler.contextUsage : null;
+
+      const flatSparkOrder = useMemo(() => {
+        const order = [];
+        for (const entry of entries) {
+          if (entry.kind === 'compaction') continue;
+          for (const it of entry.items || []) {
+            if (it.kind === 'compaction') continue;
+            if (it.main && it.main.id) order.push(it.main.id);
+            for (const b of it.branches || []) if (b && b.id) order.push(b.id);
+          }
+        }
+        return order;
+      }, [entries]);
+      const hoveredIdx = hoveredSparkId ? flatSparkOrder.indexOf(hoveredSparkId) : -1;
+
+      const updateRail = useCallback(() => {
+        const scroller = scrollerRef && scrollerRef.current;
+        const track = sparkRef.current;
+        const rail = railRef.current;
+        if (!scroller || !track || !rail || typeof scroller.getBoundingClientRect !== 'function') return;
+        const sRect = scroller.getBoundingClientRect();
+        const visIds = [];
+        scroller.querySelectorAll('[data-dsh-ol-node]').forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > sRect.top + 8 && r.top < sRect.bottom - 8) {
+            visIds.push(el.getAttribute('data-dsh-ol-node'));
+          }
+        });
+        if (!visIds.length) { rail.style.width = '0px'; return; }
+        const tRect = track.getBoundingClientRect();
+        let minL = Infinity;
+        let maxR = -Infinity;
+        for (const id of visIds) {
+          const cell = track.querySelector(`[data-dsh-ol-spark="${id}"]`);
+          if (!cell) continue;
+          const cr = cell.getBoundingClientRect();
+          if (cr.left - tRect.left < minL) minL = cr.left - tRect.left;
+          if (cr.right - tRect.left > maxR) maxR = cr.right - tRect.left;
+        }
+        if (minL === Infinity) { rail.style.width = '0px'; return; }
+        const cl = Math.max(0, minL);
+        const cr = Math.min(tRect.width, maxR);
+        rail.style.left = `${cl}px`;
+        rail.style.width = `${Math.max(10, cr - cl)}px`;
+      }, [scrollerRef]);
+
+      // Horizontal wheel scrubbing & viewport rail tracking
       useEffect(() => {
         const el = sparkRef.current;
+        const scroller = scrollerRef && scrollerRef.current;
         if (!el || typeof el.addEventListener !== 'function') return undefined;
         const onWheel = (e) => {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
             e.preventDefault();
             el.scrollLeft += e.deltaY;
+            updateRail();
           }
         };
         el.addEventListener('wheel', onWheel, { passive: false });
-        return () => el.removeEventListener('wheel', onWheel);
-      }, []);
+        el.addEventListener('scroll', updateRail, { passive: true });
+        if (scroller && typeof scroller.addEventListener === 'function') {
+          scroller.addEventListener('scroll', updateRail, { passive: true });
+        }
+        if (typeof window !== 'undefined') window.addEventListener('resize', updateRail);
+        return () => {
+          el.removeEventListener('wheel', onWheel);
+          el.removeEventListener('scroll', updateRail);
+          if (scroller && typeof scroller.removeEventListener === 'function') {
+            scroller.removeEventListener('scroll', updateRail);
+          }
+          if (typeof window !== 'undefined') window.removeEventListener('resize', updateRail);
+        };
+      }, [scrollerRef, updateRail]);
 
-      // Scroll attention ruler to rightmost latest block when updated
       useEffect(() => {
         const sparkEl = sparkRef.current;
         if (sparkEl && (scrollToEndRef.current || !hasInitScrollRef.current) && items.length > 0) {
@@ -1492,7 +2298,79 @@
           hasInitScrollRef.current = true;
           scrollToEndRef.current = false;
         }
-      }, [ruler, nodes, items.length, scrollToEndRef, hasInitScrollRef]);
+        updateRail();
+      }, [ruler, nodes, items.length, scrollToEndRef, hasInitScrollRef, updateRail]);
+
+      useEffect(() => {
+        if (!openZipperId || typeof window === 'undefined') return undefined;
+        const onDown = (e) => {
+          if (e && e.target && e.target.closest && e.target.closest('.dsh-ol-zippop, .dsh-ol-zipper')) return;
+          setOpenZipperId(null);
+        };
+        window.addEventListener('mousedown', onDown);
+        return () => window.removeEventListener('mousedown', onDown);
+      }, [openZipperId]);
+
+      function renderSparkCell(item) {
+        const effSt = item.effectiveStatus || item.status || 'TODO';
+        const stMeta = getStatusMeta(effSt);
+        const color = item.color || stMeta.color || '#8a8f98';
+        const isBr = isBranchNode(item);
+        let cls = 'dsh-ol-scell';
+        if (isBr) {
+          cls += ' branch';
+          if (item.weightTier === 'br-run' || effSt === 'DOING') cls += ' h-br-run';
+          else if (item.weightTier === 'br-wait') cls += ' h-br-wait';
+          else cls += ' h-br-done';
+        } else {
+          const tier = item.weightTier || 'done';
+          if (tier === 'done-minor') cls += ' s-done-minor';
+          else if (tier === 'done-rich') cls += ' s-done-rich';
+          else if (tier === 'focus-hi') cls += ' s-focus-hi';
+          else if (tier === 'focus') cls += ' s-focus';
+          else if (tier === 'open') cls += ' s-open';
+          else cls += ' s-done';
+        }
+        if (item.isMotion || effSt === 'DOING') cls += ' doing-motion';
+        if (item.compacted) cls += ' compacted';
+        if (item.isSticky || item.pinned || (item.importance || 0) > 0) {
+          cls += ' pin';
+          if ((item.importance || 0) >= 2) cls += ' imp-hi';
+        }
+        if (highlightedId === item.id) cls += ' active';
+        if (linkedNodeIds && linkedNodeIds.has(item.id)) cls += ' file-linked';
+        const myIdx = flatSparkOrder.indexOf(item.id);
+        if (hoveredIdx >= 0 && myIdx === hoveredIdx) cls += ' dock-hover';
+        else if (hoveredIdx >= 0 && Math.abs(myIdx - hoveredIdx) === 1) cls += ' dock-near';
+
+        const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(item) : Boolean(item.unreadWakeup);
+        const stLbl = lang === 'zh' ? stMeta.zhLabel : stMeta.label;
+        const label = item.isTopicGroup ? item.title : `${formatTurn(item.turn)} ${item.title}`;
+        return h('div', {
+          key: item.id,
+          'data-dsh-ol-spark': item.id,
+          className: cls,
+          style: { '--spark-color': color },
+          title: `${label} · ${stLbl} · ${i18n.sparkClickTip}`,
+          onMouseEnter: () => { setHoveredZipperId(null); setHoveredSparkId(item.id); },
+          onClick: () => {
+            setOpenZipperId(null);
+            if (typeof onSelectNode === 'function') onSelectNode(item.id);
+          }
+        }, unread ? h('span', { className: 'dsh-ol-sparkwakeup' }) : null);
+      }
+
+      function renderZipperBtn(cpEntry) {
+        const cp = cpEntry.compaction || cpEntry;
+        return h('button', {
+          key: `zip-${cp.id}`,
+          type: 'button',
+          className: `dsh-ol-zipper${cpEntry.isLatest ? '' : ' older'}`,
+          'aria-label': i18n.zipperInfo(cp.index, cp.compactedTurns),
+          onMouseEnter: () => { setHoveredSparkId(null); setHoveredZipperId(cp.id); },
+          onClick: () => { setHoveredZipperId(null); setOpenZipperId((cur) => (cur === cp.id ? null : cp.id)); }
+        }, ZIPPER_RULER_SVG());
+      }
 
       const list = Array.isArray(nodes) ? nodes : [];
       const topicCnt =
@@ -1502,42 +2380,152 @@
       const realTurnCnt =
         ruler && ruler.stats && Number.isFinite(ruler.stats.realTurnsCount)
           ? ruler.stats.realTurnsCount
-          : list.filter((n) => !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length || list.length;
+          : list.filter((n) => !n.isTopicGroup && !isBranchNode(n)).length || list.length;
 
-      return h('div', { className: 'dsh-ol-ruler' },
-        h('div', { className: 'dsh-ol-spark', ref: sparkRef },
-          items.map((item) => {
-            const st = item.status || 'TODO';
-            const stMeta = getStatusMeta(st);
-            const stLbl = lang === 'zh' ? stMeta.zhLabel : stMeta.label;
-            let cls = 'dsh-ol-scell';
-            if (item.tone === 'running') cls += ' running';
-            else if (item.tone === 'stale') cls += ' stale';
-            else if (item.tone === 'open' || (item.tone === 'default' && isOpenStatus(st))) cls += ' open';
-            else if (item.tone === 'verified') cls += ' verified';
-            else if (item.tone === 'conc') cls += ' conc';
-            if (item.isSticky || item.pinned || (item.importance || 0) > 0) cls += ' pin';
-            if (highlightedId === item.id) cls += ' active';
-            const label = item.isTopicGroup ? item.title : `${formatTurn(item.turn)} ${item.title}`;
-            const branchTip = item.branchStatus ? ` · ${item.kind}:${item.branchStatus}` : '';
-            const pinTip = (item.isSticky || item.pinned || (item.importance || 0) > 0)
-              ? (item.importance ? ` · ★${item.importance}` : ' · pinned')
-              : '';
-            return h('div', {
-              key: item.id,
-              'data-dsh-ol-spark': item.id,
-              className: cls,
-              title: `${label} · ${stLbl}${branchTip}${pinTip} · ${i18n.sparkClickTip}`,
-              onClick: () => {
-                if (typeof onSelectNode === 'function') onSelectNode(item.id);
-              }
-            });
-          })
+      const openCp = openZipperId ? compactions.find((c) => c.id === openZipperId) : null;
+      const showScrub = !openZipperId && (hoveredSparkId || hoveredZipperId || (hoveredCtx && contextUsage));
+      let scrubContent = null;
+      if (showScrub) {
+        if (hoveredZipperId) {
+          const cp = compactions.find((c) => c.id === hoveredZipperId);
+          if (cp) {
+            scrubContent = [
+              h('span', { key: 'zi', style: { color: 'var(--dsh-ol-sec)', display: 'inline-flex' } }, ICON_ZIPPER()),
+              h('span', { key: 'zt', className: 'dsh-ol-scrub-title' }, i18n.zipperHoverTitle(cp.index, cp.compactedTurns)),
+              h('span', { key: 'zm', className: 'dsh-ol-scrub-meta' }, i18n.zipperHoverHint)
+            ];
+          }
+        } else if (hoveredCtx && contextUsage) {
+          const u = contextUsage;
+          if (u.mode === 'tokens-only' || u.pct === null) {
+            scrubContent = [
+              h('span', { key: 'ct', className: 'dsh-ol-scrub-title' }, i18n.ctxTokensOnly(formatTokensK(u.usedTokens))),
+              h('span', { key: 'cm', className: 'dsh-ol-scrub-meta' }, i18n.ctxUnknownCap)
+            ];
+          } else {
+            const pct = Math.max(0, Math.min(100, Math.round(Number(u.pct) || 0)));
+            const cap = u.maxTokens > 0 ? ` / ${formatTokensK(u.maxTokens)}` : '';
+            const hint = pct >= 90 ? i18n.ctxHintHigh : pct >= 85 ? i18n.ctxHintWarm : i18n.ctxHintNormal;
+            scrubContent = [
+              h('span', { key: 'ct', className: 'dsh-ol-scrub-title' }, i18n.ctxUsedExact(pct, formatTokensK(u.usedTokens), cap)),
+              h('span', { key: 'cm', className: 'dsh-ol-scrub-meta' }, hint)
+            ];
+          }
+        } else if (hoveredSparkId) {
+          const it = itemMap.get(hoveredSparkId);
+          if (it) {
+            const effSt = it.effectiveStatus || it.status || 'TODO';
+            const stMeta = getStatusMeta(effSt);
+            const stColor = it.color || stMeta.color || '#8a8f98';
+            const stLabel = lang === 'zh' ? stMeta.zhLabel : stMeta.label;
+            const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(it) : Boolean(it.unreadWakeup);
+            const cmdTotal = (it.cmdOk || 0) + (it.cmdBad || 0);
+            const metaParts = [
+              unread ? i18n.wakeupLabel : '',
+              it.compacted ? (lang === 'zh' ? '已压缩' : 'compacted') : '',
+              stLabel,
+              it.filesCount > 0 ? (lang === 'zh' ? `${it.filesCount} 文件` : `${it.filesCount} files`) : '',
+              cmdTotal > 0 ? `${it.cmdOk || 0}✓${it.cmdBad ? ` ${it.cmdBad}×` : ''}` : ''
+            ].filter(Boolean).join(' · ');
+            const pfx = it.isTopicGroup ? '' : isBranchNode(it) ? '↳ ' : `${formatTurn(it.turn)} `;
+            scrubContent = [
+              h('span', { key: 'si', style: { color: stColor, display: 'inline-flex' } }, renderStatusSvgEl(effSt, false, 12)),
+              h('span', { key: 'st', className: 'dsh-ol-scrub-title' }, `${pfx}${it.title}`),
+              h('span', { key: 'sm', className: 'dsh-ol-scrub-meta' }, metaParts)
+            ];
+          }
+        }
+      }
+
+      const showCtx = Boolean(contextUsage && (contextUsage.usedTokens > 0 || contextUsage.pct !== null));
+      const isTokensOnly = showCtx && (contextUsage.mode === 'tokens-only' || contextUsage.pct === null);
+      const ctxPct = showCtx && !isTokensOnly ? Math.max(0, Math.min(100, Math.round(Number(contextUsage.pct) || 0))) : 0;
+      const ctxCls = `dsh-ol-ctxmeter${!isTokensOnly && ctxPct >= 90 ? ' high' : !isTokensOnly && ctxPct >= 85 ? ' warm' : ''}`;
+
+      return h('div', { className: 'dsh-ol-rulerwrap' },
+        openCp
+          ? h('div', { className: 'dsh-ol-zippop' },
+              h('div', { className: 'dsh-ol-zippop-info' },
+                h('span', { style: { display: 'inline-flex', color: 'var(--dsh-ol-sec)' } }, ICON_ZIPPER()),
+                h('span', null, i18n.zipperInfo(openCp.index, openCp.compactedTurns))
+              ),
+              h('div', { className: 'dsh-ol-zippop-acts' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-chip',
+                  onClick: () => {
+                    setOpenZipperId(null);
+                    if (typeof onQuoteZipper === 'function') onQuoteZipper(openCp);
+                  }
+                }, ICON_QUOTE(), ' ', openCp.quote && openCp.quote.kind === 'pins' && openCp.quote.count > 0 ? i18n.zipperQuotePins(openCp.quote.count) : i18n.zipperQuoteConc),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-chip icon',
+                  title: i18n.close,
+                  onClick: () => setOpenZipperId(null)
+                }, '×')
+              )
+            )
+          : null,
+        h('div', { className: 'dsh-ol-ruler' },
+          h('div', { className: 'dsh-ol-sparkbox' },
+            h('div', {
+              className: `dsh-ol-spark${hoveredZipperId ? ' zipper-hover' : ''}`,
+              ref: sparkRef,
+              onMouseLeave: () => { setHoveredSparkId(null); setHoveredZipperId(null); }
+            },
+              entries.map((entry, ei) => {
+                if (entry.kind === 'compaction') return renderZipperBtn(entry);
+                return h('div', {
+                  key: `grp-${entry.rootId}-${ei}`,
+                  className: `dsh-ol-tgroup${entry.isCompactedGroup ? ' compacted' : ''}`
+                },
+                  (entry.items || []).map((it, ii) => {
+                    if (it.kind === 'compaction') return renderZipperBtn(it);
+                    const mainEl = renderSparkCell(it.main);
+                    if (Array.isArray(it.branches) && it.branches.length > 0) {
+                      return h('div', { key: `unit-${it.main.id}-${ii}`, className: 'dsh-ol-tunit' },
+                        mainEl,
+                        h('div', { className: 'dsh-ol-bcluster' }, it.branches.map((b) => renderSparkCell(b)))
+                      );
+                    }
+                    return mainEl;
+                  })
+                );
+              })
+            ),
+            h('div', { className: 'dsh-ol-vrail', ref: railRef })
+          ),
+          h('div', { className: 'dsh-ol-ruler__side' },
+            h('div', { className: 'dsh-ol-dseg', role: 'group', 'aria-label': i18n.densityTip },
+              h('span', { className: 'dsh-ol-dseg-icon' },
+                detail === 1 ? ICON_DENSITY_1() : detail === 2 ? ICON_DENSITY_2() : ICON_DENSITY_3()
+              ),
+              [1, 2, 3].map((lvl) =>
+                h('button', {
+                  key: lvl,
+                  type: 'button',
+                  className: `dsh-ol-dseg-btn${detail === lvl ? ' on' : ''}`,
+                  disabled: !isBound,
+                  'aria-label': `Density ${lvl}`,
+                  onClick: () => { if (typeof onSetDensity === 'function') onSetDensity(lvl); }
+                }, String(lvl))
+              )
+            ),
+            h('span', { className: 'dsh-ol-rmeta' }, i18n.footer(topicCnt, realTurnCnt)),
+            showCtx
+              ? h('div', {
+                  className: ctxCls,
+                  onMouseEnter: () => setHoveredCtx(true),
+                  onMouseLeave: () => setHoveredCtx(false)
+                },
+                  !isTokensOnly ? h('div', { className: 'dsh-ol-ctxbar' }, h('div', { className: 'dsh-ol-ctxfill', style: { width: `${ctxPct}%` } })) : null,
+                  h('span', { className: 'dsh-ol-ctxpct' }, isTokensOnly ? formatTokensK(contextUsage.usedTokens) : `${ctxPct}%`)
+                )
+              : null
+          )
         ),
-        h('div', { className: 'dsh-ol-ruler__side' },
-          h('span', { className: 'dsh-ol-ruler__name' }, i18n.rulerName),
-          h('span', { className: 'dsh-ol-rmeta' }, i18n.footer(topicCnt, realTurnCnt))
-        )
+        h('div', { className: `dsh-ol-scrub${scrubContent ? ' visible' : ''}` }, scrubContent)
       );
     }
 
@@ -1551,17 +2539,17 @@
       const [payload, setPayload] = useState(
         cachedHit
           ? cachedHit.payload
-          : { title: '', workspace: '', updatedAt: 0, refined: false, hasUnrefinedTurns: false, parentSession: null, nodes: [], resumeBanner: null }
+          : { title: '', workspace: '', updatedAt: 0, refined: false, hasUnrefinedTurns: false, parentSession: null, compactions: [], contextUsage: null, branchFileConflicts: [], nodes: [], resumeBanner: null }
       );
       const [lens, setLens] = useState('all');
       const [rawQuery, setRawQuery] = useState('');
       const [query, setQuery] = useState('');
-      const [detail, setDetail] = useState(2);
-      const [collapsed, setCollapsed] = useState({});
-      const [expandedMore, setExpandedMore] = useState({});
-      const [expandedEv, setExpandedEv] = useState({});
-      const [expandedDrawer, setExpandedDrawer] = useState({});
-      const [nodeDetail, setNodeDetail] = useState({});
+      const [fileFilter, setFileFilter] = useState('');
+      const [hoveredFile, setHoveredFile] = useState('');
+      const [hoveredNodeId, setHoveredNodeId] = useState(null);
+      const [densityState, setDensityState] = useState(() => DENSITY_HELPERS.createDensityState(1));
+      const [longTextExpanded, setLongTextExpanded] = useState({});
+      const [wakeupReadVer, setWakeupReadVer] = useState(0);
       const [highlightedId, setHighlightedId] = useState(null);
       const [foldAll, setFoldAll] = useState(false);
       const [toast, setToast] = useState('');
@@ -1571,7 +2559,9 @@
       const [refining, setRefining] = useState(false);
       const [forceTheme, setForceTheme] = useState('');
 
+      const detail = densityState.detail;
       const rootRef = useRef(null);
+      const scrollRef = useRef(null);
       const toastTimerRef = useRef(null);
       const clickTimerRef = useRef({ timer: null, id: null });
       const idleStreakRef = useRef(0);
@@ -1580,6 +2570,9 @@
       const isPanelVisibleRef = useRef(true);
       const eventDrivenRef = useRef(false);
       const prevSparkCountRef = useRef(getRulerItems(payload).length);
+      const prevStatusMapRef = useRef(new Map());
+      const hasAdaptiveInitRef = useRef(false);
+      const resetScrollTopRef = useRef(false);
       const userSelectedRef = useRef(false);
       const hasInitScrollRef = useRef(false);
       const scrollRulerEndRef = useRef(false);
@@ -1587,10 +2580,49 @@
       const refiningRef = useRef(false);
       const aliveRef = useRef(true);
       const sidRef = useRef(sessionId);
+      const wakeupMapRef = useRef(loadWakeupReadMap(sessionId));
 
       busyRef.current = busy;
       refiningRef.current = refining;
       sidRef.current = sessionId;
+
+      useEffect(() => {
+        wakeupMapRef.current = loadWakeupReadMap(sessionId);
+        hasAdaptiveInitRef.current = false;
+        prevStatusMapRef.current = new Map();
+        setFileFilter('');
+        setHoveredFile('');
+        setHoveredNodeId(null);
+        setLongTextExpanded({});
+        setDensityState(DENSITY_HELPERS.createDensityState(1));
+      }, [sessionId]);
+
+      useEffect(() => {
+        if (resetScrollTopRef.current && scrollRef.current) {
+          scrollRef.current.scrollTop = 0;
+          resetScrollTopRef.current = false;
+        }
+      }, [densityState, payload]);
+
+      const isUnreadWakeup = useCallback((nodeOrItem) => {
+        if (!nodeOrItem || !nodeOrItem.unreadWakeup) return false;
+        const readAt = wakeupMapRef.current.get(nodeOrItem.id) || 0;
+        const wakeupAt = Number(nodeOrItem.wakeupAt) || 0;
+        if (readAt <= 0) return true;
+        return wakeupAt > 0 && wakeupAt > readAt;
+      }, [wakeupReadVer]);
+
+      const markWakeupRead = useCallback((nodeId, nodeList) => {
+        const list = nodeList || (Array.isArray(payload.nodes) ? payload.nodes : []);
+        const node = list.find((n) => n && n.id === nodeId);
+        if (!node || !node.unreadWakeup) return;
+        const readAt = wakeupMapRef.current.get(nodeId) || 0;
+        const wakeupAt = Number(node.wakeupAt) || 0;
+        if (readAt > 0 && !(wakeupAt > 0 && wakeupAt > readAt)) return;
+        wakeupMapRef.current.set(nodeId, Math.max(Date.now(), wakeupAt));
+        saveWakeupReadMap(sidRef.current, wakeupMapRef.current);
+        setWakeupReadVer((v) => v + 1);
+      }, [payload.nodes]);
 
       useEffect(() => {
         ensureStylesMounted();
@@ -1690,11 +2722,42 @@
         if (!next || typeof next !== 'object' || !Array.isArray(next.nodes)) return;
         if (next.sessionId && sidRef.current && next.sessionId !== sidRef.current) return;
         const prevCount = prevSparkCountRef.current;
+        const prevStatuses = prevStatusMapRef.current;
         const nextSpark = getRulerItems(next);
         const latestId = getLatestNodeId(next);
+        const nextStatuses = new Map(next.nodes.map((n) => [n.id, getEffectiveStatus(n)]));
         updatedAtRef.current = next.updatedAt || updatedAtRef.current;
         prevSparkCountRef.current = nextSpark.length;
+        prevStatusMapRef.current = nextStatuses;
         setPayload(next);
+
+        if (!hasAdaptiveInitRef.current && next.nodes.length > 0) {
+          hasAdaptiveInitRef.current = true;
+          setDensityState((cur) => {
+            if (cur.detail !== 1) return cur;
+            const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+            const idxs = DENSITY_HELPERS.buildDensityIndexes(next.nodes, getEffectiveStatus);
+            DENSITY_HELPERS.applyAdaptiveStateForDensity1(next.nodes, cloned, idxs, getEffectiveStatus);
+            resetScrollTopRef.current = true;
+            return cloned;
+          });
+        } else if (prevStatuses.size > 0) {
+          const changedNodes = next.nodes.filter((n) => {
+            const p = prevStatuses.get(n.id);
+            return p && p !== nextStatuses.get(n.id);
+          });
+          if (changedNodes.length > 0) {
+            setDensityState((cur) => {
+              const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+              const idxs = DENSITY_HELPERS.buildDensityIndexes(next.nodes, getEffectiveStatus);
+              for (const cn of changedNodes) {
+                DENSITY_HELPERS.applyStatusChangeSideEffects(cn, cloned, idxs, getEffectiveStatus);
+              }
+              return cloned;
+            });
+          }
+        }
+
         if (sidRef.current) {
           sessionMetaStore.publish(sidRef.current, computeBadgeCounts(next.nodes));
           if (!next.updatedAt || next.updatedAt !== lastCachedAtRef.current) {
@@ -1931,7 +2994,6 @@
             !payload.refined || (payload.nodes || []).length === 0
               ? await postAction('backfill')
               : await fetchOutline(true, { useSince: false });
-          setNodeDetail({});
           const count = val && Array.isArray(val.nodes) ? val.nodes.length : (payload.nodes || []).length;
           showNotice(i18n.synced(count));
         } catch (err) {
@@ -1941,15 +3003,18 @@
         }
       }, [sessionId, busy, payload, postAction, fetchOutline, clearPendingClick, showNotice, i18n]);
 
-      const handleDensity = useCallback(() => {
+      const handleSetDensity = useCallback((nextLevel) => {
         clearPendingClick();
-        setDetail((d) => {
-          const next = d === 2 ? 3 : d === 3 ? 1 : 2;
-          showNotice(next === 1 ? i18n.detail1 : next === 2 ? i18n.detail2 : i18n.detail3);
-          return next;
+        const curNodes = Array.isArray(payload.nodes) ? payload.nodes : [];
+        setDensityState((cur) => {
+          const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+          const idxs = DENSITY_HELPERS.buildDensityIndexes(curNodes, getEffectiveStatus);
+          const res = DENSITY_HELPERS.applyGlobalDensityChange(nextLevel, curNodes, cloned, idxs, getEffectiveStatus);
+          if (res.shouldResetScrollTop) resetScrollTopRef.current = true;
+          return cloned;
         });
-        setNodeDetail({});
-      }, [clearPendingClick, showNotice, i18n]);
+        showNotice(nextLevel === 1 ? i18n.detail1 : nextLevel === 2 ? i18n.detail2 : i18n.detail3);
+      }, [clearPendingClick, payload.nodes, showNotice, i18n]);
 
       const handleRefine = useCallback(async () => {
         if (!sessionId || refining || busy) return;
@@ -1959,24 +3024,46 @@
         scrollRulerEndRef.current = true;
         showNotice(i18n.refineSent);
         try {
-          await postAction('refine');
-          setNodeDetail({});
+          const val = await postAction('refine');
+          const nextNodes = (val && Array.isArray(val.nodes) ? val.nodes : payload.nodes) || [];
+          setDensityState((cur) => {
+            const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+            if (cloned.detail === 1) {
+              const idxs = DENSITY_HELPERS.buildDensityIndexes(nextNodes, getEffectiveStatus);
+              DENSITY_HELPERS.applyAdaptiveStateForDensity1(nextNodes, cloned, idxs, getEffectiveStatus);
+            } else {
+              cloned.nodeDensityOverrides.clear();
+            }
+            return cloned;
+          });
           showNotice(i18n.refineDone);
         } catch (err) {
           showNotice((err && err.message) || i18n.refineFail);
         } finally {
           if (aliveRef.current) setRefining(false);
         }
-      }, [sessionId, refining, busy, clearPendingClick, postAction, showNotice, i18n]);
+      }, [sessionId, refining, busy, clearPendingClick, postAction, payload.nodes, showNotice, i18n]);
 
       const markNode = useCallback(async (id, patch) => {
         if (!sessionId) return;
         try {
-          await postAction('mark', { id, ...patch });
+          const val = await postAction('mark', { id, ...patch });
+          if (patch && Object.prototype.hasOwnProperty.call(patch, 'status')) {
+            const nextNodes = (val && Array.isArray(val.nodes) ? val.nodes : payload.nodes) || [];
+            const target = nextNodes.find((n) => n && n.id === id);
+            if (target) {
+              setDensityState((cur) => {
+                const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                const idxs = DENSITY_HELPERS.buildDensityIndexes(nextNodes, getEffectiveStatus);
+                DENSITY_HELPERS.applyStatusChangeSideEffects(target, cloned, idxs, getEffectiveStatus);
+                return cloned;
+              });
+            }
+          }
         } catch (err) {
           showNotice((err && err.message) || i18n.failed);
         }
-      }, [sessionId, postAction, showNotice, i18n]);
+      }, [sessionId, postAction, payload.nodes, showNotice, i18n]);
 
       const openFileInDsh = useCallback((relOrAbs) => {
         const raw = String(relOrAbs || '').trim();
@@ -2037,11 +3124,27 @@
       }, [menu, statusPicker]);
 
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
+      const compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
+      const branchFileConflictList = Array.isArray(payload.branchFileConflicts) ? payload.branchFileConflicts : [];
       const nonGroupNodes = useMemo(() => nodes.filter((n) => !n.isTopicGroup), [nodes]);
       const countableNodes = nonGroupNodes.length > 0 ? nonGroupNodes : nodes;
 
+      const latestCompactionTurn = useMemo(() => {
+        let max = 0;
+        for (const cp of compactions) {
+          const t = Number(cp && cp.afterTurn) || 0;
+          if (t > max) max = t;
+        }
+        return max;
+      }, [compactions]);
+
+      const isNodeCompacted = useCallback((node) => Boolean(
+        node && !node.isTopicGroup && latestCompactionTurn > 0 && Number(node.turn) > 0 && Number(node.turn) <= latestCompactionTurn
+      ), [latestCompactionTurn]);
+
       const matchesNode = useCallback(
         (node) => {
+          if (fileFilter && !(node.touchedFiles || []).includes(fileFilter)) return false;
           const q = query.trim().toLowerCase();
           if (q) {
             const hay = [
@@ -2056,25 +3159,76 @@
           if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
           if (lens === 'open') {
             if (node.isStale) return true;
-            if (node.isStatusManual) return isOpenStatus(node.status);
-            return Boolean(isOpenStatus(node.status) || (node.openItems && node.openItems.length));
+            const effSt = getEffectiveStatus(node);
+            if (node.isStatusManual) return isOpenStatus(effSt);
+            return Boolean(isOpenStatus(effSt) || (node.openItems && node.openItems.length));
           }
           return true;
         },
-        [query, lens]
+        [fileFilter, query, lens]
       );
 
-      const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
-
-      const childrenMap = useMemo(() => {
-        const m = new Map();
+      const indexes = useMemo(() => {
+        const dIdx = DENSITY_HELPERS.buildDensityIndexes(nodes, getEffectiveStatus);
+        const fileToNodes = new Map();
+        const staleCauseMap = new Map();
+        const branchFileConflicts = new Map();
         for (const n of nodes) {
-          const pid = n.parentId || '__root__';
-          if (!m.has(pid)) m.set(pid, []);
-          m.get(pid).push(n);
+          if (!n || n.isTopicGroup) continue;
+          for (const f of n.touchedFiles || []) {
+            if (!fileToNodes.has(f)) fileToNodes.set(f, []);
+            fileToNodes.get(f).push(n);
+          }
         }
-        return m;
-      }, [nodes]);
+        for (const n of nodes) {
+          if (!n || !n.isStale) continue;
+          for (const sf of n.staleFiles || []) {
+            const owners = fileToNodes.get(sf) || [];
+            let cause = null;
+            for (const o of owners) {
+              if (o.id === n.id) continue;
+              if ((Number(o.turn) || 0) > (Number(n.turn) || 0)) {
+                if (!cause || (Number(o.turn) || 0) < (Number(cause.turn) || 0)) {
+                  cause = { nodeId: o.id, turn: o.turn };
+                }
+              }
+            }
+            if (cause) staleCauseMap.set(`${n.id}::${sf}`, cause);
+          }
+        }
+        for (const c of branchFileConflictList) {
+          if (c && c.file && Array.isArray(c.nodes) && c.nodes.length >= 2) {
+            branchFileConflicts.set(c.file, c.nodes);
+          }
+        }
+        return { ...dIdx, fileToNodes, staleCauseMap, branchFileConflicts };
+      }, [nodes, branchFileConflictList]);
+
+      const nodeById = indexes.byId;
+      const childrenMap = indexes.childrenMap;
+
+      const isTopicFullyCompacted = useCallback((node) => {
+        if (!node || !node.isTopicGroup || latestCompactionTurn <= 0) return false;
+        const kids = (childrenMap.get(node.id) || []).filter((k) => k && !isBranchNode(k));
+        return kids.length > 0 && kids.every((k) => isNodeCompacted(k));
+      }, [childrenMap, latestCompactionTurn, isNodeCompacted]);
+
+      const linkedNodeIds = useMemo(() => {
+        const activeFile = hoveredFile || fileFilter;
+        if (!activeFile) return null;
+        const list = indexes.fileToNodes.get(activeFile) || [];
+        return list.length > 0 ? new Set(list.map((n) => n.id)) : null;
+      }, [hoveredFile, fileFilter, indexes]);
+
+      const activePathAncestors = useMemo(
+        () => (hoveredNodeId ? DENSITY_HELPERS.getAncestorIds(hoveredNodeId, nodeById) : null),
+        [hoveredNodeId, nodeById]
+      );
+      const activePathColor = useMemo(() => {
+        if (!hoveredNodeId) return '';
+        const hn = nodeById.get(hoveredNodeId);
+        return hn ? (getStatusMeta(getEffectiveStatus(hn)).color || '') : '';
+      }, [hoveredNodeId, nodeById]);
 
       const subtreeHasMatch = useCallback(
         (node) => matchesNode(node) || (childrenMap.get(node.id) || []).some(subtreeHasMatch),
@@ -2084,18 +3238,15 @@
       const jumpTo = useCallback(
         (id) => {
           if (!id) return;
-          let cur = nodeById.get(id);
-          const nextCol = { ...collapsed };
-          const nextMore = { ...expandedMore };
-          const guard = new Set();
-          while (cur && cur.parentId && !guard.has(cur.id)) {
-            guard.add(cur.id);
-            delete nextCol[cur.parentId];
-            nextMore[cur.parentId] = true;
-            cur = nodeById.get(cur.parentId);
-          }
-          setCollapsed(nextCol);
-          setExpandedMore(nextMore);
+          markWakeupRead(id, nodes);
+          setDensityState((cur) => {
+            const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+            for (const aid of DENSITY_HELPERS.getAncestorIds(id, nodeById)) {
+              cloned.collapsedIds.delete(aid);
+              cloned.expandedMoreIds.add(aid);
+            }
+            return cloned;
+          });
           setHighlightedId(id);
           const latestId = getLatestNodeId(nodes);
           userSelectedRef.current = Boolean(latestId && id !== latestId);
@@ -2108,7 +3259,7 @@
             }, 20);
           }
         },
-        [nodes, nodeById, collapsed, expandedMore]
+        [nodes, nodeById, markWakeupRead]
       );
 
       const resolveSourceNode = useCallback(
@@ -2123,7 +3274,7 @@
             if (!cur || visited.has(cur.id)) continue;
             visited.add(cur.id);
             if (!firstChild) firstChild = cur;
-            const isRealTurn = !cur.isTopicGroup && cur.kind !== 'subagent' && cur.kind !== 'swarm';
+            const isRealTurn = !cur.isTopicGroup && !isBranchNode(cur);
             if (isRealTurn) {
               if (cur.userPreview || cur.replyPreview || cur.conclusion) return cur;
               if (!firstRealTurn) firstRealTurn = cur;
@@ -2138,150 +3289,41 @@
       const expandNodeFromRuler = useCallback(
         (n) => {
           if (!n) return;
-          const id = n.id;
-          // Ensure all collapsed or folded-sibling ancestors are unfolded so the node is visible.
-          const nextCol = { ...collapsed };
-          const nextMore = { ...expandedMore };
-          let colChanged = false;
-          let moreChanged = false;
-          let anc = n.parentId ? nodeById.get(n.parentId) : null;
-          const guard = new Set([id]);
-          while (anc && !guard.has(anc.id)) {
-            guard.add(anc.id);
-            if (nextCol[anc.id]) {
-              nextCol[anc.id] = false;
-              colChanged = true;
-            }
-            if (!nextMore[anc.id]) {
-              nextMore[anc.id] = true;
-              moreChanged = true;
-            }
-            anc = anc.parentId ? nodeById.get(anc.parentId) : null;
-          }
-
-          const kids = childrenMap.get(id) || [];
-          const hasKids = kids.length > 0;
-          const isBranch = n.kind === 'subagent' || n.kind === 'swarm';
-          const ov = nodeDetail[id];
-          const showDetail = ov === 'open' ? true : ov === 'closed' ? false : detail >= 2;
-          const showFull = ov === 'open' ? true : ov === 'closed' ? false : detail >= 3;
-          const heading = lens === 'conclusions' && n.question ? n.question : n.title;
-          const hasQ = Boolean(n.question && !normTextEq(heading, n.question) && lens !== 'open');
-          const hasC = Boolean(n.conclusion && lens !== 'open');
-          const hasO = Boolean(Array.isArray(n.openItems) && n.openItems.length > 0 && lens !== 'conclusions');
-          const hasFileRow = Boolean(shortFile(n.touchedFiles, (n.commands && n.commands.length) || 0) && lens !== 'conclusions');
-          const hasInlineSummary = hasQ || hasC || hasFileRow;
-          const hasEvidence =
-            (Array.isArray(n.touchedFiles) && n.touchedFiles.length > 0) ||
-            (Array.isArray(n.commands) && n.commands.length > 0);
-          const hasHiddenOpenItems = !showFull && hasO;
-          const hasHiddenEvidence =
-            hasEvidence && lens !== 'conclusions' && !expandedEv[id];
-
-          const commitAncestors = () => {
-            if (colChanged) setCollapsed(nextCol);
-            if (moreChanged) setExpandedMore(nextMore);
-          };
-
-          // Step 1: If node has collapsed children, unfold them first.
-          if (hasKids && nextCol[id]) {
-            nextCol[id] = false;
-            colChanged = true;
-            if (!n.isTopicGroup && !showDetail) {
-              setNodeDetail((p) => ({ ...p, [id]: 'open' }));
-            }
-            commitAncestors();
-            return;
-          }
-
-          // Step 2: If node is currently collapsed (no inline detail & drawer closed), expand it.
-          if (!expandedDrawer[id] && !showDetail && !n.isTopicGroup) {
-            if (hasInlineSummary) {
-              setNodeDetail((p) => ({ ...p, [id]: 'open' }));
-            } else if (hasDrawerContent(n)) {
-              setNodeDetail((p) => ({ ...p, [id]: 'open' }));
-              setExpandedDrawer((p) => ({ ...p, [id]: true }));
-            }
-            commitAncestors();
-            return;
-          }
-
-          // Step 3: Already expanded — progressively reveal more information, never collapse.
-          if (hasKids && kids.length > MAX_SHOWN && !nextMore[id]) {
-            nextMore[id] = true;
-            moreChanged = true;
-            commitAncestors();
-            return;
-          }
-
-          if (!expandedDrawer[id] && !n.isTopicGroup) {
-            if (hasHiddenOpenItems || hasHiddenEvidence) {
-              setNodeDetail((p) => ({ ...p, [id]: 'open' }));
-              if (hasHiddenEvidence) setExpandedEv((p) => ({ ...p, [id]: true }));
-              commitAncestors();
-              return;
-            }
-            if (hasDrawerContent(n)) {
-              setNodeDetail((p) => ({ ...p, [id]: 'open' }));
-              setExpandedDrawer((p) => ({ ...p, [id]: true }));
-              commitAncestors();
-              return;
-            }
-          }
-          // Already at maximum expansion: keep expanded as-is.
-          commitAncestors();
+          markWakeupRead(n.id, nodes);
+          setDensityState((cur) => {
+            const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+            DENSITY_HELPERS.expandNodeFromRulerState(n, cloned, indexes, {
+              maxShown: MAX_SHOWN,
+              getEffStatus: getEffectiveStatus
+            });
+            return cloned;
+          });
         },
-        [collapsed, expandedMore, nodeById, childrenMap, nodeDetail, detail, lens, expandedEv, expandedDrawer]
+        [indexes, nodes, markWakeupRead]
       );
 
       const toggleNodeFold = useCallback(
         (node) => {
           if (!node) return;
-          const kids = (childrenMap.get(node.id) || []).filter(subtreeHasMatch);
-          if (kids.length > 0) {
-            const willExpand = Boolean(collapsed[node.id]);
-            setCollapsed((p) => ({ ...p, [node.id]: !willExpand }));
-            setExpandedDrawer((p) => ({ ...p, [node.id]: false }));
-            if (!node.isTopicGroup) {
-              setNodeDetail((p) => ({ ...p, [node.id]: willExpand ? 'open' : 'closed' }));
-            }
-          } else {
-            const ov = nodeDetail[node.id];
-            const showDetail = ov === 'open' ? true : ov === 'closed' ? false : detail >= 2;
-            const showFull = ov === 'open' ? true : ov === 'closed' ? false : detail >= 3;
-            const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
-            const heading = lens === 'conclusions' && node.question ? node.question : node.title;
-            const hasQ = Boolean(node.question && !normTextEq(heading, node.question) && lens !== 'open');
-            const hasC = Boolean(node.conclusion && lens !== 'open');
-            const hasO = Boolean(Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions');
-            const hasFileRow = Boolean(shortFile(node.touchedFiles, (node.commands && node.commands.length) || 0) && lens !== 'conclusions');
-            const isLeafOpen =
-              Boolean(expandedDrawer[node.id]) ||
-              (showDetail && (hasQ || hasC || hasFileRow)) ||
-              (showFull && hasO);
-            if (isLeafOpen) {
-              setExpandedDrawer((p) => ({ ...p, [node.id]: false }));
-              setExpandedEv((p) => ({ ...p, [node.id]: false }));
-              setNodeDetail((p) => ({ ...p, [node.id]: 'closed' }));
-            } else if (hasQ || hasC || hasO || hasFileRow) {
-              setExpandedDrawer((p) => ({ ...p, [node.id]: false }));
-              setNodeDetail((p) => ({ ...p, [node.id]: 'open' }));
-            } else if (hasDrawerContent(node)) {
-              setExpandedDrawer((p) => ({ ...p, [node.id]: true }));
-            }
-          }
+          markWakeupRead(node.id, nodes);
+          setDensityState((cur) => {
+            const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+            DENSITY_HELPERS.applyTitleToggle(node.id, nodes, cloned, indexes, getEffectiveStatus);
+            return cloned;
+          });
           const latestId = getLatestNodeId(nodes);
           userSelectedRef.current = Boolean(latestId && node.id !== latestId);
           setHighlightedId(node.id);
         },
-        [childrenMap, subtreeHasMatch, collapsed, expandedDrawer, nodeDetail, detail, lens, nodes]
+        [nodes, indexes, markWakeupRead]
       );
 
       const handleDoubleClickNode = useCallback(
         async (node) => {
           if (!node) return;
+          markWakeupRead(node.id, nodes);
           if (
-            (node.kind === 'subagent' || node.kind === 'swarm') &&
+            isBranchNode(node) &&
             node.branchMeta &&
             (node.branchMeta.sessionId || node.branchMeta.conversationId)
           ) {
@@ -2295,19 +3337,43 @@
           if (res.found) {
             setHighlightedId(target.id);
             showNotice(i18n.jumpedChat);
-          } else if (res.snippet) {
-            copyTextFallback(res.snippet);
-            setExpandedDrawer((p) => ({ ...p, [target.id]: true }));
-            jumpTo(target.id);
-            showNotice(i18n.jumpFallbackCopied);
           } else {
-            if (hasDrawerContent(target)) setExpandedDrawer((p) => ({ ...p, [target.id]: true }));
-            jumpTo(target.id);
-            showNotice(i18n.noOriginalText);
+            setDensityState((cur) => {
+              const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+              for (const aid of DENSITY_HELPERS.getAncestorIds(target.id, nodeById)) {
+                cloned.collapsedIds.delete(aid);
+                cloned.expandedMoreIds.add(aid);
+              }
+              DENSITY_HELPERS.applyDoubleClickElevate(target, cloned, indexes, getEffectiveStatus);
+              return cloned;
+            });
+            setHighlightedId(target.id);
+            if (res.snippet) {
+              copyTextFallback(res.snippet);
+              showNotice(i18n.jumpFallbackCopied);
+            } else {
+              showNotice(hasDrawerContent(target) ? i18n.detail3 : i18n.noOriginalText);
+            }
           }
         },
-        [resolveSourceNode, openSubagentInDsh, sessionId, getHostCtx, showNotice, i18n, jumpTo]
+        [resolveSourceNode, openSubagentInDsh, sessionId, getHostCtx, showNotice, i18n, nodes, nodeById, indexes, markWakeupRead]
       );
+
+      const handleQuoteZipper = useCallback((cp) => {
+        if (!cp) return;
+        const q = cp.quote || {};
+        const text = lang === 'zh' ? (q.zh || q.en || '') : (q.en || q.zh || '');
+        if (!text) {
+          showNotice(i18n.toastZipperEmpty);
+          return;
+        }
+        prefillDshComposer(text, sessionId, getHostCtx, {
+          label: i18n.prefix,
+          title: i18n.zipperInfo(cp.index, cp.compactedTurns),
+          body: text
+        });
+        showNotice(i18n.toastZipperQuoted);
+      }, [lang, sessionId, getHostCtx, showNotice, i18n]);
 
       const handleQuote = useCallback(
         (node, kindLabel, detailText) => {
@@ -2335,33 +3401,81 @@
       );
 
       function renderNode(node, depth) {
-        const ov = nodeDetail[node.id];
-        const showDetail = ov === 'open' ? true : ov === 'closed' ? false : detail >= 2;
-        const showFull = ov === 'open' ? true : ov === 'closed' ? false : detail >= 3;
-        const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
+        const effDensity = DENSITY_HELPERS.getNodeEffectiveDensity(node, densityState, indexes, getEffectiveStatus);
+        const showSummary = effDensity >= 2;
+        const showFull = effDensity >= 3;
+        const isBranch = isBranchNode(node);
         const bm = node.branchMeta || null;
         const kids = (childrenMap.get(node.id) || []).filter(subtreeHasMatch);
-        const branchKidCount = kids.filter((k) => k.kind === 'subagent' || k.kind === 'swarm').length;
+        const branchKidCount = kids.filter(isBranchNode).length;
         const hasKids = kids.length > 0;
-        const isCol = Boolean(collapsed[node.id]);
-        const isDrawerOpen = Boolean(expandedDrawer[node.id]);
+        const isCol = densityState.collapsedIds.has(node.id);
+        const isRaw = densityState.expandedRawIds.has(node.id);
+        const isEvOpen = densityState.expandedEvidenceIds.has(node.id);
         const direct = matchesNode(node);
-        const dimCls = !direct && (lens !== 'all' || query.trim()) ? ' dim' : '';
+        const dimCls = !direct && (lens !== 'all' || query.trim() || fileFilter) ? ' dim' : '';
         const hiCls = highlightedId === node.id ? ' hi' : '';
         const branchCls = isBranch ? ' branch' : '';
+        const linkedCls = linkedNodeIds && linkedNodeIds.has(node.id) ? ' file-linked' : '';
 
         const heading = lens === 'conclusions' && node.question ? node.question : node.title;
-        const fHint = shortFile(node.touchedFiles, (node.commands && node.commands.length) || 0);
-        const nodeStatus = node.status || 'TODO';
+        const nodeStatus = getEffectiveStatus(node);
         const stInfo = getStatusMeta(nodeStatus);
         const stLabel = lang === 'zh' ? stInfo.zhLabel : stInfo.label;
         const isFire = Boolean(node.statusAt && Date.now() - node.statusAt < FIRE_MS);
+        const nodeCompacted = node.isTopicGroup ? isTopicFullyCompacted(node) : isNodeCompacted(node);
+        const isUrgent = nodeStatus === 'DOING' || (isBranch && bm && bm.status === 'running');
+        const urgentCls = isUrgent ? (isBranch ? ' br-running' : ' urgent') : '';
+        const minorDoneCls =
+          !isBranch &&
+          !isOpenStatus(nodeStatus) &&
+          !node.isStale &&
+          !stickyNode(node) &&
+          !(node.touchedFiles && node.touchedFiles.length) &&
+          !(node.commands && node.commands.length) &&
+          !(node.openItems && node.openItems.length) &&
+          !hasKids
+            ? ' minor-done'
+            : '';
+        const densityCls = ` d${effDensity}${DENSITY_HELPERS.isCompletedAutoDensity1(nodeStatus) ? ' completed' : ''}${nodeCompacted ? ' compacted' : ''}`;
+        const hasOpenKids = hasKids && !isCol;
+
         const stickyKidsCount = hasKids ? kids.filter(stickyNode).length : 0;
         const hiddenKidsCount = hasKids && isCol ? kids.length - stickyKidsCount : 0;
 
         const badgeEls = [];
-        if (hiddenKidsCount > 0) {
-          const fcLabel = branchKidCount === hiddenKidsCount ? `↳ ${hiddenKidsCount}` : `+${hiddenKidsCount}`;
+        if (nodeCompacted && (node.isTopicGroup || !showSummary)) {
+          badgeEls.push(h('span', { key: 'cp', className: 'dsh-ol-mark compacted', title: i18n.compactedBadgeTip }, ICON_ZIPPER()));
+        }
+        if (node.isTopicGroup && kids.length > 0) {
+          const doneCnt = kids.filter((k) => !isOpenStatus(getEffectiveStatus(k)) && !k.isStale).length;
+          const openCntK = kids.length - doneCnt;
+          const hasStickyK = kids.some(stickyNode);
+          if (isCol && hiddenKidsCount > 0) {
+            const extra = openCntK ? (lang === 'zh' ? ` · ${openCntK}待` : ` · ${openCntK}`) : (hasStickyK ? ' · ★' : '');
+            badgeEls.push(
+              h('button', {
+                key: 'fc',
+                className: 'dsh-ol-mark folded',
+                title: i18n.foldedCountTip(hiddenKidsCount),
+                onClick: (e) => {
+                  e.stopPropagation();
+                  clearPendingClick();
+                  toggleNodeFold(node);
+                },
+                onDoubleClick: (e) => { e.stopPropagation(); clearPendingClick(); }
+              }, `+${hiddenKidsCount}${extra}`)
+            );
+          } else {
+            badgeEls.push(h('span', { key: 'pg', className: `dsh-ol-mark progress${doneCnt === kids.length ? ' done' : ''}` }, `${doneCnt}/${kids.length}`));
+          }
+        } else if (hiddenKidsCount > 0) {
+          const runningBr = branchKidCount === hiddenKidsCount
+            ? kids.filter((b) => getEffectiveStatus(b) === 'DOING').length
+            : 0;
+          const fcLabel = branchKidCount === hiddenKidsCount
+            ? (runningBr > 0 ? `↳ ${hiddenKidsCount} (${runningBr}▶)` : `↳ ${hiddenKidsCount}`)
+            : `+${hiddenKidsCount}`;
           badgeEls.push(
             h('button', {
               key: 'fc',
@@ -2370,41 +3484,69 @@
               onClick: (e) => {
                 e.stopPropagation();
                 clearPendingClick();
-                setCollapsed((p) => ({ ...p, [node.id]: false }));
+                toggleNodeFold(node);
               },
               onDoubleClick: (e) => { e.stopPropagation(); clearPendingClick(); }
             }, fcLabel)
           );
         }
+
+        const branchMetaParts = [];
         if (isBranch) {
-          badgeEls.push(
-            h('span', {
-              key: 'br',
-              className: `dsh-ol-mark ${node.kind === 'swarm' ? 'swarm' : 'sub'}`,
-              title: node.kind === 'swarm' ? i18n.swarm : i18n.sub
-            }, node.kind === 'swarm' ? ICON_SWARM() : ICON_SUBAGENT())
-          );
-          if (bm && bm.taskId && bm.role) {
-            badgeEls.push(h('span', { key: 'role', className: 'dsh-ol-mark model', title: bm.role }, bm.role));
+          if (isUnreadWakeup(node)) {
+            badgeEls.push(
+              h('span', { key: 'wk', className: 'dsh-ol-mark wakeup', title: node.wakeupSummary || i18n.wakeupTip },
+                h('span', { className: 'dsh-ol-wakeupdot' }),
+                showSummary ? i18n.wakeupLabel : null
+              )
+            );
           }
           if (bm && bm.blocked) {
             badgeEls.push(h('span', { key: 'blk', className: 'dsh-ol-mark stale' }, i18n.blockedTag));
           }
-          if (bm && bm.model) {
-            badgeEls.push(h('span', { key: 'mod', className: 'dsh-ol-mark model' }, bm.model));
+          if (showSummary && bm) {
+            if (bm.workspace) {
+              branchMetaParts.push(
+                h('span', { key: 'ws', className: 'dsh-ol-mark worktree', title: i18n.worktreeTip(bm.workspace) },
+                  `⎇ ${String(bm.workspace).replace(/^wt-/, '')}`
+                )
+              );
+            }
+            if (bm.taskId && bm.role) {
+              branchMetaParts.push(h('span', { key: 'role', className: 'dsh-ol-mark model', title: bm.role }, bm.role));
+            }
+            if (bm.model) {
+              branchMetaParts.push(h('span', { key: 'mod', className: 'dsh-ol-mark model' }, bm.model));
+            }
+            if (bm.status === 'running' && bm.firstPostTime) {
+              const dur = formatDurationShort(bm.firstPostTime);
+              if (dur) branchMetaParts.push(h('span', { key: 'dur', className: 'dsh-ol-mark elapsed', title: i18n.elapsedTip }, dur));
+            }
           }
-        }
-        if (showDetail && !showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
-          badgeEls.push(
-            h('span', { key: 'oc', className: 'dsh-ol-mark opencnt', title: i18n.open }, OPEN_RING_SVG(), String(node.openItems.length))
-          );
-        }
-        if (!isBranch && showDetail) {
+        } else if (showSummary) {
+          if (!showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
+            badgeEls.push(h('span', { key: 'oc', className: 'dsh-ol-mark opencnt', title: i18n.open }, i18n.openCountLabel(node.openItems.length)));
+          }
           if (node.isStale) {
-            badgeEls.push(h('span', { key: 'st', className: 'dsh-ol-mark stale', title: i18n.stale }, ICON_STALE()));
+            const firstSf = (node.staleFiles || [])[0];
+            const cause = firstSf ? indexes.staleCauseMap.get(`${node.id}::${firstSf}`) : null;
+            if (cause) {
+              badgeEls.push(
+                h('button', {
+                  key: 'st',
+                  className: 'dsh-ol-stalebtn',
+                  title: i18n.staleCauseTip(cause.turn, firstSf),
+                  onClick: (e) => { e.stopPropagation(); jumpTo(cause.nodeId); }
+                }, ICON_STALE(), h('span', { className: 'ref' }, `←#${cause.turn}`))
+              );
+            } else {
+              badgeEls.push(h('span', { key: 'st', className: 'dsh-ol-stalebtn', title: i18n.stale }, ICON_STALE()));
+            }
           } else if (node.verifiedByCommand) {
             badgeEls.push(h('span', { key: 'ok', className: 'dsh-ol-mark ok', title: i18n.verifiedTip }, '✓'));
           }
+        } else if (node.isStale) {
+          badgeEls.push(h('span', { key: 'st', className: 'dsh-ol-stalebtn', title: i18n.stale }, ICON_STALE()));
         }
 
         const openConvBtn =
@@ -2422,163 +3564,343 @@
               }, ICON_EXTERNAL())
             : null;
 
-        const detailEls = [];
-        if (!isDrawerOpen) {
-          if (showDetail && fHint && lens !== 'conclusions') {
-            detailEls.push(
-              h('div', { key: 'files', className: 'dsh-ol-sblock dsh-ol-sfiles' },
-                h('button', {
-                  className: 'dsh-ol-fbtn',
-                  title: fHint,
-                  onClick: (e) => {
-                    e.stopPropagation();
-                    clearPendingClick();
-                    setExpandedEv((p) => ({ ...p, [node.id]: !p[node.id] }));
-                  },
-                  onDoubleClick: (e) => { e.stopPropagation(); clearPendingClick(); }
-                }, ICON_FILE(), h('span', null, fHint))
+        const hasFiles = Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0;
+        const hasArtifacts = Array.isArray(node.artifacts) && node.artifacts.length > 0;
+        const cmdCounts = getCmdCounts(node);
+        const hasEvidence = hasFiles || cmdCounts.total > 0 || hasArtifacts;
+        const hasRaw = Boolean(node.userPreview || node.replyPreview);
+
+        function renderEvidenceBox() {
+          const evRows = [];
+          (node.artifacts || []).forEach((a, idx) => {
+            const kindLbl = a.kind === 'plan' ? i18n.planLabel : i18n.artifactLabel;
+            evRows.push(
+              h('div', { key: `art-${idx}`, className: 'dsh-ol-artcard' },
+                h('span', { className: 'dsh-ol-artleft' },
+                  h('span', { style: { color: 'var(--dsh-ol-sec)', display: 'inline-flex' } }, ICON_PLAN()),
+                  h('span', { className: 'dsh-ol-artkind' }, kindLbl),
+                  h('span', { className: 'dsh-ol-arttitle', title: a.path }, a.label || basenameOf(a.path))
+                ),
+                a.path
+                  ? h('button', {
+                      className: 'dsh-ol-pill',
+                      onClick: (e) => { e.stopPropagation(); openFileInDsh(a.path); }
+                    }, i18n.openBtn)
+                  : null
               )
             );
-            if (expandedEv[node.id] && ((node.touchedFiles && node.touchedFiles.length) || (node.commands && node.commands.length))) {
-              const evRows = [];
-              (node.touchedFiles || []).forEach((f) => {
-                const isSt = (node.staleFiles || []).includes(f);
-                evRows.push(h('button', {
-                  key: `f-${f}`,
+          });
+          (node.touchedFiles || []).forEach((f) => {
+            const isSt = (node.staleFiles || []).includes(f);
+            const cause = isSt ? indexes.staleCauseMap.get(`${node.id}::${f}`) : null;
+            const linkedCount = (indexes.fileToNodes.get(f) || []).length;
+            const conflictList = indexes.branchFileConflicts.get(f) || [];
+            const showTargets = isBranch ? conflictList.filter((x) => x.id !== node.id) : conflictList;
+            evRows.push(
+              h('div', { key: `f-${f}`, className: 'dsh-ol-evrow' },
+                h('button', {
                   className: `dsh-ol-evfile${isSt ? ' stale' : ''}`,
                   title: f,
+                  onMouseEnter: () => setHoveredFile(f),
+                  onMouseLeave: () => setHoveredFile(''),
                   onClick: (e) => { e.stopPropagation(); openFileInDsh(f); }
-                }, `${isSt ? '! ' : ''}${f}`));
-              });
-              (node.commands || []).forEach((c, idx) => {
-                evRows.push(h('div', { key: `c-${idx}` }, `${c.isOk ? '✓' : '×'} $ ${c.command}`));
-              });
-              detailEls.push(h('div', { key: 'ev', className: 'dsh-ol-evbox' }, evRows));
-            }
+                }, isSt ? '! ' : '', highlightTextEl(f, query)),
+                linkedCount > 1
+                  ? h('button', {
+                      className: 'dsh-ol-pill',
+                      title: i18n.filterFileBtnTip(linkedCount),
+                      onClick: (e) => { e.stopPropagation(); setFileFilter((cur) => (cur === f ? '' : f)); }
+                    }, i18n.turnsCount(linkedCount))
+                  : null,
+                cause
+                  ? h('button', {
+                      className: 'dsh-ol-pill cause',
+                      title: i18n.staleCauseTip(cause.turn, f),
+                      onClick: (e) => { e.stopPropagation(); jumpTo(cause.nodeId); }
+                    }, i18n.staleCausePill(cause.turn))
+                  : null,
+                conflictList.length >= 2 && showTargets.length > 0
+                  ? h('span', { className: 'dsh-ol-conflict' },
+                      `⚡ ${i18n.conflictLabel}`,
+                      showTargets.map((p) =>
+                        h('button', {
+                          key: p.id,
+                          className: 'dsh-ol-pill cause',
+                          onClick: (e) => { e.stopPropagation(); jumpTo(p.id); }
+                        }, `↳ ${p.title}`)
+                      )
+                    )
+                  : null
+              )
+            );
+          });
+          (node.commands || []).forEach((c, idx) => {
+            evRows.push(h('div', { key: `c-${idx}`, className: c.isOk ? 'dsh-ol-cmdok' : 'dsh-ol-cmdbad' }, `${c.isOk ? '✓' : '×'} $ ${c.command}`));
+          });
+          return h('div', { key: 'ev', className: 'dsh-ol-evbox' }, evRows);
+        }
+
+        const detailEls = [];
+        if (showSummary) {
+          if (isBranch && branchMetaParts.length > 0) {
+            const sepKids = [];
+            branchMetaParts.forEach((part, idx) => {
+              if (idx > 0) sepKids.push(h('span', { key: `sp-${idx}`, style: { opacity: 0.45 } }, '·'));
+              sepKids.push(part);
+            });
+            detailEls.push(h('div', { key: 'bm', className: 'dsh-ol-brmeta' }, sepKids));
           }
-          if (showDetail && node.question && !normTextEq(heading, node.question) && lens !== 'open') {
-            detailEls.push(h('div', { key: 'q', className: 'dsh-ol-sblock dsh-ol-sq' }, h('span', null, node.question)));
+          if (showFull && isNodeCompacted(node)) {
+            detailEls.push(h('div', { key: 'cpn', className: 'dsh-ol-compacted-note' }, ICON_ZIPPER(), h('span', null, i18n.compactedNote)));
           }
-          if (showDetail && node.conclusion && lens !== 'open') {
+          if (showFull && node.question && node.question !== heading && lens !== 'open') {
+            detailEls.push(h('div', { key: 'q', className: 'dsh-ol-sblock dsh-ol-sq' }, h('span', null, highlightTextEl(node.question, query))));
+          }
+          if (node.conclusion && lens !== 'open') {
             detailEls.push(
-              h('div', { key: 'c', className: `dsh-ol-sblock dsh-ol-sconc${node.isStale ? ' stale' : ''}` }, h('span', null, node.conclusion))
+              h('div', { key: 'c', className: `dsh-ol-sblock dsh-ol-sconc${node.isStale ? ' stale' : ''}${showFull ? '' : ' clamp2'}` },
+                h('span', null, highlightTextEl(node.conclusion, query))
+              )
             );
           }
           if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
             node.openItems.forEach((item, idx) => {
               detailEls.push(
                 h('div', { key: `o-${idx}`, className: 'dsh-ol-sblock' },
-                  h('span', { className: 'dsh-ol-sopen' }, OPEN_RING_SVG(), h('span', null, item))
+                  h('span', { className: 'dsh-ol-sopen' }, OPEN_RING_SVG(), h('span', null, highlightTextEl(item, query)))
                 )
               );
             });
           }
-        } else {
-          const drawerParts = [];
-          if (node.userPreview) {
-            drawerParts.push(h('div', { key: 'dp' },
-              h('div', { className: 'dsh-ol-drawer-label' }, i18n.drawerPrompt),
-              h('div', { className: 'dsh-ol-drawer-text' }, node.userPreview)
-            ));
+
+          if (!showFull) {
+            const canElevate = !node.isTopicGroup && (hasEvidence || (node.openItems || []).length > 0 || hasRaw || Boolean(node.conclusion && node.conclusion.length > 56));
+            if ((lens !== 'conclusions' && hasEvidence) || canElevate) {
+              const firstArt = hasArtifacts ? node.artifacts[0] : null;
+              const cmdSegs = [];
+              if (lens !== 'conclusions') {
+                if (cmdCounts.ok) cmdSegs.push(h('span', { key: 'ok', className: 'ok' }, h('span', { className: 'pfx' }, '$'), `${cmdCounts.ok}✓`));
+                if (cmdCounts.bad) cmdSegs.push(h('span', { key: 'bad', className: 'bad' }, i18n.cmdFailLabel(cmdCounts.bad)));
+              }
+              const rowItems = [];
+              if (lens !== 'conclusions' && firstArt) {
+                const aKind = firstArt.kind === 'plan' ? i18n.planLabel : i18n.artifactLabel;
+                rowItems.push(
+                  h('button', {
+                    key: 'art',
+                    className: 'dsh-ol-artbtn',
+                    title: firstArt.path || firstArt.label,
+                    onClick: (e) => { e.stopPropagation(); if (firstArt.path) openFileInDsh(firstArt.path); }
+                  }, ICON_PLAN(), h('span', null, `${aKind} · ${basenameOf(firstArt.path || firstArt.label)}`))
+                );
+              }
+              if (lens !== 'conclusions' && firstArt && hasFiles) {
+                rowItems.push(h('span', { key: 's1', className: 'dsh-ol-cmdinline' }, h('span', { className: 'sep' }, '·')));
+              }
+              if (lens !== 'conclusions' && hasFiles) {
+                const firstFile = node.touchedFiles[0];
+                const fText = `${basenameOf(firstFile)}${node.touchedFiles.length > 1 ? ` +${node.touchedFiles.length - 1}` : ''}`;
+                rowItems.push(
+                  h('button', {
+                    key: 'fl',
+                    className: 'dsh-ol-fbtn',
+                    title: firstFile,
+                    onMouseEnter: () => setHoveredFile(firstFile),
+                    onMouseLeave: () => setHoveredFile(''),
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      clearPendingClick();
+                      setDensityState((cur) => {
+                        const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                        if (cloned.expandedEvidenceIds.has(node.id)) cloned.expandedEvidenceIds.delete(node.id);
+                        else cloned.expandedEvidenceIds.add(node.id);
+                        return cloned;
+                      });
+                    },
+                    onDoubleClick: (e) => { e.stopPropagation(); clearPendingClick(); }
+                  }, ICON_FILE(), h('span', null, fText))
+                );
+              }
+              if (cmdSegs.length > 0) {
+                const joinedCmd = [];
+                if (hasFiles || hasArtifacts) joinedCmd.push(h('span', { key: 'lead', className: 'sep' }, '·'));
+                cmdSegs.forEach((seg, ci) => {
+                  if (ci > 0) joinedCmd.push(h('span', { key: `cs-${ci}`, className: 'sep' }, '·'));
+                  joinedCmd.push(seg);
+                });
+                rowItems.push(h('span', { key: 'cmds', className: 'dsh-ol-cmdinline' }, joinedCmd));
+              }
+              if (canElevate) {
+                rowItems.push(
+                  h('button', {
+                    key: 'd3',
+                    className: 'dsh-ol-d3btn',
+                    title: i18n.detail3,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      clearPendingClick();
+                      markWakeupRead(node.id, nodes);
+                      setDensityState((cur) => {
+                        const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                        cloned.nodeDensityOverrides.set(node.id, 3);
+                        return cloned;
+                      });
+                      setHighlightedId(node.id);
+                    }
+                  }, i18n.detailsMoreBtn)
+                );
+              }
+              detailEls.push(h('div', { key: 'files', className: 'dsh-ol-sblock dsh-ol-sfiles' }, rowItems));
+            }
+            if (lens !== 'conclusions' && hasEvidence && isEvOpen) {
+              detailEls.push(renderEvidenceBox());
+            }
+          } else {
+            if (lens !== 'conclusions' && hasEvidence) {
+              detailEls.push(renderEvidenceBox());
+            }
+            if (!node.isTopicGroup) {
+              detailEls.push(
+                h('div', { key: 'd3f', className: 'dsh-ol-d3foot' },
+                  hasRaw
+                    ? h('button', {
+                        className: 'dsh-ol-d3btn',
+                        style: { marginLeft: 0 },
+                        onClick: (e) => {
+                          e.stopPropagation();
+                          setDensityState((cur) => {
+                            const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                            if (cloned.expandedRawIds.has(node.id)) cloned.expandedRawIds.delete(node.id);
+                            else cloned.expandedRawIds.add(node.id);
+                            return cloned;
+                          });
+                        }
+                      }, isRaw ? i18n.rawCloseBtn : i18n.rawOpenBtn)
+                    : h('span', null),
+                  h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+                    h('button', {
+                      className: 'dsh-ol-chip icon',
+                      title: i18n.quote,
+                      'aria-label': i18n.quote,
+                      onClick: (e) => { e.stopPropagation(); handleQuote(node, '', ''); }
+                    }, ICON_QUOTE()),
+                    h('button', {
+                      className: `dsh-ol-chip icon${node.pinned ? ' on' : ''}`,
+                      title: node.pinned ? i18n.unpin : i18n.pin,
+                      'aria-label': node.pinned ? i18n.unpin : i18n.pin,
+                      onClick: (e) => { e.stopPropagation(); void markNode(node.id, { pinned: !node.pinned }); }
+                    }, ICON_PIN()),
+                    isBranch && bm && (bm.sessionId || bm.conversationId)
+                      ? h('button', {
+                          className: 'dsh-ol-chip',
+                          title: i18n.openConvFull,
+                          onClick: (e) => { e.stopPropagation(); openSubagentInDsh(bm); }
+                        }, i18n.openConvFull)
+                      : null
+                  )
+                )
+              );
+            }
+            if (isRaw && hasRaw) {
+              const replyText = node.replyPreview || node.conclusion || '';
+              const isLong = replyText.length > 140;
+              const isLongOpen = Boolean(longTextExpanded[node.id]);
+              detailEls.push(
+                h('div', { key: 'raw', className: 'dsh-ol-rawbox' },
+                  node.userPreview
+                    ? h('div', { key: 'rp' },
+                        h('div', { className: 'dsh-ol-drawer-label' }, i18n.drawerPrompt),
+                        h('div', { className: 'dsh-ol-drawer-text' }, node.userPreview)
+                      )
+                    : null,
+                  replyText
+                    ? h('div', { key: 'rr' },
+                        h('div', { className: 'dsh-ol-drawer-label' }, i18n.drawerReply),
+                        h('div', { className: `dsh-ol-drawer-text reply${isLong && !isLongOpen ? ' collapsed' : ''}` }, replyText),
+                        isLong
+                          ? h('button', {
+                              className: 'dsh-ol-drawertoggle',
+                              onClick: (e) => {
+                                e.stopPropagation();
+                                setLongTextExpanded((p) => ({ ...p, [node.id]: !p[node.id] }));
+                              }
+                            }, isLongOpen ? i18n.longCollapseBtn : i18n.longExpandBtn)
+                          : null
+                      )
+                    : null
+                )
+              );
+            }
           }
-          const replyText = node.replyPreview || node.conclusion || '';
-          if (replyText) {
-            drawerParts.push(h('div', { key: 'dr' },
-              h('div', { className: 'dsh-ol-drawer-label' }, i18n.drawerReply),
-              h('div', { className: 'dsh-ol-drawer-text reply' }, replyText)
-            ));
-          }
-          if (Array.isArray(node.openItems) && node.openItems.length > 0) {
-            node.openItems.forEach((item, idx) => {
-              drawerParts.push(h('div', { key: `do-${idx}`, className: 'dsh-ol-sblock' },
-                h('span', { className: 'dsh-ol-sopen' }, OPEN_RING_SVG(), h('span', null, item))
-              ));
-            });
-          }
-          if (Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) {
-            drawerParts.push(h('div', { key: 'df' },
-              h('div', { className: 'dsh-ol-drawer-label' }, i18n.drawerFiles),
-              h('div', { className: 'dsh-ol-evbox' }, node.touchedFiles.map((f) => {
-                const isSt = (node.staleFiles || []).includes(f);
-                const base = String(f).split(/[\\/]/).pop();
-                return h('button', {
-                  key: f,
-                  className: `dsh-ol-evfile${isSt ? ' stale' : ''}`,
-                  title: f,
-                  onClick: (e) => { e.stopPropagation(); openFileInDsh(f); }
-                }, `${isSt ? '! ' : ''}${base}${f !== base ? ` · ${f}` : ''}`);
-              }))
-            ));
-          }
-          if (Array.isArray(node.commands) && node.commands.length > 0) {
-            drawerParts.push(h('div', { key: 'dc' },
-              h('div', { className: 'dsh-ol-drawer-label' }, i18n.drawerCmds),
-              h('div', { className: 'dsh-ol-evbox' }, node.commands.map((c, idx) =>
-                h('div', { key: idx }, `${c.isOk ? '✓' : '×'} $ ${c.command}`)
-              ))
-            ));
-          }
-          const drawerBtns = [
-            h('button', {
-              key: 'q', className: 'dsh-ol-chip icon', title: i18n.quote, 'aria-label': i18n.quote,
-              onClick: (e) => { e.stopPropagation(); handleQuote(node, '', ''); }
-            }, ICON_QUOTE()),
-            h('button', {
-              key: 'p', className: `dsh-ol-chip icon${node.pinned ? ' on' : ''}`,
-              title: node.pinned ? i18n.unpin : i18n.pin, 'aria-label': node.pinned ? i18n.unpin : i18n.pin,
-              onClick: (e) => { e.stopPropagation(); void markNode(node.id, { pinned: !node.pinned }); }
-            }, ICON_PIN())
-          ];
-          if (isBranch && bm && (bm.sessionId || bm.conversationId)) {
-            drawerBtns.push(h('button', {
-              key: 'oc', className: 'dsh-ol-openbtn', title: i18n.openConvFull, 'aria-label': i18n.openConvFull,
-              onClick: (e) => { e.stopPropagation(); openSubagentInDsh(bm); }
-            }, ICON_EXTERNAL()));
-          }
-          drawerParts.push(h('div', { key: 'da', className: 'dsh-ol-drawer-actions' }, drawerBtns));
-          detailEls.push(h('div', { key: 'drawer', className: 'dsh-ol-drawer' }, drawerParts));
         }
 
         let kidsBlock = null;
         if (hasKids) {
           const stickyKids = kids.filter(stickyNode);
           const restKids = kids.filter((k) => !stickyNode(k));
+          const isActivePath = Boolean(activePathAncestors && (node.id === hoveredNodeId || activePathAncestors.has(node.id)));
+          const pathStyle = isActivePath && activePathColor ? { '--path-color': activePathColor } : undefined;
           if (isCol) {
-            kidsBlock = stickyKids.length
-              ? h('div', { className: 'dsh-ol-kids pinned-only' }, stickyKids.map((k) => renderNode(k, depth + 1)))
-              : null;
+            if (stickyKids.length > 0) {
+              const brGrp = stickyKids.every(isBranchNode);
+              kidsBlock = h('div', { className: `dsh-ol-kids pinned-only${brGrp ? ' branch-group' : ''}${isActivePath ? ' active-path' : ''}`, style: pathStyle },
+                stickyKids.map((k) => renderNode(k, depth + 1))
+              );
+            }
           } else {
-            const showAll = Boolean(expandedMore[node.id]) || kids.length <= MAX_SHOWN;
+            const showAll = densityState.expandedMoreIds.has(node.id) || kids.length <= MAX_SHOWN;
             const recentRestIds = new Set(restKids.slice(-MAX_SHOWN).map((k) => k.id));
             const visibleKids = showAll ? kids : kids.filter((k) => stickyNode(k) || recentRestIds.has(k.id));
             const hiddenCnt = !showAll ? kids.length - visibleKids.length : 0;
-            kidsBlock = h(
-              'div',
-              { className: 'dsh-ol-kids' },
+            const brGrp = visibleKids.length > 0 && visibleKids.every(isBranchNode);
+            const kidEls = [];
+            let prevKidEnd = 0;
+            visibleKids.forEach((k) => {
+              if (!isBranchNode(k)) {
+                const range = getNodeTimeRange(k, indexes);
+                const gap = prevKidEnd && range.startMs ? formatTimeGap(prevKidEnd, range.startMs, lang) : '';
+                if (gap) kidEls.push(h('div', { key: `gap-${k.id}`, className: 'dsh-ol-time-div' }, h('span', null, gap)));
+                if (range.endMs) prevKidEnd = range.endMs;
+              }
+              kidEls.push(renderNode(k, depth + 1));
+            });
+            kidsBlock = h('div', { className: `dsh-ol-kids${brGrp ? ' branch-group' : ''}${isActivePath ? ' active-path' : ''}`, style: pathStyle },
               hiddenCnt > 0
                 ? h('button', {
                     className: 'dsh-ol-more',
-                    onClick: () => setExpandedMore((p) => ({ ...p, [node.id]: true }))
+                    onClick: () => setDensityState((cur) => {
+                      const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                      cloned.expandedMoreIds.add(node.id);
+                      return cloned;
+                    })
                   }, i18n.more(hiddenCnt))
                 : kids.length > MAX_SHOWN && visibleKids.length === kids.length
                   ? h('button', {
                       className: 'dsh-ol-more',
-                      onClick: () => setExpandedMore((p) => ({ ...p, [node.id]: false }))
+                      onClick: () => setDensityState((cur) => {
+                        const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                        cloned.expandedMoreIds.delete(node.id);
+                        return cloned;
+                      })
                     }, i18n.less)
                   : null,
-              visibleKids.map((k) => renderNode(k, depth + 1))
+              kidEls
             );
           }
         }
 
+        const statusGroupLabels = [i18n.statusGroupActive, i18n.statusGroupAttention, i18n.statusGroupDone];
         const abHeading = node.isTopicGroup ? node.title : `${formatTurn(node.turn)} ${node.title}`;
+        const clampCls = !payload.refined && depth === 0 && String(node.title || '').length > 26 ? ' clamped' : '';
+
         return h(
           'div',
-          { key: node.id, 'data-dsh-ol-node': node.id, className: `dsh-ol-nwrap${depth === 0 ? ' root' : ''}` },
+          { key: node.id, 'data-dsh-ol-node': node.id, className: `dsh-ol-nwrap${depth === 0 ? ' root' : ''}${hasOpenKids ? ' open-kids' : ''}` },
           h(
             'div',
             {
-              className: `dsh-ol-ncard${dimCls}${hiCls}${branchCls}${stickyNode(node) ? ' pinned' : ''}`,
+              className: `dsh-ol-ncard${dimCls}${hiCls}${branchCls}${linkedCls}${urgentCls}${minorDoneCls}${densityCls}`,
+              onMouseEnter: () => setHoveredNodeId(node.id),
               onContextMenu: (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -2613,6 +3935,16 @@
                   handleDoubleClickNode(node);
                 }
               },
+              hasKids
+                ? h('button', {
+                    type: 'button',
+                    className: 'dsh-ol-foldbtn',
+                    title: isCol ? i18n.unfold : i18n.fold,
+                    'aria-expanded': isCol ? 'false' : 'true',
+                    onClick: (e) => { e.stopPropagation(); clearPendingClick(); toggleNodeFold(node); },
+                    onDoubleClick: (e) => { e.stopPropagation(); clearPendingClick(); }
+                  }, isCol ? CHEVRON_RIGHT() : CHEVRON_DOWN())
+                : h('span', { className: 'dsh-ol-leafbullet', 'aria-hidden': 'true' }),
               h('button', {
                 className: 'dsh-ol-stbtn',
                 style: { color: stInfo.color },
@@ -2631,8 +3963,8 @@
                 },
                 onDoubleClick: (e) => { e.stopPropagation(); clearPendingClick(); }
               }, renderStatusSvgEl(nodeStatus, isFire, 14)),
-              node.isTopicGroup ? null : h('span', { className: 'dsh-ol-tnum' }, isBranch ? '↳' : formatTurn(node.turn)),
-              h('span', { className: `dsh-ol-ntitle${depth === 0 ? ' root' : ''}${nodeStatus === 'CANCELLED' ? ' cancelled' : ''}` }, heading),
+              node.isTopicGroup ? null : h('span', { className: `dsh-ol-tnum${isBranch ? ' branch-glyph' : ''}` }, isBranch ? '↳' : formatTurn(node.turn)),
+              h('span', { className: `dsh-ol-ntitle${depth === 0 ? ' root' : ''}${clampCls}${nodeStatus === 'CANCELLED' ? ' cancelled' : ''}` }, highlightTextEl(heading, query)),
               h('span', { className: 'dsh-ol-badges' }, badgeEls),
               openConvBtn,
               stickyNode(node)
@@ -2672,17 +4004,20 @@
                     )
                   ),
                   STATUS_GROUPS.map((group, gi) =>
-                    h('div', { key: gi, className: 'dsh-ol-strow' },
-                      group.map((stKey) => {
-                        const meta = getStatusMeta(stKey);
-                        const lbl = lang === 'zh' ? meta.zhLabel : meta.label;
-                        return h('button', {
-                          key: stKey,
-                          className: `dsh-ol-stchip${nodeStatus === stKey ? ' on' : ''}`,
-                          title: meta.label,
-                          onClick: (e) => { e.stopPropagation(); setStatusPicker(null); void markNode(node.id, { status: stKey }); }
-                        }, h('span', { style: { color: meta.color, display: 'inline-flex' } }, renderStatusSvgEl(stKey, false, 12)), h('span', null, lbl));
-                      })
+                    h(React.Fragment || 'div', { key: gi },
+                      h('div', { className: 'dsh-ol-stglbl' }, statusGroupLabels[gi] || ''),
+                      h('div', { className: 'dsh-ol-strow' },
+                        group.map((stKey) => {
+                          const meta = getStatusMeta(stKey);
+                          const lbl = lang === 'zh' ? meta.zhLabel : meta.label;
+                          return h('button', {
+                            key: stKey,
+                            className: `dsh-ol-stchip${nodeStatus === stKey ? ' on' : ''}`,
+                            title: meta.label,
+                            onClick: (e) => { e.stopPropagation(); setStatusPicker(null); void markNode(node.id, { status: stKey }); }
+                          }, h('span', { style: { color: meta.color, display: 'inline-flex' } }, renderStatusSvgEl(stKey, false, 12)), h('span', null, lbl));
+                        })
+                      )
                     )
                   )
                 )
@@ -2706,7 +4041,7 @@
                     chip('i2', '★★', () => void markNode(node.id, { importance: 2 }), node.importance === 2, i18n.imp2, false),
                     chip('i3', '★★★', () => void markNode(node.id, { importance: 3 }), node.importance === 3, i18n.imp3, false),
                     chip('quote', ICON_QUOTE(), () => handleQuote(node, '', ''), false, i18n.quote, true),
-                    hasKids ? chip('fold', isCol ? ICON_UNFOLD_ONE() : ICON_FOLD_ONE(), () => setCollapsed((p) => ({ ...p, [node.id]: !p[node.id] })), false, isCol ? i18n.unfold : i18n.fold, true) : null,
+                    hasKids ? chip('fold', isCol ? ICON_UNFOLD_ONE() : ICON_FOLD_ONE(), () => toggleNodeFold(node), false, isCol ? i18n.unfold : i18n.fold, true) : null,
                     chip('x', '×', () => {}, false, 'Close', true)
                   );
                 })()
@@ -2718,19 +4053,81 @@
       }
 
       const concCnt = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
-      const openCnt = countableNodes.filter((n) =>
-        Boolean(
+      const openCnt = countableNodes.filter((n) => {
+        const effSt = getEffectiveStatus(n);
+        return Boolean(
           n.isStale ||
-            (n.isStatusManual
-              ? isOpenStatus(n.status)
-              : isOpenStatus(n.status) || (n.openItems && n.openItems.length))
-        )
-      ).length;
+            (n.isStatusManual ? isOpenStatus(effSt) : isOpenStatus(effSt) || (n.openItems && n.openItems.length))
+        );
+      }).length;
       const roots = (childrenMap.get('__root__') || []).filter(subtreeHasMatch);
       const rb = payload.resumeBanner;
-      const realTurnCnt =
-        nodes.filter((n) => !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length || nodes.length;
-      const topicCnt = nodes.filter((n) => !n.parentId).length;
+      const rootEls = [];
+      let prevRootEnd = 0;
+      roots.forEach((r) => {
+        const range = getNodeTimeRange(r, indexes);
+        const gap = prevRootEnd && range.startMs ? formatTimeGap(prevRootEnd, range.startMs, lang) : '';
+        if (gap) rootEls.push(h('div', { key: `rgap-${r.id}`, className: 'dsh-ol-time-div' }, h('span', null, gap)));
+        if (range.endMs) prevRootEnd = range.endMs;
+        rootEls.push(renderNode(r, 0));
+      });
+
+      const renderResumeOpenRow = () => {
+        if (!rb || !rb.openAnchor) return null;
+        const oa = rb.openAnchor;
+        const isGate = oa.kind === 'gate';
+        const isStale = oa.kind === 'stale';
+        const tagCls = isGate ? ' gate' : isStale ? ' warn' : ' open';
+        const tip = isGate ? i18n.gateTag : isStale ? i18n.staleTag : i18n.pending;
+        const icon = isGate ? renderStatusSvgEl(oa.gateStatus || 'NEEDOK', false, 12) : isStale ? ICON_STALE() : ICON_OPEN();
+        const extra = isGate && oa.extraGates > 0 ? ` (+${oa.extraGates})` : '';
+        const pfx = oa.isBranch ? '' : `${formatTurn(oa.turn)}  `;
+        return h('div', { key: 'oa', className: 'dsh-ol-rrow', title: tip, onClick: () => jumpTo(oa.nodeId) },
+          h('span', { className: `dsh-ol-rtag${tagCls}` }, icon),
+          h('span', { className: 'dsh-ol-rval' }, `${pfx}${oa.text}${extra}`)
+        );
+      };
+
+      const resumeRows = [];
+      if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor)) {
+        if (detail === 1) {
+          if (rb.openAnchor && (rb.openAnchor.kind === 'gate' || rb.openAnchor.kind === 'stale')) {
+            resumeRows.push(renderResumeOpenRow());
+          } else if (rb.activeTopic) {
+            resumeRows.push(
+              h('div', { key: 'at', className: 'dsh-ol-rrow', title: i18n.topic, onClick: () => jumpTo(rb.activeTopic.nodeId) },
+                h('span', { className: 'dsh-ol-rtag' }, ICON_TOPIC()),
+                h('span', { className: 'dsh-ol-rval strong' }, rb.activeTopic.isTopicGroup ? rb.activeTopic.title : `${formatTurn(rb.activeTopic.turn)}  ${rb.activeTopic.title}`)
+              )
+            );
+          } else if (rb.latestConclusion) {
+            resumeRows.push(
+              h('div', { key: 'lc', className: 'dsh-ol-rrow', title: i18n.decided, onClick: () => jumpTo(rb.latestConclusion.nodeId) },
+                h('span', { className: 'dsh-ol-rtag' }, ICON_DECIDED()),
+                h('span', { className: 'dsh-ol-rval' }, rb.latestConclusion.text)
+              )
+            );
+          }
+        } else {
+          if (rb.activeTopic) {
+            resumeRows.push(
+              h('div', { key: 'at', className: 'dsh-ol-rrow', title: i18n.topic, onClick: () => jumpTo(rb.activeTopic.nodeId) },
+                h('span', { className: 'dsh-ol-rtag' }, ICON_TOPIC()),
+                h('span', { className: 'dsh-ol-rval strong' }, rb.activeTopic.isTopicGroup ? rb.activeTopic.title : `${formatTurn(rb.activeTopic.turn)}  ${rb.activeTopic.title}`)
+              )
+            );
+          }
+          if (rb.latestConclusion) {
+            resumeRows.push(
+              h('div', { key: 'lc', className: 'dsh-ol-rrow', title: i18n.decided, onClick: () => jumpTo(rb.latestConclusion.nodeId) },
+                h('span', { className: 'dsh-ol-rtag' }, ICON_DECIDED()),
+                h('span', { className: 'dsh-ol-rval' }, rb.latestConclusion.text)
+              )
+            );
+          }
+          if (rb.openAnchor) resumeRows.push(renderResumeOpenRow());
+        }
+      }
 
       return h(
         'div',
@@ -2751,13 +4148,6 @@
                 disabled: !sessionId || busy,
                 onClick: () => void handleRefresh()
               }, ICON_REFRESH()),
-              h('button', {
-                className: 'dsh-ol-ibtn',
-                title: i18n.densityTip,
-                'aria-label': i18n.densityTip,
-                disabled: !sessionId,
-                onClick: handleDensity
-              }, detail === 1 ? ICON_DENSITY_1() : detail === 2 ? ICON_DENSITY_2() : ICON_DENSITY_3()),
               sessionId && nodes.length > 0
                 ? h('button', {
                     className: `dsh-ol-ibtn${refining ? ' refining' : ''}${!payload.refined || payload.hasUnrefinedTurns ? ' accent' : ''}`,
@@ -2784,13 +4174,12 @@
                   clearPendingClick();
                   const next = !foldAll;
                   setFoldAll(next);
-                  if (next) {
-                    const allRoots = {};
-                    nodes.filter((n) => !n.parentId).forEach((n) => { allRoots[n.id] = true; });
-                    setCollapsed(allRoots);
-                  } else {
-                    setCollapsed({});
-                  }
+                  setDensityState((cur) => {
+                    const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                    cloned.collapsedIds.clear();
+                    if (next) nodes.filter((n) => !n.parentId).forEach((n) => cloned.collapsedIds.add(n.id));
+                    return cloned;
+                  });
                 }
               }, foldAll ? ICON_UNFOLD_ALL() : ICON_FOLD_ALL())
             )
@@ -2803,6 +4192,7 @@
                 ),
                 h('button', {
                   className: 'dsh-ol-openbtn',
+                  style: { opacity: 1 },
                   title: i18n.backToParent,
                   'aria-label': i18n.backToParent,
                   onClick: () => {
@@ -2812,27 +4202,8 @@
                 }, ICON_EXTERNAL())
               )
             : null,
-          detail >= 2 && rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor)
-            ? h('div', { className: 'dsh-ol-resume' },
-                rb.activeTopic
-                  ? h('div', { className: 'dsh-ol-rrow', title: i18n.topic, onClick: () => jumpTo(rb.activeTopic.nodeId) },
-                      h('span', { className: 'dsh-ol-rtag' }, ICON_TOPIC()),
-                      h('span', { className: 'dsh-ol-rval strong' }, rb.activeTopic.isTopicGroup ? rb.activeTopic.title : `${formatTurn(rb.activeTopic.turn)}  ${rb.activeTopic.title}`)
-                    )
-                  : null,
-                rb.latestConclusion
-                  ? h('div', { className: 'dsh-ol-rrow', title: i18n.decided, onClick: () => jumpTo(rb.latestConclusion.nodeId) },
-                      h('span', { className: 'dsh-ol-rtag' }, ICON_DECIDED()),
-                      h('span', { className: 'dsh-ol-rval' }, rb.latestConclusion.text)
-                    )
-                  : null,
-                rb.openAnchor
-                  ? h('div', { className: 'dsh-ol-rrow', title: rb.openAnchor.kind === 'stale' ? i18n.staleTag : i18n.pending, onClick: () => jumpTo(rb.openAnchor.nodeId) },
-                      h('span', { className: `dsh-ol-rtag${rb.openAnchor.kind === 'stale' ? ' warn' : ''}` }, rb.openAnchor.kind === 'stale' ? ICON_STALE() : ICON_OPEN()),
-                      h('span', { className: 'dsh-ol-rval' }, `${formatTurn(rb.openAnchor.turn)}  ${rb.openAnchor.text}`)
-                    )
-                  : null
-              )
+          resumeRows.length > 0
+            ? h('div', { className: `dsh-ol-resume d${detail}` }, resumeRows)
             : null,
           h('div', { className: 'dsh-ol-controls' },
             h('div', { className: 'dsh-ol-lenses', role: 'tablist' },
@@ -2851,23 +4222,36 @@
                 onChange: (e) => setRawQuery(e.target.value || '')
               })
             )
-          )
+          ),
+          fileFilter
+            ? h('div', { className: 'dsh-ol-ffbar' },
+                h('span', null, `${i18n.filterFilePrefix}${fileFilter} (${(indexes.fileToNodes.get(fileFilter) || []).length})`),
+                h('button', { type: 'button', 'aria-label': i18n.close, onClick: () => setFileFilter('') }, '×')
+              )
+            : null
         ),
-        h('div', { className: 'dsh-ol-scroll' },
+        h('div', { className: 'dsh-ol-scroll', ref: scrollRef, onMouseLeave: () => { setHoveredFile(''); setHoveredNodeId(null); } },
           nodes.length === 0
             ? h('div', { className: 'dsh-ol-empty' }, i18n.empty)
             : roots.length === 0
               ? h('div', { className: 'dsh-ol-empty' }, i18n.noMatch)
-              : roots.map((r) => renderNode(r, 0))
+              : rootEls
         ),
         h(AttentionRuler, {
           ruler: payload.ruler,
           nodes,
           highlightedId,
+          linkedNodeIds,
+          detail,
+          isBound: Boolean(sessionId),
           lang,
           i18n,
+          scrollerRef: scrollRef,
           scrollToEndRef: scrollRulerEndRef,
           hasInitScrollRef,
+          isUnreadWakeup,
+          onSetDensity: handleSetDensity,
+          onQuoteZipper: handleQuoteZipper,
           onSelectNode: (id) => {
             const n = nodeById.get(id);
             if (!n) return;
@@ -3120,6 +4504,7 @@
       apply,
       SafeOutlineTab,
       COPY_STRINGS,
+      DENSITY_HELPERS,
       default: { name: PLUGIN_ID, inject, apply }
     };
   }
