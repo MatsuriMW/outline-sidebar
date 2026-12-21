@@ -768,14 +768,63 @@
       }
       return `${cmdLen} cmd`;
     }
-    function getSparkNodes(list) {
-      const arr = Array.isArray(list) ? list : [];
-      const nonGroup = arr.filter((n) => n && !n.isTopicGroup);
-      return nonGroup.length > 0 ? nonGroup : arr;
+    function deriveFallbackRulerItems(list) {
+      const arr = Array.isArray(list) ? list.filter(Boolean) : [];
+      const nonGroup = arr.filter((n) => !n.isTopicGroup);
+      const src = nonGroup.length > 0 ? nonGroup : arr;
+      return src.map((n) => {
+        const st = n.status || 'TODO';
+        const bmStatus = n.branchMeta && n.branchMeta.status ? String(n.branchMeta.status) : '';
+        let tone = 'default';
+        if (st === 'DOING' || bmStatus === 'running' || bmStatus === 'working') tone = 'running';
+        else if (n.isStale || st === 'ERRORED' || st === 'FAILED' || st === 'HITLIMIT') tone = 'stale';
+        else if (isOpenStatus(st)) tone = 'open';
+        else if (n.verifiedByCommand) tone = 'verified';
+        else if (n.conclusion) tone = 'conc';
+        return {
+          id: n.id,
+          turn: Number(n.turn) || 0,
+          title: String(n.title || ''),
+          isTopicGroup: Boolean(n.isTopicGroup),
+          kind: n.kind || 'turn',
+          status: st,
+          effectiveStatus: st,
+          tone,
+          pinned: Boolean(n.pinned),
+          importance: Number(n.importance) || 0,
+          isSticky: Boolean(n.pinned || (n.importance || 0) > 0),
+          isStale: Boolean(n.isStale),
+          verifiedByCommand: Boolean(n.verifiedByCommand),
+          compacted: false,
+          branchStatus: bmStatus
+        };
+      });
     }
-    function getLatestNodeId(list) {
-      const spark = getSparkNodes(list);
-      return spark.length > 0 ? spark[spark.length - 1].id : null;
+    function getRulerItems(payloadOrNodes) {
+      if (
+        payloadOrNodes &&
+        !Array.isArray(payloadOrNodes) &&
+        payloadOrNodes.ruler &&
+        Array.isArray(payloadOrNodes.ruler.items)
+      ) {
+        return payloadOrNodes.ruler.items;
+      }
+      if (payloadOrNodes && !Array.isArray(payloadOrNodes) && Array.isArray(payloadOrNodes.nodes)) {
+        return deriveFallbackRulerItems(payloadOrNodes.nodes);
+      }
+      return deriveFallbackRulerItems(payloadOrNodes);
+    }
+    function getLatestNodeId(payloadOrNodes) {
+      if (
+        payloadOrNodes &&
+        !Array.isArray(payloadOrNodes) &&
+        payloadOrNodes.ruler &&
+        payloadOrNodes.ruler.latestNodeId
+      ) {
+        return payloadOrNodes.ruler.latestNodeId;
+      }
+      const items = getRulerItems(payloadOrNodes);
+      return items.length > 0 ? items[items.length - 1].id : null;
     }
     function hasDrawerContent(node) {
       if (!node) return false;
@@ -1405,6 +1454,93 @@
       } catch {}
     }
 
+    function AttentionRuler({
+      ruler,
+      nodes,
+      highlightedId,
+      lang,
+      i18n,
+      scrollToEndRef,
+      hasInitScrollRef,
+      onSelectNode
+    }) {
+      const sparkRef = useRef(null);
+      const items = useMemo(
+        () => getRulerItems({ ruler, nodes }),
+        [ruler, nodes]
+      );
+
+      // Horizontal wheel scrubbing on attention ruler
+      useEffect(() => {
+        const el = sparkRef.current;
+        if (!el || typeof el.addEventListener !== 'function') return undefined;
+        const onWheel = (e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            e.preventDefault();
+            el.scrollLeft += e.deltaY;
+          }
+        };
+        el.addEventListener('wheel', onWheel, { passive: false });
+        return () => el.removeEventListener('wheel', onWheel);
+      }, []);
+
+      // Scroll attention ruler to rightmost latest block when updated
+      useEffect(() => {
+        const sparkEl = sparkRef.current;
+        if (sparkEl && (scrollToEndRef.current || !hasInitScrollRef.current) && items.length > 0) {
+          sparkEl.scrollLeft = sparkEl.scrollWidth;
+          hasInitScrollRef.current = true;
+          scrollToEndRef.current = false;
+        }
+      }, [ruler, nodes, items.length, scrollToEndRef, hasInitScrollRef]);
+
+      const list = Array.isArray(nodes) ? nodes : [];
+      const topicCnt =
+        ruler && ruler.stats && Number.isFinite(ruler.stats.topicsCount)
+          ? ruler.stats.topicsCount
+          : list.filter((n) => !n.parentId).length;
+      const realTurnCnt =
+        ruler && ruler.stats && Number.isFinite(ruler.stats.realTurnsCount)
+          ? ruler.stats.realTurnsCount
+          : list.filter((n) => !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length || list.length;
+
+      return h('div', { className: 'dsh-ol-ruler' },
+        h('div', { className: 'dsh-ol-spark', ref: sparkRef },
+          items.map((item) => {
+            const st = item.status || 'TODO';
+            const stMeta = getStatusMeta(st);
+            const stLbl = lang === 'zh' ? stMeta.zhLabel : stMeta.label;
+            let cls = 'dsh-ol-scell';
+            if (item.tone === 'running') cls += ' running';
+            else if (item.tone === 'stale') cls += ' stale';
+            else if (item.tone === 'open' || (item.tone === 'default' && isOpenStatus(st))) cls += ' open';
+            else if (item.tone === 'verified') cls += ' verified';
+            else if (item.tone === 'conc') cls += ' conc';
+            if (item.isSticky || item.pinned || (item.importance || 0) > 0) cls += ' pin';
+            if (highlightedId === item.id) cls += ' active';
+            const label = item.isTopicGroup ? item.title : `${formatTurn(item.turn)} ${item.title}`;
+            const branchTip = item.branchStatus ? ` · ${item.kind}:${item.branchStatus}` : '';
+            const pinTip = (item.isSticky || item.pinned || (item.importance || 0) > 0)
+              ? (item.importance ? ` · ★${item.importance}` : ' · pinned')
+              : '';
+            return h('div', {
+              key: item.id,
+              'data-dsh-ol-spark': item.id,
+              className: cls,
+              title: `${label} · ${stLbl}${branchTip}${pinTip} · ${i18n.sparkClickTip}`,
+              onClick: () => {
+                if (typeof onSelectNode === 'function') onSelectNode(item.id);
+              }
+            });
+          })
+        ),
+        h('div', { className: 'dsh-ol-ruler__side' },
+          h('span', { className: 'dsh-ol-ruler__name' }, i18n.rulerName),
+          h('span', { className: 'dsh-ol-rmeta' }, i18n.footer(topicCnt, realTurnCnt))
+        )
+      );
+    }
+
     function OutlinePanelInner(props) {
       const { sessionId, getSidebarRight, getHostCtx } = props;
       const [lang, setLang] = useState(() => readHostLang(typeof getHostCtx === 'function' ? getHostCtx() : null));
@@ -1436,7 +1572,6 @@
       const [forceTheme, setForceTheme] = useState('');
 
       const rootRef = useRef(null);
-      const sparkRef = useRef(null);
       const toastTimerRef = useRef(null);
       const clickTimerRef = useRef({ timer: null, id: null });
       const idleStreakRef = useRef(0);
@@ -1444,7 +1579,7 @@
       const lastCachedAtRef = useRef((cachedHit && cachedHit.payload && cachedHit.payload.updatedAt) || 0);
       const isPanelVisibleRef = useRef(true);
       const eventDrivenRef = useRef(false);
-      const prevSparkCountRef = useRef(getSparkNodes(payload.nodes).length);
+      const prevSparkCountRef = useRef(getRulerItems(payload).length);
       const userSelectedRef = useRef(false);
       const hasInitScrollRef = useRef(false);
       const scrollRulerEndRef = useRef(false);
@@ -1532,20 +1667,6 @@
         return () => clearTimeout(t);
       }, [rawQuery]);
 
-      // Horizontal wheel scrubbing on attention ruler
-      useEffect(() => {
-        const el = sparkRef.current;
-        if (!el || typeof el.addEventListener !== 'function') return undefined;
-        const onWheel = (e) => {
-          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-            e.preventDefault();
-            el.scrollLeft += e.deltaY;
-          }
-        };
-        el.addEventListener('wheel', onWheel, { passive: false });
-        return () => el.removeEventListener('wheel', onWheel);
-      }, []);
-
       const clearPendingClick = useCallback(() => {
         if (clickTimerRef.current.timer) {
           clearTimeout(clickTimerRef.current.timer);
@@ -1569,8 +1690,8 @@
         if (!next || typeof next !== 'object' || !Array.isArray(next.nodes)) return;
         if (next.sessionId && sidRef.current && next.sessionId !== sidRef.current) return;
         const prevCount = prevSparkCountRef.current;
-        const nextSpark = getSparkNodes(next.nodes);
-        const latestId = nextSpark.length > 0 ? nextSpark[nextSpark.length - 1].id : null;
+        const nextSpark = getRulerItems(next);
+        const latestId = getLatestNodeId(next);
         updatedAtRef.current = next.updatedAt || updatedAtRef.current;
         prevSparkCountRef.current = nextSpark.length;
         setPayload(next);
@@ -1590,16 +1711,6 @@
           return cur;
         });
       }, []);
-
-      // Scroll attention ruler to rightmost latest block when updated
-      useEffect(() => {
-        const sparkEl = sparkRef.current;
-        if (sparkEl && (scrollRulerEndRef.current || !hasInitScrollRef.current) && (payload.nodes || []).length > 0) {
-          sparkEl.scrollLeft = sparkEl.scrollWidth;
-          hasInitScrollRef.current = true;
-          scrollRulerEndRef.current = false;
-        }
-      }, [payload]);
 
       const fetchOutline = useCallback(async (silent = false, { useSince = false } = {}) => {
         if (!sessionId) return null;
@@ -2749,51 +2860,33 @@
               ? h('div', { className: 'dsh-ol-empty' }, i18n.noMatch)
               : roots.map((r) => renderNode(r, 0))
         ),
-        h('div', { className: 'dsh-ol-ruler' },
-          h('div', { className: 'dsh-ol-spark', ref: sparkRef },
-            countableNodes.map((n) => {
-              const st = n.status || 'TODO';
-              const stMeta = getStatusMeta(st);
-              const stLbl = lang === 'zh' ? stMeta.zhLabel : stMeta.label;
-              const bmStatus = n.branchMeta && n.branchMeta.status;
-              let cls = 'dsh-ol-scell';
-              if (st === 'DOING' || bmStatus === 'running' || bmStatus === 'working') cls += ' running';
-              else if (n.isStale || st === 'ERRORED' || st === 'FAILED' || st === 'HITLIMIT') cls += ' stale';
-              else if (isOpenStatus(st)) cls += ' open';
-              else if (n.verifiedByCommand) cls += ' verified';
-              else if (n.conclusion) cls += ' conc';
-              if (stickyNode(n)) cls += ' pin';
-              if (highlightedId === n.id) cls += ' active';
-              const label = n.isTopicGroup ? n.title : `${formatTurn(n.turn)} ${n.title}`;
-              const branchTip = bmStatus ? ` · ${n.kind}:${bmStatus}` : '';
-              return h('div', {
-                key: n.id,
-                'data-dsh-ol-spark': n.id,
-                className: cls,
-                title: `${label} · ${stLbl}${branchTip}${stickyNode(n) ? (n.importance ? ` · ★${n.importance}` : ' · pinned') : ''} · ${i18n.sparkClickTip}`,
-                onClick: () => {
-                  expandNodeFromRuler(n);
-                  const latestId = getLatestNodeId(nodes);
-                  userSelectedRef.current = Boolean(latestId && n.id !== latestId);
-                  setHighlightedId(n.id);
-                  if (typeof document !== 'undefined') {
-                    setTimeout(() => {
-                      const el = document.querySelector(`[data-dsh-ol-node="${n.id}"]`);
-                      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                      const cell = document.querySelector(`[data-dsh-ol-spark="${n.id}"]`);
-                      if (cell && cell.scrollIntoView) cell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-                    }, 20);
-                  }
-                  showNotice(label);
-                }
-              });
-            })
-          ),
-          h('div', { className: 'dsh-ol-ruler__side' },
-            h('span', { className: 'dsh-ol-ruler__name' }, i18n.rulerName),
-            h('span', { className: 'dsh-ol-rmeta' }, i18n.footer(topicCnt, realTurnCnt))
-          )
-        ),
+        h(AttentionRuler, {
+          ruler: payload.ruler,
+          nodes,
+          highlightedId,
+          lang,
+          i18n,
+          scrollToEndRef: scrollRulerEndRef,
+          hasInitScrollRef,
+          onSelectNode: (id) => {
+            const n = nodeById.get(id);
+            if (!n) return;
+            expandNodeFromRuler(n);
+            const latestId = getLatestNodeId(payload);
+            userSelectedRef.current = Boolean(latestId && n.id !== latestId);
+            setHighlightedId(n.id);
+            const label = n.isTopicGroup ? n.title : `${formatTurn(n.turn)} ${n.title}`;
+            if (typeof document !== 'undefined') {
+              setTimeout(() => {
+                const el = document.querySelector(`[data-dsh-ol-node="${n.id}"]`);
+                if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                const cell = document.querySelector(`[data-dsh-ol-spark="${n.id}"]`);
+                if (cell && cell.scrollIntoView) cell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+              }, 20);
+            }
+            showNotice(label);
+          }
+        }),
         toast ? h('div', { className: 'dsh-ol-toast' }, toast) : null
       );
     }

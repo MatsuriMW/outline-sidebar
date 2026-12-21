@@ -23,6 +23,7 @@ const ASSET_PATHS = {
   html: INDEX_HTML_PATH,
   styles: path.join(__dirname, 'styles.css'),
   icons: path.join(__dirname, 'icons.js'),
+  ruler: path.join(__dirname, 'ruler.js'),
   app: path.join(__dirname, 'app.js')
 };
 const assetCache = { sig: '', html: '' };
@@ -44,10 +45,12 @@ function readIndexHtml() {
   const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
   const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
   const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
+  const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const assembled = tpl
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
+    .replace('/* __OUTLINE_RULER__ */', () => ruler)
     .replace('/* __OUTLINE_APP__ */', () => app);
   assetCache.sig = sig;
   assetCache.html = assembled;
@@ -154,6 +157,7 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/fs-utils.mjs'),
     path.resolve(__dirname, '../../lib/evidence.mjs'),
     path.resolve(__dirname, '../../lib/status.mjs'),
+    path.resolve(__dirname, '../../lib/ruler.mjs'),
     path.resolve(__dirname, '../../lib/turn-builder.mjs'),
     path.resolve(__dirname, '../../lib/parsers/agy-transcript.mjs'),
     path.resolve(__dirname, '../../lib/transcript-parser.mjs'),

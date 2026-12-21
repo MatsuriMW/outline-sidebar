@@ -31,6 +31,11 @@
         nextStatus,
         renderStatusSvg
       } = window.__OUTLINE_ICONS__ || {};
+      const {
+        createAttentionRuler,
+        getRulerNodes,
+        getLatestNodeId
+      } = window.__OUTLINE_RULER__ || {};
 
       const I18N = {
         zh: {
@@ -239,6 +244,7 @@
         conversationId: getCurrentConvId(),
         updatedAt: 0,
         nodes: [],
+        ruler: null,
         refined: false,
         hasUnrefinedTurns: false,
         swarmParent: null,
@@ -353,16 +359,29 @@
         render();
       });
 
-      function getSparkNodes(nodes) {
-        const list = Array.isArray(nodes) ? nodes : [];
-        const nonGroup = list.filter((n) => !n.isTopicGroup);
-        return nonGroup.length > 0 ? nonGroup : list;
-      }
-
-      function getLatestNodeId(nodes) {
-        const spark = getSparkNodes(nodes);
-        return spark.length > 0 ? spark[spark.length - 1].id : null;
-      }
+      const attentionRuler = createAttentionRuler({
+        trackEl: document.getElementById('sparkTrack'),
+        nameEl: document.getElementById('rulerName'),
+        metaEl: document.getElementById('rulerMeta'),
+        getStatusMeta,
+        isOpenStatus,
+        formatTurn,
+        escapeHtml,
+        onSelectNode: (id) => {
+          const node = state.nodes.find((n) => n.id === id);
+          if (!node) return;
+          expandNodeFromRuler(node);
+          const latestId = getLatestNodeId({ ruler: state.ruler, nodes: state.nodes });
+          state.highlightedId = id;
+          state.userSelectedNode = Boolean(latestId && id !== latestId);
+          render();
+          const dom = document.querySelector(`[data-node-id="${id}"]`);
+          if (dom && dom.scrollIntoView) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          attentionRuler.scrollActiveIntoView(id);
+          showToast(node.isTopicGroup ? node.title : `${formatTurn(node.turn)} ${node.title}`);
+        }
+      });
+      attentionRuler.bindEvents();
 
       function t() { return I18N[state.lang] || I18N.zh; }
       function formatTurn(n) { return `#${n}`; }
@@ -764,18 +783,19 @@
         }
         const localeChanged = applyHostLocale(payload.hostLocale);
         if (Array.isArray(payload.nodes)) {
-          const prevSparkCount = getSparkNodes(state.nodes).length;
+          const prevSparkCount = getRulerNodes({ ruler: state.ruler, nodes: state.nodes }).length;
           state.title = payload.title || '';
           if (payload.workspace) state.workspace = payload.workspace;
           state.updatedAt = payload.updatedAt || state.updatedAt;
           state.nodes = payload.nodes;
+          state.ruler = payload.ruler || null;
           state.refined = Boolean(payload.refined);
           state.hasUnrefinedTurns = Boolean(payload.hasUnrefinedTurns);
           state.swarmParent = payload.swarmParent || null;
           state.resumeBanner = payload.resumeBanner || null;
           state.stats = payload.stats || state.stats;
-          const nextSpark = getSparkNodes(payload.nodes);
-          const latestId = nextSpark.length > 0 ? nextSpark[nextSpark.length - 1].id : null;
+          const nextSpark = getRulerNodes(payload);
+          const latestId = getLatestNodeId(payload);
           const stillExists = nextSpark.some((n) => n.id === state.highlightedId);
           if (
             latestId &&
@@ -1058,10 +1078,7 @@
         render();
         const dom = document.querySelector(`[data-node-id="${target.id}"]`);
         if (dom && dom.scrollIntoView) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        const activeCell = document.querySelector(`[data-spark-id="${target.id}"]`);
-        if (activeCell && activeCell.scrollIntoView) {
-          activeCell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-        }
+        attentionRuler.scrollActiveIntoView(target.id);
         const i18n = t();
         const snippet = extractLocateSnippet(target);
         if (snippet) {
@@ -1089,8 +1106,7 @@
         render();
         const dom = document.querySelector(`[data-node-id="${nodeId}"]`);
         if (dom) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        const activeCell = document.querySelector(`[data-spark-id="${nodeId}"]`);
-        if (activeCell && activeCell.scrollIntoView) activeCell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        attentionRuler.scrollActiveIntoView(nodeId);
       }
 
       function escapeHtml(str) {
@@ -1561,49 +1577,22 @@
           `;
         }
 
-        const sparkEl = document.getElementById('sparkTrack');
-        const prevSparkScroll = sparkEl.scrollLeft;
-        const sparkNodes = countableNodes;
-        sparkEl.innerHTML = sparkNodes
-          .map((n) => {
-            const cls = [];
-            const st = n.status || 'TODO';
-            const stMeta = getStatusMeta(st);
-            const stLabel = state.lang === 'zh' ? stMeta.zhLabel : stMeta.label;
-            const bmStatus = n.branchMeta && n.branchMeta.status;
-            if (st === 'DOING' || bmStatus === 'running' || bmStatus === 'working') cls.push('is-running');
-            else if (st === 'ERRORED' || st === 'FAILED' || st === 'HITLIMIT' || n.isStale) cls.push('is-stale');
-            else if (isOpenStatus(st)) cls.push('is-open');
-            else if (n.verifiedByCommand) cls.push('is-verified');
-            else if (n.conclusion) cls.push('is-conc');
-            if (stickyNode(n)) cls.push('is-pin');
-            if (state.highlightedId === n.id) cls.push('is-active');
-            const pinTip = stickyNode(n) ? (n.importance ? ` · ★${n.importance}` : ' · pinned') : '';
-            const branchTip = bmStatus ? ` · ${n.kind}:${bmStatus}` : '';
-            const sparkTitle = n.isTopicGroup
-              ? n.title
-              : `${formatTurn(n.turn)} ${n.title}`;
-            return `<div class="spark-cell ${cls.join(' ')}" data-spark-id="${escapeHtml(n.id)}" title="${escapeHtml(sparkTitle)} · ${escapeHtml(stLabel)}${escapeHtml(branchTip)}${escapeHtml(pinTip)}"></div>`;
-          })
-          .join('');
-
-        if ((state._scrollRulerToEnd || !state.hasInitializedScroll) && sparkNodes.length > 0) {
-          sparkEl.scrollLeft = sparkEl.scrollWidth;
+        const rulerResult = attentionRuler.render({
+          payload: { ruler: state.ruler, nodes },
+          nodes,
+          highlightedId: state.highlightedId,
+          lang: state.lang,
+          i18n,
+          scrollToEnd: state._scrollRulerToEnd,
+          hasInitializedScroll: state.hasInitializedScroll
+        });
+        if (rulerResult.scrolledToEnd) {
           if (!state.hasInitializedScroll) {
             container.scrollTop = container.scrollHeight;
             state.hasInitializedScroll = true;
           }
           state._scrollRulerToEnd = false;
-        } else {
-          sparkEl.scrollLeft = prevSparkScroll;
         }
-
-        const topicCnt = nodes.filter((n) => !n.parentId).length;
-        const realTurnCnt =
-          nodes.filter((n) => !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length ||
-          nodes.length;
-        document.getElementById('rulerName').textContent = i18n.rulerName;
-        document.getElementById('rulerMeta').textContent = i18n.footerMeta(topicCnt, realTurnCnt);
       }
 
       document.addEventListener('keydown', (e) => {
@@ -1751,24 +1740,6 @@
           render();
           return;
         }
-        const sparkEl = e.target.closest('[data-spark-id]');
-        if (sparkEl) {
-          const id = sparkEl.getAttribute('data-spark-id');
-          const node = state.nodes.find((n) => n.id === id);
-          if (node) {
-            expandNodeFromRuler(node);
-            const latestId = getLatestNodeId(state.nodes);
-            state.highlightedId = id;
-            state.userSelectedNode = Boolean(latestId && id !== latestId);
-            render();
-            const dom = document.querySelector(`[data-node-id="${id}"]`);
-            if (dom && dom.scrollIntoView) dom.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            const activeCell = document.querySelector(`[data-spark-id="${id}"]`);
-            if (activeCell && activeCell.scrollIntoView) activeCell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-            showToast(node.isTopicGroup ? node.title : `${formatTurn(node.turn)} ${node.title}`);
-          }
-          return;
-        }
         const openConvEl = e.target.closest('[data-open-conv]');
         if (openConvEl) {
           openConversationInHost(openConvEl.getAttribute('data-open-conv'));
@@ -1881,13 +1852,6 @@
           render();
         }, 100);
       });
-
-      document.getElementById('sparkTrack').addEventListener('wheel', (e) => {
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-          e.preventDefault();
-          e.currentTarget.scrollLeft += e.deltaY;
-        }
-      }, { passive: false });
 
       document.getElementById('copyMdQuickBtn').addEventListener('click', () => {
         copyFallback(buildLocalMarkdown());

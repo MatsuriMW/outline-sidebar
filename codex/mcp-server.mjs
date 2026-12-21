@@ -36,6 +36,7 @@ const ASSET_PATHS = {
   html: path.join(SIDECAR_DIR, 'index.html'),
   styles: path.join(SIDECAR_DIR, 'styles.css'),
   icons: path.join(SIDECAR_DIR, 'icons.js'),
+  ruler: path.join(SIDECAR_DIR, 'ruler.js'),
   app: path.join(SIDECAR_DIR, 'app.js'),
   shim: path.join(__dirname, 'mcp-app-shim.js')
 };
@@ -166,12 +167,14 @@ export function readAssembledPanelHtml() {
   const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
   const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
   const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
+  const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const shim = fs.readFileSync(ASSET_PATHS.shim, 'utf8');
   const assembled = tpl
     .replace('<script src="/preload.js"></script>', () => `<script>\n${shim}\n</script>`)
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
+    .replace('/* __OUTLINE_RULER__ */', () => ruler)
     .replace('/* __OUTLINE_APP__ */', () => app);
   assetCache.sig = sig;
   assetCache.html = assembled;
