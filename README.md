@@ -52,10 +52,10 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 运行在官方 Sidecar（`sidecars/outline_pane/`）中的会话隔离认知目录，绑定 `window.sidecar.conversationId`（绝不回退到全局 `latest` 会话）。
 
 <p align="center">
-  <img src="docs/agy-sidebar.png" alt="Google Antigravity 版 Outline Sidebar 实拍界面：顶部 3 秒回魂卡、三透镜、20 种 todoseq 状态图标、标题下小字文件行与底部注意力刻度尺" width="440" />
+  <img src="docs/agy-sidebar.png" alt="Google Antigravity 版 Outline Sidebar 双场景实拍：左图展示三层话题树、工作记忆折叠、多种 todoseq 状态图标与注意力刻度尺；右图展示 Swarm 子会话分支、ToReview 状态、文件过期雷达与标题下小字文件行" width="780" />
 </p>
 
-<p align="center"><em>Google Antigravity（agy）版实拍：顶部 3 秒回魂卡 · 三透镜与搜索 · 20 种 todoseq 状态图标 · 标题下小字文件/命令证据 · 工作记忆折叠 · 底部注意力刻度尺。</em></p>
+<p align="center"><em>Google Antigravity（agy）版双场景实拍：左图展示顶部 3 秒回魂卡、三层话题聚类、工作记忆折叠、多种 todoseq 状态图标与底部注意力刻度尺；右图展示 Swarm/子会话分支（<code>carbon-path-review</code> + <code>Carbon M</code> 一键直达）、ToReview 图标、文件过期雷达（<code>⚠</code>）与标题下小字改动文件行。</em></p>
 
 ### AGY 专属特性
 
