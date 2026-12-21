@@ -3056,6 +3056,28 @@ for (const rel of [
   assert(dshClientSrc.includes('.dsh-ol-artbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'), 'DSH artifact button truncates cleanly on single line');
   const agyCssSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
   assert(agyCssSrc.includes('.meta-artifact-btn span {') && agyCssSrc.includes('text-overflow: ellipsis;'), 'AGY/Codex artifact button truncates cleanly on single line');
+
+  // Softened dark lines & draggable 3-stop density slider parity checks
+  assert.equal(dmMod.densityToSliderPercent(1), 0);
+  assert.equal(dmMod.densityToSliderPercent(2), 50);
+  assert.equal(dmMod.densityToSliderPercent(3), 100);
+  assert.equal(dmMod.densityToSliderPercent(9), 100);
+  assert.equal(dmMod.sliderRatioToDensity(0), 1);
+  assert.equal(dmMod.sliderRatioToDensity(0.24), 1);
+  assert.equal(dmMod.sliderRatioToDensity(0.5), 2);
+  assert.equal(dmMod.sliderRatioToDensity(0.76), 3);
+  assert.equal(dmMod.sliderRatioToDensity(1), 3);
+  assert.equal(inlinedDm.densityToSliderPercent(2), 50);
+  assert.equal(inlinedDm.sliderRatioToDensity(0.8), 3);
+  assert(dshClientSrc.includes('function densityToSliderPercent') && dshClientSrc.includes('function sliderRatioToDensity'), 'DSH DENSITY_HELPERS mirrors slider math');
+  for (const [label, html] of [['AGY', agyAssembled], ['Codex', codexAssembled]]) {
+    assert(html.includes('id="rulerDensityTrack"') && html.includes('id="rulerDensityThumb"') && html.includes('role="slider"'), `${label} includes draggable density slider`);
+    assert(!html.includes('outline: 1.5px solid var(--text)'), `${label} removes harsh active spark outline`);
+    assert(!html.includes('height: 2.5px;'), `${label} softens thick viewport rail`);
+  }
+  assert(dshClientSrc.includes('dsh-ol-dtrack') && dshClientSrc.includes('dsh-ol-dthumb') && dshClientSrc.includes("role: 'slider'"), 'DSH includes draggable density slider');
+  assert(!dshClientSrc.includes('outline: 1.5px solid var(--dsh-ol-text)'), 'DSH removes harsh active spark outline');
+  assert(!dshClientSrc.includes('height: 2.5px;'), 'DSH softens thick viewport rail');
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');

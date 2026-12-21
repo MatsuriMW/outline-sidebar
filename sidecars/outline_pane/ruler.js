@@ -160,6 +160,53 @@ window.__OUTLINE_RULER__ = (function () {
     let currentLang = 'zh';
     let currentI18n = null;
     let openZipperId = null;
+    let currentDetail = 1;
+    let currentIsBound = false;
+    let isDraggingDensity = false;
+    let lastDensityEmitted = 0;
+
+    function toSliderPercent(lvl) {
+      const dm = window.__OUTLINE_DENSITY__;
+      if (dm && typeof dm.densityToSliderPercent === 'function') {
+        return dm.densityToSliderPercent(lvl);
+      }
+      const n = Number(lvl);
+      return (Number.isFinite(n) ? Math.max(1, Math.min(3, Math.round(n))) - 1 : 0) * 50;
+    }
+
+    function ratioToDensity(ratio) {
+      const dm = window.__OUTLINE_DENSITY__;
+      if (dm && typeof dm.sliderRatioToDensity === 'function') {
+        return dm.sliderRatioToDensity(ratio);
+      }
+      const n = Number(ratio);
+      if (!Number.isFinite(n)) return 1;
+      const clamped = Math.max(0, Math.min(1, n));
+      return Math.max(1, Math.min(3, Math.round(clamped * 2) + 1));
+    }
+
+    function getDensityMeta(lvl) {
+      const isZh = currentLang !== 'en';
+      if (lvl === 1) return { title: isZh ? '密度 1 · 仅展开进行中' : 'Density 1 · Active only', hint: isZh ? '拖动或点击切换' : 'Drag or click' };
+      if (lvl === 3) return { title: isZh ? '密度 3 · 近景全细节' : 'Density 3 · Full detail', hint: isZh ? '含证据与原始对话' : 'Evidence & raw log' };
+      return { title: isZh ? '密度 2 · 中景摘要' : 'Density 2 · Summary', hint: isZh ? '含结论与产物摘要' : 'Conclusion & files' };
+    }
+
+    function applyDensitySliderVisual(ratio) {
+      if (!densitySegEl) return;
+      const dTrack = densitySegEl.querySelector('#rulerDensityTrack');
+      const dFill = densitySegEl.querySelector('#rulerDensityFill');
+      const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+      if (dTrack) dTrack.style.setProperty('--slider-ratio', String(clamped));
+      if (dFill) dFill.style.width = `${Math.round(clamped * 1000) / 10}%`;
+    }
+
+    function showDensityScrub(lvl) {
+      if (openZipperId || !scrubEl) return;
+      const meta = getDensityMeta(lvl);
+      scrubEl.innerHTML = `<span class="scrub-title">${escapeHtml(meta.title)}</span><span class="scrub-meta">${escapeHtml(meta.hint)}</span>`;
+      scrubEl.classList.add('visible');
+    }
 
     function getSparkSpec(item) {
       const effSt = item.effectiveStatus || item.status || 'TODO';
@@ -224,14 +271,31 @@ window.__OUTLINE_RULER__ = (function () {
     }
 
     function renderDensitySeg(detail, isBound) {
+      const safeDetail = detail === 2 ? 2 : detail === 3 ? 3 : 1;
+      currentDetail = safeDetail;
+      currentIsBound = Boolean(isBound);
       if (densityIconEl) {
-        densityIconEl.innerHTML = detail === 1 ? (ICON_DENSITY_1 || '') : detail === 2 ? (ICON_DENSITY_2 || '') : (ICON_DENSITY_3 || '');
+        densityIconEl.innerHTML = safeDetail === 1 ? (ICON_DENSITY_1 || '') : safeDetail === 2 ? (ICON_DENSITY_2 || '') : (ICON_DENSITY_3 || '');
+        densityIconEl.disabled = !currentIsBound;
+        const meta = getDensityMeta(safeDetail);
+        densityIconEl.title = `${meta.title} · ${currentLang === 'zh' ? '点击循环切换' : 'Click to cycle'}`;
       }
       if (!densitySegEl) return;
+      densitySegEl.classList.toggle('is-disabled', !currentIsBound);
+      const dTrack = densitySegEl.querySelector('#rulerDensityTrack');
+      if (dTrack) {
+        dTrack.setAttribute('aria-valuenow', String(safeDetail));
+        dTrack.setAttribute('aria-valuetext', getDensityMeta(safeDetail).title);
+        dTrack.setAttribute('tabindex', currentIsBound ? '0' : '-1');
+      }
+      if (!isDraggingDensity) {
+        const pct = toSliderPercent(safeDetail);
+        applyDensitySliderVisual(pct / 100);
+      }
       densitySegEl.querySelectorAll('[data-set-density]').forEach((btn) => {
         const lvl = Number(btn.getAttribute('data-set-density'));
-        btn.classList.toggle('is-on', lvl === detail);
-        btn.disabled = !isBound;
+        btn.classList.toggle('is-on', lvl === safeDetail);
+        btn.disabled = !currentIsBound;
       });
     }
 
@@ -638,14 +702,101 @@ window.__OUTLINE_RULER__ = (function () {
       }
 
       if (densitySegEl) {
+        const dTrack = densitySegEl.querySelector('#rulerDensityTrack');
+        const dRail = densitySegEl.querySelector('#rulerDensityRail');
+
+        const calcRatioFromEvent = (e) => {
+          const target = dRail || dTrack;
+          if (!target) return 0;
+          const rect = target.getBoundingClientRect();
+          if (!(rect.width > 0)) return 0;
+          return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        };
+
         densitySegEl.addEventListener('click', (e) => {
+          const icoBtn = e.target && e.target.closest && e.target.closest('#rulerDensityIcon');
+          if (icoBtn && !icoBtn.disabled) {
+            const nextLvl = currentDetail === 1 ? 2 : currentDetail === 2 ? 3 : 1;
+            if (typeof onSetDensity === 'function') onSetDensity(nextLvl);
+            showDensityScrub(nextLvl);
+            return;
+          }
           const btn = e.target && e.target.closest && e.target.closest('[data-set-density]');
           if (!btn || btn.disabled) return;
           const lvl = Number(btn.getAttribute('data-set-density'));
           if ((lvl === 1 || lvl === 2 || lvl === 3) && typeof onSetDensity === 'function') {
             onSetDensity(lvl);
+            showDensityScrub(lvl);
           }
         });
+
+        densitySegEl.addEventListener('mouseenter', () => {
+          showDensityScrub(currentDetail);
+        });
+        densitySegEl.addEventListener('mouseleave', () => {
+          if (!isDraggingDensity && scrubEl) scrubEl.classList.remove('visible');
+        });
+
+        if (dTrack) {
+          dTrack.addEventListener('pointerdown', (e) => {
+            if (!currentIsBound || (e.button !== undefined && e.button !== 0)) return;
+            e.preventDefault();
+            try { dTrack.setPointerCapture(e.pointerId); } catch {}
+            isDraggingDensity = true;
+            lastDensityEmitted = currentDetail;
+            dTrack.classList.add('is-dragging');
+            const ratio = calcRatioFromEvent(e);
+            applyDensitySliderVisual(ratio);
+            const lvl = ratioToDensity(ratio);
+            showDensityScrub(lvl);
+            if (lvl !== lastDensityEmitted) {
+              lastDensityEmitted = lvl;
+              if (typeof onSetDensity === 'function') onSetDensity(lvl);
+            }
+          });
+
+          dTrack.addEventListener('pointermove', (e) => {
+            if (!isDraggingDensity) return;
+            const ratio = calcRatioFromEvent(e);
+            applyDensitySliderVisual(ratio);
+            const lvl = ratioToDensity(ratio);
+            showDensityScrub(lvl);
+            if (lvl !== lastDensityEmitted) {
+              lastDensityEmitted = lvl;
+              if (typeof onSetDensity === 'function') onSetDensity(lvl);
+            }
+          });
+
+          const endDrag = (e) => {
+            if (!isDraggingDensity) return;
+            isDraggingDensity = false;
+            dTrack.classList.remove('is-dragging');
+            try {
+              if (e && e.pointerId !== undefined && dTrack.hasPointerCapture && dTrack.hasPointerCapture(e.pointerId)) {
+                dTrack.releasePointerCapture(e.pointerId);
+              }
+            } catch {}
+            applyDensitySliderVisual(toSliderPercent(currentDetail) / 100);
+          };
+          dTrack.addEventListener('pointerup', endDrag);
+          dTrack.addEventListener('pointercancel', endDrag);
+
+          dTrack.addEventListener('keydown', (e) => {
+            if (!currentIsBound) return;
+            let nextLvl = null;
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') nextLvl = Math.max(1, currentDetail - 1);
+            else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') nextLvl = Math.min(3, currentDetail + 1);
+            else if (e.key === 'Home') nextLvl = 1;
+            else if (e.key === 'End') nextLvl = 3;
+            if (nextLvl !== null) {
+              e.preventDefault();
+              if (nextLvl !== currentDetail && typeof onSetDensity === 'function') {
+                onSetDensity(nextLvl);
+              }
+              showDensityScrub(nextLvl);
+            }
+          });
+        }
       }
 
       document.addEventListener('mousedown', (e) => {
