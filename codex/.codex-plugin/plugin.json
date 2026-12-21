@@ -1,0 +1,44 @@
+{
+  "name": "outline-sidebar",
+  "version": "1.0.0",
+  "description": "Per-thread 3-level topic cognitive map sidebar for Codex Desktop with zero-cost SQLite/rollout sync, Attention Ruler, 20-status icons, and silent background refinement.",
+  "author": {
+    "name": "MatsuriMW",
+    "url": "https://github.com/MatsuriMW"
+  },
+  "homepage": "https://github.com/MatsuriMW/outline-sidebar",
+  "repository": "https://github.com/MatsuriMW/outline-sidebar",
+  "license": "MIT",
+  "keywords": [
+    "outline",
+    "sidebar",
+    "cognitive-map",
+    "codex",
+    "mcp-app"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true
+    }
+  },
+  "interface": {
+    "displayName": "Outline Sidebar",
+    "shortDescription": "3-level topic outline beside each chat",
+    "longDescription": "Per-thread 3-level topic cognitive map with automatic SQLite/rollout sync, 3-second resume banner, three lenses, 20-status task icons, inline action bar, clickable file links, subagent branches, enlarged Attention Ruler, and silent background refinement.",
+    "developerName": "MatsuriMW",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "logo": "./assets/logo.svg",
+    "logoDark": "./assets/logo.svg",
+    "composerIcon": "./assets/logo.svg",
+    "defaultPrompt": [
+      "/outline"
+    ]
+  }
+}

@@ -22,6 +22,7 @@ const SYNC_MAP = [
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
   ['lib/status.mjs', 'lib/status.mjs'],
   ['lib/transcript-parser.mjs', 'lib/transcript-parser.mjs'],
+  ['lib/refine-core.mjs', 'lib/refine-core.mjs'],
   ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
   ['scripts/session-io.mjs', 'scripts/session-io.mjs'],
   ['scripts/store.mjs', 'scripts/store.mjs'],

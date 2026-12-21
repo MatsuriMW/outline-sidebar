@@ -1623,22 +1623,41 @@
               else if (n.verifiedByCommand || n.conclusion) cls += ' conc';
               if (stickyNode(n)) cls += ' pin';
               if (highlightedId === n.id) cls += ' active';
-              const hasKids = (childrenMap.get(n.id) || []).length > 0;
+              const kids = (childrenMap.get(n.id) || []).filter(subtreeHasMatch);
+              const hasKids = kids.length > 0;
               return h('div', {
                 key: n.id,
                 className: cls,
-                title: `#${pad2(n.turn)} ${n.title} · ${stLbl}${stickyNode(n) ? (n.importance ? ` · ★${n.importance}` : ' · pinned') : ''} · 点击展开/折叠此条`,
+                title: `#${pad2(n.turn)} ${n.title} · ${stLbl}${stickyNode(n) ? (n.importance ? ` · ★${n.importance}` : ' · pinned') : ''} · 点击展开此条`,
                 onClick: () => {
-                  // 色块点击只折叠/展开它对应的这一条，不动其它任何条目或全局展开级别。
-                  if (hasKids) {
-                    const willExpand = Boolean(collapsed[n.id]);
-                    setCollapsed((p) => ({ ...p, [n.id]: !willExpand }));
-                    setNodeDetail((p) => ({ ...p, [n.id]: willExpand ? 'open' : 'closed' }));
-                  } else {
-                    const curOpen =
-                      nodeDetail[n.id] === 'open' ||
-                      (nodeDetail[n.id] !== 'closed' && detail >= 2);
-                    setNodeDetail((p) => ({ ...p, [n.id]: curOpen ? 'closed' : 'open' }));
+                  // 色块点击只做单向展开/逐层显露更多细节，永不收缩。
+                  const ov = nodeDetail[n.id];
+                  const showDetail = ov === 'open' ? true : ov === 'closed' ? false : detail >= 2;
+                  const showFull = ov === 'open' ? true : ov === 'closed' ? false : detail >= 3;
+                  const heading = lens === 'conclusions' && n.question ? n.question : n.title;
+                  const hasQ = Boolean(n.question && heading !== n.question && lens !== 'open');
+                  const hasC = Boolean(n.conclusion && lens !== 'open');
+                  const hasO = Boolean(Array.isArray(n.openItems) && n.openItems.length > 0 && lens !== 'conclusions');
+                  const hasEv = Boolean(((n.touchedFiles && n.touchedFiles.length) || (n.commands && n.commands.length)) && lens !== 'conclusions');
+
+                  if (hasKids && Boolean(collapsed[n.id])) {
+                    setCollapsed((p) => ({ ...p, [n.id]: false }));
+                    if (!n.isTopicGroup && !showDetail) {
+                      setNodeDetail((p) => ({ ...p, [n.id]: 'open' }));
+                    }
+                  } else if (!showDetail && !n.isTopicGroup) {
+                    setNodeDetail((p) => ({ ...p, [n.id]: 'open' }));
+                    if (!hasQ && !hasC && !hasO && hasEv) {
+                      setExpandedEv((p) => ({ ...p, [n.id]: true }));
+                    }
+                  } else if (hasKids && kids.length > MAX_SHOWN && !expandedMore[n.id]) {
+                    setNodeDetail((p) => ({ ...p, [n.id]: 'open' }));
+                    setExpandedMore((p) => ({ ...p, [n.id]: true }));
+                  } else if ((!showFull && hasO) || (hasEv && !expandedEv[n.id])) {
+                    setNodeDetail((p) => ({ ...p, [n.id]: 'open' }));
+                    if (hasEv) {
+                      setExpandedEv((p) => ({ ...p, [n.id]: true }));
+                    }
                   }
                   setHighlightedId(n.id);
                   if (typeof document !== 'undefined') {
