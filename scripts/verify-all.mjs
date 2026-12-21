@@ -2625,5 +2625,322 @@ for (const rel of [
   assert(assembledHtml.includes('window.__OUTLINE_RULER__') && !assembledHtml.includes('/* __OUTLINE_RULER__ */'), 'Codex assembled HTML inlines sidecars/outline_pane/ruler.js');
 }
 
+// ============================================================================
+// PART E: Harness Signals, Density Model & 3-Platform Native Signal Collectors
+// ============================================================================
+{
+  const hsMod = await import(path.join(ROOT, 'lib/harness-signals.mjs'));
+  const dmMod = await import(path.join(ROOT, 'lib/density-model.mjs'));
+  const rulerMod = await import(path.join(ROOT, 'lib/ruler.mjs'));
+  const statusMod = await import(path.join(ROOT, 'lib/status.mjs'));
+
+  // 1) Zero imports invariant on lib/density-model.mjs (for zero-build browser wrapping in PR 2)
+  const dmSource = fs.readFileSync(path.join(ROOT, 'lib/density-model.mjs'), 'utf8');
+  assert(!/^\s*import\s+/m.test(dmSource), 'lib/density-model.mjs has zero import statements');
+
+  // 2) Unified BRANCH_STATUS_MAP & resolveEffectiveStatus
+  assert.equal(statusMod.resolveEffectiveStatus({ status: 'DONE', branchMeta: { status: 'needok' } }), 'NEEDOK');
+  assert.equal(statusMod.resolveEffectiveStatus({ status: 'TODO', isStale: true, branchMeta: { status: 'running' } }), 'TOREVIEW');
+  assert.equal(statusMod.resolveEffectiveStatus({ status: 'SKIP', isStatusManual: true, isStale: true }), 'SKIP');
+
+  // 3) Harness signals: compactions, zipper quote, artifacts, conflicts, wakeup, gate-first banner
+  const hsNodes = [
+    { id: 'g1', turn: 0, parentId: null, isTopicGroup: true, kind: 'turn', title: 'Topic A', status: 'DONE' },
+    { id: 'n1', turn: 1, parentId: 'g1', kind: 'turn', title: 'Spec', conclusion: 'Done spec.', status: 'DONE', pinned: true, touchedFiles: ['a.js'] },
+    { id: 'n2', turn: 2, parentId: 'g1', kind: 'turn', title: 'Impl', conclusion: 'Impl done.', status: 'DONE', isStale: true, staleFiles: ['a.js'] },
+    { id: 'g2', turn: 0, parentId: null, isTopicGroup: true, kind: 'turn', title: 'Topic B', status: 'DOING' },
+    { id: 'n3', turn: 3, parentId: 'g2', kind: 'turn', title: 'Dispatch', status: 'DELEGATED', gateReason: 'main gate', openItems: ['main open?'] },
+    { id: 'b1', turn: 3, parentId: 'n3', kind: 'swarm', title: 'w-a', status: 'DOING', touchedFiles: ['shared.js', 'only-a.js'], branchMeta: { status: 'running', workspace: 'branch' }, unreadWakeup: true, wakeupSummary: '刚回报', wakeupAt: 1000 },
+    { id: 'b2', turn: 3, parentId: 'n3', kind: 'swarm', title: 'w-b', status: 'NEEDOK', gateReason: 'approve fuzz', touchedFiles: ['shared.js'], branchMeta: { status: 'needok', workspace: 'share' } },
+    { id: 'b3', turn: 3, parentId: 'n3', kind: 'subagent', title: 'w-dead', status: 'CANCELLED', touchedFiles: ['only-a.js'], branchMeta: { status: 'killed' } }
+  ];
+  const cps = hsMod.normalizeCompactions([
+    { id: 'cp-2', index: 2, afterTurn: 2 },
+    { id: 'cp-1', index: 1, afterTurn: 1 },
+    { id: 'cp-1', index: 9, afterTurn: 1 }
+  ]);
+  assert.equal(cps.length, 2, 'normalizeCompactions deduplicates by id and sorts');
+  assert.equal(cps[0].id, 'cp-1');
+  assert.equal(hsMod.isNodeCompacted(hsNodes[1], cps), true);
+  assert.equal(hsMod.isNodeCompacted(hsNodes[4], cps), false);
+  assert.equal(hsMod.isTopicFullyCompacted(hsNodes[0], hsNodes, cps), true);
+  assert.equal(hsMod.isTopicFullyCompacted(hsNodes[3], hsNodes, cps), false);
+
+  const zqPins = hsMod.buildZipperQuoteText(hsNodes, cps[1], { lang: 'zh' });
+  assert.equal(zqPins.kind, 'pins');
+  assert.equal(zqPins.count, 1);
+  assert.equal(zqPins.filesCount, 1);
+  assert(zqPins.text.includes('#1 Spec') && zqPins.text.includes('a.js'));
+
+  const zqFallback = hsMod.buildZipperQuoteText(
+    [{ id: 'x1', turn: 1, kind: 'turn', title: 'T1', conclusion: 'Latest conc' }],
+    { id: 'cp-1', index: 1, afterTurn: 1 },
+    { lang: 'en' }
+  );
+  assert.equal(zqFallback.kind, 'conclusion');
+  assert(zqFallback.text.includes('Latest conclusion #1'));
+
+  const arts = hsMod.normalizeArtifacts([
+    { kind: 'plan', label: 'My Plan', path: 'plans/a.md' },
+    { kind: 'plan', label: 'Duplicate', path: 'plans/a.md' },
+    { kind: 'other', path: 'docs/report.html' }
+  ]);
+  assert.equal(arts.length, 2);
+  assert.equal(arts[1].kind, 'artifact');
+  assert.equal(arts[1].label, 'report.html');
+
+  const conflicts = hsMod.computeBranchFileConflicts(hsNodes);
+  assert.deepEqual(Object.keys(conflicts), ['shared.js'], 'conflicts exclude CANCELLED branch');
+  assert.equal(conflicts['shared.js'].length, 2);
+
+  const rb = hsMod.computeResumeBanner(hsNodes, { refined: true });
+  assert.equal(rb.openAnchor.kind, 'gate', 'branch gate bubbles ahead of main gate, stale, and open');
+  assert.equal(rb.openAnchor.nodeId, 'b2');
+  assert.equal(rb.openAnchor.isBranch, true);
+  assert.equal(rb.openAnchor.gateStatus, 'NEEDOK');
+  assert(rb.openAnchor.text.includes('approve fuzz'));
+
+  // Ruler carries unreadWakeup metadata
+  const rModel = rulerMod.buildRulerModel(hsNodes, { compactions: cps });
+  const b1Item = rModel.items.find((x) => x.id === 'b1');
+  assert.equal(b1Item.unreadWakeup, true);
+  assert.equal(b1Item.wakeupSummary, '刚回报');
+  assert.equal(rModel.stats.unreadWakeupCount, 1);
+
+  // 4) Density model state machine
+  const dNodes = [
+    { id: 'tA', turn: 0, parentId: null, isTopicGroup: true, title: 'A', status: 'DONE' },
+    { id: 'a1', turn: 1, parentId: 'tA', kind: 'turn', title: 'A1', status: 'DONE' },
+    { id: 'tB', turn: 0, parentId: null, isTopicGroup: true, title: 'B', status: 'DOING' },
+    { id: 'b1', turn: 2, parentId: 'tB', kind: 'turn', title: 'B1', status: 'DONE' },
+    { id: 'b2', turn: 3, parentId: 'tB', kind: 'turn', title: 'B2', status: 'DOING', userPreview: 'hello', replyPreview: 'world' },
+    { id: 'b3', turn: 4, parentId: 'tB', kind: 'turn', title: 'B3', status: 'TODO' },
+    { id: 'b4', turn: 5, parentId: 'tB', kind: 'turn', title: 'B4', status: 'TODO' },
+    { id: 'b5', turn: 6, parentId: 'tB', kind: 'turn', title: 'B5', status: 'TODO' },
+    { id: 'b6', turn: 7, parentId: 'tB', kind: 'turn', title: 'B6', status: 'TODO' }
+  ];
+  const dIdx = dmMod.buildDensityIndexes(dNodes);
+  const dState = dmMod.createDensityState(1);
+  dmMod.applyAdaptiveStateForDensity1(dNodes, dState, dIdx);
+  assert.equal(dState.collapsedIds.has('tA'), true, 'non-DOING topic collapses in D1');
+  assert.equal(dState.collapsedIds.has('tB'), false, 'DOING topic stays open in D1');
+  assert.equal(dmMod.getNodeEffectiveDensity(dNodes[3], dState, dIdx), 1, 'completed child stays D1 inside DOING topic');
+  assert.equal(dmMod.getNodeEffectiveDensity(dNodes[4], dState, dIdx), 2, 'DOING child opens at D2');
+
+  // Scheme A free multi-open: expanding tA does not close tB
+  assert.equal(dmMod.applyTitleToggle('tA', dNodes, dState, dIdx), 'expanded-d2');
+  assert.equal(dState.collapsedIds.has('tA'), false);
+  assert.equal(dState.collapsedIds.has('tB'), false);
+  assert.equal(dmMod.getNodeEffectiveDensity(dNodes[1], dState, dIdx), 2, 'expanded parent elevates child to D2');
+
+  // Fallback without DOING opens latest turn root
+  const noDoingNodes = dNodes.map((n) => ({ ...n, status: n.status === 'DOING' ? 'DONE' : n.status }));
+  const ndIdx = dmMod.buildDensityIndexes(noDoingNodes);
+  const ndState = dmMod.createDensityState(1);
+  dmMod.applyAdaptiveStateForDensity1(noDoingNodes, ndState, ndIdx);
+  assert.equal(ndState.collapsedIds.has('tA'), true);
+  assert.equal(ndState.collapsedIds.has('tB'), false, 'fallback keeps latest turn topic open');
+
+  // Status change side effects
+  const statusNode = { ...dNodes[4], status: 'DONE' };
+  assert.equal(dmMod.applyStatusChangeSideEffects(statusNode, dState, dIdx), 'completed-d1');
+  assert.equal(dState.nodeDensityOverrides.get('b2'), 1);
+  statusNode.status = 'DOING';
+  assert.equal(dmMod.applyStatusChangeSideEffects(statusNode, dState, dIdx), 'doing-d2');
+  assert.equal(dState.nodeDensityOverrides.get('b2'), 2);
+
+  // Expand-only ruler progression (never shrinks)
+  dState.expandedMoreIds.delete('tB');
+  assert.equal(dmMod.expandNodeFromRulerState(dNodes[2], dState, dIdx, { maxShown: 5 }), 'expanded-more');
+  dState.nodeDensityOverrides.set('b2', 1);
+  assert.equal(dmMod.expandNodeFromRulerState(dNodes[4], dState, dIdx), 'elevated-d2');
+  assert.equal(dmMod.expandNodeFromRulerState(dNodes[4], dState, dIdx), 'elevated-d3');
+  assert.equal(dmMod.expandNodeFromRulerState(dNodes[4], dState, dIdx), 'expanded-raw');
+  assert.equal(dmMod.expandNodeFromRulerState(dNodes[4], dState, dIdx), 'max');
+
+  // Global density 1 resets scroll flag
+  assert.deepEqual(dmMod.applyGlobalDensityChange(1, dNodes, dState, dIdx), { detail: 1, shouldResetScrollTop: true });
+  assert.deepEqual(dmMod.applyGlobalDensityChange(2, dNodes, dState, dIdx), { detail: 2, shouldResetScrollTop: false });
+
+  // 5) AGY native collector (Scheme A tokens-only vs adaptive, gates, artifacts, swarm workspace_mode)
+  const agyParser = await import(path.join(ROOT, 'lib/parsers/agy-transcript.mjs'));
+  const agyPreCp = [
+    JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Plan feature', created_at: '2026-12-01T00:00:00Z' }),
+    JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      input_tokens: 12000,
+      cache_read_tokens: 8000,
+      content: 'Drafted plan',
+      tool_calls: [
+        { name: 'write_file', args: { Path: '"/repo/plan.md"', ArtifactMetadata: JSON.stringify({ RequestFeedback: true, Summary: 'Feature plan', UserFacing: true }) } }
+      ]
+    }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'Created file.' })
+  ].join('\n');
+  const agyPreRes = agyParser.parseAntigravityTranscriptWithSignals(agyPreCp, ['/repo']);
+  assert.equal(agyPreRes.compactions.length, 0);
+  assert.equal(agyPreRes.contextUsage.mode, 'tokens-only');
+  assert.equal(agyPreRes.contextUsage.pct, null);
+  const agyPreTurns = buildNodesFromMessages(agyPreRes.messages, ['/repo']);
+  assert.equal(agyPreTurns[0].artifacts[0].kind, 'plan');
+  assert.equal(agyPreTurns[0].status, 'NEEDOK');
+
+  const agyPostCp = [
+    agyPreCp,
+    JSON.stringify({ type: 'CHECKPOINT', input_tokens: 5000, cache_read_tokens: 495000, created_at: '2026-12-01T00:10:00Z' }),
+    JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Continue', created_at: '2026-12-01T00:11:00Z' }),
+    JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      input_tokens: 10000,
+      cache_read_tokens: 40000,
+      content: 'Running',
+      tool_calls: [{ name: 'exit_plan_mode', args: { plan: '"# Final Plan\\nSteps"' } }]
+    }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'ok' }),
+    JSON.stringify({ type: 'ERROR_MESSAGE', error: 'Boom error' })
+  ].join('\n');
+  const agyPostRes = agyParser.parseAntigravityTranscriptWithSignals(agyPostCp, ['/repo']);
+  assert.equal(agyPostRes.compactions.length, 1);
+  assert.equal(agyPostRes.compactions[0].afterTurn, 1);
+  assert.equal(agyPostRes.contextUsage.mode, 'adaptive');
+  assert.equal(agyPostRes.contextUsage.maxTokens, 500000);
+  const agyPostTurns = buildNodesFromMessages(agyPostRes.messages, ['/repo']);
+  assert.equal(agyPostTurns[1].artifacts[0].kind, 'plan');
+  assert.equal(agyPostTurns[1].status, 'ERRORED');
+  assert.equal(agyPostTurns[1].gateReason, 'Boom error');
+
+  const branchesMod = await import(path.join(ROOT, 'scripts/branches.mjs'));
+  const tmpAgySig = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-agy-sig-'));
+  try {
+    const coord = '11111111-1111-1111-1111-111111111111';
+    const w1 = '22222222-2222-2222-2222-222222222222';
+    const w2 = '33333333-3333-3333-3333-333333333333';
+    fs.mkdirSync(path.join(tmpAgySig, coord, '.system_generated/swarm'), { recursive: true });
+    fs.mkdirSync(path.join(tmpAgySig, w1, '.system_generated/logs'), { recursive: true });
+    fs.mkdirSync(path.join(tmpAgySig, w2, '.system_generated/logs'), { recursive: true });
+    fs.writeFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/members.json'), JSON.stringify({
+      title: 'T',
+      members: {
+        coordinator: { role: 'coordinator', conversation_id: coord },
+        alpha: { role: 'worker', conversation_id: w1, workspace_mode: 'branch', added_by: 'coordinator' },
+        beta: { role: 'worker', conversation_id: w2, workspace_mode: 'share', added_by: 'coordinator' }
+      }
+    }));
+    fs.writeFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl'),
+      JSON.stringify({ agent: 'alpha', text: '[done] edited shared', time: '2026-12-01T00:05:00Z' }) + '\n'
+    );
+    fs.writeFileSync(path.join(tmpAgySig, w1, '.system_generated/logs/transcript.jsonl'),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'edit_file', args: { Path: '"/repo/src/shared.js"' } }] }) + '\n'
+    );
+    fs.writeFileSync(path.join(tmpAgySig, w2, '.system_generated/logs/transcript.jsonl'),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'write_file', args: { Path: '"/repo/src/shared.js"' } }] }) + '\n'
+    );
+    const attached = branchesMod.attachBranchNodes(
+      [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Go', touchedFiles: [], commands: [], subagents: [], openItems: [] }],
+      { conversationId: coord, brainDir: tmpAgySig, workspaceRoots: ['/repo'] }
+    );
+    const alphaNode = attached.find((n) => n.title === 'alpha');
+    assert.equal(alphaNode.branchMeta.workspace, 'branch');
+    assert.equal(alphaNode.unreadWakeup, true);
+    assert.deepEqual(alphaNode.touchedFiles, ['src/shared.js']);
+    const agyConflicts = hsMod.computeBranchFileConflicts(attached);
+    assert.equal(agyConflicts['src/shared.js'].length, 2, 'AGY parallel worker file conflict detected');
+  } finally {
+    fs.rmSync(tmpAgySig, { recursive: true, force: true });
+  }
+
+  // 6) Codex native collector (contextCompaction, rollout token_count, plan/review artifacts, request_user_input)
+  const codexParser = await import(path.join(ROOT, 'lib/parsers/codex-transcript.mjs'));
+  const cxItems = codexParser.parseCodexThreadItemsWithSignals([
+    { turn_id: 'u1', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Plan it' }] }) },
+    { turn_id: 'u1', item_type: 'plan', item_json: JSON.stringify({ type: 'plan', text: '# Rollout Plan\nStep 1' }) },
+    { turn_id: 'u1', item_type: 'contextCompaction', created_at_ms: 1700000000000, item_json: JSON.stringify({ type: 'contextCompaction', id: 'cx-cp-1' }) },
+    { turn_id: 'u2', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Review & ask' }] }) },
+    { turn_id: 'u2', item_type: 'exitedReviewMode', item_json: JSON.stringify({ type: 'exitedReviewMode', review: 'Looks solid' }) },
+    { turn_id: 'u2', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'inProgress', arguments: { questions: [{ question: 'Ship now?' }] } }) }
+  ], ['/repo']);
+  assert.equal(cxItems.compactions.length, 1);
+  assert.equal(cxItems.compactions[0].afterTurn, 1);
+  const cxNodes = buildNodesFromMessages(cxItems.messages, ['/repo']);
+  assert.equal(cxNodes[0].artifacts[0].kind, 'plan');
+  assert.equal(cxNodes[1].artifacts[0].kind, 'artifact');
+  assert.equal(cxNodes[1].status, 'NEEDOK');
+  assert.equal(cxNodes[1].gateReason, 'Ship now?');
+
+  const cxRollout = [
+    JSON.stringify({ type: 'event_msg', timestamp: '2026-12-01T00:00:00Z', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'userMessage', content: [{ type: 'text', text: 'Hi' }] } } }),
+    JSON.stringify({ type: 'compacted', timestamp: '2026-12-01T00:01:00Z', payload: { window_id: 'w-1' } }),
+    JSON.stringify({ type: 'event_msg', timestamp: '2026-12-01T00:02:00Z', payload: { type: 'token_count', info: { last_token_usage: { total_tokens: 180000 }, model_context_window: 200000 } } })
+  ].join('\n');
+  const cxRollRes = codexParser.parseCodexRolloutJsonlWithSignals(cxRollout, ['/repo']);
+  assert.equal(cxRollRes.compactions.length, 1);
+  assert.equal(cxRollRes.contextUsage.mode, 'exact');
+  assert.equal(cxRollRes.contextUsage.usedTokens, 180000);
+  assert.equal(cxRollRes.contextUsage.maxTokens, 200000);
+
+  // 7) DSH native collector (compaction/summary, request/context+usage, approval/*, deliverables/todo, child cwd isolation)
+  const dshSyncMod = await import(path.join(ROOT, 'lib/dsh-sync.mjs'));
+  const dshMsgs = [
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Build' }] },
+    { id: 'a1', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Done 1' }] },
+    { id: 'u2', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Approve' }] },
+    { id: 'a2', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Waiting' }, { type: 'tool-call', id: 'call-ap', name: 'edit', arguments: { path: '/repo/x.js' } }] }
+  ];
+  const dshEvents = [
+    { type: 'user/message', seq: 10, time: 1000, data: { id: 'u1' } },
+    { type: 'request/context', seq: 12, time: 1100, data: { contextWindow: 1000000 } },
+    { type: 'assistant/message', seq: 15, time: 1200, data: { message: { id: 'a1' }, usage: { totalTokens: 250000 } } },
+    { type: 'compaction/summary', seq: 20, time: 1300, data: { compactionId: 'dsh-cp-1', shadowedRange: { start: 1, end: 18 } } },
+    { type: 'user/message', seq: 25, time: 2000, data: { id: 'u2' } },
+    { type: 'deliverables/presented', seq: 28, time: 2100, data: { turn: 2, files: [{ path: '/repo/report.md', description: 'Report' }] } },
+    { type: 'todo/write', seq: 29, time: 2200, data: { todos: [{ content: 'A', status: 'completed' }, { content: 'B', status: 'pending' }] } },
+    { type: 'approval/asked', seq: 30, time: 2300, data: { id: 'ap-1', toolName: 'edit', callId: 'call-ap', reason: 'Need write' } },
+    { type: 'approval/asked', seq: 31, time: 2400, data: { id: 'ap-2', toolName: 'bash', reason: 'Already ok' } },
+    { type: 'approval/decided', seq: 32, time: 2500, data: { id: 'ap-2', outcome: 'allowed-once' } }
+  ];
+  const dshParsed = dshSyncMod.parseDshMessagesWithSignals(dshMsgs, ['/repo'], dshEvents);
+  assert.equal(dshParsed.compactions.length, 1);
+  assert.equal(dshParsed.compactions[0].afterTurn, 1, 'shadowedRange.end aligns compaction after turn 1');
+  assert.equal(dshParsed.contextUsage.mode, 'exact');
+  assert.equal(dshParsed.contextUsage.usedTokens, 250000);
+  assert.equal(dshParsed.contextUsage.maxTokens, 1000000);
+  const dshTurns = buildNodesFromMessages(dshParsed.messages, ['/repo']);
+  assert.equal(dshTurns[1].status, 'NEEDOK');
+  assert.equal(dshTurns[1].gateReason, 'Need write');
+  assert.equal(dshTurns[1].artifacts.length, 2);
+
+  // Ordinary DSH subagent cwd isolation & touchedFiles & wakeup
+  const fakeSessions = {
+    get(id) {
+      if (id === 'sub-1') {
+        return {
+          header: { parentSession: 'main-s', cwd: '/wt/feature-a' },
+          deriveMessages: () => [
+            { id: 'su1', role: 'user', source: { kind: 'user' }, content: 'Check file' },
+            { id: 'sa1', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Checked ok' }, { type: 'tool-call', id: 'c1', name: 'edit', arguments: { path: '/wt/feature-a/src/a.js' } }] }
+          ],
+          snapshotEvents: () => []
+        };
+      }
+      return null;
+    }
+  };
+  const dshAttached = dshSyncMod.attachDshBranches(
+    [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Main', touchedFiles: [], commands: [], subagents: [], openItems: [] }],
+    {
+      sessionId: 'main-s',
+      parentCwd: '/repo',
+      parentEvents: [{ type: 'subagent-settled', time: 9999, data: { sessionId: 'sub-1' } }],
+      descendants: [{ kind: 'child', id: 'sub-1', label: 'worker-1', activity: 'idle', createdAt: 1000 }],
+      sessionsService: fakeSessions
+    }
+  );
+  const dshSub = dshAttached.find((n) => n.kind === 'subagent');
+  assert.equal(dshSub.branchMeta.workspace, 'feature-a');
+  assert.deepEqual(dshSub.touchedFiles, ['src/a.js']);
+  assert.equal(dshSub.unreadWakeup, true);
+  assert.equal(dshSub.wakeupAt, 9999);
+}
+
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

@@ -67,10 +67,10 @@ function normalizeCollabStatus(rawStatus, hasSummary) {
   return hasSummary ? 'done' : 'running';
 }
 
-function mergeChildrenWithCollabCalls(threadId, turnNodes) {
+function mergeChildrenWithCollabCalls(threadId, turnNodes, parentCwd = '') {
   const collabCalls = collectCollabCallsFromTurns(turnNodes);
   const extraChildIds = Array.from(collabCalls.keys());
-  const dbChildren = readCodexChildThreads(threadId, { extraChildIds });
+  const dbChildren = readCodexChildThreads(threadId, { extraChildIds, parentCwd });
   const seen = new Set();
   const merged = [];
 
@@ -123,14 +123,16 @@ function mergeChildrenWithCollabCalls(threadId, turnNodes) {
 }
 
 function makeBranchNode(seq, parentId, child) {
-  return {
+  const conclusion = String(child.conclusion || '').trim().slice(0, 220);
+  const createdAt = child.createdAtMs || child.updatedAtMs || Date.now();
+  const node = {
     id: `t${seq}`,
     turn: seq,
     parentId: parentId || null,
     kind: 'subagent',
     title: String(child.title || child.role || 'Subagent').replace(/\s+/g, ' ').trim().slice(0, 48),
     question: '',
-    conclusion: String(child.conclusion || '').trim().slice(0, 220),
+    conclusion,
     openItems: [],
     userPreview: String(child.brief || '').trim().slice(0, 400),
     replyPreview: String(child.conclusion || '').trim().slice(0, 600),
@@ -147,12 +149,19 @@ function makeBranchNode(seq, parentId, child) {
       kind: 'subagent',
       conversationId: child.id,
       model: formatCodexShortModel(child.model),
+      ...(child.workspace ? { workspace: String(child.workspace) } : {}),
       status: child.status,
       role: child.role || 'subagent',
       ...(child.agentPath ? { agentPath: child.agentPath } : {})
     },
-    createdAt: child.createdAtMs || child.updatedAtMs || Date.now()
+    createdAt
   };
+  if (conclusion && (child.hasUnreadReceipt || child.status === 'done')) {
+    node.unreadWakeup = true;
+    node.wakeupSummary = conclusion;
+    node.wakeupAt = Number(child.updatedAtMs) > 0 ? Number(child.updatedAtMs) : createdAt;
+  }
+  return node;
 }
 
 function matchChildToTurn(child, turnNodes) {
@@ -173,10 +182,10 @@ function matchChildToTurn(child, turnNodes) {
   return turnNodes[turnNodes.length - 1];
 }
 
-export function attachCodexBranchNodes(turnNodes, threadId) {
+export function attachCodexBranchNodes(turnNodes, threadId, opts = {}) {
   const cleanTurns = (Array.isArray(turnNodes) ? turnNodes : []).map((n) => ({ ...n }));
   const placedTurnList = cleanTurns.map((n, idx) => ({ ...n, id: `t${idx + 1}`, turn: idx + 1 }));
-  const children = mergeChildrenWithCollabCalls(threadId, placedTurnList);
+  const children = mergeChildrenWithCollabCalls(threadId, placedTurnList, (opts && opts.parentCwd) || '');
 
   if (children.length === 0) {
     return placedTurnList.map((out) => {
@@ -205,7 +214,7 @@ export function attachCodexBranchNodes(turnNodes, threadId) {
   return renumberWithInheritedBranchTurns(placed);
 }
 
-export function mergeCodexBranchesIntoCuratedNodes(curatedNodes, transcriptTurnNodes, threadId) {
+export function mergeCodexBranchesIntoCuratedNodes(curatedNodes, transcriptTurnNodes, threadId, opts = {}) {
   const baseNodes = (Array.isArray(curatedNodes) ? curatedNodes : []).filter(
     (n) => n && n.kind !== 'subagent' && n.kind !== 'swarm'
   );
@@ -213,7 +222,7 @@ export function mergeCodexBranchesIntoCuratedNodes(curatedNodes, transcriptTurnN
     ...n,
     turn: idx + 1
   }));
-  const children = mergeChildrenWithCollabCalls(threadId, turnList);
+  const children = mergeChildrenWithCollabCalls(threadId, turnList, (opts && opts.parentCwd) || '');
   if (children.length === 0) return baseNodes;
 
   const { baseById, baseIdBySourceTurn, fallbackParentId, maxSeq: initMaxSeq } =

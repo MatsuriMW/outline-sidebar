@@ -157,6 +157,8 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/fs-utils.mjs'),
     path.resolve(__dirname, '../../lib/evidence.mjs'),
     path.resolve(__dirname, '../../lib/status.mjs'),
+    path.resolve(__dirname, '../../lib/harness-signals.mjs'),
+    path.resolve(__dirname, '../../lib/density-model.mjs'),
     path.resolve(__dirname, '../../lib/ruler.mjs'),
     path.resolve(__dirname, '../../lib/turn-builder.mjs'),
     path.resolve(__dirname, '../../lib/parsers/agy-transcript.mjs'),

@@ -25,7 +25,7 @@ import {
   probeCodexThreadSync,
   readCodexHostLocale,
   readCodexParentThread,
-  readCodexThreadMessages
+  readCodexThreadBundle
 } from './codex-db.mjs';
 
 export function getCodexStoreDir() {
@@ -48,8 +48,12 @@ export const loadCodexSession = persistence.loadSession;
 export const saveCodexSession = persistence.saveSession;
 
 function readTranscriptTurns(threadId, roots, meta = undefined) {
-  const msgs = readCodexThreadMessages(threadId, roots, meta !== undefined ? { meta } : {});
-  return msgs.length > 0 ? buildNodesFromMessages(msgs, roots) : [];
+  const bundle = readCodexThreadBundle(threadId, roots, meta !== undefined ? { meta } : {});
+  return {
+    turns: bundle.messages.length > 0 ? buildNodesFromMessages(bundle.messages, roots) : [],
+    compactions: bundle.compactions,
+    contextUsage: bundle.contextUsage
+  };
 }
 
 export function recordCodexHookEvent(payload) {
@@ -143,10 +147,12 @@ const syncedStore = createSyncedOutlineStore({
   },
   readTranscriptTurns,
   attachBranches(builtTurns, tid) {
-    return attachCodexBranchNodes(builtTurns, tid);
+    const session = loadCodexSession(tid);
+    return attachCodexBranchNodes(builtTurns, tid, { parentCwd: session.workspace || '' });
   },
   mergeCuratedBranches(nodes, builtTurns, tid) {
-    return mergeCodexBranchesIntoCuratedNodes(nodes, builtTurns, tid);
+    const session = loadCodexSession(tid);
+    return mergeCodexBranchesIntoCuratedNodes(nodes, builtTurns, tid, { parentCwd: session.workspace || '' });
   },
   getPayloadExtras(session) {
     return {

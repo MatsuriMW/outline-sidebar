@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { clampParent } from '../lib/outline-core.mjs';
+import { clampParent, normalizeRelPath } from '../lib/outline-core.mjs';
 import {
   indexCuratedNodesBySourceTurn,
   insertNodeAfterSubtree,
@@ -11,6 +11,131 @@ import { stripMarkdownNoise } from '../lib/transcript-parser.mjs';
 const TAIL_BYTES = 24576;
 const REVERSE_SCAN_TTL_MS = 60000;
 const REVERSE_SCAN_LIMIT = 20;
+const CHILD_SIGNAL_CACHE_MAX = 64;
+
+const childSignalCache = new Map();
+
+function unwrapArg(val) {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === 'string') return parsed;
+    } catch {
+      // Fallback cleanup
+    }
+  }
+  return trimmed.replace(/^"|"$/g, '').replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+}
+
+/**
+ * Lightweight cached scan of a child conversation's `transcript.jsonl` to collect
+ * touched files (`write_file` / `edit_file`) and blocking gate signals (`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`).
+ */
+export function scanChildTranscriptSignals(transcriptPath, workspaceRoots = []) {
+  const empty = { touchedFiles: [], gateStatus: '', gateReason: '' };
+  if (!transcriptPath) return empty;
+  const sig = statSig(transcriptPath);
+  if (!sig) return empty;
+  const roots = Array.isArray(workspaceRoots) ? workspaceRoots.filter(Boolean) : [];
+  const cacheKey = `${transcriptPath}|${sig}|${roots.join(',')}`;
+  if (childSignalCache.has(cacheKey)) {
+    const val = childSignalCache.get(cacheKey);
+    childSignalCache.delete(cacheKey);
+    childSignalCache.set(cacheKey, val);
+    return val;
+  }
+
+  let text = '';
+  try {
+    text = fs.readFileSync(transcriptPath, 'utf8');
+  } catch {
+    return empty;
+  }
+
+  const touchedFiles = [];
+  let lastExplicitUserIdx = -1;
+  const lines = text.split(/\r?\n/);
+  let gateStatus = '';
+  let gateReason = '';
+
+  const parsedEntries = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (
+      line.includes('"write_file"') ||
+      line.includes('"edit_file"') ||
+      line.includes('"ask_question"') ||
+      line.includes('"ERROR_MESSAGE"') ||
+      line.includes('"USER_EXPLICIT"')
+    ) {
+      try {
+        const obj = JSON.parse(line);
+        if (obj && typeof obj === 'object') {
+          if (obj.type === 'USER_INPUT' && obj.source === 'USER_EXPLICIT') {
+            lastExplicitUserIdx = parsedEntries.length;
+          }
+          parsedEntries.push(obj);
+        }
+      } catch {
+        // Ignore malformed line
+      }
+    }
+  }
+
+  for (let i = 0; i < parsedEntries.length; i += 1) {
+    const obj = parsedEntries[i];
+    if (obj.type === 'ERROR_MESSAGE' && i === parsedEntries.length - 1) {
+      gateStatus = 'error';
+      gateReason = cleanSnippet(obj.error || obj.error_code || '子代理执行出错', 120) || '子代理执行出错';
+      continue;
+    }
+    if (obj.type !== 'PLANNER_RESPONSE' || !Array.isArray(obj.tool_calls)) continue;
+    for (const tc of obj.tool_calls) {
+      if (!tc || typeof tc !== 'object') continue;
+      const args = tc.args && typeof tc.args === 'object' ? tc.args : {};
+      if (tc.name === 'write_file' || tc.name === 'edit_file') {
+        const rawPath = unwrapArg(args.Path ?? args.path ?? '');
+        if (rawPath) {
+          const rel = normalizeRelPath(rawPath, roots[0] || '', roots);
+          if (rel && !touchedFiles.includes(rel) && touchedFiles.length < 12) {
+            touchedFiles.push(rel);
+          }
+        }
+        if (tc.name === 'write_file' && args.ArtifactMetadata && i > lastExplicitUserIdx) {
+          try {
+            const meta = JSON.parse(unwrapArg(args.ArtifactMetadata));
+            if (meta && meta.RequestFeedback === true) {
+              gateStatus = 'needok';
+              gateReason = cleanSnippet(meta.Summary || rawPath, 120) || '等待确认子代理方案';
+            }
+          } catch {
+            // Ignore malformed metadata
+          }
+        }
+      } else if (tc.name === 'ask_question' && i > lastExplicitUserIdx && i === parsedEntries.length - 1) {
+        gateStatus = 'needok';
+        try {
+          const qs = JSON.parse(unwrapArg(args.questions));
+          const q = Array.isArray(qs) && qs[0] && qs[0].question ? cleanSnippet(qs[0].question, 120) : '';
+          gateReason = q || '等待回答子代理问题';
+        } catch {
+          gateReason = '等待回答子代理问题';
+        }
+      }
+    }
+  }
+
+  const result = { touchedFiles, gateStatus, gateReason };
+  if (childSignalCache.size >= CHILD_SIGNAL_CACHE_MAX) {
+    const oldest = childSignalCache.keys().next().value;
+    if (oldest !== undefined) childSignalCache.delete(oldest);
+  }
+  childSignalCache.set(cacheKey, result);
+  return result;
+}
 
 const reverseCache = {
   brainDir: '',
@@ -285,7 +410,7 @@ export function readSwarmParent(conversationId, brainDir) {
   return reverseCache.byMemberConvId.get(conversationId) || null;
 }
 
-export function readSwarmData(conversationId, brainDir) {
+export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
   if (!conversationId || !brainDir) return null;
   const swarmDir = getSwarmDir(brainDir, conversationId);
   const membersPath = path.join(swarmDir, 'members.json');
@@ -316,19 +441,35 @@ export function readSwarmData(conversationId, brainDir) {
       lastPostTime: 0,
       postCount: 0
     };
-    const tail = wConvId
-      ? readTranscriptTailStatus(path.join(brainDir, wConvId, '.system_generated', 'logs', 'transcript.jsonl'))
+    const childTranscriptPath = wConvId
+      ? path.join(brainDir, wConvId, '.system_generated', 'logs', 'transcript.jsonl')
+      : '';
+    const tail = childTranscriptPath
+      ? readTranscriptTailStatus(childTranscriptPath)
       : { exists: false, status: 'waiting', lastReply: '', mtimeMs: 0 };
+    const childSignals = childTranscriptPath
+      ? scanChildTranscriptSignals(childTranscriptPath, workspaceRoots)
+      : { touchedFiles: [], gateStatus: '', gateReason: '' };
 
     const isKilled = Boolean(info.killed || info.phase === 'KILLED');
     let status;
     if (isKilled) {
       status = bStat.hasDonePost || bStat.lastReport ? 'done' : 'killed';
+    } else if (childSignals.gateStatus === 'needok') {
+      status = 'needok';
+    } else if (childSignals.gateStatus === 'error') {
+      status = 'error';
     } else if (tail.exists) {
       status = tail.status === 'done' ? 'waiting' : tail.status;
     } else {
       status = info.wake_mode === 'working' ? 'working' : 'waiting';
     }
+
+    const wm = typeof info.workspace_mode === 'string' ? info.workspace_mode.trim() : '';
+    const workspace = wm && wm !== 'inherit' ? wm : '';
+    const conclusion = bStat.lastReport || tail.lastReply || '';
+    const wakeupAt = bStat.lastPostTime || tail.mtimeMs || 0;
+    const unreadWakeup = Boolean(conclusion && (bStat.hasDonePost || status === 'done' || status === 'waiting'));
 
     workers.push({
       name,
@@ -336,11 +477,18 @@ export function readSwarmData(conversationId, brainDir) {
       role: String(info.role || 'worker'),
       addedBy: String(info.added_by || 'coordinator'),
       model: formatShortModel(info.applied_model || info.model || info.desired_model || ''),
+      workspace,
       status,
+      gateReason: childSignals.gateReason || '',
+      touchedFiles: childSignals.touchedFiles,
       brief: bStat.brief,
-      conclusion: bStat.lastReport || tail.lastReply || '',
+      conclusion,
+      postCount: bStat.postCount || 0,
       firstPostTime: bStat.firstPostTime || 0,
-      mtimeMs: tail.mtimeMs || bStat.lastPostTime || 0
+      mtimeMs: tail.mtimeMs || bStat.lastPostTime || 0,
+      unreadWakeup,
+      wakeupSummary: conclusion,
+      wakeupAt
     });
   }
 
@@ -374,7 +522,7 @@ export function computeBranchSig(conversationId, brainDir, existingNodes = []) {
 }
 
 function makeBranchNode(seq, parentId, kind, title, fields) {
-  return {
+  const node = {
     id: `t${seq}`,
     turn: seq,
     parentId: parentId || null,
@@ -385,7 +533,7 @@ function makeBranchNode(seq, parentId, kind, title, fields) {
     openItems: [],
     userPreview: String(fields.userPreview || '').trim().slice(0, 400),
     replyPreview: String(fields.replyPreview || fields.conclusion || '').trim().slice(0, 600),
-    touchedFiles: [],
+    touchedFiles: Array.isArray(fields.touchedFiles) ? fields.touchedFiles.slice(0, 12) : [],
     commands: [],
     subagents: [],
     verifiedByCommand: false,
@@ -397,6 +545,13 @@ function makeBranchNode(seq, parentId, kind, title, fields) {
     branchMeta: fields.branchMeta,
     createdAt: fields.createdAt || Date.now()
   };
+  if (fields.gateReason) node.gateReason = String(fields.gateReason).trim().slice(0, 140);
+  if (fields.unreadWakeup) {
+    node.unreadWakeup = true;
+    node.wakeupSummary = String(fields.wakeupSummary || fields.conclusion || '').trim().slice(0, 220);
+    node.wakeupAt = Number(fields.wakeupAt) > 0 ? Number(fields.wakeupAt) : node.createdAt;
+  }
+  return node;
 }
 
 function matchWorkerToTurn(worker, turnNodes) {
@@ -428,9 +583,9 @@ function matchWorkerToTurn(worker, turnNodes) {
  * Takes transcript-derived turn nodes (which may carry transient `_subagentCalls` / `_swarmAdds`),
  * attaches live Subagent & Swarm child branch nodes directly under their launching turn, and strips transient fields.
  */
-export function attachBranchNodes(turnNodes, { conversationId, brainDir }) {
+export function attachBranchNodes(turnNodes, { conversationId, brainDir, workspaceRoots = [] }) {
   const cleanTurns = (Array.isArray(turnNodes) ? turnNodes : []).map((n) => ({ ...n }));
-  const swarm = readSwarmData(conversationId, brainDir);
+  const swarm = readSwarmData(conversationId, brainDir, workspaceRoots);
   const swarmWorkers = swarm && swarm.isCoordinator ? swarm.workers : [];
 
   const resultNodes = [];
@@ -456,15 +611,35 @@ export function attachBranchNodes(turnNodes, { conversationId, brainDir }) {
       if (seenSubIds.has(dedupeKey)) continue;
       seenSubIds.add(dedupeKey);
 
-      const tail = subConvId
-        ? readTranscriptTailStatus(path.join(brainDir, subConvId, '.system_generated', 'logs', 'transcript.jsonl'))
+      const subTranscriptPath = subConvId
+        ? path.join(brainDir, subConvId, '.system_generated', 'logs', 'transcript.jsonl')
+        : '';
+      const tail = subTranscriptPath
+        ? readTranscriptTailStatus(subTranscriptPath)
         : { exists: false, status: 'done', lastReply: '', mtimeMs: 0 };
-      const status = sub.resultSummary ? 'done' : tail.exists ? tail.status : 'running';
+      const childSignals = subTranscriptPath
+        ? scanChildTranscriptSignals(subTranscriptPath, workspaceRoots)
+        : { touchedFiles: [], gateStatus: '', gateReason: '' };
+      const status = childSignals.gateStatus === 'needok'
+        ? 'needok'
+        : childSignals.gateStatus === 'error'
+          ? 'error'
+          : sub.resultSummary
+            ? 'done'
+            : tail.exists
+              ? tail.status
+              : 'running';
       const summary = sub.resultSummary || tail.lastReply || '';
+      const unreadWakeup = Boolean(summary && (status === 'done' || status === 'waiting'));
       const branchNode = makeBranchNode(seq, placedTurn.id, 'subagent', sub.role || sub.typeName || 'Subagent', {
         userPreview: sub.prompt || '',
         conclusion: summary,
         replyPreview: summary,
+        touchedFiles: childSignals.touchedFiles,
+        gateReason: childSignals.gateReason,
+        unreadWakeup,
+        wakeupSummary: summary,
+        wakeupAt: tail.mtimeMs || sub.createdAt || Date.now(),
         createdAt: sub.createdAt || Date.now(),
         branchMeta: {
           kind: 'subagent',
@@ -501,14 +676,22 @@ export function attachBranchNodes(turnNodes, { conversationId, brainDir }) {
         userPreview: w.brief || '',
         conclusion: w.conclusion || '',
         replyPreview: w.conclusion || '',
+        touchedFiles: w.touchedFiles || [],
+        gateReason: w.gateReason || '',
+        unreadWakeup: Boolean(w.unreadWakeup),
+        wakeupSummary: w.wakeupSummary || w.conclusion || '',
+        wakeupAt: w.wakeupAt || w.mtimeMs || 0,
         createdAt: w.firstPostTime || w.mtimeMs || Date.now(),
         branchMeta: {
           kind: 'swarm',
           conversationId: w.conversationId || '',
           model: w.model || '',
+          ...(w.workspace ? { workspace: w.workspace } : {}),
           status: w.status,
           role: w.role,
-          addedBy: w.addedBy
+          addedBy: w.addedBy,
+          ...(w.postCount ? { postCount: w.postCount } : {}),
+          ...(w.firstPostTime ? { firstPostTime: w.firstPostTime } : {})
         }
       });
       // Insert right after parent's existing subtree to keep display order natural
@@ -553,11 +736,11 @@ export function attachBranchNodes(turnNodes, { conversationId, brainDir }) {
 /**
  * Re-attaches branch nodes onto an existing curated/refined session tree without losing hierarchy or pins.
  */
-export function mergeBranchesIntoCuratedNodes(curatedNodes, transcriptTurnNodes, { conversationId, brainDir }) {
+export function mergeBranchesIntoCuratedNodes(curatedNodes, transcriptTurnNodes, { conversationId, brainDir, workspaceRoots = [] }) {
   const baseNodes = (Array.isArray(curatedNodes) ? curatedNodes : []).filter(
     (n) => n && n.kind !== 'subagent' && n.kind !== 'swarm'
   );
-  const fullWithBranches = attachBranchNodes(transcriptTurnNodes, { conversationId, brainDir });
+  const fullWithBranches = attachBranchNodes(transcriptTurnNodes, { conversationId, brainDir, workspaceRoots });
   const freshBranches = fullWithBranches.filter((n) => n.kind === 'subagent' || n.kind === 'swarm');
   if (freshBranches.length === 0) return baseNodes;
 

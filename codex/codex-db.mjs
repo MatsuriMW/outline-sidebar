@@ -6,11 +6,13 @@ import {
   isCodexBoilerplateUserText,
   isVerificationCommand,
   normalizeRelPath,
-  parseCodexRolloutJsonl,
-  parseCodexThreadItems,
   stripMarkdownNoise,
   unwrapShellCommand
 } from '../lib/outline-core.mjs';
+import {
+  parseCodexRolloutJsonlWithSignals,
+  parseCodexThreadItemsWithSignals
+} from '../lib/parsers/codex-transcript.mjs';
 
 let sqliteCtorPromise = null;
 let cachedDatabaseSync = undefined;
@@ -21,8 +23,10 @@ const PARENT_CACHE_MAX = 32;
 const probeCache = new Map();
 const PROBE_CACHE_MAX = 32;
 const PROBE_CACHE_TTL_MS = 2000;
+const rolloutTokenCache = new Map();
+const TOKEN_CACHE_MAX = 32;
 
-const PROJECTED_ITEM_TYPES_SQL = `'userMessage', 'agentMessage', 'fileChange', 'commandExecution', 'mcpToolCall', 'collabAgentToolCall', 'subAgentActivity', 'plan', 'exitedReviewMode'`;
+const PROJECTED_ITEM_TYPES_SQL = `'userMessage', 'agentMessage', 'fileChange', 'commandExecution', 'mcpToolCall', 'collabAgentToolCall', 'subAgentActivity', 'plan', 'exitedReviewMode', 'contextCompaction'`;
 
 const PROJECTED_ITEMS_SQL = `
   SELECT turn_id, item_id, rollout_ordinal, item_type, created_at_ms,
@@ -425,28 +429,32 @@ export function getCodexThreadMeta(threadId, existingStateDb = null, { includeWo
   if (db) {
     try {
       let row;
-      try {
-        row = db
-          .prepare(
-            `SELECT id, title, first_user_message, cwd, rollout_path, updated_at, updated_at_ms,
-                    created_at, created_at_ms, model, agent_nickname, agent_role, agent_path,
-                    thread_source, attached_thread_parent_id
-               FROM threads
-              WHERE id = ?
-              LIMIT 1`
-          )
-          .get(tid);
-      } catch {
-        row = db
-          .prepare(
-            `SELECT id, title, first_user_message, cwd, rollout_path, updated_at, updated_at_ms,
-                    created_at, created_at_ms, model, agent_nickname, agent_role,
-                    thread_source, attached_thread_parent_id
-               FROM threads
-              WHERE id = ?
-              LIMIT 1`
-          )
-          .get(tid);
+      for (const sql of [
+        `SELECT id, title, first_user_message, cwd, rollout_path, updated_at, updated_at_ms,
+                created_at, created_at_ms, model, git_branch, agent_nickname, agent_role, agent_path,
+                thread_source, attached_thread_parent_id
+           FROM threads
+          WHERE id = ?
+          LIMIT 1`,
+        `SELECT id, title, first_user_message, cwd, rollout_path, updated_at, updated_at_ms,
+                created_at, created_at_ms, model, agent_nickname, agent_role, agent_path,
+                thread_source, attached_thread_parent_id
+           FROM threads
+          WHERE id = ?
+          LIMIT 1`,
+        `SELECT id, title, first_user_message, cwd, rollout_path, updated_at, updated_at_ms,
+                created_at, created_at_ms, model, agent_nickname, agent_role,
+                thread_source, attached_thread_parent_id
+           FROM threads
+          WHERE id = ?
+          LIMIT 1`
+      ]) {
+        try {
+          row = db.prepare(sql).get(tid);
+          break;
+        } catch {
+          // Try narrower projection
+        }
       }
       if (row) {
         const cwd = String(row.cwd || '');
@@ -457,6 +465,7 @@ export function getCodexThreadMeta(threadId, existingStateDb = null, { includeWo
           title: cleanThreadTitle(row.title || row.first_user_message, row.id),
           firstUserMessage: String(row.first_user_message || ''),
           cwd,
+          gitBranch: String(row.git_branch || ''),
           worktreeRoots,
           workspaceRoots,
           rolloutPath: String(row.rollout_path || ''),
@@ -511,115 +520,125 @@ function collectChildMetaFromStateDb(stateDb, parentId, { extraChildIds = [], in
       base.agentPath = agentPath;
       base.model = String(r.model || '');
       base.cwd = String(r.cwd || '');
+      base.gitBranch = String(r.git_branch || '');
       base.rolloutPath = String(r.rollout_path || '');
       base.createdAtMs = Number(r.created_at_ms) || (Number(r.created_at) || 0) * 1000;
     }
     childMap.set(id, base);
   };
 
-  // Source 1: thread_spawn_edges
-  try {
-    let edges;
-    try {
-      edges = stateDb
-        .prepare(
-          `SELECT e.child_thread_id AS id, e.status AS edge_status,
-                  t.title, t.first_user_message, t.rollout_path, t.model, t.cwd,
-                  t.agent_nickname, t.agent_role, t.agent_path, t.thread_source, t.source,
-                  t.created_at, t.created_at_ms, t.updated_at, t.updated_at_ms
-             FROM thread_spawn_edges e
-             LEFT JOIN threads t ON t.id = e.child_thread_id
-            WHERE e.parent_thread_id = ?`
-        )
-        .all(parentId);
-    } catch {
-      edges = stateDb
-        .prepare(
-          `SELECT e.child_thread_id AS id, e.status AS edge_status,
-                  t.title, t.first_user_message, t.rollout_path, t.model, t.cwd,
-                  t.agent_nickname, t.agent_role, t.thread_source,
-                  t.created_at, t.created_at_ms, t.updated_at, t.updated_at_ms
-             FROM thread_spawn_edges e
-             LEFT JOIN threads t ON t.id = e.child_thread_id
-            WHERE e.parent_thread_id = ?`
-        )
-        .all(parentId);
+  const runQueryAll = (sqlCandidates, ...params) => {
+    for (const sql of sqlCandidates) {
+      try {
+        return stateDb.prepare(sql).all(...params);
+      } catch {
+        // Try narrower column set for minimal/older schemas
+      }
     }
+    return null;
+  };
+
+  // Source 1: thread_spawn_edges
+  const edges = runQueryAll(
+    [
+      `SELECT e.child_thread_id AS id, e.status AS edge_status,
+              t.title, t.first_user_message, t.rollout_path, t.model, t.cwd, t.git_branch,
+              t.agent_nickname, t.agent_role, t.agent_path, t.thread_source, t.source,
+              t.created_at, t.created_at_ms, t.updated_at, t.updated_at_ms
+         FROM thread_spawn_edges e
+         LEFT JOIN threads t ON t.id = e.child_thread_id
+        WHERE e.parent_thread_id = ?`,
+      `SELECT e.child_thread_id AS id, e.status AS edge_status,
+              t.title, t.first_user_message, t.rollout_path, t.model, t.cwd,
+              t.agent_nickname, t.agent_role, t.agent_path, t.thread_source, t.source,
+              t.created_at, t.created_at_ms, t.updated_at, t.updated_at_ms
+         FROM thread_spawn_edges e
+         LEFT JOIN threads t ON t.id = e.child_thread_id
+        WHERE e.parent_thread_id = ?`,
+      `SELECT e.child_thread_id AS id, e.status AS edge_status,
+              t.title, t.first_user_message, t.rollout_path, t.model, t.cwd,
+              t.agent_nickname, t.agent_role, t.thread_source,
+              t.created_at, t.created_at_ms, t.updated_at, t.updated_at_ms
+         FROM thread_spawn_edges e
+         LEFT JOIN threads t ON t.id = e.child_thread_id
+        WHERE e.parent_thread_id = ?`
+    ],
+    parentId
+  );
+  if (edges) {
     for (const r of edges) upsert(r, r.edge_status || '');
-  } catch {
-    // thread_spawn_edges may not exist in minimal DB
   }
 
   // Source 2: attached_thread_parent_id (skip empty ghost draft threads)
-  try {
-    let attached;
-    try {
-      attached = stateDb
-        .prepare(
-          `SELECT id, title, first_user_message, rollout_path, model, cwd,
-                  agent_nickname, agent_role, agent_path, thread_source, source,
-                  has_user_event, tokens_used, created_at, created_at_ms, updated_at, updated_at_ms
-             FROM threads
-            WHERE attached_thread_parent_id = ?
-              AND (
-                coalesce(has_user_event, 0) > 0
-                OR coalesce(tokens_used, 0) > 0
-                OR length(trim(coalesce(title, ''))) > 0
-                OR length(trim(coalesce(first_user_message, ''))) > 0
-              )`
-        )
-        .all(parentId);
-    } catch {
-      attached = stateDb
-        .prepare(
-          `SELECT id, title, first_user_message, rollout_path, model, cwd,
-                  agent_nickname, agent_role, thread_source,
-                  created_at, created_at_ms, updated_at, updated_at_ms
-             FROM threads
-            WHERE attached_thread_parent_id = ?
-              AND (
-                length(trim(coalesce(title, ''))) > 0
-                OR length(trim(coalesce(first_user_message, ''))) > 0
-              )`
-        )
-        .all(parentId);
-    }
+  const attached = runQueryAll(
+    [
+      `SELECT id, title, first_user_message, rollout_path, model, cwd, git_branch,
+              agent_nickname, agent_role, agent_path, thread_source, source,
+              has_user_event, tokens_used, created_at, created_at_ms, updated_at, updated_at_ms
+         FROM threads
+        WHERE attached_thread_parent_id = ?
+          AND (
+            coalesce(has_user_event, 0) > 0
+            OR coalesce(tokens_used, 0) > 0
+            OR length(trim(coalesce(title, ''))) > 0
+            OR length(trim(coalesce(first_user_message, ''))) > 0
+          )`,
+      `SELECT id, title, first_user_message, rollout_path, model, cwd,
+              agent_nickname, agent_role, agent_path, thread_source, source,
+              has_user_event, tokens_used, created_at, created_at_ms, updated_at, updated_at_ms
+         FROM threads
+        WHERE attached_thread_parent_id = ?
+          AND (
+            coalesce(has_user_event, 0) > 0
+            OR coalesce(tokens_used, 0) > 0
+            OR length(trim(coalesce(title, ''))) > 0
+            OR length(trim(coalesce(first_user_message, ''))) > 0
+          )`,
+      `SELECT id, title, first_user_message, rollout_path, model, cwd,
+              agent_nickname, agent_role, thread_source,
+              created_at, created_at_ms, updated_at, updated_at_ms
+         FROM threads
+        WHERE attached_thread_parent_id = ?
+          AND (
+            length(trim(coalesce(title, ''))) > 0
+            OR length(trim(coalesce(first_user_message, ''))) > 0
+          )`
+    ],
+    parentId
+  );
+  if (attached) {
     for (const r of attached) upsert(r, '');
-  } catch {
-    // attached_thread_parent_id may not exist in older DB
   }
 
   // Source 3: source JSON $.subagent.thread_spawn.parent_thread_id
-  try {
-    let spawned;
-    try {
-      spawned = stateDb
-        .prepare(
-          `SELECT id, title, first_user_message, rollout_path, model, cwd,
-                  agent_nickname, agent_role, agent_path, thread_source, source,
-                  created_at, created_at_ms, updated_at, updated_at_ms
-             FROM threads
-            WHERE source LIKE '%"thread_spawn"%'
-              AND json_valid(source)
-              AND json_extract(source, '$.subagent.thread_spawn.parent_thread_id') = ?`
-        )
-        .all(parentId);
-    } catch {
-      spawned = stateDb
-        .prepare(
-          `SELECT id, title, first_user_message, rollout_path, model, cwd,
-                  agent_nickname, agent_role, thread_source, source,
-                  created_at, created_at_ms, updated_at, updated_at_ms
-             FROM threads
-            WHERE source LIKE '%"thread_spawn"%'
-              AND json_valid(source)
-              AND json_extract(source, '$.subagent.thread_spawn.parent_thread_id') = ?`
-        )
-        .all(parentId);
-    }
+  const spawned = runQueryAll(
+    [
+      `SELECT id, title, first_user_message, rollout_path, model, cwd, git_branch,
+              agent_nickname, agent_role, agent_path, thread_source, source,
+              created_at, created_at_ms, updated_at, updated_at_ms
+         FROM threads
+        WHERE source LIKE '%"thread_spawn"%'
+          AND json_valid(source)
+          AND json_extract(source, '$.subagent.thread_spawn.parent_thread_id') = ?`,
+      `SELECT id, title, first_user_message, rollout_path, model, cwd,
+              agent_nickname, agent_role, agent_path, thread_source, source,
+              created_at, created_at_ms, updated_at, updated_at_ms
+         FROM threads
+        WHERE source LIKE '%"thread_spawn"%'
+          AND json_valid(source)
+          AND json_extract(source, '$.subagent.thread_spawn.parent_thread_id') = ?`,
+      `SELECT id, title, first_user_message, rollout_path, model, cwd,
+              agent_nickname, agent_role, thread_source, source,
+              created_at, created_at_ms, updated_at, updated_at_ms
+         FROM threads
+        WHERE source LIKE '%"thread_spawn"%'
+          AND json_valid(source)
+          AND json_extract(source, '$.subagent.thread_spawn.parent_thread_id') = ?`
+    ],
+    parentId
+  );
+  if (spawned) {
     for (const r of spawned) upsert(r, '');
-  } catch {
-    // source column or json_valid may be absent in minimal DB
   }
 
   // Source 4: extraChildIds referenced by collabAgentToolCall / subAgentActivity
@@ -628,32 +647,28 @@ function collectChildMetaFromStateDb(stateDb, parentId, { extraChildIds = [], in
     .filter((id) => id && id !== parentId && !childMap.has(id));
   if (missingIds.length > 0 && includeText) {
     const placeholders = missingIds.map(() => '?').join(', ');
-    try {
-      let extraRows;
-      try {
-        extraRows = stateDb
-          .prepare(
-            `SELECT id, title, first_user_message, rollout_path, model, cwd,
-                    agent_nickname, agent_role, agent_path, thread_source, source,
-                    created_at, created_at_ms, updated_at, updated_at_ms
-               FROM threads
-              WHERE id IN (${placeholders})`
-          )
-          .all(...missingIds);
-      } catch {
-        extraRows = stateDb
-          .prepare(
-            `SELECT id, title, first_user_message, rollout_path, model, cwd,
-                    agent_nickname, agent_role, thread_source,
-                    created_at, created_at_ms, updated_at, updated_at_ms
-               FROM threads
-              WHERE id IN (${placeholders})`
-          )
-          .all(...missingIds);
-      }
+    const extraRows = runQueryAll(
+      [
+        `SELECT id, title, first_user_message, rollout_path, model, cwd, git_branch,
+                agent_nickname, agent_role, agent_path, thread_source, source,
+                created_at, created_at_ms, updated_at, updated_at_ms
+           FROM threads
+          WHERE id IN (${placeholders})`,
+        `SELECT id, title, first_user_message, rollout_path, model, cwd,
+                agent_nickname, agent_role, agent_path, thread_source, source,
+                created_at, created_at_ms, updated_at, updated_at_ms
+           FROM threads
+          WHERE id IN (${placeholders})`,
+        `SELECT id, title, first_user_message, rollout_path, model, cwd,
+                agent_nickname, agent_role, thread_source,
+                created_at, created_at_ms, updated_at, updated_at_ms
+           FROM threads
+          WHERE id IN (${placeholders})`
+      ],
+      ...missingIds
+    );
+    if (extraRows) {
       for (const r of extraRows) upsert(r, '');
-    } catch {
-      // Non-fatal
     }
   }
 
@@ -806,9 +821,75 @@ function readTurnStatusMap(histDb, threadId) {
   return map;
 }
 
-export function readCodexThreadMessages(threadId, workspaceRoots = [], opts = {}) {
+export function readCodexRolloutContextUsage(rolloutPath) {
+  if (!rolloutPath || !fs.existsSync(rolloutPath)) return null;
+  const sig = statFileSig(rolloutPath);
+  if (!sig) return null;
+  const cacheKey = `${rolloutPath}|${sig}`;
+  if (rolloutTokenCache.has(cacheKey)) {
+    const val = rolloutTokenCache.get(cacheKey);
+    rolloutTokenCache.delete(cacheKey);
+    rolloutTokenCache.set(cacheKey, val);
+    return val;
+  }
+
+  let found = null;
+  try {
+    const st = fs.statSync(rolloutPath);
+    for (const tailSize of [65536, 262144]) {
+      const start = Math.max(0, st.size - tailSize);
+      const len = st.size - start;
+      if (len <= 0) break;
+      const fd = fs.openSync(rolloutPath, 'r');
+      let chunk = '';
+      try {
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, start);
+        chunk = buf.toString('utf8');
+      } finally {
+        fs.closeSync(fd);
+      }
+      const lines = chunk.split(/\r?\n/);
+      if (start > 0 && lines.length > 0) lines.shift();
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        const line = lines[i].trim();
+        if (!line || !line.includes('"token_count"')) continue;
+        try {
+          const obj = JSON.parse(line);
+          if (obj && obj.type === 'event_msg' && obj.payload && obj.payload.type === 'token_count' && obj.payload.info) {
+            const info = obj.payload.info;
+            const last = info.last_token_usage && typeof info.last_token_usage === 'object' ? info.last_token_usage : null;
+            if (!last) continue;
+            const usedTokens =
+              Math.max(0, Math.round(Number(last.total_tokens) || 0)) ||
+              Math.max(0, Math.round((Number(last.input_tokens) || 0) + (Number(last.output_tokens) || 0)));
+            const maxTokens = Math.max(0, Math.round(Number(info.model_context_window) || 0));
+            if (usedTokens > 0 || maxTokens > 0) {
+              found = { usedTokens, maxTokens, mode: maxTokens > 0 ? 'exact' : 'tokens-only' };
+              break;
+            }
+          }
+        } catch {
+          // Ignore malformed line
+        }
+      }
+      if (found || start === 0) break;
+    }
+  } catch {
+    found = null;
+  }
+
+  if (rolloutTokenCache.size >= TOKEN_CACHE_MAX) {
+    const oldest = rolloutTokenCache.keys().next().value;
+    if (oldest !== undefined) rolloutTokenCache.delete(oldest);
+  }
+  rolloutTokenCache.set(cacheKey, found);
+  return found;
+}
+
+export function readCodexThreadBundle(threadId, workspaceRoots = [], opts = {}) {
   const tid = String(threadId || '').trim();
-  if (!tid) return [];
+  if (!tid) return { messages: [], compactions: [], contextUsage: null };
   const meta = opts && opts.meta !== undefined ? opts.meta : getCodexThreadMeta(tid);
   const roots =
     Array.isArray(workspaceRoots) && workspaceRoots.length > 0
@@ -819,6 +900,7 @@ export function readCodexThreadMessages(threadId, workspaceRoots = [], opts = {}
           ? [meta.cwd]
           : [];
 
+  const rolloutPath = (meta && meta.rolloutPath) || findRolloutPathById(tid);
   const ownsHistDb = !(opts && opts.histDb);
   const histDb = (opts && opts.histDb) || openReadOnlyDb(getHistoryDbPath());
   if (histDb) {
@@ -831,8 +913,11 @@ export function readCodexThreadMessages(threadId, workspaceRoots = [], opts = {}
         rows = histDb.prepare(PLAIN_ITEMS_SQL).all(tid);
       }
       if (Array.isArray(rows) && rows.length > 0) {
-        const msgs = parseCodexThreadItems(rows, roots, turnStatusMap);
-        if (msgs.length > 0) return msgs;
+        const res = parseCodexThreadItemsWithSignals(rows, roots, turnStatusMap);
+        if (res.messages.length > 0) {
+          const contextUsage = rolloutPath ? readCodexRolloutContextUsage(rolloutPath) : null;
+          return { messages: res.messages, compactions: res.compactions, contextUsage };
+        }
       }
     } catch {
       // Fall through to rollout JSONL
@@ -841,15 +926,18 @@ export function readCodexThreadMessages(threadId, workspaceRoots = [], opts = {}
     }
   }
 
-  const rolloutPath = (meta && meta.rolloutPath) || findRolloutPathById(tid);
   if (rolloutPath && fs.existsSync(rolloutPath)) {
     try {
-      return parseCodexRolloutJsonl(fs.readFileSync(rolloutPath, 'utf8'), roots);
+      return parseCodexRolloutJsonlWithSignals(fs.readFileSync(rolloutPath, 'utf8'), roots);
     } catch {
-      return [];
+      return { messages: [], compactions: [], contextUsage: null };
     }
   }
-  return [];
+  return { messages: [], compactions: [], contextUsage: null };
+}
+
+export function readCodexThreadMessages(threadId, workspaceRoots = [], opts = {}) {
+  return readCodexThreadBundle(threadId, workspaceRoots, opts).messages;
 }
 
 function readChildDetailsFromHistDb(histDb, child) {
@@ -963,7 +1051,7 @@ function readChildDetailsFromHistDb(histDb, child) {
 
   if (!conclusion && child.rolloutPath && fs.existsSync(child.rolloutPath)) {
     try {
-      const msgs = parseCodexRolloutJsonl(fs.readFileSync(child.rolloutPath, 'utf8'));
+      const msgs = parseCodexRolloutJsonlWithSignals(fs.readFileSync(child.rolloutPath, 'utf8')).messages;
       for (let i = msgs.length - 1; i >= 0; i -= 1) {
         if (msgs[i].role === 'assistant' && msgs[i].content) {
           conclusion = cleanSnippet(msgs[i].content, 220);
@@ -999,15 +1087,42 @@ function normalizeEdgeStatus(rawStatus, { hasConclusion = false, latestTurnStatu
 export function readCodexChildThreads(threadId, opts = {}) {
   const tid = String(threadId || '').trim();
   if (!tid) return [];
+  const parentCwd = String((opts && opts.parentCwd) || '').trim();
   const stateDb = openReadOnlyDb(getStateDbPath());
   if (!stateDb) return [];
 
   let childMap;
+  const childWorktrees = new Map();
+  const unreadReceiptIds = new Set();
   try {
     childMap = collectChildMetaFromStateDb(stateDb, tid, {
       extraChildIds: (opts && opts.extraChildIds) || [],
       includeText: true
     });
+    const ids = Array.from(childMap.keys());
+    if (ids.length > 0) {
+      for (const cid of ids) {
+        const wts = readWorktreeRoots(stateDb, cid);
+        if (wts.length > 0) childWorktrees.set(cid, path.basename(wts[0]));
+      }
+      try {
+        const placeholders = ids.map(() => '?').join(', ');
+        const rrRows = stateDb
+          .prepare(
+            `SELECT thread_id, first_unread_turn, last_published_turn
+               FROM thread_read_receipts
+              WHERE thread_id IN (${placeholders})`
+          )
+          .all(...ids);
+        for (const r of rrRows || []) {
+          if (r && r.thread_id && r.first_unread_turn && String(r.first_unread_turn).trim()) {
+            unreadReceiptIds.add(String(r.thread_id));
+          }
+        }
+      } catch {
+        // thread_read_receipts may be absent in minimal DBs
+      }
+    }
   } finally {
     stateDb.close();
   }
@@ -1024,6 +1139,12 @@ export function readCodexChildThreads(threadId, opts = {}) {
       if (det.mtimeMs > child.updatedAtMs) child.updatedAtMs = det.mtimeMs;
       child.touchedFiles = det.touchedFiles;
       child.verifiedByCommand = det.verifiedByCommand;
+      const isolatedCwd =
+        child.cwd && parentCwd && path.resolve(child.cwd) !== path.resolve(parentCwd)
+          ? path.basename(child.cwd)
+          : '';
+      child.workspace = childWorktrees.get(child.id) || isolatedCwd || child.gitBranch || '';
+      child.hasUnreadReceipt = unreadReceiptIds.has(child.id);
       child.status = normalizeEdgeStatus(child.edgeStatus, {
         hasConclusion: Boolean(det.conclusion),
         latestTurnStatus: det.latestTurnStatus,
