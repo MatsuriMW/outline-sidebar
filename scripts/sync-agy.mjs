@@ -13,6 +13,8 @@ const DEST =
 const SYNC_MAP = [
   ['.antigravity-plugin/plugin.json', 'plugin.json'],
   ['.antigravity-plugin/README.md', 'README.md'],
+  ['LICENSE', 'LICENSE'],
+  ['NOTICE', 'NOTICE'],
   ['hooks.json', 'hooks.json'],
   ['mcp_config.json', 'mcp_config.json'],
   ['assets/logo.svg', 'assets/logo.svg'],
@@ -33,6 +35,7 @@ const SYNC_MAP = [
   ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
   ['lib/session-store.mjs', 'lib/session-store.mjs'],
   ['lib/mcp-transport.mjs', 'lib/mcp-transport.mjs'],
+  ['lib/update-checker.mjs', 'lib/update-checker.mjs'],
   ['scripts/session-io.mjs', 'scripts/session-io.mjs'],
   ['scripts/store.mjs', 'scripts/store.mjs'],
   ['scripts/branches.mjs', 'scripts/branches.mjs'],

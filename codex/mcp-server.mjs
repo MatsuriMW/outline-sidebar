@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { wrapZeroImportEsmAsGlobal } from '../lib/fs-utils.mjs';
+import { createUpdateChecker, openValidatedReleaseUrl } from '../lib/update-checker.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
@@ -29,6 +30,11 @@ import {
 
 export const VERSION = '1.1.1';
 export const PANEL_RESOURCE_URI = 'ui://outline-sidebar/panel-v1';
+export const updateChecker = createUpdateChecker({
+  platform: 'codex',
+  currentVersion: VERSION,
+  getStoreDir: getCodexStoreDir
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -116,9 +122,11 @@ export const TOOLS = [
         importance: { type: 'integer' },
         status: { type: 'string' },
         mappings: { type: 'array' },
-        topics: { type: 'array' }
+        topics: { type: 'array' },
+        version: { type: 'string' },
+        url: { type: 'string' }
       },
-      required: ['action', 'threadId']
+      required: ['action']
     },
     _meta: { ui: { visibility: ['app'] } }
   },
@@ -361,14 +369,18 @@ export async function handleRpcRequest(msg) {
       if (toolName === 'outline_panel' || toolName === 'outline_open') {
         const tid = resolveOptionalThreadId(args, meta);
         const hostLocale = readCodexHostLocale();
+        const updateInfo = updateChecker.getUpdateInfo();
         if (tid) {
           const session = syncCodexSession(tid);
-          const outline = buildCodexOutlinePayload(session, 'all', { includeMarkdown: false });
+          const outline = {
+            ...buildCodexOutlinePayload(session, 'all', { includeMarkdown: false }),
+            updateInfo
+          };
           return {
             jsonrpc: '2.0',
             id,
             result: jsonToolResult(
-              { ok: true, conversationId: tid, hostLocale, outline, threads: [] },
+              { ok: true, conversationId: tid, hostLocale, outline, threads: [], updateInfo },
               `Outline panel ready for thread ${tid} (${outline.stats.totalTurns} turns).`
             )
           };
@@ -378,7 +390,7 @@ export async function handleRpcRequest(msg) {
           jsonrpc: '2.0',
           id,
           result: jsonToolResult(
-            { ok: true, conversationId: '', hostLocale, outline: null, threads },
+            { ok: true, conversationId: '', hostLocale, outline: null, threads, updateInfo },
             'Outline panel opened. Select a Codex thread inside the panel to bind it.'
           )
         };
@@ -395,19 +407,47 @@ export async function handleRpcRequest(msg) {
         const wantsSync = args.sync === true || args.sync === '1' || args.sync === 'true';
         const session = wantsSync ? syncCodexSession(tid) : loadCodexSession(tid);
         const since = Number(args.since);
+        const updateInfo = updateChecker.getUpdateInfo();
         if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
           return {
             jsonrpc: '2.0',
             id,
-            result: jsonToolResult({ ok: true, unchanged: true, updatedAt: session.updatedAt })
+            result: jsonToolResult({
+              ok: true,
+              unchanged: true,
+              updatedAt: session.updatedAt,
+              ...(updateInfo ? { updateInfo } : {})
+            })
           };
         }
-        const value = buildCodexOutlinePayload(session, lens, { includeMarkdown: false });
+        const value = {
+          ...buildCodexOutlinePayload(session, lens, { includeMarkdown: false }),
+          updateInfo
+        };
         return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value }) };
       }
 
       if (toolName === 'outline_panel_action') {
         const action = String(args.action || '');
+        if (action === 'dismiss_update') {
+          updateChecker.dismissVersion(args.version || '');
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: jsonToolResult({
+              ok: true,
+              value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() }
+            })
+          };
+        }
+        if (action === 'open_release') {
+          const targetUrl =
+            args.url ||
+            (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
+            '';
+          openValidatedReleaseUrl(targetUrl);
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { opened: true } }) };
+        }
         if (action === 'open_thread') {
           const targetId = String(args.targetThreadId || '').trim();
           if (!SAFE_TARGET_ID_RE.test(targetId)) {
@@ -512,7 +552,15 @@ if (!isNoListen && isStandalone) {
         const clean = requireThreadId(tid);
         const session = syncCodexSession(clean);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, value: buildCodexOutlinePayload(session, lens, { includeMarkdown: false }) }));
+        res.end(
+          JSON.stringify({
+            ok: true,
+            value: {
+              ...buildCodexOutlinePayload(session, lens, { includeMarkdown: false }),
+              updateInfo: updateChecker.getUpdateInfo()
+            }
+          })
+        );
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: err.message }));

@@ -29,6 +29,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
+process.env.OUTLINE_UPDATE_CHECK = '0';
 
 // ============================================================================
 // PART A: Verify Claude Code Edition (v0.15.0) Integrity & Coexistence
@@ -3098,6 +3099,195 @@ for (const rel of [
   assert(agyAppSrc.includes('normalizeBranchFileConflictsMap'), 'AGY/Codex app.js uses normalizeBranchFileConflictsMap');
   assert(!dshClientSrc.includes('Array.isArray(payload.branchFileConflicts)'), 'DSH client.js accepts object-map branchFileConflicts');
   assert(dshClientSrc.includes('normalizeBranchFileConflictsMap'), 'DSH client.js uses normalizeBranchFileConflictsMap');
+}
+
+// ============================================================================
+// PART E: Shared Update Notifier & Release Archive Integrity
+// ============================================================================
+{
+  const uc = await import(path.join(ROOT, 'lib/update-checker.mjs'));
+  assert.equal(uc.compareSemver('1.4.2', '1.4.1'), 1);
+  assert.equal(uc.compareSemver('v1.4.1', '1.4.1'), 0);
+  assert.equal(uc.compareSemver('1.4.1', '1.4.2'), -1);
+  assert.equal(uc.compareSemver('1.5.0-beta.1', '1.5.0'), -1);
+  assert.equal(uc.compareSemver('1.5.0-beta.2', '1.5.0-beta.1'), 1);
+  assert.equal(uc.compareSemver('not-a-ver', '1.0.0'), null);
+  assert.equal(uc.isNewerVersion('1.4.2', '1.4.1'), true);
+  assert.equal(uc.isNewerVersion('1.4.1', '1.4.1'), false);
+  assert.equal(uc.isNewerVersion('invalid', '1.4.1'), false);
+
+  // Per-platform asset parsing & single-platform hotfix isolation
+  const multiParsed = uc.parseReleaseVersions({
+    tag_name: 'v1.4.2',
+    html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
+    published_at: '2026-12-22T06:00:00Z',
+    assets: [
+      { name: 'outline-sidebar-antigravity-v1.4.2.zip' },
+      { name: 'outline-sidebar-codex-v1.1.2.zip' },
+      { name: 'dsh-plugin-outline-sidebar-1.8.2.tgz' }
+    ]
+  });
+  assert.deepEqual(multiParsed.versions, { agy: '1.4.2', codex: '1.1.2', dsh: '1.8.2' });
+
+  const agyOnlyParsed = uc.parseReleaseVersions({
+    tag_name: 'v1.4.3',
+    html_url: 'https://evil.example/phish',
+    assets: [{ name: 'outline-sidebar-antigravity-v1.4.3.zip' }]
+  });
+  assert.equal(agyOnlyParsed.versions.agy, '1.4.3');
+  assert.equal(agyOnlyParsed.versions.codex, '', 'AGY-only tag must not bleed into Codex version');
+  assert.equal(agyOnlyParsed.versions.dsh, '', 'AGY-only tag must not bleed into DSH version');
+  assert.equal(agyOnlyParsed.releaseUrl, uc.RELEASES_LATEST_URL, 'Unsafe html_url sanitizes to official latest URL');
+
+  assert.equal(uc.parseReleaseVersions({ draft: true, tag_name: 'v9.9.9' }), null);
+  assert.equal(uc.parseReleaseVersions({ prerelease: true, tag_name: 'v9.9.9' }), null);
+
+  // URL validator
+  assert.throws(() => uc.openValidatedReleaseUrl('https://evil.example/releases/tag/v1.4.2'), /Blocked unsafe/);
+  assert.throws(() => uc.openValidatedReleaseUrl('javascript:alert(1)'), /Blocked unsafe/);
+  assert.equal(
+    uc.openValidatedReleaseUrl('https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2').simulated,
+    true
+  );
+
+  // Disabled env guard never triggers fetch
+  let disabledCalls = 0;
+  const disabledChecker = uc.createUpdateChecker({
+    platform: 'agy',
+    currentVersion: '1.4.1',
+    getStoreDir: () => os.tmpdir(),
+    fetchFn: async () => {
+      disabledCalls += 1;
+      return { ok: false, status: 500 };
+    }
+  });
+  assert.equal(disabledChecker.getUpdateInfo(), null);
+  await disabledChecker.refreshNow();
+  assert.equal(disabledCalls, 0, 'OUTLINE_UPDATE_CHECK=0 suppresses all fetch calls');
+
+  // Mock fetch lifecycle: 200 -> TTL cache hit -> 304 ETag -> error backoff -> dismiss -> newer version
+  const tmpUcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'outline-uc-'));
+  let fetchCount = 0;
+  let lastIfNoneMatch = '';
+  let mockResponder = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: (k) => (k.toLowerCase() === 'etag' ? '"etag-1"' : null) },
+    json: async () => ({
+      tag_name: 'v1.4.2',
+      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
+      published_at: '2026-12-22T06:00:00Z',
+      assets: [
+        { name: 'outline-sidebar-antigravity-v1.4.2.zip' },
+        { name: 'outline-sidebar-codex-v1.1.2.zip' },
+        { name: 'dsh-plugin-outline-sidebar-1.8.2.tgz' }
+      ]
+    })
+  });
+  const liveChecker = uc.createUpdateChecker({
+    platform: 'codex',
+    currentVersion: '1.1.1',
+    getStoreDir: () => tmpUcDir,
+    ttlMs: 1000,
+    errorTtlMs: 1000,
+    forceEnable: true,
+    fetchFn: async (_url, opts) => {
+      fetchCount += 1;
+      lastIfNoneMatch = (opts && opts.headers && opts.headers['If-None-Match']) || '';
+      return mockResponder();
+    }
+  });
+  assert.equal(liveChecker.getUpdateInfo(), null, 'Initial synchronous call returns null before async fetch');
+  await liveChecker.refreshNow();
+  assert.equal(fetchCount, 1);
+  const up1 = liveChecker.getUpdateInfo();
+  assert(up1 && up1.latestVersion === '1.1.2' && up1.currentVersion === '1.1.1');
+  assert(up1.upgradePromptZh.includes('v1.1.2') && up1.upgradePromptEn.includes('v1.1.2'));
+  assert.equal(fetchCount, 1, 'TTL cache hit avoids duplicate fetch');
+
+  // Force TTL expiry and verify 304 ETag reuse
+  const cacheFile = path.join(tmpUcDir, 'update-check.json');
+  const saved1 = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+  saved1.checkedAt = Date.now() - 5000;
+  fs.writeFileSync(cacheFile, JSON.stringify(saved1));
+  mockResponder = async () => ({ ok: false, status: 304, headers: { get: () => null } });
+  const fresh304 = uc.createUpdateChecker({
+    platform: 'codex',
+    currentVersion: '1.1.1',
+    getStoreDir: () => tmpUcDir,
+    ttlMs: 1000,
+    errorTtlMs: 1000,
+    forceEnable: true,
+    fetchFn: async (_url, opts) => {
+      fetchCount += 1;
+      lastIfNoneMatch = (opts && opts.headers && opts.headers['If-None-Match']) || '';
+      return mockResponder();
+    }
+  });
+  await fresh304.refreshNow();
+  assert.equal(lastIfNoneMatch, '"etag-1"', 'Sends If-None-Match ETag header on revalidation');
+  assert.equal(fresh304.getUpdateInfo().latestVersion, '1.1.2', '304 keeps cached latest version');
+
+  // Dismiss current version persists across instances; newer version re-notifies
+  assert.equal(fresh304.dismissVersion('1.1.2'), true);
+  assert.equal(fresh304.getUpdateInfo(), null, 'Dismissed version is hidden');
+  mockResponder = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => '"etag-2"' },
+    json: async () => ({
+      tag_name: 'v1.4.3',
+      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3',
+      assets: [{ name: 'outline-sidebar-codex-v1.1.3.zip' }]
+    })
+  });
+  await fresh304.refreshNow();
+  assert.equal(fresh304.getUpdateInfo().latestVersion, '1.1.3', 'Higher version overrides previous dismiss');
+
+  // Network error backs off silently without clearing cached update
+  mockResponder = async () => { throw new Error('offline'); };
+  const errRes = await fresh304.refreshNow();
+  assert.equal(errRes.latestVersion, '1.1.3', 'Offline failure preserves last good update info');
+  fs.rmSync(tmpUcDir, { recursive: true, force: true });
+
+  // Verify SYNC_MAP includes LICENSE, NOTICE, and lib/update-checker.mjs
+  const syncAgySrc = fs.readFileSync(path.join(ROOT, 'scripts/sync-agy.mjs'), 'utf8');
+  const syncCodexSrc = fs.readFileSync(path.join(ROOT, 'codex/sync-codex.mjs'), 'utf8');
+  for (const [name, src] of [['sync-agy.mjs', syncAgySrc], ['sync-codex.mjs', syncCodexSrc]]) {
+    assert(src.includes("['LICENSE', 'LICENSE']"), `${name} syncs LICENSE`);
+    assert(src.includes("['NOTICE', 'NOTICE']"), `${name} syncs NOTICE`);
+    assert(src.includes("['lib/update-checker.mjs', 'lib/update-checker.mjs']"), `${name} syncs lib/update-checker.mjs`);
+  }
+
+  // Verify UI markup & platform dismiss/open endpoints
+  const sidecarHtmlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
+  const sidecarAppSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const dshClientSrc = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+  assert(sidecarHtmlSrc.includes('id="updateBar"'), 'AGY/Codex index.html includes updateBar');
+  assert(sidecarAppSrc.includes('data-update-copy') && sidecarAppSrc.includes('data-update-open') && sidecarAppSrc.includes('data-update-dismiss'), 'AGY/Codex app.js wires updateBar actions');
+  assert(dshClientSrc.includes('dsh-ol-updatebar') && dshClientSrc.includes('dismiss_update') && dshClientSrc.includes('open_release'), 'DSH client.js wires updateBar actions');
+  assert(!sidecarHtmlSrc.includes('https://') && !sidecarAppSrc.includes('https://') && !dshClientSrc.includes('https://'), 'Update bar UI keeps zero external URLs');
+  const agyDismiss = sidecarMod.handleOutlineAction({ action: 'dismiss_update', conversationId: 'conv-agy-b', version: '9.9.9' });
+  assert.equal(agyDismiss.status, 200);
+  assert.equal(agyDismiss.body.value.dismissed, true);
+  assert.equal(sidecarMod.handleOutlineAction({ action: 'dismiss_update' }).status, 400, 'AGY action still requires conversationId');
+  const codexMain = await import(path.join(ROOT, 'codex/mcp-server.mjs'));
+  const codexDismiss = await codexMain.handleRpcRequest({
+    jsonrpc: '2.0',
+    id: 99,
+    method: 'tools/call',
+    params: { name: 'outline_panel_action', arguments: { action: 'dismiss_update', version: '9.9.9' } }
+  });
+  assert.equal(codexDismiss.result.isError, false, 'Codex dismiss_update works even when unbound');
+  assert.equal(codexDismiss.result.structuredContent.value.dismissed, true);
+  const dshDismissNoId = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'dismiss_update', version: '9.9.9' });
+  assert.equal(dshDismissNoId.status, 400, 'DSH action still requires sessionId');
+  const dshDismissOk = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'dismiss_update', sessionId: 'sess-dsh-team', version: '9.9.9' });
+  assert.equal(dshDismissOk.status, 200);
+  assert.equal(dshDismissOk.json.value.dismissed, true);
+  fs.rmSync(tmpAgyStore, { recursive: true, force: true });
+  fs.rmSync(tmpDshStore, { recursive: true, force: true });
+  fs.rmSync(tmpCodexAdvData, { recursive: true, force: true });
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');

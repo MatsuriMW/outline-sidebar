@@ -275,6 +275,12 @@
     var tid = extractThreadIdFromObj(payload);
     var threads = Array.isArray(payload.threads) ? payload.threads : undefined;
     var initialOutline = payload.outline && Array.isArray(payload.outline.nodes) ? payload.outline : undefined;
+    var updateInfo =
+      payload.updateInfo !== undefined
+        ? payload.updateInfo
+        : payload.outline && payload.outline.updateInfo !== undefined
+          ? payload.outline.updateInfo
+          : undefined;
     var hl = normalizeLocale(payload.hostLocale || (payload.outline && payload.outline.hostLocale));
     if (hl) serverHostLocale = hl;
     var effectiveLocale = serverHostLocale || ctxLocale || '';
@@ -287,12 +293,13 @@
         conversationId: tid,
         initialPayload: initialOutline,
         threads: threads,
-        locale: effectiveLocale
+        locale: effectiveLocale,
+        updateInfo: updateInfo
       });
     } else if (threads && !currentConvId) {
-      emitHostBind({ conversationId: '', threads: threads, locale: effectiveLocale });
-    } else if (hl) {
-      emitHostBind({ locale: hl });
+      emitHostBind({ conversationId: '', threads: threads, locale: effectiveLocale, updateInfo: updateInfo });
+    } else if (hl || updateInfo !== undefined) {
+      emitHostBind({ locale: hl, updateInfo: updateInfo });
     }
   }
 
@@ -430,7 +437,12 @@
         }
         var actionTid = String(body.conversationId || body.threadId || currentConvId || '').trim();
         var timeoutMs = body.action === 'refine' ? 90000 : 30000;
-        var args = Object.assign({}, body, { threadId: actionTid });
+        var args = Object.assign({}, body);
+        if (actionTid) {
+          args.threadId = actionTid;
+        } else if (body.action !== 'dismiss_update' && body.action !== 'open_release') {
+          args.threadId = '';
+        }
         return callServerTool('outline_panel_action', args, timeoutMs).then(function (res) {
           if (!res || res.ok === false) {
             var code = body.action === 'refine' ? 500 : 400;
@@ -504,6 +516,28 @@
               action: 'open_thread',
               threadId: currentConvId || tid,
               targetThreadId: tid
+            }).catch(function () {});
+          });
+      },
+      openRelease: function (url) {
+        var target = String(url || '').trim();
+        if (!target) return Promise.resolve();
+        if (!isEmbedded) {
+          return window.fetch('/api/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'open_release', url: target, threadId: currentConvId || '' })
+          }).catch(function () {});
+        }
+        return sendRpc('ui/open-link', { url: target })
+          .then(function (r) {
+            if (r && r.isError) throw new Error('openLink rejected');
+          })
+          .catch(function () {
+            return callServerTool('outline_panel_action', {
+              action: 'open_release',
+              url: target,
+              threadId: currentConvId || ''
             }).catch(function () {});
           });
       }

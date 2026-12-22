@@ -153,6 +153,13 @@
           pickThreadEmpty: '暂无最近 Codex 会话，发送消息后点刷新。',
           switchThreadTip: '切换绑定的 Codex 会话',
           loadingThreads: '正在读取会话列表…',
+          updateAvailable: (v) => `有新版本 v${v}`,
+          updateTip: (cur, next) => `当前 v${cur} → 最新 v${next}`,
+          updateCopyPrompt: '升级指令',
+          updateNotes: '详情 ↗',
+          updateDismiss: '忽略此版本',
+          updatePromptCopied: '已复制升级指令，粘贴给对话即可升级',
+          updateOpened: '已打开更新发布页',
           failed: '操作失败，请重试'
         },
         en: {
@@ -248,6 +255,13 @@
           pickThreadEmpty: 'No recent Codex threads found yet.',
           switchThreadTip: 'Switch bound Codex thread',
           loadingThreads: 'Loading threads…',
+          updateAvailable: (v) => `Update v${v}`,
+          updateTip: (cur, next) => `Current v${cur} → Latest v${next}`,
+          updateCopyPrompt: 'Upgrade',
+          updateNotes: 'Notes ↗',
+          updateDismiss: 'Dismiss',
+          updatePromptCopied: 'Copied AI upgrade prompt — paste into chat',
+          updateOpened: 'Opened release page',
           failed: 'Action failed, retry'
         }
       };
@@ -405,7 +419,9 @@
         visibleOrderIds: [],
         availableThreads: [],
         loadingThreads: false,
-        showThreadPicker: false
+        showThreadPicker: false,
+        updateInfo: null,
+        dismissedUpdateVersion: ''
       };
 
       function getLatestCompactionTurn() {
@@ -591,6 +607,13 @@
         applyHostLocale(detail.initialPayload && detail.initialPayload.hostLocale);
         if (Array.isArray(detail.threads)) {
           state.availableThreads = detail.threads;
+        }
+        if (Object.prototype.hasOwnProperty.call(detail, 'updateInfo')) {
+          const nextUp = detail.updateInfo || null;
+          state.updateInfo =
+            nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
+              ? nextUp
+              : null;
         }
         const nextId = typeof detail.conversationId === 'string' ? detail.conversationId.trim() : '';
         if (nextId && (nextId !== state.conversationId || (detail.initialPayload && Array.isArray(detail.initialPayload.nodes)))) {
@@ -799,6 +822,18 @@
         }
         if (json.unchanged) {
           idlePollStreak += 1;
+          if (Object.prototype.hasOwnProperty.call(json, 'updateInfo')) {
+            const nextUp = json.updateInfo || null;
+            const prevVer = (state.updateInfo && state.updateInfo.latestVersion) || '';
+            const nextVer =
+              nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
+                ? nextUp.latestVersion
+                : '';
+            if (prevVer !== nextVer) {
+              state.updateInfo = nextVer ? nextUp : null;
+              render();
+            }
+          }
           return null;
         }
         idlePollStreak = 0;
@@ -1097,6 +1132,19 @@
           return;
         }
         const localeChanged = applyHostLocale(payload.hostLocale);
+        let updateChanged = false;
+        if (Object.prototype.hasOwnProperty.call(payload, 'updateInfo')) {
+          const nextUp = payload.updateInfo || null;
+          const prevVer = (state.updateInfo && state.updateInfo.latestVersion) || '';
+          const nextVer =
+            nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
+              ? nextUp.latestVersion
+              : '';
+          if (prevVer !== nextVer) {
+            state.updateInfo = nextVer ? nextUp : null;
+            updateChanged = true;
+          }
+        }
         if (Array.isArray(payload.nodes)) {
           const prevStatusMap = new Map(state.nodes.map((n) => [n.id, getEffectiveStatus(n)]));
           const prevSparkCount = getRulerNodes({ ruler: state.ruler, nodes: state.nodes }).length;
@@ -1148,7 +1196,7 @@
             state._scrollRulerToEnd = true;
           }
           render();
-        } else if (localeChanged) {
+        } else if (localeChanged || updateChanged) {
           render();
         }
       }
@@ -1420,6 +1468,20 @@
         document.getElementById('cntAll').textContent = String(countableNodes.length);
         document.getElementById('cntConc').textContent = String(concCount);
         document.getElementById('cntOpen').textContent = String(openOrStaleCount);
+
+        const upBar = document.getElementById('updateBar');
+        if (upBar) {
+          const up = state.updateInfo;
+          if (up && up.latestVersion && up.latestVersion !== state.dismissedUpdateVersion) {
+            const label = i18n.updateAvailable(up.latestVersion);
+            const tip = i18n.updateTip(up.currentVersion || CLIENT_BUILD, up.latestVersion);
+            upBar.style.display = 'flex';
+            upBar.innerHTML = `<span class="update-bar-left" title="${escapeHtml(tip)}"><span class="update-bar-dot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></span><span class="update-bar-actions"><button type="button" class="update-bar-btn" data-update-copy="1" title="${escapeHtml(i18n.updateCopyPrompt)}">${escapeHtml(i18n.updateCopyPrompt)}</button><button type="button" class="update-bar-btn" data-update-open="1" title="${escapeHtml(i18n.updateNotes)}">${escapeHtml(i18n.updateNotes)}</button><button type="button" class="update-bar-btn is-close" data-update-dismiss="1" title="${escapeHtml(i18n.updateDismiss)}" aria-label="${escapeHtml(i18n.updateDismiss)}">×</button></span>`;
+          } else {
+            upBar.style.display = 'none';
+            upBar.innerHTML = '';
+          }
+        }
 
         const spBar = document.getElementById('swarmParentBar');
         if (state.swarmParent && state.swarmParent.coordinatorId) {
@@ -2031,6 +2093,53 @@
       }
 
       document.addEventListener('click', (e) => {
+        const upCopyEl = e.target.closest('[data-update-copy]');
+        if (upCopyEl) {
+          const up = state.updateInfo;
+          if (up) {
+            const promptText = state.lang === 'zh'
+              ? (up.upgradePromptZh || up.upgradePromptEn || '')
+              : (up.upgradePromptEn || up.upgradePromptZh || '');
+            if (promptText) copyFallback(promptText);
+            showToast(t().updatePromptCopied);
+          }
+          return;
+        }
+        const upOpenEl = e.target.closest('[data-update-open]');
+        if (upOpenEl) {
+          const up = state.updateInfo;
+          if (up && up.releaseUrl) {
+            if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.openRelease === 'function') {
+              void window.sidecar.ui.openRelease(up.releaseUrl);
+            } else if (state.conversationId) {
+              void apiFetch('/api/action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'open_release', conversationId: state.conversationId, url: up.releaseUrl })
+              }).catch(() => {});
+            }
+            showToast(t().updateOpened);
+          }
+          return;
+        }
+        const upDismissEl = e.target.closest('[data-update-dismiss]');
+        if (upDismissEl) {
+          const up = state.updateInfo;
+          const ver = (up && up.latestVersion) || '';
+          if (ver) {
+            state.dismissedUpdateVersion = ver;
+            state.updateInfo = null;
+            render();
+            if (state.conversationId || isCodexHostWithPicker()) {
+              void apiFetch('/api/action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'dismiss_update', conversationId: state.conversationId || '', version: ver })
+              }).catch(() => {});
+            }
+          }
+          return;
+        }
         const bindThreadEl = e.target.closest('[data-bind-thread]');
         if (bindThreadEl) {
           const tid = bindThreadEl.getAttribute('data-bind-thread');

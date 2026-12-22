@@ -113,5 +113,12 @@
   "ctxHintNormal": "Normal",
   "ctxHintWarm": "85%+ consider pinning key decisions",
   "ctxHintHigh": "90%+ compaction imminent",
+  "updateAvailable": "Update v{v}",
+  "updateTip": "Current v{cur} → Latest v{next}",
+  "updateCopyPrompt": "Upgrade",
+  "updateNotes": "Notes ↗",
+  "updateDismiss": "Dismiss",
+  "updatePromptCopied": "Copied AI upgrade prompt — paste into chat",
+  "updateOpened": "Opened release page",
   "close": "Close"
 }

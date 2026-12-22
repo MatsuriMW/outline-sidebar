@@ -113,5 +113,12 @@
   "ctxHintNormal": "正常范围",
   "ctxHintWarm": "85%+ 接近自动压缩，可先 Pin 关键结论",
   "ctxHintHigh": "90%+ 即将触发压缩拉链",
+  "updateAvailable": "有新版本 v{v}",
+  "updateTip": "当前 v{cur} → 最新 v{next}",
+  "updateCopyPrompt": "升级指令",
+  "updateNotes": "详情 ↗",
+  "updateDismiss": "忽略此版本",
+  "updatePromptCopied": "已复制升级指令，粘贴给对话即可升级",
+  "updateOpened": "已打开更新发布页",
   "close": "关闭"
 }
