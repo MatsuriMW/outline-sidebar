@@ -4,15 +4,15 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-> **Three Actively Maintained Native Editions in One Repository**: **Google Antigravity (`agy` `v1.4.2`)** · **OpenAI Codex Desktop (`codex` `v1.1.2`)** · **DeepSeek Harness (`dsh` `v1.8.2`)**. Manifests and hooks live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
+> **Three Actively Maintained Native Editions in One Repository**: **Google Antigravity (`agy` `v1.4.3`)** · **OpenAI Codex Desktop (`codex` `v1.1.3`)** · **DeepSeek Harness (`dsh` `v1.8.3`)**. Manifests and hooks live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
 
 > **Easy Install (Recommended):** Jump straight to [**One-Click Copy AI Install Prompt**](#30-one-click-copy-let-your-ai-install-it-recommended), paste it into Antigravity / Codex / DeepSeek Harness, and let your agent detect the client and set it up.
 
 | Client Platform | Version & Manifest | Status | Highlights | Jump To |
 |---|---|---|---|---|
-| **Google Antigravity** (App / IDE / `agy`) | `v1.4.2` · `.antigravity-plugin/plugin.json` | **Active** | Official Sidecar isolation, draggable 3-stop microscope slider, 6 Harness signals (compaction zippers / adaptive meter / Gate bubbling / artifacts / Worktree conflicts / unread dots), Swarm/Subagent branches, silent Refine | [Install](#31-google-antigravity-agy-v142) · [Architecture](#google-antigravity-agy-v142) |
-| **OpenAI Codex Desktop** (`codex`) | `v1.1.2` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **Active** | MCP Apps `type: "thread"` sidebar, zero-build reuse of AGY UI, read-only `node:sqlite`/rollout sync, exact context meter & compaction zippers, thread picker, silent `codex exec --ephemeral` refine | [Install](#32-openai-codex-desktop-codex-v112) · [Architecture](#openai-codex-desktop-codex-v112) |
-| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.8.2` · `package.json` + `cordis.patch.yml` | **Active** | Zero-build Cordis right sidebar, draggable 3-stop microscope slider & outliner folding, 6 Harness signals (exact context meter & approval Gates), double-click chat jump & flash, 6 tools & `/outline` | [Install](#33-deepseek-harness-dsh-v182) · [Architecture](#deepseek-harness-dsh-v182) |
+| **Google Antigravity** (App / IDE / `agy`) | `v1.4.3` · `.antigravity-plugin/plugin.json` | **Active** | Official Sidecar isolation, draggable 3-stop microscope slider, 6 Harness signals (compaction zippers / adaptive meter / Gate bubbling / artifacts / Worktree conflicts / unread dots), Swarm/Subagent branches, silent Refine | [Install](#31-google-antigravity-agy-v143) · [Architecture](#google-antigravity-agy-v143) |
+| **OpenAI Codex Desktop** (`codex`) | `v1.1.3` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **Active** | MCP Apps `type: "thread"` sidebar, zero-build reuse of AGY UI, read-only `node:sqlite`/rollout sync, exact context meter & compaction zippers, thread picker, silent `codex exec --ephemeral` refine | [Install](#32-openai-codex-desktop-codex-v113) · [Architecture](#openai-codex-desktop-codex-v113) |
+| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.8.3` · `package.json` + `cordis.patch.yml` | **Active** | Zero-build Cordis right sidebar, draggable 3-stop microscope slider & outliner folding, 6 Harness signals (exact context meter & approval Gates), double-click chat jump & flash, 6 tools & `/outline` | [Install](#33-deepseek-harness-dsh-v183) · [Architecture](#deepseek-harness-dsh-v183) |
 | **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Legacy / Archived** | 6 views, evidence review gate, 4s auto-feedback loop, macOS CJK IME switching | [Claude Code Archive](#claude-code-edition-legacy--unmaintained) |
 
 ## Contents
@@ -22,9 +22,9 @@
 - [2. How to Use It](#2-how-to-use-it)
 - [3. Installation](#3-installation)
 - [Platform-Specific Features & Architecture](#platform-specific-features--architecture)
-  - [Google Antigravity (`agy` `v1.4.2`)](#google-antigravity-agy-v142)
-  - [OpenAI Codex Desktop (`codex` `v1.1.2`)](#openai-codex-desktop-codex-v112)
-  - [DeepSeek Harness (`dsh` `v1.8.2`)](#deepseek-harness-dsh-v182)
+  - [Google Antigravity (`agy` `v1.4.3`)](#google-antigravity-agy-v143)
+  - [OpenAI Codex Desktop (`codex` `v1.1.3`)](#openai-codex-desktop-codex-v113)
+  - [DeepSeek Harness (`dsh` `v1.8.3`)](#deepseek-harness-dsh-v183)
 - [Development & Verification](#development--verification)
 - [Claude Code Edition (Legacy / Unmaintained)](#claude-code-edition-legacy--unmaintained)
 - [License](#license)
@@ -49,7 +49,7 @@ A long AI coding session is the easiest place to shred it. The conversation is a
 
 ### Core UI Components
 
-> **Shared Across 3 Active Editions**: These component captures come from the zero-build frontend shared by **Google Antigravity (`agy` `v1.4.2`)** and **OpenAI Codex Desktop (`codex` `v1.1.2`)**, with **DeepSeek Harness (`dsh` `v1.8.2`)** aligned to the same visuals and interactions.
+> **Shared Across 3 Active Editions**: These component captures come from the zero-build frontend shared by **Google Antigravity (`agy` `v1.4.3`)** and **OpenAI Codex Desktop (`codex` `v1.1.3`)**, with **DeepSeek Harness (`dsh` `v1.8.3`)** aligned to the same visuals and interactions.
 
 #### One-Click Refine · Semantic Topology for Long Conversations
 
@@ -161,15 +161,15 @@ Follow these steps:
 4. Confirm the installed version and tell me how to open the Outline sidebar (send `/outline` or open Outline from the right sidebar).
 ```
 
-> **Manual Downloads:** **Antigravity (`v1.4.2` ZIP)** [`outline-sidebar-antigravity-v1.4.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.2.zip) · **Codex Desktop (`v1.1.2` ZIP)** [`outline-sidebar-codex-v1.1.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.2.zip) · **DeepSeek Harness (`v1.8.2` TGZ)** [`dsh-plugin-outline-sidebar-1.8.2.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.2.tgz) · [All releases & SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2)
+> **Manual Downloads:** **Antigravity (`v1.4.3` ZIP)** [`outline-sidebar-antigravity-v1.4.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip) · **Codex Desktop (`v1.1.3` ZIP)** [`outline-sidebar-codex-v1.1.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.3.zip) · **DeepSeek Harness (`v1.8.3` TGZ)** [`dsh-plugin-outline-sidebar-1.8.3.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.3.tgz) · [All releases & SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3)
 
-### 3.1 Google Antigravity (`agy` `v1.4.2`)
+### 3.1 Google Antigravity (`agy` `v1.4.3`)
 
 Requires **Node.js 18+** and the `agy` CLI:
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.2.zip
-unzip -o outline-sidebar-antigravity-v1.4.2.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip
+unzip -o outline-sidebar-antigravity-v1.4.3.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -185,7 +185,7 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 
 </details>
 
-### 3.2 OpenAI Codex Desktop (`codex` `v1.1.2`)
+### 3.2 OpenAI Codex Desktop (`codex` `v1.1.3`)
 
 Requires **Node.js 22+** and the `codex` CLI. Sync & install in one step (backs up `~/.codex/{config.toml,hooks.json}` first):
 
@@ -197,7 +197,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>Optional: Standalone ZIP & /outline auto-binding hook</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.1.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.2.zip) (unzip into `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.1.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.3.zip) (unzip into `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Optional `SessionStart` hook in `~/.codex/hooks.json` so `/outline` auto-binds the active `threadId` (approve once in Codex Settings > Hooks):
 
 ```bash
@@ -206,9 +206,9 @@ npm run sync:codex -- --install-hooks
 
 </details>
 
-### 3.3 DeepSeek Harness (`dsh` `v1.8.2`)
+### 3.3 DeepSeek Harness (`dsh` `v1.8.3`)
 
-- **Desktop**: Download [`dsh-plugin-outline-sidebar-1.8.2.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.2.tgz), open **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.8.2.tgz`, enable it, and restart Desktop to open **Outline** in the right sidebar.
+- **Desktop**: Download [`dsh-plugin-outline-sidebar-1.8.3.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.3.tgz), open **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.8.3.tgz`, enable it, and restart Desktop to open **Outline** in the right sidebar.
 
 <details>
 <summary>Web Edition & Dev Mounting</summary>
@@ -227,7 +227,7 @@ For fast local dev mounting, use `pnpm dsh web --patch /abs/path/to/outline-side
 
 ## Platform-Specific Features & Architecture
 
-### Google Antigravity (`agy` `v1.4.2`)
+### Google Antigravity (`agy` `v1.4.3`)
 
 An official per-conversation Sidecar (`sidecars/outline_pane/`) bound directly to `window.sidecar.conversationId` (no global `latest` fallback across parallel conversations).
 
@@ -239,7 +239,7 @@ An official per-conversation Sidecar (`sidecars/outline_pane/`) bound directly t
 - **Compliance & Account Safety**: Never reads or proxies `antigravity-oauth-token` or internal databases; metadata lives in `~/.gemini/plugin-data/outline-sidebar/` (up to 100 sessions); `hooks.json` listens only to `SessionStart` and `PostToolUse` exiting `0` with `{}`; localhost-only Sidecar with `X-Sidecar-Token` and zero external URLs in UI.
 - **Silent Update Notifier (All 3 Active Editions)**: The backend checks GitHub Releases API with `ETag` every 12 hours in the background for each platform's own version (non-blocking, zero user data sent, hooks remain strictly offline). When a newer version exists, a dismissible bar offers a one-click AI upgrade prompt or release link. Set `OUTLINE_UPDATE_CHECK=0` to disable completely.
 
-### OpenAI Codex Desktop (`codex` `v1.1.2`)
+### OpenAI Codex Desktop (`codex` `v1.1.3`)
 
 A native MCP Apps right-sidebar plugin for **Codex Desktop** (`codex/`). A lightweight `codex/mcp-app-shim.js` shim **reuses `sidecars/outline_pane/*` with zero build step** for pixel-identical UI parity with Antigravity.
 
@@ -250,9 +250,9 @@ A native MCP Apps right-sidebar plugin for **Codex Desktop** (`codex/`). A light
 - **Optional User-Level Hook & 11 MCP Tools**: Because Codex removed `plugin_hooks`, `npm run sync:codex -- --install-hooks` optionally adds a `SessionStart` hook to `~/.codex/hooks.json` (preserving existing hooks) to inject `session_id`; exposes `outline_panel`, `outline_open`, 3 app-only data tools, and 6 model tools.
 - **Local Isolation & Privacy**: Metadata lives exclusively in `~/.codex/plugin-data/outline-sidebar/` (up to 100 threads), zero external URLs, zero credential access.
 
-### DeepSeek Harness (`dsh` `v1.8.2`)
+### DeepSeek Harness (`dsh` `v1.8.3`)
 
-Native right-sidebar extension for **DeepSeek Harness (`dsh`)** on Cordis 4 (`dsh-plugin-outline-sidebar`), shipping with **zero build step**, **zero external runtime dependencies**, and full visual parity with AGY `v1.4.2` and Codex `v1.1.2`.
+Native right-sidebar extension for **DeepSeek Harness (`dsh`)** on Cordis 4 (`dsh-plugin-outline-sidebar`), shipping with **zero build step**, **zero external runtime dependencies**, and full visual parity with AGY `v1.4.3` and Codex `v1.1.3`.
 
 - **Native Dockable Right-Sidebar Tab & ModuleLoader Contract**: Registers a session-scoped `Outline` tab via `ctx.sidebarRightTabs` + `sidebar.right.pane.tab` (docking, resizing, floating, fullscreen, wrapped in a React `ErrorBoundary`); `client.js` requires only the guaranteed `react` seed.
 - **Auto-Sync, Backoff Polling & Local Cache**: Auto-syncs on mount (`GET /outline?sync=1`, default Density 1 expanding only the active block), combines event-driven updates with `3s → 8s → 20s` `since` backoff polling, and keeps a 5-minute `localStorage` cache for instant first paint.
