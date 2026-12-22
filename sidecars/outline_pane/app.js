@@ -55,7 +55,8 @@
         applyDoubleClickElevate,
         isCompletedAutoDensity1,
         getAncestorIds,
-        getTopicRootId
+        getTopicRootId,
+        normalizeBranchFileConflictsMap
       } = window.__OUTLINE_DENSITY__ || {};
 
       const I18N = {
@@ -371,7 +372,7 @@
         ruler: null,
         compactions: [],
         contextUsage: null,
-        branchFileConflicts: [],
+        branchFileConflicts: {},
         refined: false,
         hasUnrefinedTurns: false,
         swarmParent: null,
@@ -489,7 +490,6 @@
         const densityIdx = buildDensityIndexes(nodes, getEffectiveStatus);
         const fileToNodes = new Map();
         const staleCauseMap = new Map();
-        const branchFileConflicts = new Map();
 
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
@@ -516,11 +516,10 @@
           }
         }
 
-        for (const c of state.branchFileConflicts || []) {
-          if (c && c.file && Array.isArray(c.nodes) && c.nodes.length >= 2) {
-            branchFileConflicts.set(c.file, c.nodes);
-          }
-        }
+        const branchFileConflicts =
+          typeof normalizeBranchFileConflictsMap === 'function'
+            ? normalizeBranchFileConflictsMap(state.branchFileConflicts)
+            : new Map();
 
         return { ...densityIdx, fileToNodes, staleCauseMap, branchFileConflicts };
       }
@@ -539,7 +538,7 @@
           state.ruler = null;
           state.compactions = [];
           state.contextUsage = null;
-          state.branchFileConflicts = [];
+          state.branchFileConflicts = {};
           state.refined = false;
           state.hasUnrefinedTurns = false;
           state.swarmParent = null;
@@ -1108,7 +1107,10 @@
           state.ruler = payload.ruler || null;
           state.compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
           state.contextUsage = payload.contextUsage || (state.ruler && state.ruler.contextUsage) || null;
-          state.branchFileConflicts = Array.isArray(payload.branchFileConflicts) ? payload.branchFileConflicts : [];
+          state.branchFileConflicts =
+            payload.branchFileConflicts && typeof payload.branchFileConflicts === 'object'
+              ? payload.branchFileConflicts
+              : {};
           state.refined = Boolean(payload.refined);
           state.hasUnrefinedTurns = Boolean(payload.hasUnrefinedTurns);
           state.swarmParent = payload.swarmParent || null;

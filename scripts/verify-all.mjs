@@ -3078,6 +3078,26 @@ for (const rel of [
   assert(dshClientSrc.includes('dsh-ol-dtrack') && dshClientSrc.includes('dsh-ol-dthumb') && dshClientSrc.includes("role: 'slider'"), 'DSH includes draggable density slider');
   assert(!dshClientSrc.includes('outline: 1.5px solid var(--dsh-ol-text)'), 'DSH removes harsh active spark outline');
   assert(!dshClientSrc.includes('height: 2.5px;'), 'DSH softens thick viewport rail');
+
+  // branchFileConflicts contract regression checks (canonical Record<string, Array> + legacy array)
+  const conflictMapObj = dmMod.normalizeBranchFileConflictsMap(conflicts);
+  assert.equal(conflictMapObj.get('shared.js').length, 2, 'normalizeBranchFileConflictsMap reads canonical object map');
+  const conflictMapArr = dmMod.normalizeBranchFileConflictsMap([
+    { file: 'a.js', nodes: [{ id: '1' }, { id: '2' }] },
+    { file: 'b.js', nodes: [{ id: '1' }] }
+  ]);
+  assert.equal(conflictMapArr.get('a.js').length, 2, 'normalizeBranchFileConflictsMap accepts legacy array form');
+  assert.equal(conflictMapArr.has('b.js'), false, 'normalizeBranchFileConflictsMap filters out single-branch entries');
+  assert.equal(
+    inlinedDm.normalizeBranchFileConflictsMap(conflicts).get('shared.js').length,
+    2,
+    'inlined density-model mirrors normalizeBranchFileConflictsMap'
+  );
+  const agyAppSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  assert(!agyAppSrc.includes('Array.isArray(payload.branchFileConflicts)'), 'AGY/Codex app.js accepts object-map branchFileConflicts');
+  assert(agyAppSrc.includes('normalizeBranchFileConflictsMap'), 'AGY/Codex app.js uses normalizeBranchFileConflictsMap');
+  assert(!dshClientSrc.includes('Array.isArray(payload.branchFileConflicts)'), 'DSH client.js accepts object-map branchFileConflicts');
+  assert(dshClientSrc.includes('normalizeBranchFileConflictsMap'), 'DSH client.js uses normalizeBranchFileConflictsMap');
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');

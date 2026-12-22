@@ -1,0 +1,11 @@
+Outline Sidebar
+Copyright 2026 马自立 (MatsuriMW)
+
+This product includes software developed by MatsuriMW (https://github.com/MatsuriMW/outline-sidebar).
+
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only); see LICENSE.
+
+Third-party components:
+- Phosphor Icons (MIT License), subset icons in fonts/OutlineSidebarPhosphor.ttf and inline SVG paths
+- Lucide Icons (ISC License, with Feather-derived icons under MIT License), subset icons in fonts/OutlineSidebarLucide.ttf and inline SVG paths
+See fonts/LICENSES.md for the full icon license notices.

@@ -2,6 +2,8 @@
 
 简体中文 | [English](README.en.md)
 
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
+
 > **同一仓库现役维护三端 Agent 侧边栏**：**Google Antigravity（`agy` `v1.4.1`）** · **OpenAI Codex Desktop（`codex` `v1.1.1`）** · **DeepSeek Harness（`dsh` `v1.8.1`）**。各端清单与钩子路径完全正交、开箱共存。*（原 **Claude Code** `v0.15.0` 版已停止维护，界面截图与完整文档归档于文末。）*
 
 > **懒人安装（推荐）：** 直接跳到 [**一键复制 AI 安装提示词**](#30-一键复制让你的-ai-帮我装推荐)，粘贴给你正在用的 Antigravity / Codex / DeepSeek Harness，让 Agent 自动识别客户端并装好。
@@ -16,6 +18,7 @@
 ## 目录
 
 - [1. 这个插件能解决什么问题？](#1-这个插件能解决什么问题)
+  - [核心功能组件一览](#核心功能组件一览)
 - [2. 怎么使用它？](#2-怎么使用它)
 - [3. 安装说明](#3-安装说明)
 - [平台专属特性与架构](#平台专属特性与架构)
@@ -44,11 +47,65 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 - **零 Token 被动文件过期雷达**：静默记录文件改动与命令退出状态；已验证定论依赖的文件后续被改时亮起低饱和赭石色 `待复验`，测试重跑通过自动清除。
 - **多代理分支 & 注意力刻度尺**：Subagent / Swarm 分支折叠挂在发起轮次下并可一键直达子会话；底部加高「注意力刻度尺」点击任意色块只对**那一条**单向逐层展开（绝不收缩），暖纸（`#faf9f6`）/ 暖石墨（`#171716`）双主题跟随宿主。
 
+### 核心功能组件一览
+
+> **三端同源**：以下组件实拍自 **Google Antigravity（`agy` `v1.4.1`）** 与 **OpenAI Codex Desktop（`codex` `v1.1.1`）** 共享的同一套零构建前端，**DeepSeek Harness（`dsh` `v1.8.1`）** 视觉与交互已全面对齐。
+
+#### 1. 顶部 3 秒回魂卡 · Gate 冒泡与三透镜筛选
+
+切回长会话时不用往上翻：置顶回魂卡锚定「当前话题 / 最新定论 / 阻塞门或过期预警」，支线 `NEEDOK` / `HITLIMIT` / `ERRORED` 会主动冒泡提醒；配合原地三透镜（全览 / 结论 / 待定）、搜索框 `/` 与跨轮文件筛选条，快速缩小排查范围。
+
 <p align="center">
-  <img src="docs/agy-sidebar.png" alt="Outline Sidebar 实拍（Antigravity 与 Codex Desktop 共享同一套前端）：左图展示三层话题树、工作记忆折叠、多种 todoseq 状态图标与注意力刻度尺；右图展示 Swarm 子会话分支、ToReview 状态、文件过期雷达与标题下小字文件行" width="780" />
+  <img src="docs/components/resume-and-lenses.webp" alt="顶部 3 秒回魂卡、支线阻塞门冒泡、文件过期预警、顶栏 4 图标、三透镜与跨轮文件筛选条" width="820" />
 </p>
 
-<p align="center"><em>实拍效果（Google Antigravity 与 Codex Desktop 共享同一套前端源码，DeepSeek Harness v1.8.1 视觉与交互已对齐）：左图展示顶部 3 秒回魂卡、三层话题聚类、工作记忆折叠、多种 todoseq 状态图标与底部注意力刻度尺；右图展示 Swarm/子会话分支（<code>carbon-path-review</code> + <code>Carbon M</code> 一键直达）、ToReview 图标、文件过期雷达（<code>⚠</code>）与标题下小字改动文件行。</em></p>
+#### 2. 三层有界话题树 · 柔化大纲折展与工作记忆折叠
+
+对话按话题自动聚类为最多 3 层（`MAX_DEPTH = 2`），用柔和无边框 `▸` / `▾` / `•` 指示层级；已压缩话题带拉链标记与 `+N · ★` 折叠计数，**固定（Pin）节点按时间序常显**；同层超过 5 轮自动折进「展开更早 N 轮同话题记录」，避免信息过载。
+
+<p align="center">
+  <img src="docs/components/topic-tree-folding.webp" alt="三层有界话题树、压缩话题折叠保留 Pin 子项、时间分隔线与工作记忆折叠" width="490" />
+</p>
+
+#### 3. 可拖动三档显微镜滑块（密度 1 / 2 / 3）
+
+右下角滑块可点击或拖动，在「密度 1 · 仅展开进行中」「密度 2 · 中景摘要」「密度 3 · 近景全细节」三档间瞬时切换；默认打开密度 1 减少阅读噪音，需要核对证据或原始对话时拉到密度 3 即可。
+
+<p align="center">
+  <img src="docs/components/density-slider-modes.webp" alt="三档显微镜滑块对比：密度 1 仅展开进行中、密度 2 中景摘要、密度 3 近景全细节" width="840" />
+</p>
+
+#### 4. 20 种任务状态内联选择器 & 行内动作条
+
+点击任意行首状态图标弹出分组状态选择器（`执行中` / `待我处理` / `已了结`，支持一键「自动」重置），`Shift+Click` 快捷流转；点击 `…` 或右键直接在节点下方展开行内动作条（状态 / 固定 / 重要度 `0–3` / 单向引用 / 折叠），**不遮挡底部刻度尺，也不自动代发消息**。
+
+<p align="center">
+  <img src="docs/components/status-and-actionbar.webp" alt="20 种任务状态内联选择器与行内动作条（固定、重要度星级、单向引用）" width="820" />
+</p>
+
+#### 5. 被动文件过期雷达 · 方案产物卡与证据/原文抽屉
+
+零 Token 记录每轮改动的文件与命令退出状态：后续轮次修改了已验证定论依赖的文件时，自动亮起低饱和赭石色 `⚠ ←#14` 过期标记并支持一键跳转溯源；密度 3 内嵌方案/产物卡片（`打开` 直达宿主）、通过/失败命令证据以及可展开的原始对话抽屉。
+
+<p align="center">
+  <img src="docs/components/evidence-stale-artifacts.webp" alt="被动文件过期雷达、方案与产物卡片、命令证据与展开的原始对话抽屉" width="510" />
+</p>
+
+#### 6. Swarm / 子代理分支 · Worktree 隔离、冲突检测与异步回报
+
+子代理与 Swarm worker 折叠挂在发起轮次下（worker 侧顶部提供「返回主会话 ↗」栏），清晰标注 `⎇` 隔离 Worktree、模型简称与运行时长；后台回报亮起 `● 新回报` 微点，多分支并行改动同一文件时高亮提示 `⚡ 同改此文件` 冲突并支持直达子会话。
+
+<p align="center">
+  <img src="docs/components/swarm-worktree-wakeup.webp" alt="Swarm 子代理分支树、主会话返回栏、Worktree 隔离、异步新回报与同改此文件冲突检测" width="510" />
+</p>
+
+#### 7. 注意力刻度尺 · 压缩拉链、上下文水位与明暗双主题
+
+整场会话浓缩成底部可横向滚动的一排色块，点击任意色块只对**那一条**单向逐层展开（绝不收缩）；支持原生上下文压缩拉链（点击浮层可一键汇总引用拉链前 Pin 锚点）、悬停预览与自适应上下文水位（压缩前显真实 `k` token，压缩后显估算 `%`），暖纸浅色 / 暖石墨深色自动跟随宿主。
+
+<p align="center">
+  <img src="docs/components/attention-ruler-zipper.webp" alt="注意力刻度尺暖纸浅色（压缩拉链浮层与自适应水位 87%）与暖石墨深色（悬停预览与精确 token 计数 64k）对比" width="640" />
+</p>
 
 ## 2. 怎么使用它？
 
@@ -66,7 +123,7 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 | **单击标题行** / **双击标题行** | 折展子项或叶子摘要（折叠父节点显 `+N` / `↳ N`） / 查看原文详情抽屉（分支直达子会话；DSH 端优先滚动聊天区并触发 1.6s 高亮闪框） |
 | **点击标题下小字文件行** | 展开改动文件与命令证据；点击具体文件可在宿主侧栏打开（AGY `toggleAuxPane` / Codex `openai/files/open` / DSH `openResource`） |
 | **点击 `…` 或右键卡片** | 在节点下方展开行内动作条（状态 / 固定 / 重要度 0–3 / 引用 / 折叠）；「引用」只写入上下文或草稿，**绝不自动发送** |
-| **顶栏 5 个图标** | 刷新同步 · 显示密度（简/结/全） · 静默 Refine（聚类 3 层话题） · 复制当前视图 Markdown · 全部折展 |
+| **顶栏 4 个图标** | 刷新同步 · 静默 Refine（聚类 3 层话题） · 复制当前视图 Markdown · 全部折展（三档显示密度改由右下角「显微镜滑块」拖动/点击切换） |
 | **底部注意力刻度尺** | 默认滚至最右最新块，竖滚轮横向滚动；点击色块仅对**那一条**单向逐层展开（子节点 → 摘要 → 早期同级 → 证据 → 抽屉） |
 | **键盘快捷键**（AGY & Codex） | `/` 聚焦搜索、`Esc` 关菜单或清搜索、`↑/↓` 沿可见节点移动、`Enter` 折展高亮节点（带 IME 防误触） |
 
@@ -521,4 +578,4 @@ npm run sync:codex   # 同步 Codex Desktop 本地 marketplace 与插件缓存
 
 ## 许可证
 
-代码用 MIT 许可证，见 [LICENSE](LICENSE)。`fonts/` 里的图标字体和代码里的图标路径取自 Phosphor Icons（MIT）和 Lucide（ISC），保留各自的许可证，见 [fonts/LICENSES.md](fonts/LICENSES.md)。
+代码采用 **AGPL-3.0**（`AGPL-3.0-only`）许可证，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。`fonts/` 里的图标字体和代码里的图标路径取自 Phosphor Icons（MIT）和 Lucide（ISC），保留各自的许可证，见 [fonts/LICENSES.md](fonts/LICENSES.md)。

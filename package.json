@@ -4,7 +4,7 @@
   "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh) and Google Antigravity. · 面向 DeepSeek Harness 与 Google Antigravity 的三层话题认知目录侧边栏插件。",
   "type": "module",
   "main": "./index.js",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "author": {
     "name": "MatsuriMW",
     "url": "https://github.com/MatsuriMW"
@@ -64,6 +64,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "README.en.md"
+    "README.en.md",
+    "NOTICE"
   ]
 }
