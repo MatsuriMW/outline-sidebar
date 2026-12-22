@@ -23,11 +23,11 @@ window.__OUTLINE_RULER__ = (function () {
       const bmStatus = n.branchMeta && n.branchMeta.status ? String(n.branchMeta.status) : '';
       let tone = 'default';
       if (status === 'DOING' || bmStatus === 'running' || bmStatus === 'working') tone = 'running';
-      else if (status === 'ERRORED' || status === 'FAILED' || status === 'HITLIMIT' || n.isStale) tone = 'stale';
+      else if (status === 'ERRORED' || n.isStale) tone = 'stale';
       else if (n.verifiedByCommand) tone = 'verified';
       else if (n.conclusion) tone = 'conc';
       const weightTier = isBranchKind(n.kind)
-        ? (status === 'DOING' ? 'br-run' : status === 'WAITING' ? 'br-wait' : 'br-done')
+        ? (status === 'DOING' ? 'br-run' : (status === 'DONE' || status === 'CANCELLED') ? 'br-done' : 'br-wait')
         : (status === 'DOING' ? 'focus-hi' : (n.isStale ? 'focus' : 'done'));
       return {
         id: n.id,
@@ -143,6 +143,7 @@ window.__OUTLINE_RULER__ = (function () {
       ICON_DENSITY_3,
       ICON_ZIPPER,
       ICON_QUOTE,
+      ICON_PIN_FILLED,
       isUnreadWakeup,
       onSelectNode,
       onSetDensity,
@@ -232,17 +233,34 @@ window.__OUTLINE_RULER__ = (function () {
 
       if (item.isMotion || effSt === 'DOING') cls.push('is-doing-motion');
       if (item.compacted) cls.push('is-compacted');
-      if (isSticky(item)) {
-        cls.push('is-pin');
-        if ((item.importance || 0) >= 2) cls.push('is-imp-hi');
+      const isPinned = Boolean(item.pinned);
+      const impLevel = Math.max(0, Math.min(3, Math.round(Number(item.importance) || 0)));
+      if (isPinned) cls.push('is-pinned');
+      if (impLevel > 0) {
+        cls.push('is-imp');
+        if (impLevel >= 2) cls.push('is-imp-hi');
       }
       const unread = typeof isUnreadWakeup === 'function' ? Boolean(isUnreadWakeup(item)) : Boolean(item.unreadWakeup);
       return {
         className: cls.join(' '),
         color,
+        pinned: isPinned,
         unreadWakeup: unread,
-        sig: `${cls.join(' ')}|${color}|${unread ? 1 : 0}`
+        sig: `${cls.join(' ')}|${color}|${isPinned ? 1 : 0}|${unread ? 1 : 0}`
       };
+    }
+
+    function syncSparkPinMark(el, hasPin) {
+      const existing = el.querySelector('.spark-pin-mark');
+      if (hasPin && !existing && ICON_PIN_FILLED) {
+        const mark = document.createElement('span');
+        mark.className = 'spark-pin-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.innerHTML = ICON_PIN_FILLED;
+        el.appendChild(mark);
+      } else if (!hasPin && existing) {
+        existing.remove();
+      }
     }
 
     function syncSparkWakeupDot(el, hasDot) {
@@ -464,6 +482,7 @@ window.__OUTLINE_RULER__ = (function () {
             cell.setAttribute('data-spark-id', it.main.id);
             cell.className = spec.className;
             cell.style.setProperty('--spark-color', spec.color);
+            syncSparkPinMark(cell, spec.pinned);
             syncSparkWakeupDot(cell, spec.unreadWakeup);
             nextCache.set(it.main.id, { el: cell, sig: spec.sig });
 
@@ -479,6 +498,7 @@ window.__OUTLINE_RULER__ = (function () {
                 brCell.setAttribute('data-spark-id', br.id);
                 brCell.className = brSpec.className;
                 brCell.style.setProperty('--spark-color', brSpec.color);
+                syncSparkPinMark(brCell, brSpec.pinned);
                 syncSparkWakeupDot(brCell, brSpec.unreadWakeup);
                 clusterEl.appendChild(brCell);
                 nextCache.set(br.id, { el: brCell, sig: brSpec.sig });
@@ -502,6 +522,7 @@ window.__OUTLINE_RULER__ = (function () {
           if (cached.sig !== nextSpec.sig) {
             cached.el.className = nextSpec.className;
             cached.el.style.setProperty('--spark-color', nextSpec.color);
+            syncSparkPinMark(cached.el, nextSpec.pinned);
             syncSparkWakeupDot(cached.el, nextSpec.unreadWakeup);
             cached.sig = nextSpec.sig;
           }
@@ -628,6 +649,7 @@ window.__OUTLINE_RULER__ = (function () {
           const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(item) : item.unreadWakeup;
           const cmdTotal = (item.cmdOk || 0) + (item.cmdBad || 0);
           const metaParts = [
+            item.pinned ? (currentLang === 'zh' ? '已置顶' : 'pinned') : '',
             unread ? (currentLang === 'zh' ? '新回报' : 'new') : '',
             item.compacted ? (currentLang === 'zh' ? '已压缩' : 'compacted') : '',
             stLabel,
@@ -640,7 +662,10 @@ window.__OUTLINE_RULER__ = (function () {
               ? '↳ '
               : `${formatTurn(item.turn)} `;
           const iconHtml = renderStatusSvg ? renderStatusSvg(effSt, false, 12) : '';
-          scrubEl.innerHTML = `<span style="color:${stColor};display:inline-flex">${iconHtml}</span><span class="scrub-title">${escapeHtml(prefix + item.title)}</span><span class="scrub-meta">${escapeHtml(metaParts)}</span>`;
+          const pinIconHtml = item.pinned && ICON_PIN_FILLED
+            ? `<span style="color:var(--tone-warn);display:inline-flex">${ICON_PIN_FILLED}</span>`
+            : '';
+          scrubEl.innerHTML = `<span style="color:${stColor};display:inline-flex">${iconHtml}</span>${pinIconHtml}<span class="scrub-title">${escapeHtml(prefix + item.title)}</span><span class="scrub-meta">${escapeHtml(metaParts)}</span>`;
           scrubEl.classList.add('visible');
         }
       });

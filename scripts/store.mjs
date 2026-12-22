@@ -71,11 +71,40 @@ function readTranscriptTurns(convId, roots) {
   try {
     const transcriptPath = getTranscriptPath(convId);
     if (!fs.existsSync(transcriptPath)) return { turns: [], compactions: [], contextUsage: null };
-    const { messages, compactions, contextUsage } = parseAntigravityTranscriptWithSignals(
+    const { messages, compactions, contextUsage, lastEntryAt } = parseAntigravityTranscriptWithSignals(
       fs.readFileSync(transcriptPath, 'utf8'),
       roots
     );
-    return { turns: buildNodesFromMessages(messages, roots), compactions, contextUsage };
+    const turns = buildNodesFromMessages(messages, roots);
+    const session = loadSession(convId);
+    const stop = session && session.liveStopState;
+    if (stop && turns.length > 0) {
+      const stopAt = Number(stop.at) || 0;
+      const tail = turns[turns.length - 1];
+      const stopFresh = !lastEntryAt || lastEntryAt <= stopAt + 1500;
+      let matchesTail = true;
+      if (stop.lastUserInput && tail.userPreview) {
+        const a = String(stop.lastUserInput).trim().replace(/\s+/g, ' ');
+        const b = String(tail.userPreview).trim().replace(/\s+/g, ' ');
+        const prefixA = a.slice(0, 24);
+        const prefixB = b.slice(0, 24);
+        matchesTail = Boolean((prefixA && b.startsWith(prefixA)) || (prefixB && a.startsWith(prefixB)));
+      }
+      if (stopFresh && matchesTail) {
+        if (stop.status === 'PAUSED') {
+          tail.status = 'PAUSED';
+          delete tail.gateReason;
+        } else if (stop.status === 'ERRORED') {
+          tail.status = 'ERRORED';
+          if (stop.gateReason) tail.gateReason = stop.gateReason;
+        } else if (stop.status === 'DOING' && !tail.status) {
+          tail.status = 'DOING';
+        } else if (stop.status === 'DONE' && tail.status === 'DOING') {
+          tail.status = (!tail.conclusion && !tail.replyPreview) ? 'DONE' : '';
+        }
+      }
+    }
+    return { turns, compactions, contextUsage };
   } catch {
     return { turns: [], compactions: [], contextUsage: null };
   }
@@ -101,7 +130,10 @@ const syncedStore = createSyncedOutlineStore({
   probeSync(convId, session) {
     const sig = readTranscriptStatSig(getTranscriptPath(convId));
     const branchSig = computeBranchSig(convId, getBrainDir(), session.nodes);
-    return { sig, branchSig, combinedSig: `${sig}|${branchSig}` };
+    const stop = session && session.liveStopState;
+    const extraSig = stop ? `stop:${stop.at || 0}:${stop.status || ''}` : '';
+    const combinedSig = `${sig}|${branchSig}${extraSig ? `|${extraSig}` : ''}`;
+    return { sig, branchSig, extraSig, combinedSig };
   },
   computeBranchSigAfterSave(convId, nodes) {
     return computeBranchSig(convId, getBrainDir(), nodes);

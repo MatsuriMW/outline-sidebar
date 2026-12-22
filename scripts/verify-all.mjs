@@ -156,11 +156,31 @@ assert(sidecarApp.includes('extractLocateSnippet'), 'sidecar app.js defines extr
 assert(sidecarApp.includes('resolveSourceTargetNode'), 'sidecar app.js defines resolveSourceTargetNode');
 assert(sidecarStyles.includes('user-select: none'), 'sidecar styles.css disables accidental text selection on title rows');
 assert(!sidecarStyles.includes('bottom: 40px'), 'sidecar styles.css has no bottom: 40px overlay');
-assert(sidecarApp.includes('status-icon-btn') && sidecarApp.includes('status-picker') && sidecarApp.includes('mark-folded-count'), 'sidecar app.js renders 20-status leading icons, picker, and folded count pill');
+assert(sidecarApp.includes('status-icon-btn') && sidecarApp.includes('status-picker') && sidecarApp.includes('mark-folded-count'), 'sidecar app.js renders 8-status leading icons, picker, and folded count pill');
 assert(sidecarStyles.includes('.status-icon-btn') && sidecarStyles.includes('.status-picker') && sidecarStyles.includes('.mark-folded-count'), 'sidecar styles.css defines status icon, picker, and folded count styles');
+assert(
+  !sidecarApp.includes('mark-compacted') &&
+    sidecarApp.includes('compacted-note') &&
+    sidecarStyles.includes('.node-head > .more-btn') &&
+    sidecarStyles.includes('.badges-inline:empty') &&
+    sidecarStyles.includes('padding: 8px 8px 20px') &&
+    sidecarApp.includes('leaf-bullet') &&
+    sidecarStyles.includes('min-width: 22px'),
+  'sidecar reclaims horizontal space while keeping leaf-bullet, fixed turn-num width, and Density-3 compacted-note'
+);
 assert(sidecarApp.includes('fold-toggle-btn') && sidecarApp.includes('leaf-bullet') && sidecarStyles.includes('.fold-toggle-btn') && sidecarStyles.includes('.leaf-bullet'), 'sidecar renders outliner chevrons and leaf bullets');
 assert(sidecarApp.includes('同改此文件'), 'sidecar uses 同改此文件 conflict label');
-assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStatusSvg'), 'sidecar icons.js exports todoseq status icons');
+assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStatusSvg'), 'sidecar icons.js exports 8-status icons');
+assert(sidecarIcons.includes('ICON_PIN') && sidecarIcons.includes('ICON_PIN_FILLED') && sidecarIcons.includes('M9.3 2.5L13.5 6.7'), 'sidecar icons.js exports standard pushpin outline and filled icons');
+assert(!sidecarApp.includes('◉'), 'sidecar app.js replaces legacy ◉ pin glyph with pushpin SVG');
+assert(sidecarApp.includes("pin: '置顶'") && sidecarApp.includes("unpin: '取消置顶'") && sidecarApp.includes('pinnedAnchors'), 'sidecar app.js uses 置顶 copy and renders pinnedAnchors in resume banner');
+assert(sidecarRuler.includes('spark-pin-mark') && sidecarRuler.includes('is-pinned') && sidecarStyles.includes('.spark-pin-mark') && sidecarStyles.includes('.spark-cell.is-pinned'), 'AGY/Codex Attention Ruler renders visible pushpin crown for pinned items');
+const sidecarStatusMetaBlock = (sidecarIcons.match(/const STATUS_META = \{[\s\S]*?\n\s*\};/) || [''])[0];
+assert(sidecarStatusMetaBlock.length > 0, 'sidecar icons.js defines STATUS_META block');
+for (const retired of ['TODOFORAI', 'QUEUED', 'SUSPENDED', 'REWORK', 'UNCLEAR', 'HITLIMIT', 'YES', 'NO', 'SKIP', 'FAILED', 'DELEGATED', 'WAITING']) {
+  const re = new RegExp(`^\\s*${retired}:`, 'm');
+  assert(!re.test(sidecarStatusMetaBlock), `sidecar icons.js STATUS_META excludes retired status ${retired}`);
+}
 assert(sidecarIcons.includes('ICON_FILE'), 'sidecar icons.js defines inline file icon');
 assert(sidecarApp.includes('sub-files') && sidecarStyles.includes('.sub-files'), 'sidecar renders related files row beneath title when expanded');
 assert(sidecarApp.includes('function expandNodeFromRuler(node)'), 'sidecar defines expandNodeFromRuler helper');
@@ -329,12 +349,12 @@ const markA = sidecarMod.handleOutlineAction({
   id: 't1',
   pinned: true,
   importance: 2,
-  status: 'WAITING'
+  status: 'PAUSED'
 });
 assert.equal(markA.status, 200);
 assert.equal(markA.body.value.nodes[0].pinned, true);
 assert.equal(markA.body.value.nodes[0].importance, 2);
-assert.equal(markA.body.value.nodes[0].status, 'WAITING');
+assert.equal(markA.body.value.nodes[0].status, 'PAUSED');
 assert.equal(markA.body.value.nodes[0].isStatusManual, true);
 
 const emptyRefA = sidecarMod.handleOutlineAction({
@@ -367,9 +387,9 @@ assert.equal(refA.body.value.nodes.length, 2);
 assert.equal(refA.body.value.nodes[1].parentId, 't1');
 assert.equal(refA.body.value.nodes[1].pinned, true);
 assert.equal(refA.body.value.nodes[1].importance, 2);
-assert.equal(refA.body.value.nodes[1].status, 'WAITING', 'Refine preserves manual status');
+assert.equal(refA.body.value.nodes[1].status, 'PAUSED', 'Refine preserves manual status');
 assert.equal(refA.body.value.nodes[1].isStatusManual, true);
-assert.equal(refA.body.value.nodes[0].status, 'WAITING', 'Topic group rolls up child status');
+assert.equal(refA.body.value.nodes[0].status, 'PAUSED', 'Topic group rolls up child status');
 
 const resetStA = sidecarMod.handleOutlineAction({
   action: 'mark',
@@ -1704,7 +1724,7 @@ assert.equal(teamBranches1[0].branchMeta.taskId, 'task-1');
 assert.equal(teamBranches1[0].status, 'DOING');
 assert.deepEqual(teamBranches1[0].touchedFiles, ['src/auth.ts']);
 assert.equal(teamBranches1[1].branchMeta.taskId, 'task-2');
-assert.equal(teamBranches1[1].status, 'WAITING');
+assert.equal(teamBranches1[1].status, 'PAUSED');
 assert.equal(teamBranches1[1].branchMeta.blocked, true);
 mockAgentTeam = {
   enabled: true,
@@ -1743,8 +1763,26 @@ assert(clientCode.includes('onDoubleClick'), 'client.js binds onDoubleClick on t
 assert(clientCode.includes('toggleNodeFold'), 'client.js defines toggleNodeFold');
 assert(clientCode.includes('scrollDshChatToNode'), 'client.js defines scrollDshChatToNode');
 assert(clientCode.includes('dsh-ol-chat-flash'), 'client.js includes chat flash highlight class');
-assert(clientCode.includes('dsh-ol-stbtn') && clientCode.includes('dsh-ol-statuspicker') && clientCode.includes('dsh-ol-mark folded'), 'client.js renders 20-status icons, picker, and folded pill');
+assert(clientCode.includes('dsh-ol-stbtn') && clientCode.includes('dsh-ol-statuspicker') && clientCode.includes('dsh-ol-mark folded'), 'client.js renders 8-status icons, picker, and folded pill');
+assert(clientCode.includes('ICON_PIN_FILLED') && clientCode.includes('M9.3 2.5L13.5 6.7') && !clientCode.includes('◉'), 'client.js uses standard pushpin SVG icons without legacy ◉ glyph');
+assert(clientCode.includes('dsh-ol-sparkpin') && clientCode.includes('.dsh-ol-scell.pinned') && clientCode.includes('pinnedAnchors'), 'client.js renders pinned pushpin crown on Attention Ruler and pinnedAnchors in resume banner');
+const clientStatusMetaBlock = (clientCode.match(/const STATUS_META = \{[\s\S]*?\n\s*\};/) || [''])[0];
+assert(clientStatusMetaBlock.length > 0, 'client.js defines STATUS_META block');
+for (const retired of ['TODOFORAI', 'QUEUED', 'SUSPENDED', 'REWORK', 'UNCLEAR', 'HITLIMIT', 'YES', 'NO', 'SKIP', 'FAILED', 'DELEGATED', 'WAITING']) {
+  const re = new RegExp(`^\\s*${retired}:`, 'm');
+  assert(!re.test(clientStatusMetaBlock), `client.js STATUS_META excludes retired status ${retired}`);
+}
 assert(clientCode.includes('dsh-ol-foldbtn') && clientCode.includes('dsh-ol-leafbullet'), 'client.js renders outliner chevrons and leaf bullets');
+assert(
+  !clientCode.includes('dsh-ol-mark compacted') &&
+    clientCode.includes('dsh-ol-compacted-note') &&
+    clientCode.includes('.dsh-ol-nhead > .dsh-ol-morebtn') &&
+    clientCode.includes('.dsh-ol-badges:empty') &&
+    clientCode.includes('padding: 8px 8px 20px') &&
+    clientCode.includes('dsh-ol-leafbullet') &&
+    clientCode.includes('min-width: 22px'),
+  'client.js reclaims horizontal space while keeping dsh-ol-leafbullet, fixed turn-num width, and Density-3 compacted-note'
+);
 assert(clientCode.includes('dsh-ol-sfiles') && !clientCode.includes('.dsh-ol-nhead:hover .dsh-ol-fbtn'), 'client.js renders related files row beneath title when expanded');
 assert(!clientCode.includes("'Attention ruler'") && clientCode.includes("rulerName: '注意力刻度尺'"), 'client.js uses 注意力刻度尺 label');
 assert(clientCode.includes('点击展开此条') && !clientCode.includes('点击展开/折叠此条'), 'client.js ruler tooltip reflects expand-only behavior');
@@ -1903,17 +1941,29 @@ applyRegroupMappings(tree, [{ id: 'a', parentId: 'd' }]);
 assert.equal(tree.nodes[0].parentId, null);
 assert.equal(getNodeDepth(tree.nodes, 'c'), 2);
 
-// Shared 20-status model (lib/status.mjs) tests
-assert.equal(STATUSES.length, 20, 'All 20 todoseq statuses present');
-assert.equal(MODEL_STATUSES.length, 15, 'MODEL_STATUSES excludes the 5 verdict statuses');
+// Shared 8-status model (lib/status.mjs) tests + legacy alias compatibility
+assert.equal(STATUSES.length, 8, 'Streamlined 8 canonical statuses present');
+assert.equal(MODEL_STATUSES.length, 8, 'MODEL_STATUSES matches all 8 canonical statuses');
 for (const key of STATUSES) {
   assert(STATUS_INFO[key].color.startsWith('#'), `Status ${key} has hex color`);
 }
+assert.equal(normalizeStatus('TODOFORAI'), 'TODO');
+assert.equal(normalizeStatus('todo4ai'), 'TODO');
+assert.equal(normalizeStatus('QUEUED'), 'TODO');
+assert.equal(normalizeStatus('SUSPENDED'), 'PAUSED');
+assert.equal(normalizeStatus('DELEGATED'), 'DOING');
+assert.equal(normalizeStatus('REWORK'), 'TOREVIEW');
+assert.equal(normalizeStatus('WAITING'), 'NEEDOK');
+assert.equal(normalizeStatus('UNCLEAR'), 'NEEDOK');
+assert.equal(normalizeStatus('HITLIMIT'), 'ERRORED');
+assert.equal(normalizeStatus('FAILED'), 'ERRORED');
+assert.equal(normalizeStatus('YES'), 'DONE');
+assert.equal(normalizeStatus('NO'), 'CANCELLED');
+assert.equal(normalizeStatus('SKIP'), 'CANCELLED');
 assert.equal(normalizeStatus('canceled'), 'CANCELLED');
-assert.equal(normalizeStatus('todo4ai'), 'TODOFORAI');
 assert.equal(normalizeStatus('in-progress'), 'DOING');
 assert.equal(normalizeStatus('running'), 'DOING');
-assert.equal(normalizeStatus('wait'), 'WAITING');
+assert.equal(normalizeStatus('wait'), 'NEEDOK');
 assert.equal(normalizeStatus('need review'), 'TOREVIEW');
 assert.equal(normalizeStatus('error'), 'ERRORED');
 assert.equal(normalizeStatus('killed'), 'CANCELLED');
@@ -1921,7 +1971,8 @@ assert.equal(nextStatus('TODO'), 'DOING');
 assert.equal(nextStatus('DOING'), 'DONE');
 assert.equal(nextStatus('TOREVIEW'), 'DONE');
 assert.equal(nextStatus('DONE'), 'TODO');
-assert.equal(nextStatus('WAITING'), 'DOING');
+assert.equal(nextStatus('CANCELLED'), 'TODO');
+assert.equal(nextStatus('NEEDOK'), 'DOING');
 
 const resolvedSamples = attachResolvedStatuses([
   { id: 'g1', kind: 'turn', isTopicGroup: true, title: 'Group' },
@@ -1934,9 +1985,16 @@ const resolvedSamples = attachResolvedStatuses([
 assert.equal(resolvedSamples.find((n) => n.id === 's1').status, 'TOREVIEW', 'Stale node resolves to TOREVIEW');
 assert.equal(resolvedSamples.find((n) => n.id === 's2').status, 'DONE', 'Verified node resolves to DONE');
 assert.equal(resolvedSamples.find((n) => n.id === 's3').status, 'ERRORED', 'Failed command resolves to ERRORED');
-assert.equal(resolvedSamples.find((n) => n.id === 's4').status, 'DELEGATED', 'Turn with running branch resolves to DELEGATED');
+assert.equal(resolvedSamples.find((n) => n.id === 's4').status, 'DOING', 'Turn with running branch resolves to DOING');
 assert.equal(resolvedSamples.find((n) => n.id === 'b1').status, 'DOING', 'Running branch resolves to DOING');
-assert.equal(resolvedSamples.find((n) => n.id === 'g1').status, 'ERRORED', 'Topic group rolls up ERRORED over DELEGATED/TOREVIEW/DONE');
+assert.equal(resolvedSamples.find((n) => n.id === 'g1').status, 'DOING', 'Topic group rolls up DOING over ERRORED/TOREVIEW/DONE');
+
+const groupErrorRollup = attachResolvedStatuses([
+  { id: 'g1e', kind: 'turn', isTopicGroup: true, title: 'ErrorGroup' },
+  { id: 'e1', parentId: 'g1e', kind: 'turn', title: 'Stale', isStale: true, conclusion: 'done' },
+  { id: 'e2', parentId: 'g1e', kind: 'turn', title: 'Err', commands: [{ command: 'node z.js', isOk: false }], conclusion: 'err' }
+], { refined: true });
+assert.equal(groupErrorRollup.find((n) => n.id === 'g1e').status, 'ERRORED', 'Topic group rolls up ERRORED over TOREVIEW');
 
 const groupDoingRollup = attachResolvedStatuses([
   { id: 'g2', kind: 'turn', isTopicGroup: true, title: 'ActiveGroup' },
@@ -1949,7 +2007,7 @@ assert.equal(groupDoingRollup.find((n) => n.id === 'g2').status, 'DOING', 'Topic
 const latestOpenWait = attachResolvedStatuses([
   { id: 'w1', kind: 'turn', title: 'Wait', openItems: ['Pending external API response'], conclusion: 'waiting' }
 ], { refined: false });
-assert.equal(latestOpenWait[0].status, 'WAITING');
+assert.equal(latestOpenWait[0].status, 'NEEDOK');
 const latestNeedOk = attachResolvedStatuses([
   { id: 'n1', kind: 'turn', title: 'Ask', openItems: ['是否提交 PR？'], conclusion: 'asking' }
 ], { refined: false });
@@ -1957,7 +2015,7 @@ assert.equal(latestNeedOk[0].status, 'NEEDOK');
 const latestEditReview = attachResolvedStatuses([
   { id: 'r1', kind: 'turn', title: 'Edited', touchedFiles: ['src/a.js'], conclusion: 'edited' }
 ], { refined: false });
-assert.equal(latestEditReview[0].status, 'TOREVIEW');
+assert.equal(latestEditReview[0].status, 'DONE', 'Completed latest edited turn resolves to DONE unless stale');
 
 fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
@@ -2276,7 +2334,7 @@ assert.equal(syncedA.nodes[0].verifiedByCommand, true);
 const syncedSub = codexStore.buildCodexOutlinePayload(codexStore.loadCodexSession('thread-codex-sub'));
 assert.equal(syncedSub.swarmParent && syncedSub.swarmParent.coordinatorId, 'thread-codex-a', 'Child thread exposes parent back-link');
 
-codexStore.updateCodexNodeFlags('thread-codex-a', 't1', { pinned: true, importance: 3, status: 'WAITING' });
+codexStore.updateCodexNodeFlags('thread-codex-a', 't1', { pinned: true, importance: 3, status: 'PAUSED' });
 await assert.rejects(
   () => codexRefiner.refineCodexSessionWithLightweightModel('thread-codex-a', { runner: async () => JSON.stringify({ sessionTitle: '', topics: [] }) }),
   'Empty topics refine must reject without wiping nodes'
@@ -2313,7 +2371,7 @@ const refinedA = await codexRefiner.refineCodexSessionWithLightweightModel('thre
 assert.equal(refinedA.refined, true);
 assert.equal(refinedA.title, 'PKCE Auth');
 const refChildA = refinedA.nodes.find((n) => n.title === 'Fix PKCE in Codex?');
-assert(refChildA && refChildA.pinned === true && refChildA.importance === 3 && refChildA.status === 'WAITING', 'Refine preserves pinned/importance/manual status');
+assert(refChildA && refChildA.pinned === true && refChildA.importance === 3 && refChildA.status === 'PAUSED', 'Refine preserves pinned/importance/manual status');
 assert.equal(refinedA.nodes.some((n) => n.kind === 'subagent'), true, 'Refine re-attaches subagent branch');
 
 // Codex Hook Handler tests
@@ -2552,7 +2610,7 @@ assert.equal(advTurns[1].verifiedByCommand, true, 'JSON1 projection preserves ve
 assert.equal(advTurns[1].conclusion, 'Review complete: clean diff.', 'exitedReviewMode populates conclusion');
 assert.equal(advTurns[1].status, 'PAUSED', 'interrupted thread_turns status maps to PAUSED');
 assert.equal(advTurns[2].status, 'DONE', 'Earlier segment in shared failed turn_id stays DONE');
-assert.equal(advTurns[3].status, 'HITLIMIT', 'Tail segment in shared usage-limit failed turn_id maps to HITLIMIT');
+assert.equal(advTurns[3].status, 'ERRORED', 'Tail segment in shared failed turn_id maps to ERRORED');
 
 const advSubBranches = advOutline.nodes.filter((n) => n.kind === 'subagent');
 assert.equal(advSubBranches.length, 1, 'Discovers source.thread_spawn subagent and excludes ghost attached_thread_parent_id');
@@ -2635,6 +2693,7 @@ for (const rel of [
   assert.equal(model.stats.topicsCount, 2, 'ruler.stats.topicsCount counts root topics');
   assert.equal(model.stats.realTurnsCount, 4, 'ruler.stats.realTurnsCount excludes groups and branches');
   assert.equal(model.stats.compactedCount, 2, 'ruler.stats.compactedCount marks turns <= latest compaction');
+  assert.equal(model.stats.pinnedCount, 1, 'ruler.stats.pinnedCount counts explicitly pinned items');
   assert.equal(model.items[1].effectiveStatus, 'TOREVIEW', 'stale node resolves to TOREVIEW effectiveStatus');
   assert.equal(model.items[1].compacted, true, 'turn #2 is compacted');
   assert.equal(model.items[3].compacted, false, 'branch under turn #3 is not compacted');
@@ -2679,7 +2738,8 @@ for (const rel of [
   // 2) Unified BRANCH_STATUS_MAP & resolveEffectiveStatus
   assert.equal(statusMod.resolveEffectiveStatus({ status: 'DONE', branchMeta: { status: 'needok' } }), 'NEEDOK');
   assert.equal(statusMod.resolveEffectiveStatus({ status: 'TODO', isStale: true, branchMeta: { status: 'running' } }), 'TOREVIEW');
-  assert.equal(statusMod.resolveEffectiveStatus({ status: 'SKIP', isStatusManual: true, isStale: true }), 'SKIP');
+  assert.equal(statusMod.resolveEffectiveStatus({ status: 'SKIP', isStatusManual: true, isStale: true }), 'CANCELLED');
+  assert.equal(statusMod.resolveEffectiveStatus({ status: 'CANCELLED', isStatusManual: true, isStale: true }), 'CANCELLED');
 
   // 3) Harness signals: compactions, zipper quote, artifacts, conflicts, wakeup, gate-first banner
   const hsNodes = [
@@ -2737,6 +2797,7 @@ for (const rel of [
   assert.equal(rb.openAnchor.isBranch, true);
   assert.equal(rb.openAnchor.gateStatus, 'NEEDOK');
   assert(rb.openAnchor.text.includes('approve fuzz'));
+  assert(Array.isArray(rb.pinnedAnchors) && rb.pinnedAnchors.length === 1 && rb.pinnedAnchors[0].nodeId === 'n1', 'resumeBanner includes pinnedAnchors');
 
   // Ruler carries unreadWakeup metadata
   const rModel = rulerMod.buildRulerModel(hsNodes, { compactions: cps });
@@ -3286,6 +3347,241 @@ for (const rel of [
   const dshDismissOk = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'dismiss_update', sessionId: 'sess-dsh-team', version: '9.9.9' });
   assert.equal(dshDismissOk.status, 200);
   assert.equal(dshDismissOk.json.value.dismissed, true);
+
+  // ============================================================================
+  // PART F: Live Client State Alignment (B1–B5) + README Refine Asset Check
+  // ============================================================================
+  {
+    const agyParserF = await importRel('lib/parsers/agy-transcript.mjs');
+    const codexParserF = await importRel('lib/parsers/codex-transcript.mjs');
+    const dshSyncF = await importRel('lib/dsh-sync.mjs');
+    const tbF = await importRel('lib/turn-builder.mjs');
+    const ioF = await importRel('scripts/session-io.mjs');
+
+    // B1: AGY interim text + pending tool_call resolves to DOING; transient ERROR_MESSAGE clears on recovery
+    const agyRunningText = [
+      JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Check logs', created_at: '2026-12-22T01:00:00Z' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Let me inspect logs first...', tool_calls: [{ name: 'run_command', args: { CommandLine: '"ls"' } }] }),
+      JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'Command exited with code 0.' })
+    ].join('\n');
+    const agyRunningTurns = buildNodesFromMessages(agyParserF.parseAntigravityTranscriptWithSignals(agyRunningText, ['/repo']).messages, ['/repo']);
+    assert.equal(attachResolvedStatuses(agyRunningTurns)[0].status, 'DOING', 'AGY interim text + pending tool return resolves to DOING');
+
+    const agyRecoveredText = [
+      JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Fix build', created_at: '2026-12-22T01:00:00Z' }),
+      JSON.stringify({ type: 'ERROR_MESSAGE', error: 'Transient rate limit' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Retried and fixed cleanly.' })
+    ].join('\n');
+    const agyRecoveredTurns = buildNodesFromMessages(agyParserF.parseAntigravityTranscriptWithSignals(agyRecoveredText, ['/repo']).messages, ['/repo']);
+    assert.equal(attachResolvedStatuses(agyRecoveredTurns)[0].status, 'DONE', 'AGY transient ERROR_MESSAGE cleared after recovery reply');
+
+    // B1: AGY Stop hook -> PAUSED / ERRORED, cleared by next PostToolUse
+    ioF.recordHookEvent({ hookEventName: 'Stop', conversationId: 'conv-stop-test', terminationReason: 'USER_CANCELED', fullyIdle: true });
+    assert.equal(ioF.loadSession('conv-stop-test').liveStopState.status, 'PAUSED', 'Stop USER_CANCELED records PAUSED');
+    ioF.recordHookEvent({ hookEventName: 'Stop', conversationId: 'conv-stop-test', terminationReason: 'ERROR', error: 'Boom', fullyIdle: true });
+    assert.equal(ioF.loadSession('conv-stop-test').liveStopState.status, 'ERRORED', 'Stop ERROR records ERRORED');
+    ioF.recordHookEvent({ hookEventName: 'PostToolUse', conversationId: 'conv-stop-test', toolCall: { name: 'run_command', args: { CommandLine: 'echo ok' } } });
+    assert.equal(ioF.loadSession('conv-stop-test').liveStopState, null, 'PostToolUse clears stale liveStopState');
+
+    // B2: DSH pending tool-call resolves to DOING; turn/aborted resolves to PAUSED
+    const dshLiveMsgs = [
+      { id: 'lu1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Run test' }] },
+      { id: 'la1', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Running now' }, { type: 'tool-call', id: 'tc-live', name: 'bash', arguments: { command: 'npm test' } }] }
+    ];
+    const dshLiveEvents = [{ type: 'user/message', seq: 1, time: 1000, data: { id: 'lu1' } }];
+    const dshLiveTurns = buildNodesFromMessages(dshSyncF.parseDshMessagesWithSignals(dshLiveMsgs, ['/repo'], dshLiveEvents).messages, ['/repo']);
+    assert.equal(attachResolvedStatuses(dshLiveTurns)[0].status, 'DOING', 'DSH pending tool-call without tool/result resolves to DOING');
+
+    const dshAbortEvents = [
+      { type: 'user/message', seq: 1, time: 1000, data: { id: 'lu1' } },
+      { type: 'assistant/message', seq: 2, time: 1100, data: { message: { id: 'la1' } } },
+      { type: 'turn/aborted', seq: 3, time: 1200, data: {} }
+    ];
+    const dshAbortTurns = buildNodesFromMessages(dshSyncF.parseDshMessagesWithSignals(dshLiveMsgs, ['/repo'], dshAbortEvents).messages, ['/repo']);
+    assert.equal(attachResolvedStatuses(dshAbortTurns)[0].status, 'PAUSED', 'DSH turn/aborted resolves to PAUSED');
+
+    // B3: Codex inProgress + request_user_input surfaces NEEDOK (not shadowed by DOING)
+    const cxAsk = codexParserF.parseCodexThreadItemsWithSignals(
+      [
+        { turn_id: 'cx-t1', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Deploy' }] }) },
+        { turn_id: 'cx-t1', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'inProgress', arguments: { questions: [{ question: 'Proceed?' }] } }) }
+      ],
+      ['/repo'],
+      { 'cx-t1': 'inProgress' }
+    );
+    const cxAskTurns = buildNodesFromMessages(cxAsk.messages, ['/repo']);
+    assert.equal(attachResolvedStatuses(cxAskTurns)[0].status, 'NEEDOK', 'Codex pending request_user_input overrides inProgress DOING');
+    assert(fs.readFileSync(path.join(ROOT, 'codex/codex-db.mjs'), 'utf8').includes("'%user_input%'"), 'codex-db.mjs preserves request_user_input arguments');
+
+    // B5: Rhetorical mid-reply ? ignored while genuine closing ? extracted
+    const rhetorical = tbF.extractAssistantSemantics(['为什么会这样？因为缓存未刷新。\n\n已经修复并验证通过。']);
+    assert.deepEqual(rhetorical.openItems, [], 'Rhetorical opening/mid-reply ? ignored when answer ends declaratively');
+    const closingAsk = tbF.extractAssistantSemantics(['已完成代码修改。\n\n需要顺便提交 PR 吗？']);
+    assert.deepEqual(closingAsk.openItems, ['需要顺便提交 PR 吗？'], 'Genuine closing ? extracted');
+
+    // README Refine annotated screenshot check
+    const refineImgPath = path.join(ROOT, 'docs/components/refine-semantic-topology.webp');
+    assert(fs.existsSync(refineImgPath), 'README Refine annotated screenshot exists');
+    assert(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('docs/components/refine-semantic-topology.webp'), 'README.md embeds Refine screenshot');
+    assert(fs.readFileSync(path.join(ROOT, 'README.en.md'), 'utf8').includes('docs/components/refine-semantic-topology.webp'), 'README.en.md embeds Refine screenshot');
+
+    // Regression: stdio MCP server drains large 254KB resources/read before EOF exit
+    {
+      const r1 = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
+      const r2 = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'resources/read', params: { uri: 'ui://outline-sidebar/panel-v1' } });
+      const stdioEnv = { ...process.env };
+      delete stdioEnv.OUTLINE_CODEX_NO_LISTEN;
+      const cxRes = spawnSync('node', ['--no-warnings', './codex/mcp-server.mjs'], {
+        cwd: ROOT,
+        env: stdioEnv,
+        input: `${r1}\n${r2}\n`,
+        encoding: 'utf8',
+        timeout: 8000,
+        maxBuffer: 4 * 1024 * 1024
+      });
+      assert.equal(cxRes.status, 0, 'Codex stdio MCP exits cleanly on EOF');
+      const cxLines = cxRes.stdout.trim().split('\n').map((l) => JSON.parse(l));
+      assert.equal(cxLines.length, 2, 'Codex stdio MCP flushes both responses before exit');
+      assert(cxLines[1].result.contents[0].text.length > 100000, 'Full >100KB panel HTML flushed intact');
+    }
+
+    // Regression: AGY Stop + refineOutline preserves extraSig & prevents overwriting refined tail status
+    {
+      const tmpRefBrain = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-ref-stop-'));
+      const prevBrain = process.env.OUTLINE_SIDEBAR_BRAIN_DIR;
+      process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpRefBrain;
+      try {
+        const cid = 'conv-ref-extra-sig';
+        const lDir = path.join(tmpRefBrain, cid, '.system_generated', 'logs');
+        fs.mkdirSync(lDir, { recursive: true });
+        fs.writeFileSync(path.join(lDir, 'transcript.jsonl'), [
+          JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Implement fix', created_at: '2026-12-22T02:00:00Z' }),
+          JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Working', tool_calls: [{ name: 'run_command', args: { CommandLine: '"ls"' } }], created_at: '2026-12-22T02:00:01Z' })
+        ].join('\n'));
+        const agyStoreF = await importRel('scripts/store.mjs');
+        ioF.recordHookEvent({ hookEventName: 'Stop', conversationId: cid, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, lastUserInput: 'Implement fix' });
+        agyStoreF.refineOutline(cid, [{ title: 'Fix', children: [{ title: 'Implement fix', sourceTurns: [1], status: 'DONE', conclusion: 'Done' }] }]);
+        const afterSync = agyStoreF.syncSessionFromTranscript(cid);
+        const child = afterSync.nodes.find((n) => !n.isTopicGroup);
+        assert.equal(child.status, 'DONE', 'refineOutline keeps extraSig so immediate sync preserves refined DONE status');
+        // Tool-only turn with Stop(DONE) resolves to DONE (never stuck in DOING)
+        const cidToolOnly = 'conv-tool-only-stop';
+        const lDir2 = path.join(tmpRefBrain, cidToolOnly, '.system_generated', 'logs');
+        fs.mkdirSync(lDir2, { recursive: true });
+        fs.writeFileSync(path.join(lDir2, 'transcript.jsonl'), [
+          JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Run tool', created_at: '2026-12-22T02:00:00Z' }),
+          JSON.stringify({ type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'run_command', args: { CommandLine: '"ls"' } }], created_at: '2026-12-22T02:00:01Z' })
+        ].join('\n'));
+        ioF.recordHookEvent({ hookEventName: 'Stop', conversationId: cidToolOnly, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, lastUserInput: 'Run tool' });
+        const toolOnlySynced = agyStoreF.syncSessionFromTranscript(cidToolOnly);
+        assert.equal(attachResolvedStatuses(toolOnlySynced.nodes)[0].status, 'DONE', 'Tool-only turn settled to DONE on Stop(NO_TOOL_CALL, fullyIdle:true)');
+      } finally {
+        if (prevBrain === undefined) delete process.env.OUTLINE_SIDEBAR_BRAIN_DIR;
+        else process.env.OUTLINE_SIDEBAR_BRAIN_DIR = prevBrain;
+        fs.rmSync(tmpRefBrain, { recursive: true, force: true });
+      }
+    }
+
+    // Regression: Resume banner treats heuristic openItems NEEDOK below stale alert, explicit gateReason stays Priority 1
+    {
+      const hsF = await importRel('lib/harness-signals.mjs');
+      const staleVsOpen = attachResolvedStatuses([
+        { id: 't1', turn: 1, kind: 'turn', title: 'Verified', conclusion: 'ok', isStale: true, staleFiles: ['a.js'] },
+        { id: 't2', turn: 2, kind: 'turn', title: 'ClosingQ', conclusion: 'done', openItems: ['需要顺便改测试吗？'] }
+      ], { refined: true });
+      assert.equal(hsF.computeResumeBanner(staleVsOpen, { refined: true }).openAnchor.kind, 'stale', 'Heuristic openItems NEEDOK yields to Priority 2 stale alert');
+      const realGateVsStale = attachResolvedStatuses([
+        { id: 't1', turn: 1, kind: 'turn', title: 'Verified', conclusion: 'ok', isStale: true, staleFiles: ['a.js'] },
+        { id: 't2', turn: 2, kind: 'turn', title: 'Asked', status: 'NEEDOK', gateReason: 'Confirm deploy?', conclusion: '' }
+      ], { refined: true });
+      assert.equal(hsF.computeResumeBanner(realGateVsStale, { refined: true }).openAnchor.kind, 'gate', 'Explicit gateReason NEEDOK stays Priority 1 gate');
+    }
+
+    // Regression: AGY object error unwrap, terminal status preserved over ask_question, trailing /outline doesn't steal DOING, Turn-1 sidecar link stripped
+    {
+      const errObjTr = [
+        JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Do work' }),
+        JSON.stringify({ type: 'PLANNER_RESPONSE', status: 'ERROR', error: { message: 'Quota hit' }, tool_calls: [{ name: 'ask_question', args: { questions: JSON.stringify([{ question: 'Retry?' }]) } }] })
+      ].join('\n');
+      const errObjNodes = buildNodesFromMessages(agyParserF.parseAntigravityTranscriptWithSignals(errObjTr, ['/repo']).messages, ['/repo']);
+      assert.equal(errObjNodes[0].status, 'ERRORED', 'Terminal ERROR on PLANNER_RESPONSE not overwritten by ask_question');
+      assert.equal(errObjNodes[0].gateReason, 'Quota hit', 'Object error unwrapped without [object Object]');
+
+      ioF.recordHookEvent({ hookEventName: 'Stop', conversationId: 'conv-err-obj', terminationReason: 'ERROR', error: { message: 'Network reset' }, fullyIdle: true });
+      assert.equal(ioF.loadSession('conv-err-obj').liveStopState.gateReason, 'Network reset', 'Stop hook unwraps object error');
+
+      const trailingOutlineTr = [
+        JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Build app' }),
+        JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Running...', tool_calls: [{ name: 'run_command', args: { CommandLine: '"npm test"' } }] }),
+        JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '/outline' })
+      ].join('\n');
+      const trailNodes = buildNodesFromMessages(agyParserF.parseAntigravityTranscriptWithSignals(trailingOutlineTr, ['/repo']).messages, ['/repo']);
+      assert.equal(trailNodes.length, 1);
+      assert.equal(attachResolvedStatuses(trailNodes)[0].status, 'DOING', 'Trailing bare /outline does not steal DOING from active turn');
+
+      const turn1AutoLink = tbF.extractAssistantSemantics(['已经实现功能。\n\n需要继续同步吗？\n\n[Outline](sidecar://outline-sidebar/outline_pane/)']);
+      assert.deepEqual(turn1AutoLink.openItems, ['需要继续同步吗？'], 'Turn-1 auto-open sidecar link does not mask closing question');
+    }
+
+    // Regression: DSH multi-turn abort keeps Turn 1 PAUSED without disabling Turn 2 live detection & clears stale gateReason
+    {
+      const mtMsgs = [
+        { id: 'mu1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Turn 1' }] },
+        { id: 'ma1', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Need approval' }, { type: 'tool-call', id: 'mc1', name: 'edit', arguments: { path: '/repo/a.js' } }] },
+        { id: 'mu2', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Turn 2' }] },
+        { id: 'ma2', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Running' }, { type: 'tool-call', id: 'mc2', name: 'bash', arguments: { command: 'npm test' } }] }
+      ];
+      const mtEvents = [
+        { type: 'user/message', seq: 1, time: 1000, data: { id: 'mu1' } },
+        { type: 'assistant/message', seq: 2, time: 1100, data: { message: { id: 'ma1' } } },
+        { type: 'approval/asked', seq: 3, time: 1200, data: { id: 'ap-mt', toolName: 'edit', callId: 'mc1', reason: 'Approve edit' } },
+        { type: 'turn/aborted', seq: 4, time: 1300, data: {} },
+        { type: 'user/message', seq: 5, time: 2000, data: { id: 'mu2' } },
+        { type: 'assistant/message', seq: 6, time: 2100, data: { message: { id: 'ma2' } } }
+      ];
+      const mtTurns = buildNodesFromMessages(dshSyncF.parseDshMessagesWithSignals(mtMsgs, ['/repo'], mtEvents).messages, ['/repo']);
+      assert.equal(mtTurns[0].status, 'PAUSED', 'Turn 1 retains PAUSED after Turn 2 begins');
+      assert(!mtTurns[0].gateReason, 'Aborted turn clears stale approval gateReason');
+      assert.equal(attachResolvedStatuses(mtTurns)[1].status, 'DOING', 'Turn 2 live pending tool-call still resolves to DOING');
+    }
+
+    // Regression: Codex request_user_input parses JSON string args and clears on terminal status
+    {
+      const cxStr = codexParserF.parseCodexThreadItemsWithSignals(
+        [
+          { turn_id: 'cs1', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Ask' }] }) },
+          { turn_id: 'cs1', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'inProgress', arguments: JSON.stringify({ questions: [{ question: 'Pick A or B?' }] }) }) }
+        ],
+        ['/repo'],
+        { cs1: 'inProgress' }
+      );
+      const cxStrTurns = buildNodesFromMessages(cxStr.messages, ['/repo']);
+      assert.equal(cxStrTurns[0].gateReason, 'Pick A or B?', 'Codex request_user_input parses JSON string arguments');
+
+      const cxDone = codexParserF.parseCodexThreadItemsWithSignals(
+        [
+          { turn_id: 'cs2', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Ask cancelled' }] }) },
+          { turn_id: 'cs2', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'inProgress', arguments: { questions: [{ question: 'Old?' }] } }) },
+          { turn_id: 'cs2', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'cancelled', arguments: {} }) },
+          { turn_id: 'cs2', item_type: 'agentMessage', item_json: JSON.stringify({ type: 'agentMessage', text: 'Done after cancel.' }) }
+        ],
+        ['/repo'],
+        { cs2: 'completed' }
+      );
+      assert.equal(attachResolvedStatuses(buildNodesFromMessages(cxDone.messages, ['/repo']))[0].status, 'DONE', 'Terminal cancelled request_user_input clears NEEDOK');
+    }
+
+    // Regression: Single pinned anchor uses <button type="button"> & icons.js exports normalizeClientStatus
+    {
+      const sidecarIconsF = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
+      const sidecarAppF = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+      const clientF = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+      assert(sidecarIconsF.includes('normalizeClientStatus,'), 'sidecars/outline_pane/icons.js exports normalizeClientStatus');
+      assert(sidecarAppF.includes('<button type="button" class="resume-row" data-jump='), 'AGY/Codex single pinned anchor uses native button');
+      assert(clientF.includes("h('button', { key: 'pins', type: 'button', className: 'dsh-ol-rrow'"), 'DSH single pinned anchor uses native button');
+    }
+  }
+
   fs.rmSync(tmpAgyStore, { recursive: true, force: true });
   fs.rmSync(tmpDshStore, { recursive: true, force: true });
   fs.rmSync(tmpCodexAdvData, { recursive: true, force: true });

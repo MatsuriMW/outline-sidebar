@@ -43,7 +43,7 @@ A long AI coding session is the easiest place to shred it. The conversation is a
 
 - **Bounded 3-Level Topic Tree & Working-Memory Folding**: Follow-up turns sit side-by-side under the topic's root block; new topics open a new root (capped at **3 levels**, `MAX_DEPTH = 2`). Sibling lists beyond 5 fold older items while pinned/important nodes stay visible chronologically.
 - **3-Second Context Resume Card & Three Lenses**: Pins Active Topic, Latest Decision, and Open / Stale anchors at the top so you regain context in seconds; switch in place between **All / Decisions / Open** plus search (non-matching ancestors dim gracefully).
-- **20 todoseq Task Status Icons**: Every row leads with a desaturated SVG status icon (`Doing` spins continuously, recent updates play a 2.5s entrance animation, `CANCELLED` strikes through titles) with an inline picker and **Auto** reset—**no forced review gates and no auto-submitted messages**.
+- **8 Core Task Status Icons**: Every row leads with a desaturated SVG status icon (`Doing` spins continuously, recent updates play a 2.5s entrance animation, `CANCELLED` strikes through titles) aligned with live client run state (running/tool call, interrupted, errored, approval/input gate, stale verification, done), with an inline picker and **Auto** reset—**no forced review gates and no auto-submitted messages**.
 - **Zero-Token Passive File Staleness Radar**: Tracks edited files and command exit statuses silently; verified decisions turn muted ochre `Stale` when dependent files change later and clear automatically once verification re-passes.
 - **Multi-Agent Branches & 注意力刻度尺**: Subagent / Swarm branches fold neatly under their launching turn with 1-click chat jump; the enlarged bottom **注意力刻度尺** expands **only the clicked item** progressively (never collapses). 98% achromatic warm-paper (`#faf9f6`) / warm-graphite (`#171716`) themes follow the host app.
 
@@ -51,9 +51,17 @@ A long AI coding session is the easiest place to shred it. The conversation is a
 
 > **Shared Across 3 Active Editions**: These component captures come from the zero-build frontend shared by **Google Antigravity (`agy` `v1.4.2`)** and **OpenAI Codex Desktop (`codex` `v1.1.2`)**, with **DeepSeek Harness (`dsh` `v1.8.2`)** aligned to the same visuals and interactions.
 
+#### One-Click Refine · Semantic Topology for Long Conversations
+
+Click the red-boxed second button **Refine** in the top-right corner to **re-induce and accurately restore the semantic topology of tasks and their statuses across long conversations**. It silently clusters long linear turns into a bounded 3-level topic tree, aligns task node statuses and nesting, and updates the session title while preserving pinned anchors, touched files, command proofs, and branch relationships via `sourceTurns`—with **zero pollution of the main chat**.
+
+<p align="center">
+  <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar screenshot with the top-right Refine button highlighted in red: re-induces and restores the semantic topology of tasks and statuses in long conversations" width="380" />
+</p>
+
 #### 1. 3-Second Resume Banner · Gate Bubbling & Three Lenses
 
-Stop scrolling up to regain context: the pinned resume banner anchors your Active Topic, Latest Decision, and active Gate or Stale alert, bubbling blocking subagent gates (`NEEDOK` / `HITLIMIT` / `ERRORED`) to the top. Pair it with in-place lenses (**All / Decisions / Open**), `/` search, and cross-turn file filter chips.
+Stop scrolling up to regain context: the pinned resume banner anchors your Active Topic, Latest Decision, and active Gate or Stale alert, bubbling blocking subagent gates (`NEEDOK` / `ERRORED`) to the top. Pair it with in-place lenses (**All / Decisions / Open**), `/` search, and cross-turn file filter chips.
 
 <p align="center">
   <img src="docs/components/resume-and-lenses.webp" alt="3-second resume banner, branch Gate bubbling, stale verification alert, 4 header icons, three lenses, and cross-turn file filter bar" width="820" />
@@ -75,12 +83,12 @@ Click or drag the bottom-right slider to switch instantaneously between **Densit
   <img src="docs/components/density-slider-modes.webp" alt="Three-stop microscope slider comparison: Density 1 active only, Density 2 summary, Density 3 full detail" width="840" />
 </p>
 
-#### 4. 20-Status Inline Picker & Inline Action Bar
+#### 4. 8-Status Inline Picker & Inline Action Bar
 
-Click any leading status icon to open the grouped 20-status picker (**Active / Needs Me / Settled**, plus one-click **Auto** reset), or `Shift+Click` to cycle quickly. Click `…` or right-click to expand the inline action bar directly beneath the row (status / pin / importance `0–3` / one-way quote / fold) **without covering the bottom ruler or auto-sending messages**.
+Click any leading status icon to open the grouped 8-status picker (**Active / Needs Me / Settled**, plus one-click **Auto** reset), or `Shift+Click` to cycle quickly. Click `…` or right-click to expand the inline action bar directly beneath the row (status / pin / importance `0–3` / one-way quote / fold) **without covering the bottom ruler or auto-sending messages**.
 
 <p align="center">
-  <img src="docs/components/status-and-actionbar.webp" alt="20-status inline picker and inline action bar with pin, importance stars, and one-way quote" width="820" />
+  <img src="docs/components/status-and-actionbar.webp" alt="Task status inline picker and inline action bar with pin, importance stars, and one-way quote" width="820" />
 </p>
 
 #### 5. Passive File Staleness Radar · Artifact Cards & Evidence/Raw Drawer
@@ -119,11 +127,11 @@ The entire session condenses into a horizontally scrollable bar strip where clic
 
 | Action | Result |
 |---|---|
-| **Click status icon** / **`Shift+Click`** | Open 20-status inline picker (with **Auto** reset) / cycle `Todo → Doing → Done → Todo` |
+| **Click status icon** / **`Shift+Click`** | Open 8-status inline picker (with **Auto** reset) / cycle `Todo → Doing → Done → Todo` |
 | **Click title row** / **Double-click** | Fold/expand children (`+N` / `↳ N` pill when folded) or leaf summary / open **Turn Detail Drawer** (branches jump to chat; DSH scrolls chat with a 1.6s flash) |
 | **Click below-title file row** | Expand touched files & command proof; click a file to open it in the host (`toggleAuxPane` / `openai/files/open` / `openResource`) |
 | **Click `…` or right-click card** | Inline action bar (status / pin / importance 0–3 / quote / fold); Quote only prefills context/draft and **never auto-sends** |
-| **Header 4 icons** | Refresh · Silent Refine · Copy Markdown · Fold / Expand all (the 3-stop display density slider lives in the bottom-right ruler bar) |
+| **Header 4 icons** | Refresh · Silent **Refine** (re-induces and restores the semantic topology of tasks and statuses) · Copy Markdown · Fold / Expand all (the 3-stop display density slider lives in the bottom-right ruler bar) |
 | **Bottom 注意力刻度尺** | Opens scrolled to latest rightmost turn; wheel scrolls horizontally; click **expand-only** reveals more of that item (kids → summary → earlier siblings → evidence → drawer) |
 | **Keyboard** (AGY & Codex) | `/` search, `Esc` close/clear, `↑/↓` move along visible nodes, `Enter` fold highlighted node (IME-safe) |
 
@@ -237,7 +245,7 @@ A native MCP Apps right-sidebar plugin for **Codex Desktop** (`codex/`). A light
 
 - **MCP Apps `type: "thread"` Panel & Strict Thread Isolation**: Serves UI resource `ui://outline-sidebar/panel-v1` and static entrypoint `outline_panel`. When no `threadId` is supplied, shows an explicit recent-thread picker instead of ever falling back to a global `latest` thread.
 - **Read-Only `node:sqlite` + Rollout Dual Sync**: Uses Node's built-in `node:sqlite` (`DatabaseSync` `readOnly: true`) on `~/.codex/{state_5.sqlite,thread_history_1.sqlite}` (falling back to `sessions/**/rollout-*.jsonl`), projecting out heavy command outputs/diffs via JSON1.
-- **Native Turn Status & Subagent Discovery**: Maps `thread_turns` statuses (`inProgress→DOING`, `interrupted→PAUSED`, `failed+limit→HITLIMIT`, other `failed→ERRORED`) and attaches `collabAgentToolCall` / `thread_spawn_edges` subagents under their launching turn with `codex://threads/<id>` jump and `openai/files/open` support.
+- **Native Turn Status & Subagent Discovery**: Maps `thread_turns` statuses (`inProgress→DOING`, `interrupted→PAUSED`, `failed→ERRORED`) and attaches `collabAgentToolCall` / `thread_spawn_edges` subagents under their launching turn with `codex://threads/<id>` jump and `openai/files/open` support.
 - **Silent `codex exec --ephemeral` Refine**: Clicking **Refine** runs a read-only ephemeral `codex exec` call (`gpt-6-luna` with strict `--output-schema`)—no persisted thread pollution, zero damage on error.
 - **Optional User-Level Hook & 11 MCP Tools**: Because Codex removed `plugin_hooks`, `npm run sync:codex -- --install-hooks` optionally adds a `SessionStart` hook to `~/.codex/hooks.json` (preserving existing hooks) to inject `session_id`; exposes `outline_panel`, `outline_open`, 3 app-only data tools, and 6 model tools.
 - **Local Isolation & Privacy**: Metadata lives exclusively in `~/.codex/plugin-data/outline-sidebar/` (up to 100 threads), zero external URLs, zero credential access.
@@ -268,7 +276,7 @@ Pass `parentId: null` to promote a mis-nested child back to a top-level root.
 
 | Directory / Files | Role |
 |---|---|
-| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | Shared zero-dependency core (3-level tree, staleness radar, 20-status model, parsers, branch utils, refine schema, session store & MCP transport) |
+| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | Shared zero-dependency core (3-level tree, staleness radar, 8-status model, parsers, branch utils, refine schema, session store & MCP transport) |
 | `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity (`agy`) Sidecar (shared frontend with Codex), MCP server & passive hooks |
 | `codex/` | OpenAI Codex Desktop (`codex`) MCP Apps shim, read-only SQLite sync, subagent discovery & silent refine |
 | `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness (`dsh`) Host service, auto-sync, React right sidebar & locales |
