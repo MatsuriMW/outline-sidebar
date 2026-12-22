@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import {
   MODEL_STATUSES,
@@ -29,6 +29,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
+const importRel = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 process.env.OUTLINE_UPDATE_CHECK = '0';
 
 // ============================================================================
@@ -69,7 +70,7 @@ const hooksConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks.json'), 'u
 assert(!JSON.stringify(hooksConfig).includes('${PLUGIN_ROOT}'), 'hooks.json uses relative paths');
 
 const skillMd = fs.readFileSync(path.join(ROOT, 'skills/outline/SKILL.md'), 'utf8');
-assert.match(skillMd, /^---\nname:\s*outline\n/);
+assert.match(skillMd, /^---\r?\nname:\s*outline\r?\n/);
 assert(
   skillMd.includes('sidecar://outline-sidebar/outline_pane/') && /do NOT call any `outline_\*` MCP tool/i.test(skillMd),
   'SKILL.md specifies zero-tool fast open for bare /outline'
@@ -295,7 +296,7 @@ runAgyHook({
 process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpAgyBrain;
 process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
-const sidecarMod = await import(path.join(ROOT, 'sidecars/outline_pane/main.mjs'));
+const sidecarMod = await importRel('sidecars/outline_pane/main.mjs');
 assert.equal(sidecarMod.handleHealth().version, '1.4.2');
 assert.equal(sidecarMod.handleOutlineGet({}).status, 400, 'Sidecar GET requires conversationId');
 assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'auto' }).status, 400);
@@ -711,7 +712,7 @@ const workerView = sidecarMod.handleOutlineGet({ conversationId: swarmWorkerId }
 assert.equal(workerView.body.value.swarmParent?.coordinatorId, swarmCoordId);
 
 // Race guard: recordTurnNode upgrades in-place transcript node instead of duplicating
-const raceMod = await import(path.join(ROOT, 'scripts/store.mjs'));
+const raceMod = await importRel('scripts/store.mjs');
 const raceConv = 'conv-agy-race';
 writeBrainTranscript(raceConv, [
   { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-12-21T10:00:00Z', content: 'Refactor cache' }
@@ -748,7 +749,7 @@ assert.deepEqual(fastSkipNodes[0].touchedFiles, ['src/mixed.js'], 'Fast-skip kee
 assert.equal(fastSkipNodes[0].verifiedByCommand, true, 'Fast-skip keeps run_command result aligned');
 
 // Hook no-op guard & session LRU cache external invalidation
-const agyIoMod = await import(path.join(ROOT, 'scripts/session-io.mjs'));
+const agyIoMod = await importRel('scripts/session-io.mjs');
 const hookBefore = agyIoMod.loadSession('conv-agy-1');
 runAgyHook({
   hookEventName: 'SessionStart',
@@ -982,7 +983,7 @@ process.stdout.write(JSON.stringify({
 `,
   'utf8'
 );
-fs.chmodSync(mockAgyBin, 0o755);
+if (process.platform !== 'win32') fs.chmodSync(mockAgyBin, 0o755);
 process.env.OUTLINE_SIDEBAR_AGY_BIN = mockAgyBin;
 process.env.MOCK_AGY_FAIL = '1';
 const refFail = await sidecarMod.handleOutlineAction({ action: 'refine', conversationId: swarmCoordId });
@@ -1019,7 +1020,7 @@ runAgyHook({
   error: ''
 });
 
-const agyStoreMod = await import(path.join(ROOT, 'scripts/store.mjs'));
+const agyStoreMod = await importRel('scripts/store.mjs');
 process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 assert.equal(agyStoreMod.loadSession('conv-agy-1').nodes[0].isStale, true);
 
@@ -1077,7 +1078,7 @@ assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
 process.env.DSH_OUTLINE_DATA_DIR = tmpDshStore;
 
-const hostMod = await import(path.join(ROOT, 'index.js'));
+const hostMod = await importRel('index.js');
 assert.deepEqual(hostMod.inject, ['tools']);
 
 const listeners = new Map();
@@ -1666,7 +1667,7 @@ assert.equal(dshAfterClearSync.json.value.nodes.length, 0, 'Explicit clear suppr
 }
 
 // Host performance guards: read-only tools skip disk write, duplicate active/visible marks skip rewrite, LRU invalidates on external edit
-const dshStoreMod = await import(path.join(ROOT, 'lib/store.js'));
+const dshStoreMod = await importRel('lib/store.js');
 const noopSid = 'sess-dsh-noop-io';
 const noopPath = path.join(tmpDshStore, 'sessions', `${noopSid}.json`);
 mockCtx.emit(
@@ -1853,7 +1854,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
 
 // Behavioral parity check: client.js DENSITY_HELPERS matches lib/density-model.mjs
 {
-  const dm = await import(path.join(ROOT, 'lib/density-model.mjs'));
+  const dm = await importRel('lib/density-model.mjs');
   const dshDm = clientExports.DENSITY_HELPERS;
   assert(dshDm && typeof dshDm.createDensityState === 'function', 'client.js exports DENSITY_HELPERS');
   const pNodes = [
@@ -2258,8 +2259,8 @@ const codexEnv = {
 process.env.OUTLINE_CODEX_HOME = tmpCodexHome;
 process.env.OUTLINE_CODEX_DATA_DIR = tmpCodexData;
 process.env.OUTLINE_CODEX_NO_LISTEN = '1';
-const codexStore = await import(path.join(ROOT, 'codex/codex-store.mjs'));
-const codexRefiner = await import(path.join(ROOT, 'codex/codex-refine-llm.mjs'));
+const codexStore = await importRel('codex/codex-store.mjs');
+const codexRefiner = await importRel('codex/codex-refine-llm.mjs');
 
 assert.throws(() => codexStore.requireThreadId(''));
 assert.throws(() => codexStore.requireThreadId('auto'));
@@ -2537,7 +2538,7 @@ advHistDb.close();
 
 process.env.OUTLINE_CODEX_HOME = tmpCodexAdvHome;
 process.env.OUTLINE_CODEX_DATA_DIR = tmpCodexAdvData;
-const codexDbMod = await import(path.join(ROOT, 'codex/codex-db.mjs'));
+const codexDbMod = await importRel('codex/codex-db.mjs');
 
 const recentAdv = codexDbMod.listRecentCodexThreads(20);
 assert(recentAdv.every((t) => t.id !== 'adv-guardian' && t.id !== 'adv-exec' && t.id !== 'adv-ghost' && t.id !== 'adv-sub-spawn'), 'listRecentCodexThreads excludes guardian, exec, ghost, and subagent threads');
@@ -2606,13 +2607,13 @@ for (const rel of [
   'lib/session-store.mjs',
   'lib/mcp-transport.mjs'
 ]) {
-  const mod = await import(path.join(ROOT, rel));
+  const mod = await importRel(rel);
   assert(Object.keys(mod).length > 0, `Unified module exports symbols: ${rel}`);
 }
 
 // Verify unified lib/ruler.mjs view model (topic grouping, branch clustering, compaction cuts, Scheme A context usage)
 {
-  const rulerMod = await import(path.join(ROOT, 'lib/ruler.mjs'));
+  const rulerMod = await importRel('lib/ruler.mjs');
   const sampleNodes = [
     { id: 'g1', turn: 0, parentId: null, isTopicGroup: true, kind: 'turn', title: 'Topic 1', status: 'DONE' },
     { id: 'n1', turn: 1, parentId: 'g1', kind: 'turn', title: 'First', status: 'DONE', touchedFiles: ['a.js'] },
@@ -2657,7 +2658,7 @@ for (const rel of [
 
   // Ensure both payload builders attach payload.ruler and Codex assembler inlines ruler.js
   assert(liveSyncedAfter.ruler && liveSyncedAfter.ruler.items.length >= 1, 'Codex payload includes payload.ruler');
-  const codexServerMod = await import(path.join(ROOT, 'codex/mcp-server.mjs'));
+  const codexServerMod = await importRel('codex/mcp-server.mjs');
   const assembledHtml = codexServerMod.readAssembledPanelHtml();
   assert(assembledHtml.includes('window.__OUTLINE_RULER__') && !assembledHtml.includes('/* __OUTLINE_RULER__ */'), 'Codex assembled HTML inlines sidecars/outline_pane/ruler.js');
 }
@@ -2666,10 +2667,10 @@ for (const rel of [
 // PART E: Harness Signals, Density Model & 3-Platform Native Signal Collectors
 // ============================================================================
 {
-  const hsMod = await import(path.join(ROOT, 'lib/harness-signals.mjs'));
-  const dmMod = await import(path.join(ROOT, 'lib/density-model.mjs'));
-  const rulerMod = await import(path.join(ROOT, 'lib/ruler.mjs'));
-  const statusMod = await import(path.join(ROOT, 'lib/status.mjs'));
+  const hsMod = await importRel('lib/harness-signals.mjs');
+  const dmMod = await importRel('lib/density-model.mjs');
+  const rulerMod = await importRel('lib/ruler.mjs');
+  const statusMod = await importRel('lib/status.mjs');
 
   // 1) Zero imports invariant on lib/density-model.mjs (for zero-build browser wrapping in PR 2)
   const dmSource = fs.readFileSync(path.join(ROOT, 'lib/density-model.mjs'), 'utf8');
@@ -2800,7 +2801,7 @@ for (const rel of [
   assert.deepEqual(dmMod.applyGlobalDensityChange(2, dNodes, dState, dIdx), { detail: 2, shouldResetScrollTop: false });
 
   // 5) AGY native collector (Scheme A tokens-only vs adaptive, gates, artifacts, swarm workspace_mode)
-  const agyParser = await import(path.join(ROOT, 'lib/parsers/agy-transcript.mjs'));
+  const agyParser = await importRel('lib/parsers/agy-transcript.mjs');
   const agyPreCp = [
     JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Plan feature', created_at: '2026-12-01T00:00:00Z' }),
     JSON.stringify({
@@ -2846,7 +2847,7 @@ for (const rel of [
   assert.equal(agyPostTurns[1].status, 'ERRORED');
   assert.equal(agyPostTurns[1].gateReason, 'Boom error');
 
-  const branchesMod = await import(path.join(ROOT, 'scripts/branches.mjs'));
+  const branchesMod = await importRel('scripts/branches.mjs');
   const tmpAgySig = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-agy-sig-'));
   try {
     const coord = '11111111-1111-1111-1111-111111111111';
@@ -2887,7 +2888,7 @@ for (const rel of [
   }
 
   // 6) Codex native collector (contextCompaction, rollout token_count, plan/review artifacts, request_user_input)
-  const codexParser = await import(path.join(ROOT, 'lib/parsers/codex-transcript.mjs'));
+  const codexParser = await importRel('lib/parsers/codex-transcript.mjs');
   const cxItems = codexParser.parseCodexThreadItemsWithSignals([
     { turn_id: 'u1', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Plan it' }] }) },
     { turn_id: 'u1', item_type: 'plan', item_json: JSON.stringify({ type: 'plan', text: '# Rollout Plan\nStep 1' }) },
@@ -2916,7 +2917,7 @@ for (const rel of [
   assert.equal(cxRollRes.contextUsage.maxTokens, 200000);
 
   // 7) DSH native collector (compaction/summary, request/context+usage, approval/*, deliverables/todo, child cwd isolation)
-  const dshSyncMod = await import(path.join(ROOT, 'lib/dsh-sync.mjs'));
+  const dshSyncMod = await importRel('lib/dsh-sync.mjs');
   const dshMsgs = [
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Build' }] },
     { id: 'a1', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Done 1' }] },
@@ -2979,7 +2980,7 @@ for (const rel of [
   assert.equal(dshSub.wakeupAt, 9999);
 
   // 8) PR 2: wrapZeroImportEsmAsGlobal parity + AGY/Codex HTML assembly + ruler compaction quote
-  const { wrapZeroImportEsmAsGlobal } = await import(path.join(ROOT, 'lib/fs-utils.mjs'));
+  const { wrapZeroImportEsmAsGlobal } = await importRel('lib/fs-utils.mjs');
   assert.throws(() => wrapZeroImportEsmAsGlobal("import fs from 'node:fs';\nexport const x = 1;", '__BAD__'));
   const densitySrc = fs.readFileSync(path.join(ROOT, 'lib/density-model.mjs'), 'utf8');
   const wrappedDensity = wrapZeroImportEsmAsGlobal(densitySrc, '__OUTLINE_DENSITY__');
@@ -3018,8 +3019,8 @@ for (const rel of [
   // Verify both AGY readIndexHtml() and Codex readAssembledPanelHtml() inline __OUTLINE_DENSITY__ cleanly
   process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
   process.env.OUTLINE_CODEX_NO_LISTEN = '1';
-  const agyMainMod = await import(path.join(ROOT, 'sidecars/outline_pane/main.mjs'));
-  const codexMainMod = await import(path.join(ROOT, 'codex/mcp-server.mjs'));
+  const agyMainMod = await importRel('sidecars/outline_pane/main.mjs');
+  const codexMainMod = await importRel('codex/mcp-server.mjs');
   const agyAssembled = agyMainMod.readIndexHtml();
   const codexAssembled = codexMainMod.readAssembledPanelHtml();
   for (const [label, html] of [['AGY', agyAssembled], ['Codex', codexAssembled]]) {
@@ -3041,7 +3042,7 @@ for (const rel of [
   }
 
   // Real-device QA regression checks: HTML entity + markdown link/heading cleanup & DSH style refresh
-  const { stripMarkdownNoise } = await import(path.join(ROOT, 'lib/turn-builder.mjs'));
+  const { stripMarkdownNoise } = await importRel('lib/turn-builder.mjs');
   assert.equal(stripMarkdownNoise('&#x20;[Spec](/path/to/spec.md)'), ' Spec', 'stripMarkdownNoise decodes &#x20; and unwraps markdown links');
   assert.equal(stripMarkdownNoise('&nbsp;[Docs](/docs)&nbsp;ok'), ' Docs ok', 'stripMarkdownNoise decodes &nbsp;');
   const cleanedTurnNodes = buildNodesFromMessages([
@@ -3105,7 +3106,7 @@ for (const rel of [
 // PART E: Shared Update Notifier & Release Archive Integrity
 // ============================================================================
 {
-  const uc = await import(path.join(ROOT, 'lib/update-checker.mjs'));
+  const uc = await importRel('lib/update-checker.mjs');
   assert.equal(uc.compareSemver('1.4.2', '1.4.1'), 1);
   assert.equal(uc.compareSemver('v1.4.1', '1.4.1'), 0);
   assert.equal(uc.compareSemver('1.4.1', '1.4.2'), -1);
@@ -3271,7 +3272,7 @@ for (const rel of [
   assert.equal(agyDismiss.status, 200);
   assert.equal(agyDismiss.body.value.dismissed, true);
   assert.equal(sidecarMod.handleOutlineAction({ action: 'dismiss_update' }).status, 400, 'AGY action still requires conversationId');
-  const codexMain = await import(path.join(ROOT, 'codex/mcp-server.mjs'));
+  const codexMain = await importRel('codex/mcp-server.mjs');
   const codexDismiss = await codexMain.handleRpcRequest({
     jsonrpc: '2.0',
     id: 99,

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { normalizeRelPath } from "../lib/fs-utils.mjs";
 import {
   checkCoreLayerIsolation,
   checkNoPersonalPaths,
@@ -11,6 +12,7 @@ import {
   checkSidecarNoExternalUrls,
   checkSubprocessSafety,
   checkThreePlatformVersionSync,
+  checkWindowsPathSafety,
   checkZeroRuntimeDeps,
   discoverActiveJsFiles,
   runArchLint,
@@ -126,6 +128,36 @@ test("checkPluginManifests validates AGY allowlist, mcp_config paths/secrets, an
     assert.ok(errs.some((e) => e.includes("hardcoded secret")));
     assert.ok(errs.some((e) => e.includes("relative paths")));
     assert.ok(errs.some((e) => e.includes("positive numeric timeout")));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("normalizeRelPath handles Windows drive case, extended prefixes, and UNC paths on all OSes", () => {
+  assert.equal(normalizeRelPath("c:\\Users\\Alice\\repo\\src\\a.js", "C:\\Users\\Alice\\repo"), "src/a.js");
+  assert.equal(
+    normalizeRelPath("\\\\?\\C:\\Users\\Alice\\repo\\src\\中文 笔记.md", "", ["C:/Users/Alice/repo"]),
+    "src/中文 笔记.md",
+  );
+  assert.equal(normalizeRelPath("\\\\?\\UNC\\srv\\share\\repo\\a.js", "//srv/share/repo"), "a.js");
+  assert.equal(normalizeRelPath("/Users/alice/repo/src/a.js", "/Users/alice/repo"), "src/a.js");
+});
+
+test("checkWindowsPathSafety catches raw import(path.join) and missing .gitattributes eol=lf", () => {
+  assert.deepEqual(checkWindowsPathSafety(ROOT_DIR), []);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-win-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "scripts/bad.mjs"), "const m = await import(path.join(ROOT, 'a.mjs'));\n");
+    fs.writeFileSync(path.join(tmp, ".gitattributes"), "* text=auto\n");
+    const errs = checkWindowsPathSafety(tmp, ["scripts/bad.mjs"]);
+    assert.equal(errs.length, 2);
+    assert.ok(errs.some((e) => e.includes("pathToFileURL")));
+    assert.ok(errs.some((e) => e.includes("eol=lf")));
+
+    fs.writeFileSync(path.join(tmp, "scripts/bad.mjs"), "const m = await import(pathToFileURL(path.join(ROOT, 'a.mjs')).href);\n");
+    fs.writeFileSync(path.join(tmp, ".gitattributes"), "* text=auto\n*.mjs text eol=lf\n");
+    assert.deepEqual(checkWindowsPathSafety(tmp, ["scripts/bad.mjs"]), []);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

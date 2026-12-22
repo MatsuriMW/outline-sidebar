@@ -32,12 +32,19 @@ const REFINE_TIMEOUT_MS = 75000;
 const inFlightRefines = new Set();
 
 export function resolveAgyBinary() {
-  const candidates = [
-    process.env.OUTLINE_SIDEBAR_AGY_BIN,
-    path.join(os.homedir(), '.local', 'bin', 'agy'),
-    '/opt/homebrew/bin/agy',
-    '/usr/local/bin/agy'
-  ].filter(Boolean);
+  const candidates = process.platform === 'win32'
+    ? [
+        process.env.OUTLINE_SIDEBAR_AGY_BIN,
+        path.win32.join(os.homedir(), '.local', 'bin', 'agy.exe'),
+        path.win32.join(process.env.LOCALAPPDATA || path.win32.join(os.homedir(), 'AppData', 'Local'), 'Programs', 'antigravity-cli', 'agy.exe'),
+        path.win32.join(process.env.APPDATA || path.win32.join(os.homedir(), 'AppData', 'Roaming'), 'npm', 'agy.cmd')
+      ].filter(Boolean)
+    : [
+        process.env.OUTLINE_SIDEBAR_AGY_BIN,
+        path.join(os.homedir(), '.local', 'bin', 'agy'),
+        '/opt/homebrew/bin/agy',
+        '/usr/local/bin/agy'
+      ].filter(Boolean);
   for (const c of candidates) {
     try {
       if (fs.existsSync(c)) return c;
@@ -60,11 +67,14 @@ function defaultExecRunner(prompt, model) {
     '60s',
     `-p=${prompt}`
   ];
+  const isJsScript = /\.(?:mjs|js|cjs)$/i.test(bin);
+  const cmd = isJsScript ? process.execPath : bin;
+  const cmdArgs = isJsScript ? [bin, ...args] : args;
   return new Promise((resolve, reject) => {
     execFile(
-      bin,
-      args,
-      { timeout: REFINE_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, env: { ...process.env } },
+      cmd,
+      cmdArgs,
+      { timeout: REFINE_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, env: { ...process.env }, windowsHide: true },
       (err, stdout, stderr) => {
         if (err) {
           reject(new Error(String((stderr || err.message || err)).trim().slice(0, 240)));

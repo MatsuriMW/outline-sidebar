@@ -294,6 +294,30 @@ export function checkPluginManifests(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
+export function checkWindowsPathSafety(rootDir = DEFAULT_ROOT, files = discoverActiveJsFiles(rootDir)) {
+  const errs = [];
+  for (const rel of files) {
+    if (rel === "scripts/lint-arch.mjs") continue;
+    const abs = path.join(rootDir, rel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, "utf8");
+    if (/\bimport\(\s*path\.(?:join|resolve)\(/.test(src)) {
+      errs.push(`${rel}: [windows-esm] raw import(path.join/resolve(...)) breaks on Windows; wrap with pathToFileURL(...).href`);
+    }
+  }
+  const gitattrPath = path.join(rootDir, ".gitattributes");
+  const hasGit = fs.existsSync(path.join(rootDir, ".git"));
+  if (fs.existsSync(gitattrPath)) {
+    const content = fs.readFileSync(gitattrPath, "utf8");
+    if (!content.includes("eol=lf")) {
+      errs.push(".gitattributes: [windows-eol] must include eol=lf rules");
+    }
+  } else if (hasGit) {
+    errs.push(".gitattributes: [windows-eol] missing .gitattributes with eol=lf rules");
+  }
+  return errs;
+}
+
 export function runArchLint(rootDir = DEFAULT_ROOT) {
   const files = discoverActiveJsFiles(rootDir);
   const errs = [];
@@ -316,6 +340,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
   errs.push(...checkNoPersonalPaths(rootDir, files));
   errs.push(...checkSubprocessSafety(rootDir, files));
   errs.push(...checkPluginManifests(rootDir));
+  errs.push(...checkWindowsPathSafety(rootDir, files));
   return { ok: errs.length === 0, fileCount: files.length, errors: errs };
 }
 
@@ -327,5 +352,5 @@ if (isMain) {
     console.error(`FAIL lint-arch: ${res.errors.length} violation(s)`);
     process.exit(1);
   }
-  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/sidecar/version-sync/paths/subprocess/manifests OK`);
+  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/sidecar/version-sync/paths/subprocess/manifests/win-paths OK`);
 }
