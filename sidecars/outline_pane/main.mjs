@@ -3,10 +3,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { wrapZeroImportEsmAsGlobal } from '../../lib/fs-utils.mjs';
+import { createUpdateChecker, openValidatedReleaseUrl } from '../../lib/update-checker.mjs';
 import {
   backfillOutline,
   buildOutlinePayload,
   clearOutlineSession,
+  getStoreDir,
   loadSession,
   refineOutline,
   regroupOutlineNodes,
@@ -17,6 +19,11 @@ import {
 import { refineSessionWithLightweightModel } from '../../scripts/refine-llm.mjs';
 
 export const VERSION = '1.4.1';
+export const updateChecker = createUpdateChecker({
+  platform: 'agy',
+  currentVersion: VERSION,
+  getStoreDir
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(__dirname, 'index.html');
@@ -88,15 +95,27 @@ export function handleOutlineGet(query, fallbackConvId = '') {
     query && (query.sync === '1' || query.sync === 'true' || query.sync === true);
   const session = wantsSync ? syncSessionFromTranscript(convId) : loadSession(convId);
   const since = query && Number(query.since);
+  const updateInfo = updateChecker.getUpdateInfo();
   if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
     return {
       status: 200,
-      body: { ok: true, unchanged: true, updatedAt: session.updatedAt }
+      body: {
+        ok: true,
+        unchanged: true,
+        updatedAt: session.updatedAt,
+        ...(updateInfo ? { updateInfo } : {})
+      }
     };
   }
   return {
     status: 200,
-    body: { ok: true, value: buildOutlinePayload(session, lens, { includeMarkdown: false }) }
+    body: {
+      ok: true,
+      value: {
+        ...buildOutlinePayload(session, lens, { includeMarkdown: false }),
+        updateInfo
+      }
+    }
   };
 }
 
@@ -108,6 +127,21 @@ export function handleOutlineAction(body, fallbackConvId = '') {
   const action = String(data.action || '');
 
   try {
+    if (action === 'dismiss_update') {
+      updateChecker.dismissVersion(data.version || '');
+      return {
+        status: 200,
+        body: { ok: true, value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() } }
+      };
+    }
+    if (action === 'open_release') {
+      const targetUrl =
+        data.url ||
+        (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
+        '';
+      openValidatedReleaseUrl(targetUrl);
+      return { status: 200, body: { ok: true, value: { opened: true } } };
+    }
     if (action === 'backfill') {
       const payload = backfillOutline(convId);
       return { status: 200, body: { ok: true, value: payload } };
@@ -173,7 +207,8 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/branch-utils.mjs'),
     path.resolve(__dirname, '../../lib/refine-core.mjs'),
     path.resolve(__dirname, '../../lib/outline-core.mjs'),
-    path.resolve(__dirname, '../../lib/session-store.mjs')
+    path.resolve(__dirname, '../../lib/session-store.mjs'),
+    path.resolve(__dirname, '../../lib/update-checker.mjs')
   ];
   const readSig = () =>
     watchedFiles

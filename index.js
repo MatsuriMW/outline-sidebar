@@ -4,6 +4,7 @@ import {
   backfillOutline,
   buildOutlinePayload,
   clearOutlineSession,
+  getStoreDir,
   loadSession,
   markActiveSession,
   markVisibleSession,
@@ -17,6 +18,7 @@ import {
   updateNodeFlags,
   visibleSessionId
 } from './lib/store.js';
+import { createUpdateChecker, openValidatedReleaseUrl } from './lib/update-checker.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
 import {
   attachDshBranches,
@@ -32,6 +34,11 @@ import {
 export const name = 'dsh-plugin-outline-sidebar';
 
 const PKG = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const updateChecker = createUpdateChecker({
+  platform: 'dsh',
+  currentVersion: PKG.version,
+  getStoreDir
+});
 
 function loadLocaleJson(relPath) {
   try {
@@ -567,17 +574,26 @@ export function apply(ctx) {
             session = loadSession(sessionId);
           }
           const since = Number(url.searchParams.get('since'));
+          const updateInfo = updateChecker.getUpdateInfo();
           if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
-            sendJson(res, 200, { ok: true, unchanged: true, updatedAt: session.updatedAt });
+            sendJson(res, 200, {
+              ok: true,
+              unchanged: true,
+              updatedAt: session.updatedAt,
+              ...(updateInfo ? { updateInfo } : {})
+            });
             return;
           }
           const parentSession = resolveParentSession(dshSession);
           sendJson(res, 200, {
             ok: true,
-            value: buildOutlinePayload(session, lens, {
-              includeMarkdown: !wantsSync,
-              parentSession
-            })
+            value: {
+              ...buildOutlinePayload(session, lens, {
+                includeMarkdown: !wantsSync,
+                parentSession
+              }),
+              updateInfo
+            }
           });
           return;
         }
@@ -602,6 +618,27 @@ export function apply(ctx) {
             sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
           const parentSession = resolveParentSession(dshSession);
 
+          if (action === 'dismiss_update') {
+            updateChecker.dismissVersion(body.version || '');
+            sendJson(res, 200, {
+              ok: true,
+              value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() }
+            });
+            return;
+          }
+          if (action === 'open_release') {
+            try {
+              const targetUrl =
+                body.url ||
+                (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
+                '';
+              openValidatedReleaseUrl(targetUrl);
+              sendJson(res, 200, { ok: true, value: { opened: true } });
+            } catch (err) {
+              sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
+            }
+            return;
+          }
           if (action === 'mark') {
             if (!body.id || typeof body.id !== 'string' || !body.id.trim()) {
               sendJson(res, 400, { ok: false, error: 'Marking requires a node id.' });

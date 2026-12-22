@@ -53,7 +53,7 @@ agy plugin list
 
 1. **零凭证读取与存储隔离**：绝不读取、提取或代理 `~/.gemini/antigravity` 下的任何 OAuth 令牌或内部数据库；自动同步与分支发现仅只读当前会话公开落盘的 `transcript.jsonl`、`.system_generated/swarm/` 与子会话尾部状态，静默 Refine 仅在用户显式点击「精细化」时通过本地 `agy` CLI 触发；大纲元数据仅保存在独立的 `~/.gemini/plugin-data/outline-sidebar/` 目录。
 2. **纯被动本地钩子**：`hooks.json` 仅监听公开的 `SessionStart` 与 `PostToolUse` 事件，经轻量 `scripts/session-io.mjs` 处理标准 `stdin` 参数后毫秒级返回 `{}`（退出码恒为 `0`），**零外网请求、无后台隐藏模型调用、不使用 `Stop` 钩子强制续跑循环**。
-3. **零外链本地 Sidecar 沙箱**：`sidecars/outline_pane/` 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，服务端单文档内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），不含任何外部 URL 或 CDN 脚本。
+3. **零外链本地 Sidecar 沙箱**：`sidecars/outline_pane/` 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，服务端单文档内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），UI 不含任何外部 URL 或 CDN 脚本；后端每 12 小时仅通过 GitHub Releases API + `ETag` 静默检查一次新版本（不发送用户数据，设 `OUTLINE_UPDATE_CHECK=0` 可关闭）。
 
 ---
 

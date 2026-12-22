@@ -228,7 +228,8 @@ dsh web
 - **轮次详情抽屉（Turn Detail Drawer）**：双击普通轮次或合成大标题展开内嵌详情抽屉（完整提问/回复、待决项、可点击 `toggleAuxPane` 打开的文件与命令证据）并复制首句定位片段（双击分支直达子会话）。
 - **后端静默轻量模型 Refine**：点击「精细化」在后台静默调用本地 `agy` CLI（`Gemini Hydrogen (Low)`），聚类为 3 层话题树并更新短标题，**零污染主对话**；通过 `sourceTurns` 精确保留证据、固定、手动状态与分支归属。
 - **6 项 Agent Harness 信号与可拖动三档显微镜滑块**：统一集成 `lib/harness-signals.mjs` 与 `lib/density-model.mjs`——支持原生 `CHECKPOINT` 压缩拉链与 Pin 汇总引用浮层、自适应上下文水位（压缩前仅展示真实 token 数，压缩后按阈值估算 `%`）、人机阻塞门冒泡（`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`）、方案/交付产物卡片、Worktree 隔离与 `同改此文件` 冲突检测、异步唤醒未读微点，以及右下角可拖动/点击的三档显微镜滑块与柔和暖灰无边框大纲 `▸`/`▾`/`•` 折展（密度 3 合入原始对话区）。
-- **合规与账号安全**：绝不读取或代理 `antigravity-oauth-token` 与内部数据库；数据仅保存在 `~/.gemini/plugin-data/outline-sidebar/`（保留最近 100 会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse` 并以 `{}` 退出码 `0` 返回；Sidecar 仅监听 `127.0.0.1`、校验 `X-Sidecar-Token`、零外链。
+- **合规与账号安全**：绝不读取或代理 `antigravity-oauth-token` 与内部数据库；数据仅保存在 `~/.gemini/plugin-data/outline-sidebar/`（保留最近 100 会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse` 并以 `{}` 退出码 `0` 返回；Sidecar 仅监听 `127.0.0.1`、校验 `X-Sidecar-Token`、UI 零外链。
+- **静默升级提醒（三端通用）**：后端每 12 小时通过 GitHub Releases API + `ETag` 后台检查一次各自平台独立版本号（不阻塞面板、不发送用户数据、钩子依然零外网）；发现新版时在顶部显示可忽略细条，支持一键复制 AI 升级指令或跳转发布页；设环境变量 `OUTLINE_UPDATE_CHECK=0` 可完全关闭。
 
 ### OpenAI Codex Desktop（`codex` `v1.1.1`）
 
