@@ -3580,6 +3580,103 @@ for (const rel of [
       assert(sidecarAppF.includes('<button type="button" class="resume-row" data-jump='), 'AGY/Codex single pinned anchor uses native button');
       assert(clientF.includes("h('button', { key: 'pins', type: 'button', className: 'dsh-ol-rrow'"), 'DSH single pinned anchor uses native button');
     }
+
+    // PART G: User Question Weighting in Refine + Dedicated Q&A Lens (`qa`)
+    {
+      const { serializeSessionForRefine, buildRefineSystemInstructions } = await importRel('lib/refine-core.mjs');
+      const { buildCoreOutlineTools } = await importRel('lib/mcp-transport.mjs');
+      const { isUserQuestionNode, buildNodesFromTopics, applyGeneratedOutline, toMarkdown, buildOutlineStats, buildRulerModel } = await importRel('lib/outline-core.mjs');
+
+      // 1. Implicit vs explicit user question detection (excludes pure imperatives)
+      const qaMsgs = [
+        { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '帮我改一下 README 里的文案' }] },
+        { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '已修改 README 文案。' }] },
+        { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '为什么这里要用 SQLite' }] },
+        { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '因为 Codex 本机历史存在 SQLite 中，只读查询更快。' }] },
+        { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '它和 rollout JSONL 有什么区别？' }] },
+        { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'SQLite 支持 JSON1 投影过滤大体积输出，JSONL 仅作缺失兜底。' }] }
+      ];
+      const qaTurns = buildNodesFromMessages(qaMsgs, []);
+      assert.equal(qaTurns.length, 3);
+      assert.equal(qaTurns[0].question, '', 'Pure imperative command is not classified as a user question');
+      assert.equal(qaTurns[1].question, '为什么这里要用 SQLite', 'Implicit CN question without ? is extracted');
+      assert.equal(qaTurns[2].question, '它和 rollout JSONL 有什么区别？', 'Explicit CN question with ？ is extracted');
+      assert.equal(isUserQuestionNode(qaTurns[0]), false);
+      assert.equal(isUserQuestionNode(qaTurns[1]), true);
+
+      // 2. Refine serialization marks user questions & keeps them under tight truncation budget
+      const fillerTurns = [];
+      for (let i = 1; i <= 12; i += 1) {
+        fillerTurns.push({
+          id: `ft${i}`,
+          turn: i,
+          kind: 'turn',
+          title: `Execution step ${i} refactoring module code`,
+          userPreview: `Please refactor execution step ${i} and verify formatting across helper files.`,
+          question: i === 4 ? '为什么需要把这部分拆到独立核心文件？' : '',
+          conclusion: `Completed step ${i} with clean diff and passing syntax checks.`,
+          replyPreview: i === 4 ? '因为 AGY、Codex 和 DSH 三端共用核心逻辑，拆出来避免三处各自维护分叉。' : ''
+        });
+      }
+      const serializedQa = JSON.parse(serializeSessionForRefine(fillerTurns, 1600));
+      const keptQ = serializedQa.find((it) => it.turn === 4);
+      assert(keptQ && keptQ.isUserQuestion === true, 'Refine serialization prioritizes mid-session user question under tight budget');
+      assert.equal(keptQ.question, '为什么需要把这部分拆到独立核心文件？');
+      assert(keptQ.reply && keptQ.reply.includes('避免三处各自维护分叉'), 'Refine serialization includes fuller reply preview for user questions');
+      const refineInstr = buildRefineSystemInstructions();
+      assert(refineInstr.includes('HIGH PRIORITY FOR USER QUESTIONS'), 'Refine system instructions emphasize user question priority');
+      assert(refineInstr.includes('Do NOT merge, fold away, or omit a user question turn'), 'Refine forbids swallowing user question turns');
+
+      // 3. applyGeneratedOutline inherits missing question & restores omitted user question turn
+      const qaSession = { conversationId: 'qa-restore', title: '', nodes: [...qaTurns], nextSeq: 4, refined: false };
+      const partialRefined = buildNodesFromTopics([
+        {
+          title: '存储说明',
+          children: [
+            { title: '修改 README', sourceTurns: [1], status: 'DONE', question: '', conclusion: '更新完成' },
+            { title: 'SQLite 选型原因', sourceTurns: [2], status: 'DONE', question: '', conclusion: '' }
+          ]
+        }
+      ]);
+      applyGeneratedOutline(qaSession, partialRefined, true, { transcriptTurns: qaTurns });
+      const inheritedQ = qaSession.nodes.find((n) => Array.isArray(n.sourceTurns) && n.sourceTurns.includes(2));
+      assert.equal(inheritedQ.question, '为什么这里要用 SQLite', 'Mapped turn inherits omitted question from transcript');
+      assert(inheritedQ.conclusion.includes('只读查询更快'), 'Mapped turn inherits omitted conclusion from transcript');
+      const restoredQ = qaSession.nodes.find((n) => Array.isArray(n.sourceTurns) && n.sourceTurns.includes(3));
+      assert(restoredQ, 'Completely omitted user question turn is restored automatically on refine');
+      assert.equal(restoredQ.question, '它和 rollout JSONL 有什么区别？');
+      assert.equal(restoredQ.parentId, qaSession.nodes[0].id, 'Restored question attaches to nearest preceding root topic');
+
+      // 4. Attention Ruler elevates completed pure Q&A turn above done-minor
+      const qaRuler = buildRulerModel([
+        { id: 'r1', turn: 1, kind: 'turn', title: 'Done cmd', status: 'DONE', question: '', conclusion: 'ok', touchedFiles: [], commands: [], openItems: [] },
+        { id: 'r2', turn: 2, kind: 'turn', title: 'Why SQLite?', status: 'DONE', question: '为什么用 SQLite？', conclusion: '只读更快', touchedFiles: [], commands: [], openItems: [] }
+      ]);
+      assert.equal(qaRuler.items[0].weightTier, 'done-minor');
+      assert.equal(qaRuler.items[1].weightTier, 'done-rich', 'Completed Q&A turn promoted to done-rich on Attention Ruler');
+      assert.equal(qaRuler.items[1].hasQuestion, true);
+
+      // 5. Markdown export, stats, and MCP schema support `qa` lens
+      const qaMd = toMarkdown(qaSession, 'qa');
+      assert(qaMd.includes('为什么这里要用 SQLite') && qaMd.includes('- A: '), 'qa Markdown exports questions with A: answers');
+      assert(qaMd.includes('它和 rollout JSONL 有什么区别？'), 'qa Markdown includes restored question');
+      assert(!qaMd.includes('修改 README'), 'qa Markdown excludes pure execution turns');
+      assert.equal(buildOutlineStats(qaSession.nodes).questionsCount, 2, 'Stats counts questions accurately');
+      const coreTools = buildCoreOutlineTools({ idField: 'conversationId' });
+      assert(coreTools.find((t) => t.name === 'outline_get').inputSchema.properties.lens.enum.includes('qa'), 'outline_get schema supports qa lens');
+      assert(coreTools.find((t) => t.name === 'outline_export').inputSchema.properties.lens.enum.includes('qa'), 'outline_export schema supports qa lens');
+      assert(fs.readFileSync(path.join(ROOT, 'codex/mcp-server.mjs'), 'utf8').includes("['all', 'qa', 'conclusions', 'open']"), 'Codex outline_panel_get schema supports qa lens');
+
+      // 6. Sidecar & DSH UI contract checks for Q&A lens & question surfacing
+      const sidecarHtmlQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
+      const sidecarIconsQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
+      const sidecarAppQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+      const clientQa = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+      assert(sidecarHtmlQa.includes('data-lens="qa"') && sidecarHtmlQa.includes('id="lensQaBtn"'), 'Sidecar HTML renders Q&A lens button');
+      assert(sidecarIconsQa.includes('ICON_QA'), 'Sidecar icons.js exports ICON_QA');
+      assert(sidecarAppQa.includes('isQuestionNode') && sidecarAppQa.includes('isSurfacedNode') && sidecarAppQa.includes("state.lens === 'qa'"), 'Sidecar app.js surfaces questions and renders Q&A lens');
+      assert(clientQa.includes('ICON_QA') && clientQa.includes("lens === 'qa'") && clientQa.includes('isSurfacedNode'), 'DSH client.js surfaces questions and renders Q&A lens');
+    }
   }
 
   fs.rmSync(tmpAgyStore, { recursive: true, force: true });

@@ -13,7 +13,7 @@ Keep each Codex thread's cognitive map clean, strictly isolated per `threadId`, 
    - Do NOT call `outline_record_turn` on routine turns — the Outline panel automatically syncs Codex's SQLite/rollout history, file changes, command verification, and subagent branches in the background.
    - If the user explicitly asks to print the outline as text inside the chat (e.g., `/outline text`), call `outline_get` with `{ "threadId": "<threadId>" }`.
 2. **Export (`/outline export`)**:
-   - Call `outline_export` with `{ "threadId": "<threadId>", "lens": "all" | "conclusions" | "open" }`.
+   - Call `outline_export` with `{ "threadId": "<threadId>", "lens": "all" | "qa" | "conclusions" | "open" }`.
 3. **Regroup / Refine (`/outline regroup` or Refine button)**:
    - Inspect existing nodes via `outline_get` and call `outline_regroup` with `{ "threadId": "<threadId>", "mappings": [...] }`.
    - When asked to refine the current thread into a 3-level topic tree, call `outline_refine_apply` with `{ "threadId": "<threadId>", "topics": [...] }` (preserving pins, importance, and manual statuses).

@@ -13,6 +13,7 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   const ICON_TOPIC = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.8" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M4.7 7.2v4.6h3.2M9.5 5h4M9.5 11.8h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_DECIDED = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.4"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_OPEN = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.35"/><path d="M6.4 6.3a1.7 1.7 0 0 1 3.2.7c0 1-1.6 1.2-1.6 2.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.3" r="0.7" fill="currentColor"/></svg>';
+  const ICON_QA = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2.6 3.5A1.5 1.5 0 0 1 4.1 2h7.8a1.5 1.5 0 0 1 1.5 1.5v5.8a1.5 1.5 0 0 1-1.5 1.5H6.8L3.7 13.4v-2.6H4.1a1.5 1.5 0 0 1-1.5-1.5V3.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M6.7 5.2a1.35 1.35 0 0 1 2.6.5c0 .75-1.3.95-1.3 1.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="8.9" r="0.65" fill="currentColor"/></svg>';
   const ICON_STALE = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M8 2.3L14 13H2L8 2.3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.3v3.3M8 11.2v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ICON_LENS_ALL = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="3.3" cy="4.2" r="1" fill="currentColor"/><path d="M6 4.2h7.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="3.3" cy="8" r="1" fill="currentColor"/><path d="M6 8h7.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="3.3" cy="11.8" r="1" fill="currentColor"/><path d="M6 11.8h7.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>';
   const ICON_SWARM = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="4" r="2" stroke="currentColor" stroke-width="1.4"/><circle cx="3.8" cy="11.8" r="2" stroke="currentColor" stroke-width="1.4"/><circle cx="12.2" cy="11.8" r="2" stroke="currentColor" stroke-width="1.4"/><path d="M6.9 5.7L4.9 10.1M9.1 5.7l2 4.4M5.8 11.8h4.4" stroke="currentColor" stroke-width="1.2"/></svg>';
@@ -155,6 +156,7 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
     ICON_TOPIC,
     ICON_DECIDED,
     ICON_OPEN,
+    ICON_QA,
     ICON_STALE,
     ICON_LENS_ALL,
     ICON_SWARM,
