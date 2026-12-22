@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-outline-sidebar",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh) and Google Antigravity. · 面向 DeepSeek Harness 与 Google Antigravity 的三层话题认知目录侧边栏插件。",
   "type": "module",
   "main": "./index.js",

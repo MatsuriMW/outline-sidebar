@@ -18,7 +18,7 @@ import {
 } from '../../scripts/store.mjs';
 import { refineSessionWithLightweightModel } from '../../scripts/refine-llm.mjs';
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.4.2';
 export const updateChecker = createUpdateChecker({
   platform: 'agy',
   currentVersion: VERSION,
