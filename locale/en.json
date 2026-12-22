@@ -48,6 +48,7 @@
   "drawerCmds": "Commands",
   "pin": "Pin",
   "unpin": "Unpin",
+  "pinnedTag": "PINNED",
   "importance": "Importance",
   "impNone": "None",
   "imp1": "1 · Low",

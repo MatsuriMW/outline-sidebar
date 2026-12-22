@@ -43,7 +43,7 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 
 - **三层有界话题树 & 工作记忆折叠**：同话题轮次并列挂在首块下，换话题另起顶层块，嵌套严格上限 **3 层**（`MAX_DEPTH = 2`）；同层超 5 项自动折叠早期记录，固定/重要节点按时间序常显。
 - **顶部 3 秒回魂卡 + 原地三透镜**：置顶锚定「当前话题 / 最新定论 / 待决或复验」，切走再回来 3 秒接回思路；在「全览 / 结论 / 待定」间原地过滤与搜索（未命中祖先降暗保留结构）。
-- **20 种 todoseq 任务状态图标**：每行行首直接显示低饱和 SVG 状态图标（`Doing` 持续旋转、刚切换 2.5s 播一次性出场动效、`CANCELLED` 标题删除线），支持手动切换与「自动」重置；**无强制验收关口、不自动代发消息**。
+- **8 种核心任务状态图标**：每行行首直接显示低饱和 SVG 状态图标（`Doing` 持续旋转、刚切换 2.5s 播一次性出场动效、`CANCELLED` 标题删除线），对齐客户端真实运行态（思考/工具执行中、中断暂停、出错、待确认/审批、依赖过期待复验、已完成），支持手动切换与「自动」重置；**无强制验收关口、不自动代发消息**。
 - **零 Token 被动文件过期雷达**：静默记录文件改动与命令退出状态；已验证定论依赖的文件后续被改时亮起低饱和赭石色 `待复验`，测试重跑通过自动清除。
 - **多代理分支 & 注意力刻度尺**：Subagent / Swarm 分支折叠挂在发起轮次下并可一键直达子会话；底部加高「注意力刻度尺」点击任意色块只对**那一条**单向逐层展开（绝不收缩），暖纸（`#faf9f6`）/ 暖石墨（`#171716`）双主题跟随宿主。
 
@@ -51,9 +51,17 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 
 > **三端同源**：以下组件实拍自 **Google Antigravity（`agy` `v1.4.2`）** 与 **OpenAI Codex Desktop（`codex` `v1.1.2`）** 共享的同一套零构建前端，**DeepSeek Harness（`dsh` `v1.8.2`）** 视觉与交互已全面对齐。
 
+#### 一键 Refine · 重塑长对话任务状态的语义拓扑
+
+点击右上角红框标出的第二个按钮 **Refine**，**能够重新归纳并准确归位长对话中任务的状态的语义拓扑**：后台静默把线性散落的长对话重新聚类为有界 3 层话题树、校准各任务节点状态与归属、同步更新顶部总标题，同时通过 `sourceTurns` 无损保留已置顶锚点、改动文件、命令验证证据与分支关系，**零污染主对话**。
+
+<p align="center">
+  <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar 实拍示例：右上角红框标出第二个 Refine 按钮，能够重新归纳并准确归位长对话中任务的状态的语义拓扑" width="380" />
+</p>
+
 #### 1. 顶部 3 秒回魂卡 · Gate 冒泡与三透镜筛选
 
-切回长会话时不用往上翻：置顶回魂卡锚定「当前话题 / 最新定论 / 阻塞门或过期预警」，支线 `NEEDOK` / `HITLIMIT` / `ERRORED` 会主动冒泡提醒；配合原地三透镜（全览 / 结论 / 待定）、搜索框 `/` 与跨轮文件筛选条，快速缩小排查范围。
+切回长会话时不用往上翻：置顶回魂卡锚定「当前话题 / 最新定论 / 阻塞门或过期预警」，支线 `NEEDOK` / `ERRORED` 会主动冒泡提醒；配合原地三透镜（全览 / 结论 / 待定）、搜索框 `/` 与跨轮文件筛选条，快速缩小排查范围。
 
 <p align="center">
   <img src="docs/components/resume-and-lenses.webp" alt="顶部 3 秒回魂卡、支线阻塞门冒泡、文件过期预警、顶栏 4 图标、三透镜与跨轮文件筛选条" width="820" />
@@ -61,7 +69,7 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 
 #### 2. 三层有界话题树 · 柔化大纲折展与工作记忆折叠
 
-对话按话题自动聚类为最多 3 层（`MAX_DEPTH = 2`），用柔和无边框 `▸` / `▾` / `•` 指示层级；已压缩话题带拉链标记与 `+N · ★` 折叠计数，**固定（Pin）节点按时间序常显**；同层超过 5 轮自动折进「展开更早 N 轮同话题记录」，避免信息过载。
+对话按话题自动聚类为最多 3 层（`MAX_DEPTH = 2`），用柔和无边框 `▸` / `▾` / `•` 指示层级；已压缩话题带拉链标记与 `+N · ★` 折叠计数，**置顶（Pin）节点按时间序常显**；同层超过 5 轮自动折进「展开更早 N 轮同话题记录」，避免信息过载。
 
 <p align="center">
   <img src="docs/components/topic-tree-folding.webp" alt="三层有界话题树、压缩话题折叠保留 Pin 子项、时间分隔线与工作记忆折叠" width="490" />
@@ -75,12 +83,12 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
   <img src="docs/components/density-slider-modes.webp" alt="三档显微镜滑块对比：密度 1 仅展开进行中、密度 2 中景摘要、密度 3 近景全细节" width="840" />
 </p>
 
-#### 4. 20 种任务状态内联选择器 & 行内动作条
+#### 4. 8 种核心任务状态内联选择器 & 行内动作条
 
-点击任意行首状态图标弹出分组状态选择器（`执行中` / `待我处理` / `已了结`，支持一键「自动」重置），`Shift+Click` 快捷流转；点击 `…` 或右键直接在节点下方展开行内动作条（状态 / 固定 / 重要度 `0–3` / 单向引用 / 折叠），**不遮挡底部刻度尺，也不自动代发消息**。
+点击任意行首状态图标弹出分组状态选择器（`执行中` / `待我处理` / `已了结`，支持一键「自动」重置），`Shift+Click` 快捷流转；点击 `…` 或右键直接在节点下方展开行内动作条（状态 / 置顶 / 重要度 `0–3` / 单向引用 / 折叠），**不遮挡底部刻度尺，也不自动代发消息**。
 
 <p align="center">
-  <img src="docs/components/status-and-actionbar.webp" alt="20 种任务状态内联选择器与行内动作条（固定、重要度星级、单向引用）" width="820" />
+  <img src="docs/components/status-and-actionbar.webp" alt="任务状态内联选择器与行内动作条（置顶、重要度星级、单向引用）" width="820" />
 </p>
 
 #### 5. 被动文件过期雷达 · 方案产物卡与证据/原文抽屉
@@ -119,11 +127,11 @@ AI 时代，最珍贵的是人类完整的、不被切分的注意力（undivide
 
 | 操作 | 效果 |
 |---|---|
-| **点击行首状态图标** / **`Shift+Click`** | 弹出 20 状态内联选择器（含「自动」重置） / 按 `Todo → Doing → Done → Todo` 快捷流转并持久化 |
+| **点击行首状态图标** / **`Shift+Click`** | 弹出 8 状态内联选择器（含「自动」重置） / 按 `Todo → Doing → Done → Todo` 快捷流转并持久化 |
 | **单击标题行** / **双击标题行** | 折展子项或叶子摘要（折叠父节点显 `+N` / `↳ N`） / 查看原文详情抽屉（分支直达子会话；DSH 端优先滚动聊天区并触发 1.6s 高亮闪框） |
 | **点击标题下小字文件行** | 展开改动文件与命令证据；点击具体文件可在宿主侧栏打开（AGY `toggleAuxPane` / Codex `openai/files/open` / DSH `openResource`） |
-| **点击 `…` 或右键卡片** | 在节点下方展开行内动作条（状态 / 固定 / 重要度 0–3 / 引用 / 折叠）；「引用」只写入上下文或草稿，**绝不自动发送** |
-| **顶栏 4 个图标** | 刷新同步 · 静默 Refine（聚类 3 层话题） · 复制当前视图 Markdown · 全部折展（三档显示密度改由右下角「显微镜滑块」拖动/点击切换） |
+| **点击 `…` 或右键卡片** | 在节点下方展开行内动作条（状态 / 置顶 / 重要度 0–3 / 引用 / 折叠）；「引用」只写入上下文或草稿，**绝不自动发送** |
+| **顶栏 4 个图标** | 刷新同步 · 静默 **Refine**（重新归纳并准确归位长对话中任务的状态的语义拓扑） · 复制当前视图 Markdown · 全部折展（三档显示密度改由右下角「显微镜滑块」拖动/点击切换） |
 | **底部注意力刻度尺** | 默认滚至最右最新块，竖滚轮横向滚动；点击色块仅对**那一条**单向逐层展开（子节点 → 摘要 → 早期同级 → 证据 → 抽屉） |
 | **键盘快捷键**（AGY & Codex） | `/` 聚焦搜索、`Esc` 关菜单或清搜索、`↑/↓` 沿可见节点移动、`Enter` 折展高亮节点（带 IME 防误触） |
 
@@ -237,7 +245,7 @@ dsh web
 
 - **MCP Apps `type: "thread"` 侧栏 + 严格单会话隔离**：提供 UI 资源 `ui://outline-sidebar/panel-v1` 与静态入口 `outline_panel`；未携带 `threadId` 时主动弹出最近线程选择器供手动绑定，**严禁回退到全局 `latest` 会话**；标题栏可随时点击切换绑定线程。
 - **只读 `node:sqlite` + rollout 双源同步**：通过 Node 内置 `node:sqlite`（`DatabaseSync` `readOnly: true`）只读 `~/.codex/{state_5.sqlite,thread_history_1.sqlite}`（缺失时回落 `sessions/**/rollout-*.jsonl`），使用 JSON1 投影剔除大体积命令输出/diff，降低 IO 与内存开销。
-- **原生状态映射与子代理分支**：解析 `thread_turns` 状态（`inProgress→DOING`、`interrupted→PAUSED`、`failed+限额→HITLIMIT`、其余 `failed→ERRORED`）与 `collabAgentToolCall` / `thread_spawn_edges`，将子代理挂载至对应发起轮次，支持 `codex://threads/<id>` 一键跳转及 `openai/files/open` 打开文件。
+- **原生状态映射与子代理分支**：解析 `thread_turns` 状态（`inProgress→DOING`、`interrupted→PAUSED`、`failed→ERRORED`）与 `collabAgentToolCall` / `thread_spawn_edges`，将子代理挂载至对应发起轮次，支持 `codex://threads/<id>` 一键跳转及 `openai/files/open` 打开文件。
 - **静默 `codex exec --ephemeral` 精排**：点击「精细化」在后台静默运行只读 ephemeral `codex exec`（`gpt-6-luna`，`--output-schema` 严格校验 JSON），零落盘、零污染主对话、失败零破坏。
 - **可选用户级钩子与 11 个 MCP 工具**：由于 Codex 已移除 `plugin_hooks`，通过 `npm run sync:codex -- --install-hooks` 可选追加 `~/.codex/hooks.json` 的 `SessionStart` 钩子（保留已有其他钩子不动）注入 `session_id`；暴露 `outline_panel` / `outline_open`、3 个 app-only 数据工具及 6 个模型工具。
 - **本地隔离与隐私**：数据仅保存在 `~/.codex/plugin-data/outline-sidebar/`（保留最近 100 会话），零外链、零凭证读取。
@@ -268,7 +276,7 @@ dsh web
 
 | 目录 / 文件 | 职责 |
 |---|---|
-| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | 共享零依赖纯核心（树上限、过期雷达、20 状态模型、多端解析、分支工具、精排 Schema、会话存储与 MCP 传输） |
+| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | 共享零依赖纯核心（树上限、过期雷达、8 状态模型、多端解析、分支工具、精排 Schema、会话存储与 MCP 传输） |
 | `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity（`agy`）Sidecar 面板（Codex 同享前端）、MCP 与被动钩子 |
 | `codex/` | OpenAI Codex Desktop（`codex`）MCP Apps 垫片、只读 SQLite 同步、子代理发现与静默精排 |
 | `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness（`dsh`）Host 服务、自动同步、React 右侧栏与本地化 |
@@ -277,7 +285,7 @@ dsh web
 在仓库根目录常用验证与同步命令：
 
 ```bash
-npm run verify       # 四端一体化校验（Part A–D，含 20 状态、单会话隔离、Schema 与 MCP Apps）
+npm run verify       # 四端一体化校验（Part A–D，含 8 状态、单会话隔离、Schema 与 MCP Apps）
 npm run sync:agy     # 同步 Antigravity 运行态
 npm run sync:codex   # 同步 Codex Desktop 本地 marketplace 与插件缓存
 ```

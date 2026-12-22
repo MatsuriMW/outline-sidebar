@@ -138,10 +138,19 @@
       .dsh-ol-resume.d3 .dsh-ol-rval { white-space: normal; overflow: visible; text-overflow: clip; }
       .dsh-ol-rrow { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 6px; font-size: 11.5px; line-height: 1.45; cursor: pointer; border-radius: 3px; padding: 2px 4px; margin: 0 -4px; }
       .dsh-ol-rrow:hover { background: var(--dsh-ol-hover); }
+      button.dsh-ol-rrow { border: none; background: transparent; width: calc(100% + 8px); text-align: left; font-family: inherit; color: inherit; }
       .dsh-ol-rtag { color: var(--dsh-ol-muted); display: inline-flex; align-items: center; justify-content: center; }
       .dsh-ol-rtag.warn { color: var(--dsh-ol-warn); }
       .dsh-ol-rtag.gate { color: var(--dsh-ol-err); }
       .dsh-ol-rtag.open { color: #b39a3e; }
+      .dsh-ol-rtag.pin { color: var(--dsh-ol-warn); }
+      .dsh-ol-rtag.pin svg { width: 11px; height: 11px; display: block; }
+      .dsh-ol-rrow.pins-row { cursor: default; }
+      .dsh-ol-rrow.pins-row:hover { background: transparent; }
+      .dsh-ol-pinpills { display: flex; align-items: center; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+      .dsh-ol-pinpills::-webkit-scrollbar { display: none; }
+      .dsh-ol-pinpill { flex-shrink: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); color: var(--dsh-ol-warn); font-family: inherit; font-size: 10.5px; line-height: 1.3; padding: 1px 6px; border-radius: 999px; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-pinpill:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
       .dsh-ol-rval { color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-rval.strong { color: var(--dsh-ol-text); font-weight: 550; }
       .dsh-ol-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -158,32 +167,33 @@
       .dsh-ol-ffbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 7px; padding: 3px 8px; border-radius: 4px; background: var(--dsh-ol-warn-soft); border: 1px solid var(--dsh-ol-warn-border); font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dsh-ol-warn); }
       .dsh-ol-ffbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-ffbar button { border: none; background: transparent; color: var(--dsh-ol-warn); cursor: pointer; font-size: 12px; line-height: 1; padding: 0 2px; flex-shrink: 0; }
-      .dsh-ol-scroll { flex: 1; overflow-y: auto; padding: 8px 14px 20px; contain: layout style; }
+      .dsh-ol-scroll { flex: 1; overflow-y: auto; padding: 8px 8px 20px; contain: layout style; }
       .dsh-ol-empty { text-align: center; padding: 40px 16px; color: var(--dsh-ol-muted); font-size: 12px; }
       .dsh-ol-time-div { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; opacity: 0.78; user-select: none; }
       .dsh-ol-time-div::before, .dsh-ol-time-div::after { content: ''; flex: 1; height: 1px; background: var(--dsh-ol-border); }
       .dsh-ol-nwrap { margin-bottom: 2px; }
       .dsh-ol-nwrap.root { padding-top: 10px; margin-top: 13px; border-top: 1px solid var(--dsh-ol-border); }
       .dsh-ol-nwrap.root:first-child { padding-top: 2px; margin-top: 0; border-top: none; }
-      .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard { position: sticky; top: 0; z-index: 5; background: var(--dsh-ol-bg); border: none; border-bottom: 1px solid var(--dsh-ol-border); border-radius: 0; margin: 0 -14px; padding: 6px 14px; }
+      .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard { position: sticky; top: 0; z-index: 5; background: var(--dsh-ol-bg); border: none; border-bottom: 1px solid var(--dsh-ol-border); border-radius: 0; margin: 0 -8px; padding: 6px 8px; }
       .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard:hover { background: var(--dsh-ol-elevated); }
       .dsh-ol-nwrap.root.open-kids > .dsh-ol-ncard.hi { background: var(--dsh-ol-active); }
-      .dsh-ol-kids { margin-left: 7px; padding-left: 12px; border-left: 1px solid var(--dsh-ol-tree); margin-top: 3px; transition: border-color 0.14s ease; }
+      .dsh-ol-kids { margin-left: 5px; padding-left: 9px; border-left: 1px solid var(--dsh-ol-tree); margin-top: 3px; transition: border-color 0.14s ease; }
       .dsh-ol-kids.branch-group { border-left-style: dashed; }
-      .dsh-ol-kids.active-path { border-left-color: color-mix(in srgb, var(--path-color, var(--dsh-ol-border-strong)) 55%, transparent); border-left-width: 1px; padding-left: 12px; }
-      .dsh-ol-ncard { position: relative; border-radius: 5px; padding: 4px 6px 4px 7px; margin: 0 -6px; border: 1px solid transparent; contain: layout style; transition: background 0.12s ease, opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
+      .dsh-ol-kids.active-path { border-left-color: color-mix(in srgb, var(--path-color, var(--dsh-ol-border-strong)) 55%, transparent); border-left-width: 1px; padding-left: 9px; }
+      .dsh-ol-ncard { position: relative; border-radius: 5px; padding: 4px 4px 4px 5px; margin: 0 -4px; border: 1px solid transparent; contain: layout style; transition: background 0.12s ease, opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
       .dsh-ol-ncard:focus { outline: none; }
       .dsh-ol-ncard:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--dsh-ol-border-strong); }
-      .dsh-ol-ncard.d1 { padding: 3px 7px; }
+      .dsh-ol-ncard.d1 { padding: 3px 4px; }
       .dsh-ol-ncard.d1 .dsh-ol-ntitle { font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
       .dsh-ol-ncard.d1 .dsh-ol-ntitle.root { font-size: 12.5px; font-weight: 600; }
       .dsh-ol-ncard.d1 .dsh-ol-tnum { font-size: 10px; opacity: 0.65; }
       .dsh-ol-ncard.d1.completed { opacity: 0.82; }
+      .dsh-ol-ncard.d1.completed.pinned { opacity: 1; }
       .dsh-ol-ncard.d1.compacted { opacity: 0.78; }
       .dsh-ol-ncard.d1.completed:hover, .dsh-ol-ncard.d1.completed.hi, .dsh-ol-ncard.d1.compacted:hover, .dsh-ol-ncard.d1.compacted.hi { opacity: 1; }
-      .dsh-ol-ncard.d2 { padding: 6px 8px; }
+      .dsh-ol-ncard.d2 { padding: 6px 5px; }
       .dsh-ol-ncard.d2 .dsh-ol-ntitle { font-size: 12.5px; font-weight: 480; line-height: 1.45; }
-      .dsh-ol-ncard.d3 { padding: 8px 10px; margin: 2px -6px; background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-border); }
+      .dsh-ol-ncard.d3 { padding: 8px 7px; margin: 2px -4px; background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-border); }
       .dsh-ol-ncard.d3 .dsh-ol-ntitle { font-size: 13px; font-weight: 560; line-height: 1.45; }
       .dsh-ol-ncard.d3 .dsh-ol-evbox { margin-top: 4px; padding-top: 6px; }
       .dsh-ol-ncard:hover { background: var(--dsh-ol-hover); }
@@ -209,9 +219,7 @@
       .dsh-ol-st-svg * { transform-box: view-box; transform-origin: 12px 12px; }
       .dsh-ol-st-svg .spin { animation: dsh-ol-st-spin 1.6s linear infinite; }
       @keyframes dsh-ol-st-spin { to { transform: rotate(360deg); } }
-      .dsh-ol-st-svg.hitlimit .needle { transform: translate(0.5px, 3px) rotate(72deg); }
       .dsh-ol-st-svg.fire .draw { stroke-dasharray: 1; animation: dsh-ol-st-draw 0.4s ease-out both; }
-      .dsh-ol-st-svg.fire .draw.late { animation-delay: 0.2s; }
       .dsh-ol-st-svg.fire .draw.slash { animation-delay: 0.5s; }
       @keyframes dsh-ol-st-draw { from { stroke-dashoffset: 1; opacity: 0; } 25% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
       .dsh-ol-st-svg.fire .seg { animation: dsh-ol-st-seg 0.3s ease-out both; animation-delay: calc((var(--i) + 1) * 0.1s); }
@@ -224,6 +232,7 @@
       .dsh-ol-ntitle.cancelled { text-decoration: line-through; opacity: 0.58; }
       mark.dsh-ol-match { background: var(--dsh-ol-mark-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
       .dsh-ol-badges { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 2px; }
+      .dsh-ol-badges:empty { display: none; }
       .dsh-ol-fbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.4; cursor: pointer; padding: 0; max-width: 100%; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .dsh-ol-fbtn svg { flex-shrink: 0; opacity: 0.8; }
       .dsh-ol-fbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -239,10 +248,11 @@
       .dsh-ol-cmdinline .pfx { opacity: 0.65; margin-right: 1px; }
       .dsh-ol-mark { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; line-height: 1.35; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
       .dsh-ol-mark.ok { color: var(--dsh-ol-ok); font-size: 10.5px; }
-      .dsh-ol-mark.pin { color: var(--dsh-ol-warn); font-size: 9.5px; opacity: 0.75; }
+      .dsh-ol-mark.pin { color: var(--dsh-ol-warn); opacity: 0.92; display: inline-flex; align-items: center; justify-content: center; }
+      .dsh-ol-mark.pin svg { width: 10px; height: 10px; display: block; }
+      .dsh-ol-mark.imp { color: var(--dsh-ol-warn); font-size: 9.5px; opacity: 0.78; }
       .dsh-ol-mark.progress { color: var(--dsh-ol-muted); font-size: 10px; padding: 0 1px; }
       .dsh-ol-mark.progress.done { color: var(--dsh-ol-ok); opacity: 0.85; }
-      .dsh-ol-mark.compacted { color: var(--dsh-ol-muted); opacity: 0.65; }
       .dsh-ol-mark.worktree { color: var(--dsh-ol-muted); font-size: 9.5px; opacity: 0.82; }
       .dsh-ol-mark.elapsed { color: var(--dsh-ol-err); font-size: 9.5px; }
       .dsh-ol-mark.wakeup { color: var(--dsh-ol-ok); font-size: 9.5px; gap: 3px; }
@@ -258,10 +268,12 @@
       .dsh-ol-mark.folded:hover { border-color: var(--dsh-ol-border-strong); color: var(--dsh-ol-text); }
       .dsh-ol-openbtn { border: none; background: transparent; color: var(--dsh-ol-muted); width: 18px; height: 18px; padding: 0; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; opacity: 0; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease; }
       .dsh-ol-openbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
-      .dsh-ol-morebtn { background: transparent; border: none; color: var(--dsh-ol-muted); font-size: 14px; line-height: 1; padding: 0 5px; border-radius: 3px; cursor: pointer; flex-shrink: 0; opacity: 0; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-morebtn { background: transparent; border: none; color: var(--dsh-ol-muted); font-size: 14px; line-height: 1; height: 18px; margin-top: 1px; padding: 0 4px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; opacity: 0; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease; }
       .dsh-ol-morebtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-nhead > .dsh-ol-openbtn, .dsh-ol-nhead > .dsh-ol-morebtn { display: none; }
+      .dsh-ol-ncard:hover .dsh-ol-nhead > .dsh-ol-morebtn, .dsh-ol-ncard.hi .dsh-ol-nhead > .dsh-ol-morebtn, .dsh-ol-ncard.menu-open .dsh-ol-nhead > .dsh-ol-morebtn, .dsh-ol-ncard:focus-within .dsh-ol-nhead > .dsh-ol-morebtn, .dsh-ol-ncard:hover .dsh-ol-nhead > .dsh-ol-openbtn, .dsh-ol-ncard.hi .dsh-ol-nhead > .dsh-ol-openbtn, .dsh-ol-ncard.menu-open .dsh-ol-nhead > .dsh-ol-openbtn, .dsh-ol-ncard:focus-within .dsh-ol-nhead > .dsh-ol-openbtn { display: inline-flex; opacity: 1; }
       .dsh-ol-ncard:hover .dsh-ol-morebtn, .dsh-ol-ncard.hi .dsh-ol-morebtn, .dsh-ol-ncard:hover .dsh-ol-openbtn, .dsh-ol-ncard.hi .dsh-ol-openbtn, .dsh-ol-morebtn:focus-visible, .dsh-ol-openbtn:focus-visible { opacity: 1; }
-      @media (hover: none) { .dsh-ol-morebtn, .dsh-ol-openbtn { opacity: 0.7; } }
+      @media (hover: none) { .dsh-ol-nhead > .dsh-ol-morebtn, .dsh-ol-nhead > .dsh-ol-openbtn { display: inline-flex; opacity: 0.7; } }
       .dsh-ol-actionbar { margin: 6px 0 2px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; }
       .dsh-ol-statuspicker { margin: 6px 0 2px 24px; padding: 7px 8px; background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; display: flex; flex-direction: column; gap: 5px; }
       .dsh-ol-sthead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -320,7 +332,7 @@
       .dsh-ol-scrub-meta { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--dsh-ol-muted); white-space: nowrap; flex-shrink: 0; }
       .dsh-ol-ruler { padding: 9px 14px 4px; display: flex; align-items: flex-end; gap: 12px; }
       .dsh-ol-sparkbox { position: relative; flex: 1; min-width: 0; }
-      .dsh-ol-spark { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding: 8px 2px 7px; position: relative; scrollbar-width: none; }
+      .dsh-ol-spark { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding: 13px 2px 7px; position: relative; scrollbar-width: none; }
       .dsh-ol-spark::-webkit-scrollbar { display: none; }
       .dsh-ol-tgroup { display: flex; align-items: flex-end; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid color-mix(in srgb, var(--dsh-ol-border) 65%, transparent); flex-shrink: 0; position: relative; }
       .dsh-ol-tgroup.compacted { border-bottom-style: dashed; }
@@ -342,16 +354,24 @@
       .dsh-ol-scell.compacted { background: color-mix(in srgb, var(--spark-color, var(--dsh-ol-border-strong)) 11%, transparent); border: 1.25px solid color-mix(in srgb, var(--spark-color, var(--dsh-ol-border-strong)) 54%, transparent); opacity: 1; }
       .dsh-ol-scell.compacted.s-done-minor { background: color-mix(in srgb, var(--spark-color) 7%, transparent); border-color: color-mix(in srgb, var(--spark-color) 34%, transparent); }
       .dsh-ol-scell.compacted.s-open, .dsh-ol-scell.compacted.s-focus, .dsh-ol-scell.compacted.s-focus-hi, .dsh-ol-scell.compacted.branch.h-br-run, .dsh-ol-scell.compacted.branch.h-br-wait { background: color-mix(in srgb, var(--spark-color) 18%, transparent); border-color: color-mix(in srgb, var(--spark-color) 80%, transparent); }
-      .dsh-ol-scell.compacted.pin::after { background: var(--spark-color); opacity: 0.85; }
+      .dsh-ol-scell.compacted.imp::after { background: var(--spark-color); opacity: 0.85; }
+      .dsh-ol-scell.compacted.pinned { border-color: color-mix(in srgb, var(--dsh-ol-warn) 82%, transparent); box-shadow: inset 0 2px 0 var(--dsh-ol-warn); }
       .dsh-ol-spark.zipper-hover .dsh-ol-scell.compacted { background: color-mix(in srgb, var(--spark-color) 22%, transparent); border-color: var(--spark-color); }
-      .dsh-ol-scell.pin::after { content: ''; position: absolute; top: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-bg); opacity: 0.92; pointer-events: none; }
+      .dsh-ol-scell.pinned { box-shadow: inset 0 2px 0 var(--dsh-ol-warn); }
+      .dsh-ol-scell.s-done-minor.pinned, .dsh-ol-scell.s-done.pinned, .dsh-ol-scell.s-done-rich.pinned, .dsh-ol-scell.branch.h-br-done.pinned { opacity: 0.78; }
+      .dsh-ol-sparkpin { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); color: var(--dsh-ol-warn); display: inline-flex; align-items: center; justify-content: center; pointer-events: none; line-height: 0; }
+      .dsh-ol-sparkpin svg { width: 9px; height: 9px; display: block; }
+      .dsh-ol-scell.branch .dsh-ol-sparkpin svg { width: 8px; height: 8px; }
+      .dsh-ol-scell.imp::after { content: ''; position: absolute; top: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-bg); opacity: 0.92; pointer-events: none; }
       .dsh-ol-scell.imp-hi::after { border-radius: 1px; transform: rotate(45deg); }
-      .dsh-ol-scell.branch.pin::after { width: 3px; height: 3px; margin-left: -1.5px; }
+      .dsh-ol-scell.branch.imp::after { width: 3px; height: 3px; margin-left: -1.5px; }
       .dsh-ol-scell.active { outline: 1px solid color-mix(in srgb, var(--spark-color, var(--dsh-ol-muted)) 58%, var(--dsh-ol-border-strong)); outline-offset: 1px; opacity: 1; }
       .dsh-ol-scell.s-done-minor.active, .dsh-ol-scell.s-done.active, .dsh-ol-scell.s-done-rich.active, .dsh-ol-scell.branch.h-br-done.active { opacity: 0.68; }
       .dsh-ol-scell.file-linked::before { content: ''; position: absolute; top: -6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dsh-ol-warn); }
       .dsh-ol-sparkwakeup { position: absolute; top: -6px; left: 50%; width: 4.5px; height: 4.5px; margin-left: -2.25px; border-radius: 50%; background: var(--dsh-ol-ok); pointer-events: none; animation: dsh-ol-pulse 2s ease-in-out infinite; }
       .dsh-ol-scell.file-linked .dsh-ol-sparkwakeup { left: calc(50% + 4px); }
+      .dsh-ol-scell.pinned .dsh-ol-sparkwakeup { left: calc(50% + 6px); top: -8px; }
+      .dsh-ol-scell.pinned.file-linked::before { left: calc(50% - 6px); top: -8px; }
       .dsh-ol-scell.dock-hover { transform: translateY(-3px); opacity: 1; }
       .dsh-ol-scell.dock-near { transform: translateY(-1.5px); opacity: 0.92; }
       .dsh-ol-zipper { border: none; background: transparent; padding: 0; width: 14px; height: 46px; display: inline-flex; align-items: flex-end; justify-content: center; flex-shrink: 0; align-self: flex-end; color: var(--dsh-ol-muted); opacity: 0.88; cursor: pointer; transition: color 0.14s ease, opacity 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -476,15 +496,16 @@
         drawerReply: '结论 / 回复',
         drawerFiles: '改动文件',
         drawerCmds: '命令证据',
-        pin: '固定',
-        unpin: '取消固定',
+        pin: '置顶',
+        unpin: '取消置顶',
+        pinnedTag: '置顶',
         importance: '重要度',
         impNone: '无',
         imp1: '1 · 低',
         imp2: '2 · 中',
         imp3: '3 · 高',
         rulerName: '注意力刻度尺',
-        moreMenu: '更多（固定 / 重要度 / 引用 / 折叠）',
+        moreMenu: '更多（置顶 / 重要度 / 引用 / 折叠）',
         synced: '已同步 · {n} 轮',
         syncedEmpty: '暂无可同步对话记录',
         detail1: '密度 1 · 仅展开进行中',
@@ -602,6 +623,7 @@
         drawerCmds: 'Commands',
         pin: 'Pin',
         unpin: 'Unpin',
+        pinnedTag: 'PINNED',
         importance: 'Importance',
         impNone: 'None',
         imp1: '1 · Low',
@@ -863,7 +885,14 @@
       h('path', { key: 'a', d: 'M6.5 3.5H4a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V9.5M9.5 3.5h3v3M12.3 3.7L7.2 8.8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })
     ]);
     const ICON_PIN = () => svgIcon(11, '0 0 16 16', [
-      h('path', { key: 'a', d: 'M9.8 2.8l3.4 3.4-1.5 1.5-2.1-.6-2.4 2.4.6 2.1-1.2 1.2-2.2-2.2-2.2 2.2M5.4 10.6L3.2 8.4l1.2-1.2 2.1.6 2.4-2.4-.6-2.1 1.5-1.5', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' })
+      h('path', { key: 'a', d: 'M9.3 2.5L13.5 6.7', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round' }),
+      h('path', { key: 'b', d: 'M10.1 3.3L6.4 7Q4.6 6.2 3.4 6.8L9.2 12.6Q9.8 11.4 9 9.6L12.7 5.9', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+      h('path', { key: 'c', d: 'M6.3 9.7L2.5 13.5', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round' })
+    ]);
+    const ICON_PIN_FILLED = (size) => svgIcon(size || 11, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M9.3 2.5L13.5 6.7', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+      h('path', { key: 'b', d: 'M10.1 3.3L6.4 7Q4.6 6.2 3.4 6.8L9.2 12.6Q9.8 11.4 9 9.6L12.7 5.9Z', fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1, strokeLinejoin: 'round' }),
+      h('path', { key: 'c', d: 'M6.3 9.7L2.5 13.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })
     ]);
     const ICON_QUOTE = () => svgIcon(11, '0 0 16 16', [
       h('path', { key: 'a', d: 'M3.2 8.2c0-2.4 1.2-4 3.2-4.6M3.2 8.2h2.9v3.6H3.2V8.2zm6.4 0c0-2.4 1.2-4 3.2-4.6M9.6 8.2h2.9v3.6H9.6V8.2z', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' })
@@ -885,38 +914,63 @@
     const FIRE_MS = 2500;
     const STATUS_META = {
       TODO: { label: 'Todo', zhLabel: '待办', color: '#5c86b4', group: 'inactive', icon: 'todo' },
-      TODOFORAI: { label: 'Todo4AI', zhLabel: '留给 AI', color: '#5c86b4', group: 'inactive', icon: 'bot' },
       DOING: { label: 'Doing', zhLabel: '进行中', color: '#c8635f', group: 'active', icon: 'doing' },
+      PAUSED: { label: 'Paused', zhLabel: '暂停', color: '#b39a3e', group: 'inactive', icon: 'paused' },
       TOREVIEW: { label: 'ToReview', zhLabel: '待验收', color: '#b39a3e', group: 'inactive', icon: 'review', isForMe: true },
-      REWORK: { label: 'Rework', zhLabel: '要改', color: '#c27c4e', group: 'inactive', icon: 'rework', isVerdict: true },
-      UNCLEAR: { label: 'Unclear?', zhLabel: '没看懂', color: '#7d8fb3', group: 'inactive', icon: 'unclear', isVerdict: true },
       NEEDOK: { label: 'NeedOK?', zhLabel: '等批准', color: '#bf7a45', group: 'inactive', icon: 'needok', isForMe: true },
       ERRORED: { label: 'Errored', zhLabel: '出错', color: '#93606b', group: 'inactive', icon: 'errored', isForMe: true },
-      HITLIMIT: { label: 'Hit Limit!', zhLabel: '限额', color: '#8a5a8c', group: 'inactive', icon: 'hitlimit' },
-      QUEUED: { label: 'Queued', zhLabel: '排队中', color: '#6f86a8', group: 'inactive', icon: 'queued' },
-      DELEGATED: { label: 'Delegated', zhLabel: '已派发', color: '#5b9690', group: 'inactive', icon: 'delegated' },
-      PAUSED: { label: 'Paused', zhLabel: '暂停', color: '#b39a3e', group: 'inactive', icon: 'paused' },
-      WAITING: { label: 'Waiting', zhLabel: '等待中', color: '#7b9bba', group: 'waiting', icon: 'waiting', isForMe: true },
-      SUSPENDED: { label: 'Suspended', zhLabel: '搁置', color: '#a17f66', group: 'waiting', icon: 'suspended' },
       DONE: { label: 'Done', zhLabel: '已完成', color: '#629c7f', group: 'completed', icon: 'done' },
-      YES: { label: 'Yes', zhLabel: '同意', color: '#5f9e6e', group: 'completed', icon: 'yes', isVerdict: true },
-      NO: { label: 'No', zhLabel: '不同意', color: '#a4706b', group: 'completed', icon: 'no', isVerdict: true },
-      SKIP: { label: 'Skip', zhLabel: '跳过', color: '#8a8f98', group: 'completed', icon: 'skip', isVerdict: true },
-      FAILED: { label: 'Failed', zhLabel: '失败', color: '#93606b', group: 'completed', icon: 'failed' },
       CANCELLED: { label: 'Cancelled', zhLabel: '已取消', color: '#a4a8ac', group: 'completed', icon: 'cancelled' }
     };
+    const LEGACY_STATUS_ALIASES = {
+      TODOFORAI: 'TODO',
+      TODO4AI: 'TODO',
+      TODO2AI: 'TODO',
+      TODOTOAI: 'TODO',
+      QUEUED: 'TODO',
+      LATER: 'TODO',
+      NOW: 'DOING',
+      INPROGRESS: 'DOING',
+      RUNNING: 'DOING',
+      WORKING: 'DOING',
+      DELEGATED: 'DOING',
+      SUSPENDED: 'PAUSED',
+      REVIEW: 'TOREVIEW',
+      NEEDREVIEW: 'TOREVIEW',
+      REWORK: 'TOREVIEW',
+      WAITING: 'NEEDOK',
+      WAIT: 'NEEDOK',
+      UNCLEAR: 'NEEDOK',
+      ERROR: 'ERRORED',
+      FAILED: 'ERRORED',
+      HITLIMIT: 'ERRORED',
+      YES: 'DONE',
+      CANCELED: 'CANCELLED',
+      KILLED: 'CANCELLED',
+      NO: 'CANCELLED',
+      SKIP: 'CANCELLED'
+    };
+    function normalizeClientStatus(st) {
+      if (!st) return '';
+      const up = String(st).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      return LEGACY_STATUS_ALIASES[up] || up;
+    }
     const STATUS_GROUPS = [
-      ['TODO', 'TODOFORAI', 'DOING', 'QUEUED', 'DELEGATED', 'PAUSED'],
-      ['TOREVIEW', 'NEEDOK', 'WAITING', 'REWORK', 'UNCLEAR', 'ERRORED', 'HITLIMIT', 'SUSPENDED'],
-      ['DONE', 'YES', 'NO', 'SKIP', 'FAILED', 'CANCELLED']
+      ['TODO', 'DOING', 'PAUSED'],
+      ['TOREVIEW', 'NEEDOK', 'ERRORED'],
+      ['DONE', 'CANCELLED']
     ];
-    function getStatusMeta(st) { return STATUS_META[st] || STATUS_META.TODO; }
+    function getStatusMeta(st) {
+      const key = normalizeClientStatus(st);
+      return STATUS_META[key] || STATUS_META.TODO;
+    }
     function isOpenStatus(st) { return getStatusMeta(st).group !== 'completed'; }
     function nextStatus(st) {
-      const key = STATUS_META[st] ? st : 'DONE';
+      const norm = normalizeClientStatus(st);
+      const key = STATUS_META[norm] ? norm : 'DONE';
       if (key === 'TODO') return 'DOING';
       if (key === 'DOING' || key === 'TOREVIEW') return 'DONE';
-      if (key === 'DONE' || key === 'YES' || key === 'NO' || key === 'SKIP' || key === 'FAILED' || key === 'CANCELLED') return 'TODO';
+      if (key === 'DONE' || key === 'CANCELLED') return 'TODO';
       return 'DOING';
     }
     function renderStatusSvgEl(status, isFire, size) {
@@ -933,17 +987,6 @@
             'M2.182 13.9a10 10 0 0 1 0-3.8', 'M3.721 6.391a10 10 0 0 1 2.7-2.69'
           ].map((d, i) => h('path', { key: i, className: 'seg', style: { '--i': i }, d }));
           break;
-        case 'bot':
-          children = [
-            p('M12 8V4H8', '', 'a'),
-            h('rect', { key: 'b', x: 4, y: 8, width: 16, height: 12, rx: 2 }),
-            p('M2 14h2', '', 'c'), p('M20 14h2', '', 'd'),
-            h('g', { key: 'e', className: 'eyes' },
-              h('line', { x1: 15, x2: 15, y1: 13, y2: 15 }),
-              h('line', { x1: 9, x2: 9, y1: 13, y2: 15 })
-            )
-          ];
-          break;
         case 'doing':
           children = [h('g', { key: 'g', className: 'spin' },
             p('M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8', '', 'a'),
@@ -959,28 +1002,11 @@
             h('rect', { key: 'r', className: 'r', x: 14, y: 4, width: 4, height: 16, rx: 1 })
           ];
           break;
-        case 'waiting':
-          children = [h('g', { key: 'g', className: 'flip' },
-            p('M5 22h14', '', 'a'), p('M5 2h14', '', 'b'),
-            p('M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22', '', 'c'),
-            p('M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2', '', 'd')
-          )];
-          break;
-        case 'suspended':
-          children = [h('g', { key: 'g', className: 'wob' }, [
-            'm10 20-1.25-2.5L6 18', 'M10 4 8.75 6.5 6 6', 'm14 20 1.25-2.5L18 18', 'm14 4 1.25 2.5L18 6',
-            'm17 21-3-6h-4', 'm17 3-3 6 1.5 3', 'M2 12h6.5L10 9', 'm20 10-1.5 2 1.5 2',
-            'M22 12h-6.5L14 15', 'm4 10 1.5 2L4 14', 'm7 21 3-6-1.5-3', 'm7 3 3 6h4'
-          ].map((d, i) => p(d, '', i)))];
-          break;
         case 'cancelled':
           children = [
             h('circle', { key: 'c', className: 'draw', pathLength: 1, cx: 12, cy: 12, r: 10 }),
             p('m4.9 4.9 14.2 14.2', 'draw slash', 'p')
           ];
-          break;
-        case 'failed':
-          children = [p('M18 6 6 18', 'draw', 'a'), p('m6 6 12 12', 'draw late', 'b')];
           break;
         case 'review':
           children = [
@@ -1002,58 +1028,6 @@
             h('line', { key: 'b', x1: 12, x2: 12, y1: 8, y2: 12 }),
             h('line', { key: 'c', x1: 12, x2: 12.01, y1: 16, y2: 16 })
           )];
-          break;
-        case 'hitlimit':
-          children = [p('m12 14 4-4', 'needle', 'a'), p('M3.34 19a10 10 0 1 1 17.32 0', '', 'b')];
-          break;
-        case 'delegated':
-          children = [h('g', { key: 'g', className: 'fly' },
-            p('M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z', '', 'a'),
-            p('m21.854 2.147-10.94 10.939', '', 'b')
-          )];
-          break;
-        case 'rework':
-          children = [
-            p('M13 21h8', '', 'a'), p('m15 5 4 4', '', 'b'),
-            p('M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z', 'draw', 'c')
-          ];
-          break;
-        case 'unclear':
-          children = [
-            p('M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719', '', 'a'),
-            p('M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3', 'draw', 'b'),
-            p('M12 17h.01', '', 'c')
-          ];
-          break;
-        case 'yes':
-          children = [
-            p('M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z', '', 'a'),
-            p('M7 10v12', '', 'b')
-          ];
-          break;
-        case 'no':
-          children = [
-            p('M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z', '', 'a'),
-            p('M17 14V2', '', 'b')
-          ];
-          break;
-        case 'skip':
-          children = [
-            p('M21 4v16', '', 'a'),
-            p('M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z', '', 'b')
-          ];
-          break;
-        case 'queued':
-          children = [
-            h('g', { key: 'r', className: 'ring' },
-              p('M18 20.5L19.5 22', '', 'a'), p('M6 20.5L4.5 22', '', 'b'),
-              p('M21 13C21 17.968 16.968 22 12 22C7.032 22 3 17.968 3 13C3 8.032 7.032 4 12 4C16.968 4 21 8.032 21 13Z', '', 'c'),
-              p('M15.339 15.862L12.549 14.197C12.063 13.909 11.667 13.216 11.667 12.649V8.95898', '', 'd')
-            ),
-            h('g', { key: 'b', className: 'bells' },
-              p('M18 2L21.747 5.31064', '', 'e'), p('M6 2L2.25304 5.31064', '', 'f')
-            )
-          ];
           break;
         default:
           children = [p('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', '', 'a')];
@@ -1134,14 +1108,14 @@
 
     // 1:1 parity adapter mirroring lib/density-model.mjs (zero external imports)
     const DENSITY_HELPERS = (() => {
-      const COMPLETED_DENSITY1_STATUSES = ['DONE', 'YES', 'NO', 'SKIP', 'CANCELLED'];
+      const COMPLETED_DENSITY1_STATUSES = ['DONE', 'CANCELLED'];
       const COMPLETED_DENSITY1_SET = new Set(COMPLETED_DENSITY1_STATUSES);
       const DENSITY_BRANCH_STATUS_MAP = {
         running: 'DOING',
         working: 'DOING',
-        waiting: 'WAITING',
+        waiting: 'PAUSED',
         needok: 'NEEDOK',
-        hitlimit: 'HITLIMIT',
+        hitlimit: 'ERRORED',
         error: 'ERRORED',
         failed: 'ERRORED',
         killed: 'CANCELLED',
@@ -1469,9 +1443,9 @@
     const DSH_BRANCH_STATUS_MAP = {
       running: 'DOING',
       working: 'DOING',
-      waiting: 'WAITING',
+      waiting: 'PAUSED',
       needok: 'NEEDOK',
-      hitlimit: 'HITLIMIT',
+      hitlimit: 'ERRORED',
       error: 'ERRORED',
       failed: 'ERRORED',
       killed: 'CANCELLED',
@@ -1482,14 +1456,14 @@
     };
     function getEffectiveStatus(node) {
       if (!node || typeof node !== 'object') return 'TODO';
-      if (node.effectiveStatus) return String(node.effectiveStatus).toUpperCase();
-      if (node.isStatusManual && node.status) return String(node.status).toUpperCase();
+      if (node.effectiveStatus) return normalizeClientStatus(node.effectiveStatus) || 'TODO';
+      if (node.isStatusManual && node.status) return normalizeClientStatus(node.status) || 'TODO';
       if (node.isStale) return 'TOREVIEW';
       if (node.branchMeta && node.branchMeta.status) {
         const mapped = DSH_BRANCH_STATUS_MAP[String(node.branchMeta.status).trim().toLowerCase()];
         if (mapped) return mapped;
       }
-      return node.status ? String(node.status).toUpperCase() : 'TODO';
+      return node.status ? (normalizeClientStatus(node.status) || 'TODO') : 'TODO';
     }
 
     const wakeupReadMemory = new Map();
@@ -1564,7 +1538,7 @@
         const bmStatus = n.branchMeta && n.branchMeta.status ? String(n.branchMeta.status) : '';
         let tone = 'default';
         if (st === 'DOING' || bmStatus === 'running' || bmStatus === 'working') tone = 'running';
-        else if (n.isStale || st === 'ERRORED' || st === 'FAILED' || st === 'HITLIMIT') tone = 'stale';
+        else if (n.isStale || st === 'ERRORED') tone = 'stale';
         else if (isOpenStatus(st)) tone = 'open';
         else if (n.verifiedByCommand) tone = 'verified';
         else if (n.conclusion) tone = 'conc';
@@ -2419,9 +2393,12 @@
         }
         if (item.isMotion || effSt === 'DOING') cls += ' doing-motion';
         if (item.compacted) cls += ' compacted';
-        if (item.isSticky || item.pinned || (item.importance || 0) > 0) {
-          cls += ' pin';
-          if ((item.importance || 0) >= 2) cls += ' imp-hi';
+        const isPinned = Boolean(item.pinned);
+        const impLevel = Math.max(0, Math.min(3, Math.round(Number(item.importance) || 0)));
+        if (isPinned) cls += ' pinned';
+        if (impLevel > 0) {
+          cls += ' imp';
+          if (impLevel >= 2) cls += ' imp-hi';
         }
         if (highlightedId === item.id) cls += ' active';
         if (linkedNodeIds && linkedNodeIds.has(item.id)) cls += ' file-linked';
@@ -2431,19 +2408,23 @@
 
         const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(item) : Boolean(item.unreadWakeup);
         const stLbl = lang === 'zh' ? stMeta.zhLabel : stMeta.label;
+        const pinTip = isPinned ? ` · ${i18n.pinnedTag}` : '';
         const label = item.isTopicGroup ? item.title : `${formatTurn(item.turn)} ${item.title}`;
         return h('div', {
           key: item.id,
           'data-dsh-ol-spark': item.id,
           className: cls,
           style: { '--spark-color': color },
-          title: `${label} · ${stLbl} · ${i18n.sparkClickTip}`,
+          title: `${label} · ${stLbl}${pinTip} · ${i18n.sparkClickTip}`,
           onMouseEnter: () => { setHoveredZipperId(null); setHoveredSparkId(item.id); },
           onClick: () => {
             setOpenZipperId(null);
             if (typeof onSelectNode === 'function') onSelectNode(item.id);
           }
-        }, unread ? h('span', { className: 'dsh-ol-sparkwakeup' }) : null);
+        },
+          isPinned ? h('span', { className: 'dsh-ol-sparkpin', 'aria-hidden': 'true' }, ICON_PIN_FILLED(9)) : null,
+          unread ? h('span', { className: 'dsh-ol-sparkwakeup' }) : null
+        );
       }
 
       function renderZipperBtn(cpEntry) {
@@ -2524,6 +2505,7 @@
             const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(it) : Boolean(it.unreadWakeup);
             const cmdTotal = (it.cmdOk || 0) + (it.cmdBad || 0);
             const metaParts = [
+              it.pinned ? (lang === 'zh' ? '已置顶' : 'pinned') : '',
               unread ? i18n.wakeupLabel : '',
               it.compacted ? (lang === 'zh' ? '已压缩' : 'compacted') : '',
               stLabel,
@@ -2533,6 +2515,7 @@
             const pfx = it.isTopicGroup ? '' : isBranchNode(it) ? '↳ ' : `${formatTurn(it.turn)} `;
             scrubContent = [
               h('span', { key: 'si', style: { color: stColor, display: 'inline-flex' } }, renderStatusSvgEl(effSt, false, 12)),
+              it.pinned ? h('span', { key: 'pi', style: { color: 'var(--dsh-ol-warn)', display: 'inline-flex' } }, ICON_PIN_FILLED(11)) : null,
               h('span', { key: 'st', className: 'dsh-ol-scrub-title' }, `${pfx}${it.title}`),
               h('span', { key: 'sm', className: 'dsh-ol-scrub-meta' }, metaParts)
             ];
@@ -3448,6 +3431,15 @@
         (id) => {
           if (!id) return;
           markWakeupRead(id, nodes);
+          const target = nodeById.get(id);
+          if (target && !matchesNode(target)) {
+            if (lens !== 'all') setLens('all');
+            if (fileFilter) setFileFilter('');
+            if (rawQuery || query) {
+              setRawQuery('');
+              setQuery('');
+            }
+          }
           setDensityState((cur) => {
             const cloned = DENSITY_HELPERS.cloneDensityState(cur);
             for (const aid of DENSITY_HELPERS.getAncestorIds(id, nodeById)) {
@@ -3468,7 +3460,7 @@
             }, 20);
           }
         },
-        [nodes, nodeById, markWakeupRead]
+        [nodes, nodeById, matchesNode, lens, fileFilter, rawQuery, query, markWakeupRead]
       );
 
       const resolveSourceNode = useCallback(
@@ -3646,16 +3638,13 @@
           !hasKids
             ? ' minor-done'
             : '';
-        const densityCls = ` d${effDensity}${DENSITY_HELPERS.isCompletedAutoDensity1(nodeStatus) ? ' completed' : ''}${nodeCompacted ? ' compacted' : ''}`;
+        const densityCls = ` d${effDensity}${DENSITY_HELPERS.isCompletedAutoDensity1(nodeStatus) ? ' completed' : ''}${nodeCompacted ? ' compacted' : ''}${node.pinned ? ' pinned' : ''}`;
         const hasOpenKids = hasKids && !isCol;
 
         const stickyKidsCount = hasKids ? kids.filter(stickyNode).length : 0;
         const hiddenKidsCount = hasKids && isCol ? kids.length - stickyKidsCount : 0;
 
         const badgeEls = [];
-        if (nodeCompacted && (node.isTopicGroup || !showSummary)) {
-          badgeEls.push(h('span', { key: 'cp', className: 'dsh-ol-mark compacted', title: i18n.compactedBadgeTip }, ICON_ZIPPER()));
-        }
         if (node.isTopicGroup && kids.length > 0) {
           const doneCnt = kids.filter((k) => !isOpenStatus(getEffectiveStatus(k)) && !k.isStale).length;
           const openCntK = kids.length - doneCnt;
@@ -3998,7 +3987,7 @@
                       title: node.pinned ? i18n.unpin : i18n.pin,
                       'aria-label': node.pinned ? i18n.unpin : i18n.pin,
                       onClick: (e) => { e.stopPropagation(); void markNode(node.id, { pinned: !node.pinned }); }
-                    }, ICON_PIN()),
+                    }, node.pinned ? ICON_PIN_FILLED() : ICON_PIN()),
                     isBranch && bm && (bm.sessionId || bm.conversationId)
                       ? h('button', {
                           className: 'dsh-ol-chip',
@@ -4102,13 +4091,15 @@
         const abHeading = node.isTopicGroup ? node.title : `${formatTurn(node.turn)} ${node.title}`;
         const clampCls = !payload.refined && depth === 0 && String(node.title || '').length > 26 ? ' clamped' : '';
 
+        const menuOpenCls = menu && menu.id === node.id ? ' menu-open' : '';
+
         return h(
           'div',
           { key: node.id, 'data-dsh-ol-node': node.id, className: `dsh-ol-nwrap${depth === 0 ? ' root' : ''}${hasOpenKids ? ' open-kids' : ''}` },
           h(
             'div',
             {
-              className: `dsh-ol-ncard${dimCls}${hiCls}${branchCls}${linkedCls}${urgentCls}${minorDoneCls}${densityCls}`,
+              className: `dsh-ol-ncard${dimCls}${hiCls}${menuOpenCls}${branchCls}${linkedCls}${urgentCls}${minorDoneCls}${densityCls}`,
               onMouseEnter: () => setHoveredNodeId(node.id),
               onContextMenu: (e) => {
                 e.preventDefault();
@@ -4174,13 +4165,19 @@
               }, renderStatusSvgEl(nodeStatus, isFire, 14)),
               node.isTopicGroup ? null : h('span', { className: `dsh-ol-tnum${isBranch ? ' branch-glyph' : ''}` }, isBranch ? '↳' : formatTurn(node.turn)),
               h('span', { className: `dsh-ol-ntitle${depth === 0 ? ' root' : ''}${clampCls}${nodeStatus === 'CANCELLED' ? ' cancelled' : ''}` }, highlightTextEl(heading, query)),
-              h('span', { className: 'dsh-ol-badges' }, badgeEls),
+              badgeEls.length > 0 ? h('span', { className: 'dsh-ol-badges' }, badgeEls) : null,
               openConvBtn,
-              stickyNode(node)
+              node.importance > 0
+                ? h('span', {
+                    className: 'dsh-ol-mark imp',
+                    title: `${i18n.importance} ${node.importance}`
+                  }, '★'.repeat(node.importance))
+                : null,
+              node.pinned
                 ? h('span', {
                     className: 'dsh-ol-mark pin',
-                    title: node.importance ? `${i18n.importance} ${node.importance}` : i18n.pin
-                  }, node.importance ? '★'.repeat(node.importance) : '◉')
+                    title: i18n.pinnedTag
+                  }, ICON_PIN_FILLED(10))
                 : null,
               h('button', {
                 className: 'dsh-ol-morebtn',
@@ -4244,7 +4241,7 @@
                   return h('div', { className: 'dsh-ol-actionbar', onClick: (e) => e.stopPropagation() },
                     h('span', { className: 'dsh-ol-ab-title' }, abHeading),
                     chip('status', h('span', { style: { color: stInfo.color, display: 'inline-flex' } }, renderStatusSvgEl(nodeStatus, false, 12)), () => setStatusPicker(node.id), false, stLabel, true),
-                    chip('pin', ICON_PIN(), () => void markNode(node.id, { pinned: !node.pinned }), Boolean(node.pinned), node.pinned ? i18n.unpin : i18n.pin, true),
+                    chip('pin', node.pinned ? ICON_PIN_FILLED() : ICON_PIN(), () => void markNode(node.id, { pinned: !node.pinned }), Boolean(node.pinned), node.pinned ? i18n.unpin : i18n.pin, true),
                     chip('i0', '0', () => void markNode(node.id, { importance: 0 }), (node.importance || 0) === 0, i18n.impNone, false),
                     chip('i1', '★', () => void markNode(node.id, { importance: 1 }), node.importance === 1, i18n.imp1, false),
                     chip('i2', '★★', () => void markNode(node.id, { importance: 2 }), node.importance === 2, i18n.imp2, false),
@@ -4297,8 +4294,37 @@
         );
       };
 
+      const pinnedAnchors = rb && Array.isArray(rb.pinnedAnchors) ? rb.pinnedAnchors : [];
+      const renderResumePinnedRow = () => {
+        if (pinnedAnchors.length === 0) return null;
+        if (pinnedAnchors.length === 1) {
+          const p = pinnedAnchors[0];
+          const pfx = p.isTopicGroup ? '' : p.isBranch ? '↳ ' : `${formatTurn(p.turn)}  `;
+          return h('button', { key: 'pins', type: 'button', className: 'dsh-ol-rrow', title: i18n.pinnedTag, onClick: () => jumpTo(p.nodeId) },
+            h('span', { className: 'dsh-ol-rtag pin' }, ICON_PIN_FILLED(11)),
+            h('span', { className: 'dsh-ol-rval' }, `${pfx}${p.title || p.text}`)
+          );
+        }
+        return h('div', { key: 'pins', className: 'dsh-ol-rrow pins-row', title: i18n.pinnedTag },
+          h('span', { className: 'dsh-ol-rtag pin' }, ICON_PIN_FILLED(11)),
+          h('div', { className: 'dsh-ol-pinpills' },
+            pinnedAnchors.map((p) => {
+              const pTitle = p.title || p.text || '';
+              const label = p.isTopicGroup ? pTitle : p.isBranch ? `↳ ${pTitle}` : `${formatTurn(p.turn)} ${pTitle}`;
+              return h('button', {
+                key: p.nodeId,
+                type: 'button',
+                className: 'dsh-ol-pinpill',
+                title: p.text || p.title,
+                onClick: () => jumpTo(p.nodeId)
+              }, label);
+            })
+          )
+        );
+      };
+
       const resumeRows = [];
-      if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor)) {
+      if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor || pinnedAnchors.length > 0)) {
         if (detail === 1) {
           if (rb.openAnchor && (rb.openAnchor.kind === 'gate' || rb.openAnchor.kind === 'stale')) {
             resumeRows.push(renderResumeOpenRow());
@@ -4317,6 +4343,7 @@
               )
             );
           }
+          if (pinnedAnchors.length > 0) resumeRows.push(renderResumePinnedRow());
         } else {
           if (rb.activeTopic) {
             resumeRows.push(
@@ -4335,6 +4362,7 @@
             );
           }
           if (rb.openAnchor) resumeRows.push(renderResumeOpenRow());
+          if (pinnedAnchors.length > 0) resumeRows.push(renderResumePinnedRow());
         }
       }
 

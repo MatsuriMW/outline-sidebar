@@ -45,6 +45,7 @@ const PROJECTED_ITEMS_SQL = `
              'arguments', CASE
                WHEN lower(coalesce(json_extract(item_json, '$.tool'), '')) LIKE '%agent%'
                  OR lower(coalesce(json_extract(item_json, '$.tool'), '')) LIKE '%spawn%'
+                 OR lower(coalesce(json_extract(item_json, '$.tool'), '')) LIKE '%user_input%'
                THEN json_extract(item_json, '$.arguments')
                ELSE NULL
              END

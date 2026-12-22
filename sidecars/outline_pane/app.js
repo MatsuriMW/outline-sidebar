@@ -23,6 +23,7 @@
         ICON_SUBAGENT,
         ICON_EXTERNAL,
         ICON_PIN,
+        ICON_PIN_FILLED,
         ICON_QUOTE,
         ICON_FOLD_ONE,
         ICON_UNFOLD_ONE,
@@ -33,6 +34,7 @@
         FIRE_MS,
         STATUS_GROUPS,
         STATUS_GROUP_META,
+        normalizeClientStatus,
         getStatusMeta,
         isOpenStatus,
         nextStatus,
@@ -90,14 +92,15 @@
           concKind: '结论',
           openKind: '待定',
           anchorPrefix: '目录',
-          pin: '固定',
-          unpin: '取消固定',
+          pin: '置顶',
+          unpin: '取消置顶',
+          pinnedTag: '置顶',
           importance: '重要度',
           impNone: '无',
           imp1: '1 · 低',
           imp2: '2 · 中',
           imp3: '3 · 高',
-          moreMenu: '更多（固定 / 重要度 / 引用 / 折叠）',
+          moreMenu: '更多（置顶 / 重要度 / 引用 / 折叠）',
           toastQuoted: '已引用至对话上下文并复制锚点',
           toastZipperQuoted: '已汇总引用拉链前锚点（未自动发送）',
           toastZipperEmpty: '拉链前暂无可引用的 Pin 或结论',
@@ -194,6 +197,7 @@
           anchorPrefix: 'Outline',
           pin: 'Pin',
           unpin: 'Unpin',
+          pinnedTag: 'PINNED',
           importance: 'Importance',
           impNone: 'None',
           imp1: '1 · Low',
@@ -269,9 +273,9 @@
       const BRANCH_STATUS_MAP = {
         running: 'DOING',
         working: 'DOING',
-        waiting: 'WAITING',
+        waiting: 'PAUSED',
         needok: 'NEEDOK',
-        hitlimit: 'HITLIMIT',
+        hitlimit: 'ERRORED',
         error: 'ERRORED',
         failed: 'ERRORED',
         killed: 'CANCELLED',
@@ -283,14 +287,15 @@
 
       function getEffectiveStatus(node) {
         if (!node || typeof node !== 'object') return 'TODO';
-        if (node.effectiveStatus) return String(node.effectiveStatus).toUpperCase();
-        if (node.isStatusManual && node.status) return String(node.status).toUpperCase();
+        const norm = (v) => (typeof normalizeClientStatus === 'function' ? normalizeClientStatus(v) : String(v || '').toUpperCase());
+        if (node.effectiveStatus) return norm(node.effectiveStatus) || 'TODO';
+        if (node.isStatusManual && node.status) return norm(node.status) || 'TODO';
         if (node.isStale) return 'TOREVIEW';
         if (node.branchMeta && node.branchMeta.status) {
           const mapped = BRANCH_STATUS_MAP[String(node.branchMeta.status).trim().toLowerCase()];
           if (mapped) return mapped;
         }
-        return node.status ? String(node.status).toUpperCase() : 'TODO';
+        return node.status ? (norm(node.status) || 'TODO') : 'TODO';
       }
 
       const rawSearch =
@@ -688,6 +693,7 @@
         ICON_DENSITY_3,
         ICON_ZIPPER,
         ICON_QUOTE,
+        ICON_PIN_FILLED,
         ZIPPER_RULER_SVG,
         isUnreadWakeup,
         onSetDensity: handleSetDensity,
@@ -1319,6 +1325,14 @@
         if (!nodeId) return;
         markWakeupRead(nodeId);
         const indexes = computeDerivedIndexes(state.nodes);
+        const target = indexes.byId.get(nodeId);
+        if (target && !matchesNode(target)) {
+          state.lens = 'all';
+          state.fileFilter = '';
+          state.query = '';
+          const searchEl = document.getElementById('searchInput');
+          if (searchEl && searchEl.value) searchEl.value = '';
+        }
         for (const aid of getAncestorIds(nodeId, indexes.byId)) {
           state.collapsedIds.delete(aid);
           state.expandedMoreIds.add(aid);
@@ -1493,7 +1507,8 @@
 
         const bannerEl = document.getElementById('resumeBanner');
         const rb = state.resumeBanner;
-        if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor)) {
+        const pinnedAnchors = rb && Array.isArray(rb.pinnedAnchors) ? rb.pinnedAnchors : [];
+        if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor || pinnedAnchors.length > 0)) {
           bannerEl.style.display = 'flex';
           bannerEl.className = `resume-card is-d${state.detail}`;
           const rows = [];
@@ -1514,6 +1529,28 @@
             return `<div class="resume-row" data-jump="${escapeHtml(rb.openAnchor.nodeId)}" title="${escapeHtml(tagTip)}">
               <span class="resume-tag ${tagCls}">${iconHtml}</span>
               <span class="resume-val">${prefix}${escapeHtml(rb.openAnchor.text)}${escapeHtml(extra)}</span>
+            </div>`;
+          };
+          const renderPinnedRow = () => {
+            if (pinnedAnchors.length === 0) return '';
+            if (pinnedAnchors.length === 1) {
+              const p = pinnedAnchors[0];
+              const pPrefix = p.isTopicGroup ? '' : p.isBranch ? '↳ ' : `${formatTurn(p.turn)}  `;
+              return `<button type="button" class="resume-row" data-jump="${escapeHtml(p.nodeId)}" title="${escapeHtml(i18n.pinnedTag)}">
+                <span class="resume-tag is-pin">${ICON_PIN_FILLED}</span>
+                <span class="resume-val">${pPrefix}${escapeHtml(p.title || p.text)}</span>
+              </button>`;
+            }
+            const pills = pinnedAnchors
+              .map((p) => {
+                const pText = p.title || p.text || '';
+                const label = p.isTopicGroup ? pText : p.isBranch ? `↳ ${pText}` : `${formatTurn(p.turn)} ${pText}`;
+                return `<button type="button" class="resume-pin-pill" data-jump="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.text || p.title)}">${escapeHtml(label)}</button>`;
+              })
+              .join('');
+            return `<div class="resume-row is-pins-row" title="${escapeHtml(i18n.pinnedTag)}">
+              <span class="resume-tag is-pin">${ICON_PIN_FILLED}</span>
+              <div class="resume-pin-pills">${pills}</div>
             </div>`;
           };
           if (state.detail === 1) {
@@ -1537,6 +1574,7 @@
                 </div>`
               );
             }
+            if (pinnedAnchors.length > 0) rows.push(renderPinnedRow());
           } else {
             if (rb.activeTopic) {
               const topicText = rb.activeTopic.isTopicGroup
@@ -1558,6 +1596,7 @@
               );
             }
             if (rb.openAnchor) rows.push(renderOpenRow());
+            if (pinnedAnchors.length > 0) rows.push(renderPinnedRow());
           }
           bannerEl.innerHTML = rows.join('');
         } else {
@@ -1653,7 +1692,7 @@
             !hasKids
               ? 'is-minor-done'
               : '';
-          const densityCls = `density-${effDensity}${isCompletedAutoDensity1(nodeStatus) ? ' is-completed-card' : ''}${nodeCompacted ? ' is-compacted-card' : ''}`;
+          const densityCls = `density-${effDensity}${isCompletedAutoDensity1(nodeStatus) ? ' is-completed-card' : ''}${nodeCompacted ? ' is-compacted-card' : ''}${node.pinned ? ' is-pinned-card' : ''}`;
           const hasOpenKids = hasKids && !isCollapsed;
 
           const headingText = state.lens === 'conclusions' && node.question ? node.question : node.title;
@@ -1661,9 +1700,6 @@
           const hiddenKidsCount = hasKids && isCollapsed ? allKids.length - stickyKidsCount : 0;
 
           const badges = [];
-          if (nodeCompacted && (node.isTopicGroup || !showSummary)) {
-            badges.push(`<span class="meta-mark mark-compacted" title="${escapeHtml(i18n.compactedBadgeTip)}">${ICON_ZIPPER}</span>`);
-          }
           if (node.isTopicGroup && allKids.length > 0) {
             const doneCnt = allKids.filter((k) => !isOpenStatus(getEffectiveStatus(k)) && !k.isStale).length;
             const openCnt = allKids.length - doneCnt;
@@ -1726,9 +1762,14 @@
               ? `<button class="open-conv-btn" data-open-conv="${escapeHtml(bm.conversationId)}" title="${escapeHtml(i18n.openConvFull)}" aria-label="${escapeHtml(i18n.openConvFull)}">${ICON_EXTERNAL}</button>`
               : '';
 
-          const pinMarkHtml = stickyNode(node)
-            ? `<span class="meta-mark mark-pin" title="${escapeHtml(node.importance ? `${i18n.importance} ${node.importance}` : i18n.pin)}">${node.importance ? '★'.repeat(node.importance) : '◉'}</span>`
-            : '';
+          const pinMarkParts = [];
+          if (node.importance > 0) {
+            pinMarkParts.push(`<span class="meta-mark mark-imp" title="${escapeHtml(`${i18n.importance} ${node.importance}`)}">${'★'.repeat(node.importance)}</span>`);
+          }
+          if (node.pinned) {
+            pinMarkParts.push(`<span class="meta-mark mark-pin is-pinned" title="${escapeHtml(i18n.pinnedTag)}">${ICON_PIN_FILLED}</span>`);
+          }
+          const pinMarkHtml = pinMarkParts.join('');
 
           const hasFiles = Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0;
           const hasArtifacts = Array.isArray(node.artifacts) && node.artifacts.length > 0;
@@ -1830,7 +1871,7 @@
                   : '<span></span>';
                 const quickActs = `<span style="display:inline-flex;align-items:center;gap:4px">
                   <button class="chip icon-chip" data-ab-action="quote" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(i18n.quote)}">${ICON_QUOTE}</button>
-                  <button class="chip icon-chip${node.pinned ? ' on' : ''}" data-ab-action="pin" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(node.pinned ? i18n.unpin : i18n.pin)}">${ICON_PIN}</button>
+                  <button class="chip icon-chip${node.pinned ? ' on' : ''}" data-ab-action="pin" data-ab-node="${escapeHtml(node.id)}" title="${escapeHtml(node.pinned ? i18n.unpin : i18n.pin)}">${node.pinned ? ICON_PIN_FILLED : ICON_PIN}</button>
                   ${isBranch && bm && bm.conversationId ? `<button class="chip" data-open-conv="${escapeHtml(bm.conversationId)}" title="${escapeHtml(i18n.openConvFull)}">${escapeHtml(i18n.openConvFull)}</button>` : ''}
                 </span>`;
                 details.push(`<div class="d3-footer">${rawBtn}${quickActs}</div>`);
@@ -1934,7 +1975,7 @@
               <div class="inline-actionbar">
                 <span class="ab-title">${abHeading}</span>
                 ${chip('status', `<span style="color:${stInfo.color};display:inline-flex">${renderStatusSvg(nodeStatus, false, 12)}</span>`, false, stLabel, '', true)}
-                ${chip('pin', ICON_PIN, Boolean(node.pinned), node.pinned ? i18n.unpin : i18n.pin, '', true)}
+                ${chip('pin', node.pinned ? ICON_PIN_FILLED : ICON_PIN, Boolean(node.pinned), node.pinned ? i18n.unpin : i18n.pin, '', true)}
                 ${chip('imp', '0', (node.importance || 0) === 0, i18n.impNone, 'data-ab-val="0"')}
                 ${chip('imp', '★', node.importance === 1, i18n.imp1, 'data-ab-val="1"')}
                 ${chip('imp', '★★', node.importance === 2, i18n.imp2, 'data-ab-val="2"')}
@@ -1957,15 +1998,17 @@
           const clampCls = !state.refined && depth === 0 && String(node.title || '').length > 26 ? 'is-clamped' : '';
           const headTitleCls = `${depth === 0 ? 'is-root' : ''} ${clampCls} ${nodeStatus === 'CANCELLED' ? 'is-cancelled' : ''}`.trim();
 
+          const menuOpenCls = state.menuNodeId === node.id ? 'is-menu-open' : '';
+
           return `
             <div class="node-wrap${depth === 0 ? ' root-topic' : ''}${hasOpenKids ? ' has-open-kids' : ''}" data-node-id="${escapeHtml(node.id)}">
-              <div class="node-card ${dimmedClass} ${hiClass} ${branchClass} ${urgentCls} ${minorDoneCls} ${densityCls}" data-card-node="${escapeHtml(node.id)}">
+              <div class="node-card ${dimmedClass} ${hiClass} ${menuOpenCls} ${branchClass} ${urgentCls} ${minorDoneCls} ${densityCls}" data-card-node="${escapeHtml(node.id)}">
                 <div class="node-head" data-title-row="${escapeHtml(node.id)}" title="${escapeHtml(isBranch && bm && bm.conversationId ? i18n.branchRowTip : i18n.titleRowTip)}">
                   ${outlinerLeadHtml}
                   ${statusIconHtml}
                   ${turnNumHtml}
                   <span class="node-title ${headTitleCls}">${highlightText(headingText, state.query)}</span>
-                  <span class="badges-inline">${badges.join('')}</span>
+                  ${badges.length > 0 ? `<span class="badges-inline">${badges.join('')}</span>` : ''}
                   ${openConvBtnHtml}
                   ${pinMarkHtml}
                   <button class="more-btn" data-more-menu="${escapeHtml(node.id)}" title="${escapeHtml(i18n.moreMenu)}">…</button>

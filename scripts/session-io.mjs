@@ -69,7 +69,48 @@ export function recordHookEvent(payload) {
     }
   }
 
-  if (payload.hookEventName === 'PostToolUse' && payload.toolCall) {
+  if (payload.hookEventName === 'SessionStart') {
+    if (session.liveStopState) {
+      session.liveStopState = null;
+      dirty = true;
+    }
+  } else if (payload.hookEventName === 'Stop') {
+    const terminationReason = String(payload.terminationReason || '').trim().toUpperCase();
+    const fullyIdle = payload.fullyIdle !== false;
+    let status = 'DONE';
+    let gateReason = '';
+    if (terminationReason === 'USER_CANCELED') {
+      status = 'PAUSED';
+    } else if (
+      terminationReason === 'ERROR' ||
+      terminationReason === 'MAX_INVOCATIONS' ||
+      terminationReason === 'MAX_FORCED_INVOCATIONS' ||
+      terminationReason === 'MAX_TOKEN_BUDGET_EXCEEDED' ||
+      terminationReason === 'TERMINAL_CUSTOM_HOOK'
+    ) {
+      status = 'ERRORED';
+      const rawErr =
+        payload.error && typeof payload.error === 'object'
+          ? (payload.error.message || payload.error.code || terminationReason)
+          : (payload.error || terminationReason);
+      gateReason = String(rawErr).split(/\r?\n/)[0].trim().slice(0, 120);
+    } else if (!fullyIdle) {
+      status = 'DOING';
+    }
+    session.liveStopState = {
+      terminationReason,
+      fullyIdle,
+      status,
+      gateReason,
+      lastUserInput: String(payload.lastUserInput || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+      at: Date.now()
+    };
+    dirty = true;
+  } else if (payload.hookEventName === 'PostToolUse' && payload.toolCall) {
+    if (session.liveStopState) {
+      session.liveStopState = null;
+      dirty = true;
+    }
     const toolName = String(payload.toolCall.name || '');
     const args = payload.toolCall.args || {};
     const isOk = !payload.error;

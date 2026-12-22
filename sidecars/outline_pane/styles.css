@@ -280,6 +280,14 @@
       margin: 0 -4px;
     }
     .resume-row:hover { background: var(--bg-hover); }
+    button.resume-row {
+      border: none;
+      background: transparent;
+      width: calc(100% + 8px);
+      text-align: left;
+      font-family: inherit;
+      color: inherit;
+    }
 
     .resume-tag {
       color: var(--text-muted);
@@ -290,6 +298,40 @@
     .resume-tag.is-warn { color: var(--tone-warn); }
     .resume-tag.is-gate { color: var(--tone-err); }
     .resume-tag.is-open { color: #b39a3e; }
+    .resume-tag.is-pin { color: var(--tone-warn); }
+    .resume-tag.is-pin svg { width: 11px; height: 11px; display: block; }
+    .resume-row.is-pins-row { cursor: default; }
+    .resume-row.is-pins-row:hover { background: transparent; }
+    .resume-pin-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .resume-pin-pills::-webkit-scrollbar { display: none; }
+    .resume-pin-pill {
+      flex-shrink: 0;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border: 1px solid var(--tone-warn-border);
+      background: var(--tone-warn-soft);
+      color: var(--tone-warn);
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      line-height: 1.3;
+      padding: 1px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .resume-pin-pill:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
 
     .resume-val {
       color: var(--text-secondary);
@@ -412,7 +454,7 @@
     .tree-scroll {
       flex: 1;
       overflow-y: auto;
-      padding: 8px 14px 20px;
+      padding: 8px 8px 20px;
     }
 
     .empty-state {
@@ -463,8 +505,8 @@
       border: none;
       border-bottom: 1px solid var(--border);
       border-radius: 0;
-      margin: 0 -14px;
-      padding: 6px 14px;
+      margin: 0 -8px;
+      padding: 6px 8px;
     }
     .node-wrap.root-topic.has-open-kids > .node-card:hover {
       background: var(--bg-elevated);
@@ -474,8 +516,8 @@
     }
 
     .tree-children {
-      margin-left: 7px;
-      padding-left: 12px;
+      margin-left: 5px;
+      padding-left: 9px;
       border-left: 1px solid var(--tree-line);
       margin-top: 3px;
       transition: border-color 0.14s ease;
@@ -486,21 +528,21 @@
     .tree-children.is-active-path {
       border-left-color: color-mix(in srgb, var(--path-color, var(--border-strong)) 55%, transparent);
       border-left-width: 1px;
-      padding-left: 12px;
+      padding-left: 9px;
     }
 
     /* Node card weight hierarchy (restrained ink, zero partial-border hooks) */
     .node-card {
       position: relative;
       border-radius: 5px;
-      padding: 4px 6px 4px 7px;
-      margin: 0 -6px;
+      padding: 4px 4px 4px 5px;
+      margin: 0 -4px;
       border: 1px solid transparent;
       transition: background 0.12s ease, opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     }
     .node-card:focus { outline: none; }
     .node-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
-    .node-card.density-1 { padding: 3px 7px; }
+    .node-card.density-1 { padding: 3px 4px; }
     .node-card.density-1 .node-title {
       font-size: 12px;
       line-height: 1.4;
@@ -518,6 +560,7 @@
       opacity: 0.65;
     }
     .node-card.density-1.is-completed-card { opacity: 0.82; }
+    .node-card.density-1.is-completed-card.is-pinned-card { opacity: 1; }
     .node-card.density-1.is-compacted-card { opacity: 0.78; }
     .node-card.density-1.is-completed-card:hover,
     .node-card.density-1.is-completed-card.highlighted,
@@ -525,15 +568,15 @@
     .node-card.density-1.is-compacted-card.highlighted {
       opacity: 1;
     }
-    .node-card.density-2 { padding: 6px 8px; }
+    .node-card.density-2 { padding: 6px 5px; }
     .node-card.density-2 .node-title {
       font-size: 12.5px;
       font-weight: 480;
       line-height: 1.45;
     }
     .node-card.density-3 {
-      padding: 8px 10px;
-      margin: 2px -6px;
+      padding: 8px 7px;
+      margin: 2px -4px;
       background: var(--bg-elevated);
       border-color: var(--border);
     }
@@ -668,9 +711,7 @@
     .ol-st-svg * { transform-box: view-box; transform-origin: 12px 12px; }
     .ol-st-svg .spin { animation: ol-st-spin 1.6s linear infinite; }
     @keyframes ol-st-spin { to { transform: rotate(360deg); } }
-    .ol-st-svg.hitlimit .needle { transform: translate(0.5px, 3px) rotate(72deg); }
     .ol-st-svg.fire .draw { stroke-dasharray: 1; animation: ol-st-draw 0.4s ease-out both; }
-    .ol-st-svg.fire .draw.late { animation-delay: 0.2s; }
     .ol-st-svg.fire .draw.slash { animation-delay: 0.5s; }
     @keyframes ol-st-draw { from { stroke-dashoffset: 1; opacity: 0; } 25% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
     .ol-st-svg.fire .seg { animation: ol-st-seg 0.3s ease-out both; animation-delay: calc((var(--i) + 1) * 0.1s); }
@@ -729,6 +770,7 @@
       flex-shrink: 0;
       margin-top: 2px;
     }
+    .badges-inline:empty { display: none; }
 
     .meta-mark {
       font-family: var(--font-mono);
@@ -748,12 +790,6 @@
     .mark-progress.is-done { color: var(--tone-ok); opacity: 0.85; }
     .mark-model { color: var(--text-muted); font-size: 9.5px; opacity: 0.85; }
     .mark-elapsed { color: var(--tone-err); font-size: 9.5px; }
-    .mark-compacted {
-      color: var(--text-muted);
-      opacity: 0.65;
-      display: inline-flex;
-      align-items: center;
-    }
     .mark-worktree {
       color: var(--text-muted);
       font-size: 9.5px;
@@ -790,7 +826,15 @@
     .mark-stale-btn .stale-ref { opacity: 0.7; }
     .node-card:hover .mark-stale-btn .stale-ref,
     .node-card.highlighted .mark-stale-btn .stale-ref { opacity: 1; }
-    .mark-pin { color: var(--tone-warn); font-size: 9.5px; opacity: 0.75; }
+    .mark-pin {
+      color: var(--tone-warn);
+      opacity: 0.92;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mark-pin svg { width: 10px; height: 10px; display: block; }
+    .mark-imp { color: var(--tone-warn); font-size: 9.5px; opacity: 0.78; }
     .meta-open-count {
       color: var(--tone-warn);
       opacity: 0.92;
@@ -842,8 +886,13 @@
       color: var(--text-muted);
       font-size: 14px;
       line-height: 1;
-      padding: 0 5px;
+      height: 18px;
+      margin-top: 1px;
+      padding: 0 4px;
       border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
       opacity: 0;
@@ -852,6 +901,21 @@
     .more-btn:hover {
       background: var(--bg-hover);
       color: var(--text);
+    }
+    .node-head > .open-conv-btn,
+    .node-head > .more-btn {
+      display: none;
+    }
+    .node-card:hover .node-head > .more-btn,
+    .node-card.highlighted .node-head > .more-btn,
+    .node-card.is-menu-open .node-head > .more-btn,
+    .node-card:focus-within .node-head > .more-btn,
+    .node-card:hover .node-head > .open-conv-btn,
+    .node-card.highlighted .node-head > .open-conv-btn,
+    .node-card.is-menu-open .node-head > .open-conv-btn,
+    .node-card:focus-within .node-head > .open-conv-btn {
+      display: inline-flex;
+      opacity: 1;
     }
     .node-card:hover .more-btn,
     .node-card.highlighted .more-btn,
@@ -862,7 +926,11 @@
       opacity: 1;
     }
     @media (hover: none) {
-      .more-btn, .open-conv-btn { opacity: 0.7; }
+      .node-head > .more-btn,
+      .node-head > .open-conv-btn {
+        display: inline-flex;
+        opacity: 0.7;
+      }
     }
 
     /* Details below title */
@@ -1345,7 +1413,7 @@
       align-items: flex-end;
       gap: 10px;
       overflow-x: auto;
-      padding: 8px 2px 7px;
+      padding: 13px 2px 7px;
       position: relative;
       scrollbar-width: none;
     }
@@ -1440,9 +1508,13 @@
         border-color: color-mix(in srgb, var(--spark-color) 86%, transparent);
       }
     }
-    .spark-cell.is-compacted.is-pin::after {
+    .spark-cell.is-compacted.is-imp::after {
       background: var(--spark-color);
       opacity: 0.85;
+    }
+    .spark-cell.is-compacted.is-pinned {
+      border-color: color-mix(in srgb, var(--tone-warn) 82%, transparent);
+      box-shadow: inset 0 2px 0 var(--tone-warn);
     }
     .spark-cell.is-compacted.is-active {
       background: color-mix(in srgb, var(--spark-color) 24%, transparent);
@@ -1518,10 +1590,33 @@
     .spark-cell.is-branch.h-br-wait { height: 20px; opacity: 0.80; }
     .spark-cell.is-branch.h-br-done { height: 14px; opacity: 0.34; }
 
-    .spark-cell.is-pin::after {
+    .spark-cell.is-pinned {
+      box-shadow: inset 0 2px 0 var(--tone-warn);
+    }
+    .spark-cell.s-done-minor.is-pinned,
+    .spark-cell.s-done.is-pinned,
+    .spark-cell.s-done-rich.is-pinned,
+    .spark-cell.is-branch.h-br-done.is-pinned {
+      opacity: 0.78;
+    }
+    .spark-pin-mark {
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--tone-warn);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      line-height: 0;
+    }
+    .spark-pin-mark svg { width: 9px; height: 9px; display: block; }
+    .spark-cell.is-branch .spark-pin-mark svg { width: 8px; height: 8px; }
+    .spark-cell.is-imp::after {
       content: '';
       position: absolute;
-      top: 3px;
+      top: 4px;
       left: 50%;
       width: 4px;
       height: 4px;
@@ -1535,7 +1630,7 @@
       border-radius: 1px;
       transform: rotate(45deg);
     }
-    .spark-cell.is-branch.is-pin::after {
+    .spark-cell.is-branch.is-imp::after {
       width: 3px;
       height: 3px;
       margin-left: -1.5px;
@@ -1576,6 +1671,14 @@
     }
     .spark-cell.is-file-linked .spark-wakeup-dot {
       left: calc(50% + 4px);
+    }
+    .spark-cell.is-pinned .spark-wakeup-dot {
+      left: calc(50% + 6px);
+      top: -8px;
+    }
+    .spark-cell.is-pinned.is-file-linked::before {
+      left: calc(50% - 6px);
+      top: -8px;
     }
 
     .spark-cell.is-dock-hover { transform: translateY(-3px); opacity: 1; }
