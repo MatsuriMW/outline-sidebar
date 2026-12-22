@@ -31,6 +31,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
+    "lint": "node ./scripts/lint-arch.mjs && node --test ./scripts/lint-arch.test.mjs",
     "verify": "node ./scripts/verify-all.mjs",
     "sync:agy": "node ./scripts/sync-agy.mjs",
     "sync:codex": "node ./codex/sync-codex.mjs"
