@@ -346,7 +346,7 @@ export function apply(ctx) {
       parameters: {
         lens: {
           type: 'string',
-          description: 'Optional lens filter: "all", "conclusions", or "open".'
+          description: 'Optional lens filter: "all", "qa", "conclusions", or "open".'
         },
         sessionId: {
           type: 'string',
@@ -365,7 +365,7 @@ export function apply(ctx) {
       parameters: {
         lens: {
           type: 'string',
-          description: 'Optional lens filter: "all", "conclusions", or "open".'
+          description: 'Optional lens filter: "all", "qa", "conclusions", or "open".'
         },
         sessionId: {
           type: 'string',
@@ -486,14 +486,14 @@ export function apply(ctx) {
     }
   });
 
-  // 4. Optional Direct Human Slash Command (`/outline [export|conclusions|open|clear]`)
+  // 4. Optional Direct Human Slash Command (`/outline [export|qa|conclusions|open|clear]`)
   // Runs directly in DSH Web/Desktop/TUI without creating a model message or spending tokens.
   const mountCommands = (cmdService) => {
     if (!cmdService || typeof cmdService.register !== 'function') return;
     return cmdService.register({
       name: 'outline',
       description: 'View, filter, export, or clear the 3-level session cognitive outline',
-      input: { hint: '[all | conclusions | open | clear]' },
+      input: { hint: '[all | qa | conclusions | open | clear]' },
       handler: ({ agent, rawInput }) => {
         const sub = String(rawInput || '').trim().toLowerCase();
         const sid = resolveSessionId(agent && (agent.sessionId || agent.id));
@@ -501,7 +501,7 @@ export function apply(ctx) {
           clearOutlineSession(sid);
           return { kind: 'success', text: 'Session outline cleared.' };
         }
-        const lens = sub === 'conclusions' || sub === 'open' ? sub : 'all';
+        const lens = sub === 'qa' || sub === 'conclusions' || sub === 'open' ? sub : 'all';
         const session = loadSession(sid);
         return { kind: 'success', text: toMarkdown(session, lens) };
       }

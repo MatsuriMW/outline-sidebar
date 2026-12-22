@@ -153,13 +153,13 @@
       .dsh-ol-pinpill:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
       .dsh-ol-rval { color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-rval.strong { color: var(--dsh-ol-text); font-weight: 550; }
-      .dsh-ol-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .dsh-ol-controls { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
       .dsh-ol-lenses { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-      .dsh-ol-lbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: inherit; font-size: 11px; height: 25px; padding: 0 7px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: color 0.12s ease, background 0.12s ease; }
+      .dsh-ol-lbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: inherit; font-size: 11px; height: 25px; padding: 0 6px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; transition: color 0.12s ease, background 0.12s ease; }
       .dsh-ol-lbtn:hover { color: var(--dsh-ol-sec); }
       .dsh-ol-lbtn.active { background: var(--dsh-ol-elevated); color: var(--dsh-ol-text); font-weight: 500; }
       .dsh-ol-lcnt { font-size: 10px; color: var(--dsh-ol-muted); font-family: ui-monospace, Menlo, monospace; }
-      .dsh-ol-searchwrap { position: relative; flex: 1; max-width: 155px; min-width: 68px; display: flex; align-items: center; }
+      .dsh-ol-searchwrap { position: relative; flex: 1; max-width: 145px; min-width: 56px; display: flex; align-items: center; }
       .dsh-ol-searchicon { position: absolute; left: 7px; color: var(--dsh-ol-muted); pointer-events: none; display: inline-flex; }
       .dsh-ol-search { width: 100%; height: 25px; background: transparent; border: 1px solid var(--dsh-ol-border); color: var(--dsh-ol-text); border-radius: 4px; padding: 0 8px 0 22px; font-size: 11.5px; outline: none; transition: border-color 0.12s ease, background 0.12s ease; }
       .dsh-ol-search::placeholder { color: var(--dsh-ol-muted); }
@@ -292,7 +292,13 @@
       .dsh-ol-sblock { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11.5px; line-height: 1.48; }
       .dsh-ol-brmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); line-height: 1.35; }
       .dsh-ol-sfiles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; line-height: 1.35; }
-      .dsh-ol-sq { color: var(--dsh-ol-muted); }
+      .dsh-ol-sq { color: var(--dsh-ol-sec); display: flex; align-items: baseline; gap: 5px; }
+      .dsh-ol-sans { color: var(--dsh-ol-conc); display: flex; align-items: baseline; gap: 5px; }
+      .dsh-ol-sans.clamp4 > span:last-child { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-sans.empty { color: var(--dsh-ol-muted); font-style: italic; }
+      .dsh-ol-qa-tag { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; line-height: 1.3; padding: 0 3px; border-radius: 3px; border: 1px solid var(--dsh-ol-border-strong); color: var(--dsh-ol-muted); background: var(--dsh-ol-elevated); }
+      .dsh-ol-qa-badge { font-family: ui-monospace, Menlo, monospace; font-size: 9px; line-height: 1.35; padding: 0 4px; border-radius: 3px; border: 1px solid var(--dsh-ol-border-strong); color: var(--dsh-ol-sec); background: var(--dsh-ol-elevated); flex-shrink: 0; }
+      .dsh-ol-ncard.qa-card { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--dsh-ol-muted) 45%, transparent); border-radius: 4px; }
       .dsh-ol-sconc { color: var(--dsh-ol-conc); }
       .dsh-ol-sconc.clamp2 > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .dsh-ol-sconc.stale { color: var(--dsh-ol-warn); }
@@ -463,6 +469,12 @@
         fold: '收起',
         unfold: '展开',
         all: '全览',
+        qa: '问答',
+        qaTip: '用户提问与答案（梳理知识债务）',
+        qaTag: '问',
+        qaAnsTag: '答',
+        qaEmpty: '当前会话暂无用户提问记录',
+        qaNoAnswer: '暂无整理好的回答（双击查看原文）',
         conc: '结论',
         open: '待定',
         search: '筛选目录… ( / )',
@@ -588,6 +600,12 @@
         fold: 'Collapse',
         unfold: 'Expand',
         all: 'All',
+        qa: 'Q&A',
+        qaTip: 'User questions & answers (clear knowledge debt)',
+        qaTag: 'Q',
+        qaAnsTag: 'A',
+        qaEmpty: 'No user questions recorded in this session yet',
+        qaNoAnswer: 'No summarized answer yet (double-click for raw reply)',
         conc: 'Decisions',
         open: 'Open',
         search: 'Filter… ( / )',
@@ -853,6 +871,11 @@
       h('path', { key: 'b', d: 'M6.4 6.3a1.7 1.7 0 0 1 3.2.7c0 1-1.6 1.2-1.6 2.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
       h('circle', { key: 'c', cx: 8, cy: 11.3, r: 0.7, fill: 'currentColor' })
     ]);
+    const ICON_QA = () => svgIcon(12, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M2.6 3.5A1.5 1.5 0 0 1 4.1 2h7.8a1.5 1.5 0 0 1 1.5 1.5v5.8a1.5 1.5 0 0 1-1.5 1.5H6.8L3.7 13.4v-2.6H4.1a1.5 1.5 0 0 1-1.5-1.5V3.5Z', stroke: 'currentColor', strokeWidth: 1.35, strokeLinejoin: 'round' }),
+      h('path', { key: 'b', d: 'M6.7 5.2a1.35 1.35 0 0 1 2.6.5c0 .75-1.3.95-1.3 1.7', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }),
+      h('circle', { key: 'c', cx: 8, cy: 8.9, r: 0.65, fill: 'currentColor' })
+    ]);
     const ICON_STALE = () => svgIcon(11, '0 0 16 16', [
       h('path', { key: 'a', d: 'M8 2.3L14 13H2L8 2.3z', stroke: 'currentColor', strokeWidth: 1.4, strokeLinejoin: 'round' }),
       h('path', { key: 'b', d: 'M8 6.3v3.3M8 11.2v.2', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })
@@ -1051,6 +1074,8 @@
     }
 
     function stickyNode(node) { return Boolean(node && (node.pinned || (node.importance || 0) > 0)); }
+    function isQuestionNode(node) { return Boolean(node && !node.isTopicGroup && String(node.question || '').trim()); }
+    function isSurfacedNode(node) { return stickyNode(node) || isQuestionNode(node); }
     function isBranchNode(node) { return Boolean(node && (node.kind === 'subagent' || node.kind === 'swarm')); }
     function formatTurn(n) { return `#${n}`; }
     function basenameOf(p) { return String(p || '').split(/[\\/]/).pop() || String(p || ''); }
@@ -2116,6 +2141,7 @@
           ].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
+        if (lens === 'qa') return isQuestionNode(node);
         if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
         if (lens === 'open') {
           if (node.isStale) return true;
@@ -2146,15 +2172,20 @@
           ? node.title
           : isBranch
             ? `↳ ${node.title}`
-            : `[${formatTurn(node.turn)}] ${node.title}`;
+            : `[${formatTurn(node.turn)}] ${lens === 'qa' && node.question ? node.question : node.title}`;
         lines.push(`${ind}- **${label}** ${flags.join(' ')}`.trimEnd());
-        if (node.question) lines.push(`${ind}  - Q: ${node.question}`);
-        if (node.conclusion && lens !== 'open') lines.push(`${ind}  - ${i18n.concKind}: ${node.conclusion}`);
-        if (lens !== 'conclusions') {
-          for (const item of node.openItems || []) lines.push(`${ind}  - ${i18n.openKind}: ${item}`);
-        }
-        if (lens === 'all' && Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) {
-          lines.push(`${ind}  - Files: ${node.touchedFiles.map((f) => '`' + f + '`').join(', ')}`);
+        if (lens === 'qa') {
+          const answerText = node.conclusion || node.replyPreview || '';
+          if (isQuestionNode(node) && answerText) lines.push(`${ind}  - A: ${answerText}`);
+        } else {
+          if (node.question) lines.push(`${ind}  - Q: ${node.question}`);
+          if (node.conclusion && lens !== 'open') lines.push(`${ind}  - ${i18n.concKind}: ${node.conclusion}`);
+          if (lens !== 'conclusions') {
+            for (const item of node.openItems || []) lines.push(`${ind}  - ${i18n.openKind}: ${item}`);
+          }
+          if (lens === 'all' && Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) {
+            lines.push(`${ind}  - Files: ${node.touchedFiles.map((f) => '`' + f + '`').join(', ')}`);
+          }
         }
         for (const ch of childrenMap.get(node.id) || []) walk(ch, depth + 1);
       };
@@ -3353,6 +3384,7 @@
             ].join(' ').toLowerCase();
             if (!hay.includes(q)) return false;
           }
+          if (lens === 'qa') return isQuestionNode(node);
           if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
           if (lens === 'open') {
             if (node.isStale) return true;
@@ -3603,14 +3635,16 @@
 
       function renderNode(node, depth) {
         const effDensity = DENSITY_HELPERS.getNodeEffectiveDensity(node, densityState, indexes, getEffectiveStatus);
-        const showSummary = effDensity >= 2;
+        const isQaLens = lens === 'qa';
+        const isQuestion = isQuestionNode(node);
+        const showSummary = effDensity >= 2 || (isQaLens && isQuestion);
         const showFull = effDensity >= 3;
         const isBranch = isBranchNode(node);
         const bm = node.branchMeta || null;
         const kids = (childrenMap.get(node.id) || []).filter(subtreeHasMatch);
         const branchKidCount = kids.filter(isBranchNode).length;
         const hasKids = kids.length > 0;
-        const isCol = densityState.collapsedIds.has(node.id);
+        const isCol = isQaLens ? false : densityState.collapsedIds.has(node.id);
         const isRaw = densityState.expandedRawIds.has(node.id);
         const isEvOpen = densityState.expandedEvidenceIds.has(node.id);
         const direct = matchesNode(node);
@@ -3619,7 +3653,7 @@
         const branchCls = isBranch ? ' branch' : '';
         const linkedCls = linkedNodeIds && linkedNodeIds.has(node.id) ? ' file-linked' : '';
 
-        const heading = lens === 'conclusions' && node.question ? node.question : node.title;
+        const heading = (isQaLens || lens === 'conclusions') && node.question ? node.question : node.title;
         const nodeStatus = getEffectiveStatus(node);
         const stInfo = getStatusMeta(nodeStatus);
         const stLabel = lang === 'zh' ? stInfo.zhLabel : stInfo.label;
@@ -3632,23 +3666,28 @@
           !isOpenStatus(nodeStatus) &&
           !node.isStale &&
           !stickyNode(node) &&
+          !isQuestion &&
           !(node.touchedFiles && node.touchedFiles.length) &&
           !(node.commands && node.commands.length) &&
           !(node.openItems && node.openItems.length) &&
           !hasKids
             ? ' minor-done'
             : '';
-        const densityCls = ` d${effDensity}${DENSITY_HELPERS.isCompletedAutoDensity1(nodeStatus) ? ' completed' : ''}${nodeCompacted ? ' compacted' : ''}${node.pinned ? ' pinned' : ''}`;
+        const qaCardCls = isQuestion ? ' qa-card' : '';
+        const densityCls = ` d${effDensity}${DENSITY_HELPERS.isCompletedAutoDensity1(nodeStatus) ? ' completed' : ''}${nodeCompacted ? ' compacted' : ''}${node.pinned ? ' pinned' : ''}${qaCardCls}`;
         const hasOpenKids = hasKids && !isCol;
 
-        const stickyKidsCount = hasKids ? kids.filter(stickyNode).length : 0;
-        const hiddenKidsCount = hasKids && isCol ? kids.length - stickyKidsCount : 0;
+        const surfacedKidsCount = hasKids ? kids.filter(isSurfacedNode).length : 0;
+        const hiddenKidsCount = hasKids && isCol ? kids.length - surfacedKidsCount : 0;
 
         const badgeEls = [];
+        if (isQuestion && !isQaLens) {
+          badgeEls.push(h('span', { key: 'qa', className: 'dsh-ol-qa-badge', title: i18n.qaTip }, i18n.qaTag));
+        }
         if (node.isTopicGroup && kids.length > 0) {
           const doneCnt = kids.filter((k) => !isOpenStatus(getEffectiveStatus(k)) && !k.isStale).length;
           const openCntK = kids.length - doneCnt;
-          const hasStickyK = kids.some(stickyNode);
+          const hasStickyK = kids.some(isSurfacedNode);
           if (isCol && hiddenKidsCount > 0) {
             const extra = openCntK ? (lang === 'zh' ? ` · ${openCntK}待` : ` · ${openCntK}`) : (hasStickyK ? ' · ★' : '');
             badgeEls.push(
@@ -3722,7 +3761,7 @@
             }
           }
         } else if (showSummary) {
-          if (!showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
+          if (!showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions' && !isQaLens) {
             badgeEls.push(h('span', { key: 'oc', className: 'dsh-ol-mark opencnt', title: i18n.open }, i18n.openCountLabel(node.openItems.length)));
           }
           if (node.isStale) {
@@ -3851,17 +3890,30 @@
           if (showFull && isNodeCompacted(node)) {
             detailEls.push(h('div', { key: 'cpn', className: 'dsh-ol-compacted-note' }, ICON_ZIPPER(), h('span', null, i18n.compactedNote)));
           }
-          if (showFull && node.question && node.question !== heading && lens !== 'open') {
-            detailEls.push(h('div', { key: 'q', className: 'dsh-ol-sblock dsh-ol-sq' }, h('span', null, highlightTextEl(node.question, query))));
+          if (node.question && node.question !== heading && lens !== 'open') {
+            detailEls.push(
+              h('div', { key: 'q', className: 'dsh-ol-sblock dsh-ol-sq' },
+                h('span', { className: 'dsh-ol-qa-tag' }, i18n.qaTag),
+                h('span', null, highlightTextEl(node.question, query))
+              )
+            );
           }
-          if (node.conclusion && lens !== 'open') {
+          if (isQaLens && isQuestion) {
+            const ansText = node.conclusion || node.replyPreview || '';
+            detailEls.push(
+              h('div', { key: 'a', className: `dsh-ol-sblock dsh-ol-sans${ansText ? (showFull ? '' : ' clamp4') : ' empty'}` },
+                h('span', { className: 'dsh-ol-qa-tag' }, i18n.qaAnsTag),
+                h('span', null, ansText ? highlightTextEl(ansText, query) : i18n.qaNoAnswer)
+              )
+            );
+          } else if (node.conclusion && lens !== 'open') {
             detailEls.push(
               h('div', { key: 'c', className: `dsh-ol-sblock dsh-ol-sconc${node.isStale ? ' stale' : ''}${showFull ? '' : ' clamp2'}` },
                 h('span', null, highlightTextEl(node.conclusion, query))
               )
             );
           }
-          if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions') {
+          if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && lens !== 'conclusions' && !isQaLens) {
             node.openItems.forEach((item, idx) => {
               detailEls.push(
                 h('div', { key: `o-${idx}`, className: 'dsh-ol-sblock' },
@@ -3872,16 +3924,17 @@
           }
 
           if (!showFull) {
+            const showEvInline = lens !== 'conclusions' && !isQaLens;
             const canElevate = !node.isTopicGroup && (hasEvidence || (node.openItems || []).length > 0 || hasRaw || Boolean(node.conclusion && node.conclusion.length > 56));
-            if ((lens !== 'conclusions' && hasEvidence) || canElevate) {
+            if ((showEvInline && hasEvidence) || canElevate) {
               const firstArt = hasArtifacts ? node.artifacts[0] : null;
               const cmdSegs = [];
-              if (lens !== 'conclusions') {
+              if (showEvInline) {
                 if (cmdCounts.ok) cmdSegs.push(h('span', { key: 'ok', className: 'ok' }, h('span', { className: 'pfx' }, '$'), `${cmdCounts.ok}✓`));
                 if (cmdCounts.bad) cmdSegs.push(h('span', { key: 'bad', className: 'bad' }, i18n.cmdFailLabel(cmdCounts.bad)));
               }
               const rowItems = [];
-              if (lens !== 'conclusions' && firstArt) {
+              if (showEvInline && firstArt) {
                 const aKind = firstArt.kind === 'plan' ? i18n.planLabel : i18n.artifactLabel;
                 rowItems.push(
                   h('button', {
@@ -3892,10 +3945,10 @@
                   }, ICON_PLAN(), h('span', null, `${aKind} · ${basenameOf(firstArt.path || firstArt.label)}`))
                 );
               }
-              if (lens !== 'conclusions' && firstArt && hasFiles) {
+              if (showEvInline && firstArt && hasFiles) {
                 rowItems.push(h('span', { key: 's1', className: 'dsh-ol-cmdinline' }, h('span', { className: 'sep' }, '·')));
               }
-              if (lens !== 'conclusions' && hasFiles) {
+              if (showEvInline && hasFiles) {
                 const firstFile = node.touchedFiles[0];
                 const fText = `${basenameOf(firstFile)}${node.touchedFiles.length > 1 ? ` +${node.touchedFiles.length - 1}` : ''}`;
                 rowItems.push(
@@ -3950,7 +4003,7 @@
               }
               detailEls.push(h('div', { key: 'files', className: 'dsh-ol-sblock dsh-ol-sfiles' }, rowItems));
             }
-            if (lens !== 'conclusions' && hasEvidence && isEvOpen) {
+            if (showEvInline && hasEvidence && isEvOpen) {
               detailEls.push(renderEvidenceBox());
             }
           } else {
@@ -4034,8 +4087,8 @@
 
         let kidsBlock = null;
         if (hasKids) {
-          const stickyKids = kids.filter(stickyNode);
-          const restKids = kids.filter((k) => !stickyNode(k));
+          const stickyKids = kids.filter(isSurfacedNode);
+          const restKids = kids.filter((k) => !isSurfacedNode(k));
           const isActivePath = Boolean(activePathAncestors && (node.id === hoveredNodeId || activePathAncestors.has(node.id)));
           const pathStyle = isActivePath && activePathColor ? { '--path-color': activePathColor } : undefined;
           if (isCol) {
@@ -4046,9 +4099,9 @@
               );
             }
           } else {
-            const showAll = densityState.expandedMoreIds.has(node.id) || kids.length <= MAX_SHOWN;
+            const showAll = isQaLens || densityState.expandedMoreIds.has(node.id) || kids.length <= MAX_SHOWN;
             const recentRestIds = new Set(restKids.slice(-MAX_SHOWN).map((k) => k.id));
-            const visibleKids = showAll ? kids : kids.filter((k) => stickyNode(k) || recentRestIds.has(k.id));
+            const visibleKids = showAll ? kids : kids.filter((k) => isSurfacedNode(k) || recentRestIds.has(k.id));
             const hiddenCnt = !showAll ? kids.length - visibleKids.length : 0;
             const brGrp = visibleKids.length > 0 && visibleKids.every(isBranchNode);
             const kidEls = [];
@@ -4072,7 +4125,7 @@
                       return cloned;
                     })
                   }, i18n.more(hiddenCnt))
-                : kids.length > MAX_SHOWN && visibleKids.length === kids.length
+                : !isQaLens && kids.length > MAX_SHOWN && visibleKids.length === kids.length
                   ? h('button', {
                       className: 'dsh-ol-more',
                       onClick: () => setDensityState((cur) => {
@@ -4258,6 +4311,7 @@
         );
       }
 
+      const qaCnt = countableNodes.filter(isQuestionNode).length;
       const concCnt = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
       const openCnt = countableNodes.filter((n) => {
         const effSt = getEffectiveStatus(n);
@@ -4511,6 +4565,7 @@
           h('div', { className: 'dsh-ol-controls' },
             h('div', { className: 'dsh-ol-lenses', role: 'tablist' },
               h('button', { className: `dsh-ol-lbtn${lens === 'all' ? ' active' : ''}`, title: i18n.all, 'aria-label': i18n.all, onClick: () => setLens('all') }, ICON_LENS_ALL(), h('span', { className: 'dsh-ol-lcnt' }, countableNodes.length)),
+              h('button', { className: `dsh-ol-lbtn${lens === 'qa' ? ' active' : ''}`, title: i18n.qaTip, 'aria-label': i18n.qa, onClick: () => setLens('qa') }, ICON_QA(), h('span', { className: 'dsh-ol-lcnt' }, qaCnt)),
               h('button', { className: `dsh-ol-lbtn${lens === 'conclusions' ? ' active' : ''}`, title: i18n.conc, 'aria-label': i18n.conc, onClick: () => setLens('conclusions') }, ICON_DECIDED(), h('span', { className: 'dsh-ol-lcnt' }, concCnt)),
               h('button', { className: `dsh-ol-lbtn${lens === 'open' ? ' active' : ''}`, title: i18n.open, 'aria-label': i18n.open, onClick: () => setLens('open') }, ICON_OPEN(), h('span', { className: 'dsh-ol-lcnt' }, openCnt))
             ),
@@ -4537,7 +4592,7 @@
           nodes.length === 0
             ? h('div', { className: 'dsh-ol-empty' }, i18n.empty)
             : roots.length === 0
-              ? h('div', { className: 'dsh-ol-empty' }, i18n.noMatch)
+              ? h('div', { className: 'dsh-ol-empty' }, lens === 'qa' && !query.trim() && !fileFilter ? i18n.qaEmpty : i18n.noMatch)
               : rootEls
         ),
         h(AttentionRuler, {

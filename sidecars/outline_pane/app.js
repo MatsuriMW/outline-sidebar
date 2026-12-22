@@ -17,6 +17,7 @@
         ICON_TOPIC,
         ICON_DECIDED,
         ICON_OPEN,
+        ICON_QA,
         ICON_STALE,
         ICON_LENS_ALL,
         ICON_SWARM,
@@ -70,6 +71,12 @@
           refine: '精细化',
           refining: '整理中…',
           all: '全览',
+          qa: '问答',
+          qaTip: '用户提问与答案（梳理知识债务）',
+          qaTag: '问',
+          qaAnsTag: '答',
+          qaEmpty: '当前会话暂无用户提问记录',
+          qaNoAnswer: '暂无整理好的回答（双击查看原文）',
           conc: '结论',
           open: '待定',
           search: '筛选目录… ( / )',
@@ -173,6 +180,12 @@
           refine: 'Refine',
           refining: 'Refining…',
           all: 'All',
+          qa: 'Q&A',
+          qaTip: 'User questions & answers (clear knowledge debt)',
+          qaTag: 'Q',
+          qaAnsTag: 'A',
+          qaEmpty: 'No user questions recorded in this session yet',
+          qaNoAnswer: 'No summarized answer yet (double-click for raw reply)',
           conc: 'Decisions',
           open: 'Open',
           search: 'Filter… ( / )',
@@ -718,6 +731,8 @@
       function t() { return I18N[state.lang] || I18N.zh; }
       function formatTurn(n) { return `#${n}`; }
       function stickyNode(node) { return Boolean(node && (node.pinned || (node.importance || 0) > 0)); }
+      function isQuestionNode(node) { return Boolean(node && !node.isTopicGroup && String(node.question || '').trim()); }
+      function isSurfacedNode(node) { return stickyNode(node) || isQuestionNode(node); }
       function basename(p) { return String(p || '').split(/[\\/]/).pop() || String(p || ''); }
 
       function getCmdCounts(node) {
@@ -1101,12 +1116,17 @@
             ? node.title
             : isBranch
               ? `↳ ${node.title}`
-              : `[${formatTurn(node.turn)}] ${node.title}`;
+              : `[${formatTurn(node.turn)}] ${state.lens === 'qa' && node.question ? node.question : node.title}`;
           lines.push(`${ind}- **${label}** ${flags.join(' ')}`.trimEnd());
-          if (node.question) lines.push(`${ind}  - Q: ${node.question}`);
-          if (node.conclusion) lines.push(`${ind}  - ${i18n.concKind}: ${node.conclusion}`);
-          for (const item of node.openItems || []) {
-            lines.push(`${ind}  - ${i18n.openKind}: ${item}`);
+          if (state.lens === 'qa') {
+            const answerText = node.conclusion || node.replyPreview || '';
+            if (isQuestionNode(node) && answerText) lines.push(`${ind}  - A: ${answerText}`);
+          } else {
+            if (node.question) lines.push(`${ind}  - Q: ${node.question}`);
+            if (node.conclusion) lines.push(`${ind}  - ${i18n.concKind}: ${node.conclusion}`);
+            for (const item of node.openItems || []) {
+              lines.push(`${ind}  - ${i18n.openKind}: ${item}`);
+            }
           }
           for (const child of childrenMap.get(node.id) || []) walk(child, depth + 1);
         }
@@ -1361,6 +1381,7 @@
           ].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
+        if (state.lens === 'qa') return isQuestionNode(node);
         if (state.lens === 'conclusions') return Boolean(node.question || node.conclusion);
         if (state.lens === 'open') {
           if (node.isStale) return true;
@@ -1444,9 +1465,13 @@
           refineEl.style.display = 'none';
         }
         document.getElementById('lblAll').innerHTML = ICON_LENS_ALL;
+        const lblQaEl = document.getElementById('lblQa');
+        if (lblQaEl) lblQaEl.innerHTML = ICON_QA;
         document.getElementById('lblConc').innerHTML = ICON_DECIDED;
         document.getElementById('lblOpen').innerHTML = ICON_OPEN;
         document.getElementById('lensAllBtn').title = i18n.all;
+        const lensQaBtn = document.getElementById('lensQaBtn');
+        if (lensQaBtn) lensQaBtn.title = i18n.qaTip;
         document.getElementById('lensConcBtn').title = i18n.conc;
         document.getElementById('lensOpenBtn').title = i18n.open;
         document.getElementById('searchInput').setAttribute('placeholder', '/');
@@ -1469,6 +1494,7 @@
 
         const nonGroupNodes = nodes.filter((n) => !n.isTopicGroup);
         const countableNodes = nonGroupNodes.length > 0 ? nonGroupNodes : nodes;
+        const qaCount = countableNodes.filter(isQuestionNode).length;
         const concCount = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
         const openOrStaleCount = countableNodes.filter((n) => {
           const effSt = getEffectiveStatus(n);
@@ -1480,6 +1506,8 @@
           );
         }).length;
         document.getElementById('cntAll').textContent = String(countableNodes.length);
+        const cntQaEl = document.getElementById('cntQa');
+        if (cntQaEl) cntQaEl.textContent = String(qaCount);
         document.getElementById('cntConc').textContent = String(concCount);
         document.getElementById('cntOpen').textContent = String(openOrStaleCount);
 
@@ -1642,7 +1670,8 @@
         } else {
           const roots = (indexes.childrenMap.get('__root__') || []).filter(subtreeHasMatch);
           if (roots.length === 0) {
-            container.innerHTML = `<div class="empty-state">${i18n.emptyFilter}</div>`;
+            const isEmptyQa = state.lens === 'qa' && !state.query.trim() && !state.fileFilter;
+            container.innerHTML = `<div class="empty-state">${isEmptyQa ? i18n.qaEmpty : i18n.emptyFilter}</div>`;
           } else {
             let prevRootEnd = 0;
             const parts = [];
@@ -1660,13 +1689,15 @@
         function renderNodeHtml(node, depth) {
           state.visibleOrderIds.push(node.id);
           const effDensity = getNodeEffectiveDensity(node, state, indexes, getEffectiveStatus);
-          const showSummary = effDensity >= 2;
+          const isQaLens = state.lens === 'qa';
+          const isQuestion = isQuestionNode(node);
+          const showSummary = effDensity >= 2 || (isQaLens && isQuestion);
           const showFull = effDensity >= 3;
           const isBranch = isBranchNode(node);
           const bm = node.branchMeta || null;
           const allKids = (indexes.childrenMap.get(node.id) || []).filter(subtreeHasMatch);
           const hasKids = allKids.length > 0;
-          const isCollapsed = state.collapsedIds.has(node.id);
+          const isCollapsed = isQaLens ? false : state.collapsedIds.has(node.id);
           const isRaw = state.expandedRawIds.has(node.id);
           const nodeStatus = getEffectiveStatus(node);
           const stInfo = getStatusMeta(nodeStatus);
@@ -1686,24 +1717,29 @@
             !isOpenStatus(nodeStatus) &&
             !node.isStale &&
             !stickyNode(node) &&
+            !isQuestion &&
             !(node.touchedFiles && node.touchedFiles.length) &&
             !(node.commands && node.commands.length) &&
             !(node.openItems && node.openItems.length) &&
             !hasKids
               ? 'is-minor-done'
               : '';
-          const densityCls = `density-${effDensity}${isCompletedAutoDensity1(nodeStatus) ? ' is-completed-card' : ''}${nodeCompacted ? ' is-compacted-card' : ''}${node.pinned ? ' is-pinned-card' : ''}`;
+          const qaCardCls = isQuestion ? ' is-qa-card' : '';
+          const densityCls = `density-${effDensity}${isCompletedAutoDensity1(nodeStatus) ? ' is-completed-card' : ''}${nodeCompacted ? ' is-compacted-card' : ''}${node.pinned ? ' is-pinned-card' : ''}${qaCardCls}`;
           const hasOpenKids = hasKids && !isCollapsed;
 
-          const headingText = state.lens === 'conclusions' && node.question ? node.question : node.title;
-          const stickyKidsCount = hasKids ? allKids.filter(stickyNode).length : 0;
-          const hiddenKidsCount = hasKids && isCollapsed ? allKids.length - stickyKidsCount : 0;
+          const headingText = (isQaLens || state.lens === 'conclusions') && node.question ? node.question : node.title;
+          const surfacedKidsCount = hasKids ? allKids.filter(isSurfacedNode).length : 0;
+          const hiddenKidsCount = hasKids && isCollapsed ? allKids.length - surfacedKidsCount : 0;
 
           const badges = [];
+          if (isQuestion && !isQaLens) {
+            badges.push(`<span class="meta-mark mark-qa" title="${escapeHtml(i18n.qaTip)}">${escapeHtml(i18n.qaTag)}</span>`);
+          }
           if (node.isTopicGroup && allKids.length > 0) {
             const doneCnt = allKids.filter((k) => !isOpenStatus(getEffectiveStatus(k)) && !k.isStale).length;
             const openCnt = allKids.length - doneCnt;
-            const hasSticky = allKids.some(stickyNode);
+            const hasSticky = allKids.some(isSurfacedNode);
             if (isCollapsed && hiddenKidsCount > 0) {
               const extra = openCnt ? (state.lang === 'zh' ? ` · ${openCnt}待` : ` · ${openCnt}`) : (hasSticky ? ' · ★' : '');
               badges.push(
@@ -1739,7 +1775,7 @@
               }
             }
           } else if (showSummary) {
-            if (!showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
+            if (!showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions' && !isQaLens) {
               badges.push(`<span class="meta-mark meta-open-count" title="${escapeHtml(i18n.open)}">${escapeHtml(i18n.openCountLabel(node.openItems.length))}</span>`);
             }
             if (node.isStale) {
@@ -1818,15 +1854,23 @@
             if (showFull && isNodeCompacted(node)) {
               details.push(`<div class="compacted-note">${ICON_ZIPPER}<span>${escapeHtml(i18n.compactedNote)}</span></div>`);
             }
-            if (showFull && node.question && node.question !== headingText && state.lens !== 'open') {
-              details.push(`<div class="sub-block sub-question"><span>${highlightText(node.question, state.query)}</span></div>`);
+            if (node.question && node.question !== headingText && state.lens !== 'open') {
+              details.push(`<div class="sub-block sub-question"><span class="qa-tag">${escapeHtml(i18n.qaTag)}</span><span>${highlightText(node.question, state.query)}</span></div>`);
             }
-            if (node.conclusion && state.lens !== 'open') {
+            if (isQaLens && isQuestion) {
+              const ansText = node.conclusion || node.replyPreview || '';
+              if (ansText) {
+                const clampCls = showFull ? '' : ' is-clamped-4';
+                details.push(`<div class="sub-block sub-answer${clampCls}"><span class="qa-tag">${escapeHtml(i18n.qaAnsTag)}</span><span>${highlightText(ansText, state.query)}</span></div>`);
+              } else {
+                details.push(`<div class="sub-block sub-answer is-empty"><span class="qa-tag">${escapeHtml(i18n.qaAnsTag)}</span><span>${escapeHtml(i18n.qaNoAnswer)}</span></div>`);
+              }
+            } else if (node.conclusion && state.lens !== 'open') {
               const clampCls = showFull ? '' : ' is-clamped-2';
               const staleCls = node.isStale ? ' stale-conc' : '';
               details.push(`<div class="sub-block sub-conclusion${staleCls}${clampCls}"><span>${highlightText(node.conclusion, state.query)}</span></div>`);
             }
-            if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions') {
+            if (showFull && Array.isArray(node.openItems) && node.openItems.length > 0 && state.lens !== 'conclusions' && !isQaLens) {
               for (const item of node.openItems) {
                 details.push(`<div class="sub-block"><span class="sub-open">${OPEN_RING_SVG}<span>${highlightText(item, state.query)}</span></span></div>`);
               }
@@ -1834,18 +1878,19 @@
 
             const hasRaw = Boolean(node.userPreview || node.replyPreview);
             if (!showFull) {
+              const showEvInline = state.lens !== 'conclusions' && !isQaLens;
               const canElevate = !node.isTopicGroup && (hasEvidence || (node.openItems || []).length > 0 || hasRaw || Boolean(node.conclusion && node.conclusion.length > 56));
-              if ((state.lens !== 'conclusions' && hasEvidence) || canElevate) {
+              if ((showEvInline && hasEvidence) || canElevate) {
                 const firstArt = hasArtifacts ? node.artifacts[0] : null;
                 const artKindLbl = firstArt && firstArt.kind === 'plan' ? i18n.planLabel : i18n.artifactLabel;
-                const artPart = state.lens !== 'conclusions' && firstArt
+                const artPart = showEvInline && firstArt
                   ? `<button class="meta-artifact-btn" data-open-file="${escapeHtml(firstArt.path || '')}" title="${escapeHtml(firstArt.path || firstArt.label)}">${ICON_PLAN}<span>${escapeHtml(artKindLbl)} · ${escapeHtml(basename(firstArt.path || firstArt.label))}</span></button>`
                   : '';
-                const filePart = state.lens !== 'conclusions' && hasFiles
+                const filePart = showEvInline && hasFiles
                   ? `<button class="meta-file-btn" data-ev-toggle="${escapeHtml(node.id)}" data-file-hover="${escapeHtml(node.touchedFiles[0])}" title="${escapeHtml(node.touchedFiles[0])}">${ICON_FILE}<span>${escapeHtml(basename(node.touchedFiles[0]))}${node.touchedFiles.length > 1 ? ` +${node.touchedFiles.length - 1}` : ''}</span></button>`
                   : '';
                 const cmdSegments = [];
-                if (state.lens !== 'conclusions') {
+                if (showEvInline) {
                   if (cmdCounts.ok) cmdSegments.push(`<span class="ok"><span class="cmd-prefix">$</span>${cmdCounts.ok}✓</span>`);
                   if (cmdCounts.bad) cmdSegments.push(`<span class="bad">${escapeHtml(i18n.cmdFailLabel(cmdCounts.bad))}</span>`);
                 }
@@ -1858,7 +1903,7 @@
                   : '';
                 details.push(`<div class="sub-block sub-files">${artPart}${sepArt}${filePart}${cmdPart}${elevateBtn}</div>`);
               }
-              if (state.lens !== 'conclusions' && hasEvidence && state.expandedEvidenceIds.has(node.id)) {
+              if (showEvInline && hasEvidence && state.expandedEvidenceIds.has(node.id)) {
                 details.push(buildEvidenceBoxHtml());
               }
             } else {
@@ -1894,8 +1939,8 @@
 
           let kidsHtml = '';
           if (hasKids) {
-            const stickyKids = allKids.filter(stickyNode);
-            const restKids = allKids.filter((k) => !stickyNode(k));
+            const stickyKids = allKids.filter(isSurfacedNode);
+            const restKids = allKids.filter((k) => !isSurfacedNode(k));
             if (isCollapsed) {
               if (stickyKids.length > 0) {
                 const isBranchGroup = stickyKids.every(isBranchNode);
@@ -1904,17 +1949,17 @@
                   .join('')}</div>`;
               }
             } else {
-              const showAll = state.expandedMoreIds.has(node.id) || allKids.length <= MAX_SHOWN;
+              const showAll = isQaLens || state.expandedMoreIds.has(node.id) || allKids.length <= MAX_SHOWN;
               const recentRestIds = new Set(restKids.slice(-MAX_SHOWN).map((k) => k.id));
               const visibleKids = showAll
                 ? allKids
-                : allKids.filter((k) => stickyNode(k) || recentRestIds.has(k.id));
+                : allKids.filter((k) => isSurfacedNode(k) || recentRestIds.has(k.id));
               const hiddenCount = !showAll ? allKids.length - visibleKids.length : 0;
               const isBranchGroup = visibleKids.length > 0 && visibleKids.every(isBranchNode);
               const moreBtn =
                 hiddenCount > 0
                   ? `<button class="more-siblings-btn" data-more-id="${escapeHtml(node.id)}">${i18n.expandMore(hiddenCount)}</button>`
-                  : allKids.length > MAX_SHOWN && visibleKids.length === allKids.length
+                  : !isQaLens && allKids.length > MAX_SHOWN && visibleKids.length === allKids.length
                     ? `<button class="more-siblings-btn" data-less-id="${escapeHtml(node.id)}">${i18n.collapseMore}</button>`
                     : '';
               let prevKidEnd = 0;

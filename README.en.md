@@ -4,143 +4,148 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-> **Three Actively Maintained Native Editions in One Repository**: **Google Antigravity (`agy` `v1.4.3`)** · **OpenAI Codex Desktop (`codex` `v1.1.3`)** · **DeepSeek Harness (`dsh` `v1.8.3`)**. Manifests and hooks live at orthogonal paths and coexist cleanly out of the box. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
+> Outline Sidebar is a right-sidebar plugin for AI coding clients that turns long, linear chats into a structured outline capped at 3 levels.
 
-> **Easy Install (Recommended):** Jump straight to [**One-Click Copy AI Install Prompt**](#30-one-click-copy-let-your-ai-install-it-recommended), paste it into Antigravity / Codex / DeepSeek Harness, and let your agent detect the client and set it up.
+> Three active editions live in this repository: **Google Antigravity (`agy` `v1.4.3`)**, **OpenAI Codex Desktop (`codex` `v1.1.3`)**, and **DeepSeek Harness (`dsh` `v1.8.3`)**. Their manifests and hooks use separate paths and coexist cleanly. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
 
-| Client Platform | Version & Manifest | Status | Highlights | Jump To |
+> **Quick Install (Recommended):** Jump straight to [**One-Click Copy AI Install Prompt**](#30-one-click-copy-let-your-ai-install-it-recommended), paste it into Antigravity / Codex / DeepSeek Harness, and let your agent detect the client and install it.
+
+| Client Platform | Version & Manifest | Status | Key Features | Jump To |
 |---|---|---|---|---|
-| **Google Antigravity** (App / IDE / `agy`) | `v1.4.3` · `.antigravity-plugin/plugin.json` | **Active** | Official Sidecar isolation, draggable 3-stop microscope slider, 6 Harness signals (compaction zippers / adaptive meter / Gate bubbling / artifacts / Worktree conflicts / unread dots), Swarm/Subagent branches, silent Refine | [Install](#31-google-antigravity-agy-v143) · [Architecture](#google-antigravity-agy-v143) |
-| **OpenAI Codex Desktop** (`codex`) | `v1.1.3` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **Active** | MCP Apps `type: "thread"` sidebar, zero-build reuse of AGY UI, read-only `node:sqlite`/rollout sync, exact context meter & compaction zippers, thread picker, silent `codex exec --ephemeral` refine | [Install](#32-openai-codex-desktop-codex-v113) · [Architecture](#openai-codex-desktop-codex-v113) |
-| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.8.3` · `package.json` + `cordis.patch.yml` | **Active** | Zero-build Cordis right sidebar, draggable 3-stop microscope slider & outliner folding, 6 Harness signals (exact context meter & approval Gates), double-click chat jump & flash, 6 tools & `/outline` | [Install](#33-deepseek-harness-dsh-v183) · [Architecture](#deepseek-harness-dsh-v183) |
+| **Google Antigravity** (App / IDE / `agy`) | `v1.4.3` · `.antigravity-plugin/plugin.json` | **Active** | Per-conversation Sidecar panel, 3 density levels, double-click copy snippet for `Ctrl+F` lookup, compaction marker & context usage readout, subagent/Swarm branches, silent background Refine | [Install](#31-google-antigravity-agy-v143) · [Details](#google-antigravity-agy-v143) |
+| **OpenAI Codex Desktop** (`codex`) | `v1.1.3` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **Active** | MCP Apps sidebar (reuses AGY frontend), read-only `node:sqlite`/rollout sync, compaction marker & context usage readout, manual thread picker, silent `codex exec --ephemeral` Refine | [Install](#32-openai-codex-desktop-codex-v113) · [Details](#openai-codex-desktop-codex-v113) |
+| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.8.3` · `package.json` + `cordis.patch.yml` | **Active** | Cordis native right sidebar, 3 density levels, double-click scroll & highlight in chat, context usage & confirmation alerts, 6 model tools & `/outline` | [Install](#33-deepseek-harness-dsh-v183) · [Details](#deepseek-harness-dsh-v183) |
 | **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Legacy / Archived** | 6 views, evidence review gate, 4s auto-feedback loop, macOS CJK IME switching | [Claude Code Archive](#claude-code-edition-legacy--unmaintained) |
 
 ## Contents
 
-- [1. What Problem Does This Solve?](#1-what-problem-does-this-solve)
-  - [Core UI Components](#core-ui-components)
+- [1. Why This Plugin Exists and What It Does](#1-why-this-plugin-exists-and-what-it-does)
+  - [UI and Features](#ui-and-features)
 - [2. How to Use It](#2-how-to-use-it)
 - [3. Installation](#3-installation)
-- [Platform-Specific Features & Architecture](#platform-specific-features--architecture)
+- [4. Platform-Specific Features and Implementation](#4-platform-specific-features-and-implementation)
   - [Google Antigravity (`agy` `v1.4.3`)](#google-antigravity-agy-v143)
   - [OpenAI Codex Desktop (`codex` `v1.1.3`)](#openai-codex-desktop-codex-v113)
   - [DeepSeek Harness (`dsh` `v1.8.3`)](#deepseek-harness-dsh-v183)
-- [Development & Verification](#development--verification)
+- [5. Development and Verification](#5-development-and-verification)
 - [Claude Code Edition (Legacy / Unmaintained)](#claude-code-edition-legacy--unmaintained)
 - [License](#license)
 
-## 1. What Problem Does This Solve?
+## 1. Why This Plugin Exists and What It Does
 
-In the age of AI, the most precious thing a person has is whole, undivided attention.
+Outline Sidebar has two goals: paying down cognitive debt accumulated during vibe coding with engineering tooling, and improving attention efficiency (reducing switching overhead) when moving between multiple tasks.
 
-Knowledge work has left the farming age for the age of automation: we now drive giant multi-row tractors. Most of the work goes to AI, and what is left for people is review: judging whether it got things right and where to go next. Human attention becomes the bottleneck, so guarding it becomes the key. Attention alone is not enough, though. You also need a good harness to help you review.
+In day-to-day AI-assisted coding, two practical problems come up repeatedly:
 
-More precisely, what you need is **attention loaded with the problem**: holding the state of the whole problem in your head at once, knowing what counts as right, what has been tried and where things are most likely to break. That state takes twenty or thirty minutes to build and three seconds to destroy, and the cost of rebuilding it is not linear. What really gets shredded is this loaded state, not time.
+1. **You rarely stop to read every detail while moving fast**: to stay in flow and push work forward (or keep making progress before the prompt cache expires), you usually do not pause at every step to study every technical detail. More often, you finish the task first and review how everything works afterward.
+2. **Digging back through chat history afterward is tiring**: once a task is done, going back through a long linear conversation to clear that cognitive debt—what changed, which decisions were made, and what still needs checking—takes a lot of scrolling and mental effort.
 
-A long AI coding session is the easiest place to shred it. The conversation is a stream that only grows downward, with conclusions, decisions waiting on me, work I handed off, finished work and technical details all mixed together. To recover what we just decided or what is still waiting on me, I can only scroll up, and every scroll eats into that loaded state. Without good harness engineering, cognitive debt keeps piling up.
+Outline Sidebar maintains a live, structured outline in the right sidebar and separates those two workflows:
 
-**Outline Sidebar** keeps a zero-maintenance 3-level cognitive map pinned beside every conversation, sharing a zero-dependency core (`lib/outline-core.mjs` + `lib/status.mjs`) across all three active platforms:
+- **Reviewing afterward (clearing cognitive debt)**: the sidebar organizes the conversation's semantic topology into a tree capped at 3 levels. Once a thread gets long or tangled, click **Refine** in the top-right corner to re-cluster topic hierarchy and task statuses in the background without touching the main chat, giving higher weight to turns where the user asks questions so they are never merged away or hidden. Open the **Q&A** tab at the top to review user questions alongside their answers, and use the **3 density levels** in the bottom-right corner (Density 1 active only / Density 2 summary / Density 3 full details) to expand edited files, command results, and raw transcript text as needed.
+- **Live coding and task switching (reducing attention overhead)**: use the bottom **Attention Ruler** to track progress, check earlier turns, and switch between parallel tasks. Clicking a bar only expands that single item without disrupting the rest. The pinned summary bar at the top keeps the active topic, latest conclusion, and open/error alerts visible so you can pick up where you left off without scrolling up.
+- **Locating the original message in chat**: on DeepSeek Harness, double-clicking a row scrolls the chat pane straight to that message. **Google Antigravity** (and Codex Desktop) do not expose line-level chat jump to plugins, so double-clicking uses a workaround: **it expands the turn's detail view and copies a text snippet to your clipboard; switch to the chat pane and press `Ctrl+F` (`Cmd+F` on macOS) to locate it**.
 
-- **Bounded 3-Level Topic Tree & Working-Memory Folding**: Follow-up turns sit side-by-side under the topic's root block; new topics open a new root (capped at **3 levels**, `MAX_DEPTH = 2`). Sibling lists beyond 5 fold older items while pinned/important nodes stay visible chronologically.
-- **3-Second Context Resume Card & Three Lenses**: Pins Active Topic, Latest Decision, and Open / Stale anchors at the top so you regain context in seconds; switch in place between **All / Decisions / Open** plus search (non-matching ancestors dim gracefully).
-- **8 Core Task Status Icons**: Every row leads with a desaturated SVG status icon (`Doing` spins continuously, recent updates play a 2.5s entrance animation, `CANCELLED` strikes through titles) aligned with live client run state (running/tool call, interrupted, errored, approval/input gate, stale verification, done), with an inline picker and **Auto** reset—**no forced review gates and no auto-submitted messages**.
-- **Zero-Token Passive File Staleness Radar**: Tracks edited files and command exit statuses silently; verified decisions turn muted ochre `Stale` when dependent files change later and clear automatically once verification re-passes.
-- **Multi-Agent Branches & 注意力刻度尺**: Subagent / Swarm branches fold neatly under their launching turn with 1-click chat jump; the enlarged bottom **注意力刻度尺** expands **only the clicked item** progressively (never collapses). 98% achromatic warm-paper (`#faf9f6`) / warm-graphite (`#171716`) themes follow the host app.
+### UI and Features
 
-### Core UI Components
+> These screenshots come from the frontend shared by **Google Antigravity (`agy` `v1.4.3`)** and **OpenAI Codex Desktop (`codex` `v1.1.3`)**. **DeepSeek Harness (`dsh` `v1.8.3`)** provides the matching layout and interactions.
 
-> **Shared Across 3 Active Editions**: These component captures come from the zero-build frontend shared by **Google Antigravity (`agy` `v1.4.3`)** and **OpenAI Codex Desktop (`codex` `v1.1.3`)**, with **DeepSeek Harness (`dsh` `v1.8.3`)** aligned to the same visuals and interactions.
+#### Top-Right Refine: Reorganizing Semantic Topology
 
-#### One-Click Refine · Semantic Topology for Long Conversations
-
-Click the red-boxed second button **Refine** in the top-right corner to **re-induce and accurately restore the semantic topology of tasks and their statuses across long conversations**. It silently clusters long linear turns into a bounded 3-level topic tree, aligns task node statuses and nesting, and updates the session title while preserving pinned anchors, touched files, command proofs, and branch relationships via `sourceTurns`—with **zero pollution of the main chat**.
+Click the red-boxed second button **Refine** in the top-right corner to re-cluster long conversations into a 3-level topic tree, align task statuses and nesting, and update the session title in the background without posting to the main chat. Turns containing substantive user questions carry higher weight and are kept as distinct visible nodes rather than merged away; pinned items, edited files, command records, and subagent branches are preserved via `sourceTurns`. Use it when wrapping up a task and reviewing what happened.
 
 <p align="center">
-  <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar screenshot with the top-right Refine button highlighted in red: re-induces and restores the semantic topology of tasks and statuses in long conversations" width="380" />
+  <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar screenshot highlighting the top-right Refine button used to reorganize topic hierarchy and task statuses in long conversations" width="380" />
 </p>
 
-#### 1. 3-Second Resume Banner · Gate Bubbling & Three Lenses
+#### 1. Pinned Summary Bar, Blocking Alerts, and Filtering
 
-Stop scrolling up to regain context: the pinned resume banner anchors your Active Topic, Latest Decision, and active Gate or Stale alert, bubbling blocking subagent gates (`NEEDOK` / `ERRORED`) to the top. Pair it with in-place lenses (**All / Decisions / Open**), `/` search, and cross-turn file filter chips.
+The top summary bar keeps the active topic, latest conclusion, and pending confirmation or error items visible (including blockers reported by subagents). Below it are four filter tabs (**All / Q&A / Decisions / Open**), `/` search, and per-file filter chips. The **Q&A** tab is built specifically for clearing knowledge debt: it lists every user question with its answer expanded (even at default Density 1) and never folds any Q&A item away.
 
 <p align="center">
-  <img src="docs/components/resume-and-lenses.webp" alt="3-second resume banner, branch Gate bubbling, stale verification alert, 4 header icons, three lenses, and cross-turn file filter bar" width="820" />
+  <img src="docs/components/resume-and-lenses.webp" alt="Pinned summary bar, subagent blocker alert, stale file alert, 4 header icons, three filter tabs, and cross-turn file filter bar" width="820" />
 </p>
 
-#### 2. Bounded 3-Level Topic Tree · Soft Outliner & Working-Memory Folding
+#### 2. Bounded 3-Level Topic Tree and Automatic Folding
 
-Conversations cluster into at most 3 levels (`MAX_DEPTH = 2`) with quiet, borderless `▸` / `▾` / `•` outliner cues. Compacted topics carry a zipper marker and `+N · ★` folded count while **pinned nodes remain visible chronologically**; sibling lists past 5 fold older turns under an expandable pill.
+Conversations group into at most 3 levels (`MAX_DEPTH = 2`) with `▸` / `▾` / `•` fold toggles. When a sibling list exceeds 5 turns, older items fold automatically while pinned or starred items stay visible in chronological order. Compacted topics fold with a count marker (`+N · ★`).
 
 <p align="center">
-  <img src="docs/components/topic-tree-folding.webp" alt="Bounded 3-level topic tree, compacted topic with pinned child visible, time divider, and working-memory folding" width="490" />
+  <img src="docs/components/topic-tree-folding.webp" alt="Bounded 3-level topic tree, compacted topic retaining pinned items, time divider, and automatic folding past 5 siblings" width="490" />
 </p>
 
-#### 3. Draggable 3-Stop Microscope Slider (Density 1 / 2 / 3)
+#### 3. Bottom-Right 3 Density Levels (1 / 2 / 3)
 
-Click or drag the bottom-right slider to switch instantaneously between **Density 1 (Active only)**, **Density 2 (Summary)**, and **Density 3 (Full detail)**. Sessions open at Density 1 to stay quiet and expand to Density 3 whenever you need full evidence or raw turns.
+Click or drag the slider in the bottom-right corner to switch between **3 density levels**, primarily when reviewing how much detail you want to read:
+
+- **Density 1 (default)**: expands only active items to keep noise low during coding.
+- **Density 2**: shows summaries for a quick pass over previous turns.
+- **Density 3**: shows full details—edited files, command results, artifact cards, and raw transcript—for careful review.
 
 <p align="center">
-  <img src="docs/components/density-slider-modes.webp" alt="Three-stop microscope slider comparison: Density 1 active only, Density 2 summary, Density 3 full detail" width="840" />
+  <img src="docs/components/density-slider-modes.webp" alt="Comparison of the 3 density levels: Density 1 active only, Density 2 summary, Density 3 full details" width="840" />
 </p>
 
-#### 4. 8-Status Inline Picker & Inline Action Bar
+#### 4. 8 Task Statuses and Inline Action Bar
 
-Click any leading status icon to open the grouped 8-status picker (**Active / Needs Me / Settled**, plus one-click **Auto** reset), or `Shift+Click` to cycle quickly. Click `…` or right-click to expand the inline action bar directly beneath the row (status / pin / importance `0–3` / one-way quote / fold) **without covering the bottom ruler or auto-sending messages**.
+Each row leads with an icon reflecting actual run state (`Doing`, `Paused`, `Errored`, `NeedOK?`, `ToReview`, etc.). Click the icon to open the grouped picker (including an **Auto** reset), or `Shift+Click` to cycle quickly. Click `…` or right-click a row to expand the inline action bar directly beneath it (status / pin / importance `0–3` / quote / fold) without covering the bottom ruler. **Quote** only inserts text into the composer or context and never sends a message automatically.
 
 <p align="center">
-  <img src="docs/components/status-and-actionbar.webp" alt="Task status inline picker and inline action bar with pin, importance stars, and one-way quote" width="820" />
+  <img src="docs/components/status-and-actionbar.webp" alt="8-status inline picker and inline action bar with pin, importance stars, and one-way quote" width="820" />
 </p>
 
-#### 5. Passive File Staleness Radar · Artifact Cards & Evidence/Raw Drawer
+#### 5. File Change Staleness Notice, Artifact Cards, and Detail View
 
-Zero-token tracking logs edited files and command exit codes per turn: if a later turn modifies a file behind a verified decision, a muted ochre `⚠ ←#14` badge flags it with a jump link back to the editing turn. Density 3 embeds plan/artifact cards (one-click **Open** in the host), passing/failing command proofs, and an expandable raw conversation drawer.
+Tool calls record edited files and command exit statuses directly without extra model tokens. If a later turn edits a file that an earlier verified result depended on, the older item shows a `stale` marker (such as `⚠ ←#14`) linking to the editing turn; re-running passing tests clears it. Density 3 embeds plan/artifact cards (**Open** launches them in the host), command logs, and expandable raw transcript text.
 
 <p align="center">
-  <img src="docs/components/evidence-stale-artifacts.webp" alt="Passive file staleness radar, plan and artifact cards, command evidence, and expanded raw conversation drawer" width="510" />
+  <img src="docs/components/evidence-stale-artifacts.webp" alt="File change staleness notice, plan and artifact cards, command logs, and expanded raw transcript view" width="510" />
 </p>
 
-#### 6. Swarm / Subagent Branches · Worktrees, Conflict Detection & Wakeup Dots
+#### 6. Subagent and Swarm Branches
 
-Subagents and Swarm workers fold neatly under their launching turn (worker panes display a coordinator return bar at the top) with `⎇` worktree tags, model badges, and elapsed timers. Background replies surface an unread dot, and parallel edits to the same file highlight a `Concurrent edit` conflict pill with 1-click jump.
+Subagents and Swarm workers fold under their launching turn (worker panes show a coordinator return link at the top), displaying `⎇` isolated worktree info, model short name, and elapsed time. Background replies show a `● New reply` dot; parallel edits to the same file flag `Concurrent edit` with a direct link to the child thread.
 
 <p align="center">
-  <img src="docs/components/swarm-worktree-wakeup.webp" alt="Swarm and subagent branch tree, coordinator return bar, worktree isolation, unread wakeup dot, and concurrent file-edit conflict detection" width="510" />
+  <img src="docs/components/swarm-worktree-wakeup.webp" alt="Swarm and subagent branch tree, coordinator return bar, worktree marker, unread reply dot, and concurrent file-edit notice" width="510" />
 </p>
 
-#### 7. 注意力刻度尺 · Compaction Zippers, Context Meter & Light/Dark Themes
+#### 7. Bottom Attention Ruler and Context Usage
 
-The entire session condenses into a horizontally scrollable bar strip where clicking any bar **progressively expands only that item** (never collapses). Supports native compaction zippers (click to quote pre-compaction pinned anchors), hover scrub previews, and an adaptive context meter (exact `k` tokens before compaction, estimated `%` after), adapting seamlessly between Warm Paper light and Warm Graphite dark themes.
+The bottom **Attention Ruler** renders the session as a scrollable horizontal strip of turn blocks with hover previews, built for tracking progress, checking earlier turns, and switching between tasks. Clicking a bar only expands that single item progressively without collapsing others. When compaction occurs, a compaction divider marker appears (clicking it lets you quote pinned items from before compaction). Context usage shows exact `k` tokens before compaction and an estimated `%` afterward. Light and dark themes follow the host app automatically.
 
 <p align="center">
-  <img src="docs/components/attention-ruler-zipper.webp" alt="Attention Ruler comparing Warm Paper light theme (compaction zipper popover and adaptive 87% meter) and Warm Graphite dark theme (hover scrub preview and 64k exact token readout)" width="640" />
+  <img src="docs/components/attention-ruler-zipper.webp" alt="Bottom Attention Ruler in light theme (compaction divider and estimated 87% usage) and dark theme (hover preview and 64k exact token count)" width="640" />
 </p>
 
 ## 2. How to Use It
 
 ### Opening the Sidebar
 
-- **Google Antigravity (`agy`)**: Turn 1 emits a one-time `[Outline](sidecar://outline-sidebar/outline_pane/)` link that slides open the right pane; invoke `/outline` anytime (right-click **Pin Tab** to keep it visible).
-- **OpenAI Codex Desktop (`codex`)**: Open the **Outline** tab in the right pane (or invoke `/outline`). If the static entry doesn't receive a `threadId`, pick the thread from the built-in single-thread selector (zero `latest` fallback).
-- **DeepSeek Harness (`dsh`)**: Open the **Outline** tab in the right sidebar, or invoke `/outline` (returns Markdown synchronously with zero model turns).
+- **Google Antigravity (`agy`)**: Turn 1 emits a one-time `[Outline](sidecar://outline-sidebar/outline_pane/)` link that opens the right pane; invoke `/outline` anytime (right-click **Pin Tab** to keep it visible).
+- **OpenAI Codex Desktop (`codex`)**: Open the **Outline** tab in the right pane (or invoke `/outline`). If the entry does not include a `threadId`, choose a thread manually from the popup picker (strictly single-thread, never falling back to a global latest thread).
+- **DeepSeek Harness (`dsh`)**: Open the **Outline** tab in the right sidebar, or invoke `/outline` (returns Markdown directly without a model call).
 
-### Daily Interactions (Unified Across All 3 Active Editions)
+### Common Actions
 
 | Action | Result |
 |---|---|
-| **Click status icon** / **`Shift+Click`** | Open 8-status inline picker (with **Auto** reset) / cycle `Todo → Doing → Done → Todo` |
-| **Click title row** / **Double-click** | Fold/expand children (`+N` / `↳ N` pill when folded) or leaf summary / open **Turn Detail Drawer** (branches jump to chat; DSH scrolls chat with a 1.6s flash) |
-| **Click below-title file row** | Expand touched files & command proof; click a file to open it in the host (`toggleAuxPane` / `openai/files/open` / `openResource`) |
-| **Click `…` or right-click card** | Inline action bar (status / pin / importance 0–3 / quote / fold); Quote only prefills context/draft and **never auto-sends** |
-| **Header 4 icons** | Refresh · Silent **Refine** (re-induces and restores the semantic topology of tasks and statuses) · Copy Markdown · Fold / Expand all (the 3-stop display density slider lives in the bottom-right ruler bar) |
-| **Bottom 注意力刻度尺** | Opens scrolled to latest rightmost turn; wheel scrolls horizontally; click **expand-only** reveals more of that item (kids → summary → earlier siblings → evidence → drawer) |
-| **Keyboard** (AGY & Codex) | `/` search, `Esc` close/clear, `↑/↓` move along visible nodes, `Enter` fold highlighted node (IME-safe) |
+| **Click status icon** / **`Shift+Click`** | Open 8-status picker (with **Auto** reset) / cycle `Todo → Doing → Done → Todo` and save |
+| **Click title row** | Fold/expand children or summary (collapsed parents show `+N` / `↳ N`) |
+| **Double-click title row** | **Antigravity / Codex**: expand turn details (Density 3) and copy a text snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate the original message; branches open their child thread directly. **DeepSeek Harness**: scroll the chat pane to the matching message with a 1.6s highlight (falls back to detail view + copy snippet if not found) |
+| **Click below-title file row** | Expand edited files and command logs; click a file to open it in the host (`toggleAuxPane` / `openai/files/open` / `openResource`) |
+| **Click `…` or right-click card** | Expand inline action bar beneath the row (status / pin / importance `0–3` / quote / fold); **Quote** only fills context/draft and never auto-sends |
+| **4 header icons** | Refresh · Background **Refine** (reorganize topic hierarchy and task statuses) · Copy current view Markdown · Fold / Expand all |
+| **Bottom-right 3-density slider** | Click or drag between Density 1 (active only) / Density 2 (summary) / Density 3 (full details) |
+| **Bottom Attention Ruler** | Opens scrolled to the rightmost latest turn; vertical wheel scrolls horizontally; clicking a bar only expands that item step by step (children → summary → earlier siblings → evidence → raw transcript) |
+| **Keyboard** (AGY & Codex) | `/` focus search, `Esc` close menu or clear search, `↑/↓` move across visible rows, `Enter` toggle highlighted node (IME-safe) |
 
-### Unified Slash Commands
+### Slash Commands
 
-- `/outline`: Open/summon the right-hand panel (on DSH, also returns Markdown synchronously).
-- `/outline export [filepath]`: Export Markdown filtered by `all` / `conclusions` / `open`.
-- `/outline regroup`: Reorganize parent-child topic grouping (bounded to 3 levels).
-- `/outline clear`: Clear the current session's outline (`confirm: true` required on AGY / Codex MCP tools).
+- `/outline`: open the right-hand panel (on DSH, also outputs Markdown text).
+- `/outline export [filepath]`: export Markdown filtered by `all` / `qa` / `conclusions` / `open`.
+- `/outline regroup`: reorganize parent-child topic grouping (capped at 3 levels).
+- `/outline clear`: clear the current session's outline (`confirm: true` required on AGY / Codex MCP tools).
 
 ## 3. Installation
 
@@ -225,41 +230,41 @@ For fast local dev mounting, use `pnpm dsh web --patch /abs/path/to/outline-side
 
 </details>
 
-## Platform-Specific Features & Architecture
+## 4. Platform-Specific Features and Implementation
 
 ### Google Antigravity (`agy` `v1.4.3`)
 
-An official per-conversation Sidecar (`sidecars/outline_pane/`) bound directly to `window.sidecar.conversationId` (no global `latest` fallback across parallel conversations).
+Runs in the official Sidecar (`sidecars/outline_pane/`) bound to `window.sidecar.conversationId`. Each conversation keeps its own outline and never falls back to a global latest conversation.
 
-- **Zero-Latency Auto-Sync & Auto-Open**: Hydrates from the active conversation's local `transcript.jsonl` with adaptive polling (`3s → 8s → 20s`, paused when hidden), opens at Density 1 with only the active block expanded (plus a draggable/clickable 3-stop microscope slider), emits a one-time Turn-1 `[Outline](sidecar://outline-sidebar/outline_pane/)` link.
-- **Swarm & Subagent Collapsible Branch Tree**: Renders `invoke_subagent` calls and Swarm workers (including nested `added_by` helpers) beneath their launching turn with model badges and 1-click `toggleConversation` jump; worker panes show a coordinator breadcrumb at the top.
-- **Turn Detail Drawer**: Double-click any turn or topic header to expand an in-pane drawer (full prompt/reply, open items, clickable `toggleAuxPane` files, command proof) and copy a locate snippet; double-click a branch to open its child conversation.
-- **Silent Lightweight-Model Refine**: Clicking **Refine** runs a silent backend `agy` call (`Gemini Hydrogen (Low)`) to cluster turns into a 3-level topic tree and update `sessionTitle` **without polluting the main chat**; `sourceTurns` preserves evidence, pins, manual statuses, and branch attachment.
-- **6 Agent Harness Signals & Draggable 3-Stop Microscope Slider**: Shares `lib/harness-signals.mjs` and `lib/density-model.mjs` across all three platforms—native `CHECKPOINT` compaction zippers with Pin quote popover, adaptive context meter (exact tokens before first compaction, threshold-estimated `%` after), human-in-the-loop Gate bubbling (`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`), plan/artifact cards, Worktree isolation & `Concurrent edit` conflict detection, unread background wakeup dots, a draggable/clickable bottom-right 3-stop microscope slider, and softened borderless outliner `▸`/`▾`/`•` folding (Density 3 folds in the inline raw conversation drawer).
-- **Compliance & Account Safety**: Never reads or proxies `antigravity-oauth-token` or internal databases; metadata lives in `~/.gemini/plugin-data/outline-sidebar/` (up to 100 sessions); `hooks.json` listens only to `SessionStart` and `PostToolUse` exiting `0` with `{}`; localhost-only Sidecar with `X-Sidecar-Token` and zero external URLs in UI.
-- **Silent Update Notifier (All 3 Active Editions)**: The backend checks GitHub Releases API with `ETag` every 12 hours in the background for each platform's own version (non-blocking, zero user data sent, hooks remain strictly offline). When a newer version exists, a dismissible bar offers a one-click AI upgrade prompt or release link. Set `OUTLINE_UPDATE_CHECK=0` to disable completely.
+- **Auto-Sync and Opening**: Reads the active conversation's local `transcript.jsonl` with backoff polling (`3s → 8s → 20s`, paused when hidden). Opens at Density 1 (active items expanded only). Turn 1 emits a one-time `[Outline](sidecar://outline-sidebar/outline_pane/)` link to open the panel.
+- **Swarm and Subagent Branches**: `invoke_subagent` calls and Swarm workers (including nested `added_by` helpers) fold under their launching turn with model short names and `toggleConversation` links; worker panes display a coordinator return bar at the top.
+- **Detail View and `Ctrl+F` Lookup**: Because Antigravity does not expose line-level chat jump to plugins, double-clicking a regular turn or topic expands its detail view (Density 3: prompt, reply, open items, edited files, command logs) and copies a text snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate the original message. Double-clicking a branch opens its child conversation directly.
+- **Silent Background Refine**: Clicking **Refine** runs a local `agy` CLI call (`Gemini Hydrogen (Low)`) in the background to reorganize turns into a bounded 3-level topic tree and update `sessionTitle` without posting to the main chat. `sourceTurns` preserves evidence, pins, manual statuses, and branch attachments.
+- **Shared Signals and Density Model**: Shares `lib/harness-signals.mjs` and `lib/density-model.mjs` for native `CHECKPOINT` compaction markers (click to quote pre-compaction pins), context usage readout (exact tokens before compaction, threshold-estimated `%` after), confirmation/error alerts (`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`), plan/artifact cards, worktree tags and `Concurrent edit` notices, unread reply dots, and the bottom-right 3-density slider.
+- **Local Storage and Safety**: Never reads or proxies `antigravity-oauth-token` or internal databases. Metadata lives in `~/.gemini/plugin-data/outline-sidebar/` (up to 100 sessions). `hooks.json` listens only to `SessionStart` and `PostToolUse`, exiting `0` with `{}`. The Sidecar listens only on `127.0.0.1`, checks `X-Sidecar-Token` on mutations, and contains no external URLs in the UI.
+- **Update Check (All 3 Active Editions)**: The backend checks GitHub Releases API with `ETag` every 12 hours in the background for each platform's own version (non-blocking, no user data sent, hooks stay offline). When a newer version exists, a dismissible bar offers a copyable upgrade prompt or release link. Set `OUTLINE_UPDATE_CHECK=0` to disable.
 
 ### OpenAI Codex Desktop (`codex` `v1.1.3`)
 
-A native MCP Apps right-sidebar plugin for **Codex Desktop** (`codex/`). A lightweight `codex/mcp-app-shim.js` shim **reuses `sidecars/outline_pane/*` with zero build step** for pixel-identical UI parity with Antigravity.
+An MCP Apps right-sidebar plugin for **Codex Desktop** (`codex/`). `codex/mcp-app-shim.js` reuses `sidecars/outline_pane/*` directly with no build step.
 
-- **MCP Apps `type: "thread"` Panel & Strict Thread Isolation**: Serves UI resource `ui://outline-sidebar/panel-v1` and static entrypoint `outline_panel`. When no `threadId` is supplied, shows an explicit recent-thread picker instead of ever falling back to a global `latest` thread.
-- **Read-Only `node:sqlite` + Rollout Dual Sync**: Uses Node's built-in `node:sqlite` (`DatabaseSync` `readOnly: true`) on `~/.codex/{state_5.sqlite,thread_history_1.sqlite}` (falling back to `sessions/**/rollout-*.jsonl`), projecting out heavy command outputs/diffs via JSON1.
-- **Native Turn Status & Subagent Discovery**: Maps `thread_turns` statuses (`inProgress→DOING`, `interrupted→PAUSED`, `failed→ERRORED`) and attaches `collabAgentToolCall` / `thread_spawn_edges` subagents under their launching turn with `codex://threads/<id>` jump and `openai/files/open` support.
-- **Silent `codex exec --ephemeral` Refine**: Clicking **Refine** runs a read-only ephemeral `codex exec` call (`gpt-6-luna` with strict `--output-schema`)—no persisted thread pollution, zero damage on error.
-- **Optional User-Level Hook & 11 MCP Tools**: Because Codex removed `plugin_hooks`, `npm run sync:codex -- --install-hooks` optionally adds a `SessionStart` hook to `~/.codex/hooks.json` (preserving existing hooks) to inject `session_id`; exposes `outline_panel`, `outline_open`, 3 app-only data tools, and 6 model tools.
-- **Local Isolation & Privacy**: Metadata lives exclusively in `~/.codex/plugin-data/outline-sidebar/` (up to 100 threads), zero external URLs, zero credential access.
+- **Sidebar Entry and Thread Isolation**: Exposes UI resource `ui://outline-sidebar/panel-v1` and entrypoint `outline_panel`. When no `threadId` is supplied, shows a recent-thread picker for manual binding instead of falling back to a global latest thread.
+- **Read-Only `node:sqlite` and Rollout Sync**: Uses Node's built-in `node:sqlite` (`DatabaseSync`, `readOnly: true`) on `~/.codex/{state_5.sqlite,thread_history_1.sqlite}` (falling back to `sessions/**/rollout-*.jsonl`), using JSON1 projection to omit large command outputs and diffs.
+- **Status Mapping, Subagents, and Double-Click Lookup**: Maps `thread_turns` statuses (`inProgress→DOING`, `interrupted→PAUSED`, `failed→ERRORED`), attaches `collabAgentToolCall` / `thread_spawn_edges` subagents with `codex://threads/<id>` links and `openai/files/open` file support, and uses the same double-click workaround on regular rows (expand details + copy snippet + `Ctrl+F` / `Cmd+F` in chat).
+- **Silent Background Refine**: Clicking **Refine** runs a read-only ephemeral `codex exec` call (`gpt-6-luna` with `--output-schema` JSON validation) without writing to the main thread or altering the existing outline on failure.
+- **Optional Hook and MCP Tools**: Because Codex removed `plugin_hooks`, `npm run sync:codex -- --install-hooks` optionally adds a `SessionStart` hook to `~/.codex/hooks.json` (preserving existing hooks) to inject `session_id`. Exposes `outline_panel`, `outline_open`, 3 app-only data tools, and 6 model tools.
+- **Local Isolation and Privacy**: Metadata lives in `~/.codex/plugin-data/outline-sidebar/` (up to 100 threads), with no external URLs in the UI and no credential access.
 
 ### DeepSeek Harness (`dsh` `v1.8.3`)
 
-Native right-sidebar extension for **DeepSeek Harness (`dsh`)** on Cordis 4 (`dsh-plugin-outline-sidebar`), shipping with **zero build step**, **zero external runtime dependencies**, and full visual parity with AGY `v1.4.3` and Codex `v1.1.3`.
+A native right-sidebar extension for **DeepSeek Harness (`dsh`)** on Cordis 4 (`dsh-plugin-outline-sidebar`), with no build step and no external runtime dependencies.
 
-- **Native Dockable Right-Sidebar Tab & ModuleLoader Contract**: Registers a session-scoped `Outline` tab via `ctx.sidebarRightTabs` + `sidebar.right.pane.tab` (docking, resizing, floating, fullscreen, wrapped in a React `ErrorBoundary`); `client.js` requires only the guaranteed `react` seed.
-- **Auto-Sync, Backoff Polling & Local Cache**: Auto-syncs on mount (`GET /outline?sync=1`, default Density 1 expanding only the active block), combines event-driven updates with `3s → 8s → 20s` `since` backoff polling, and keeps a 5-minute `localStorage` cache for instant first paint.
-- **Softened Borderless Visuals, Draggable 3-Stop Microscope Slider & Inline Evidence**: Bottom-right draggable/clickable 3-stop microscope slider jumps directly to Density 1/2/3 (default Density 1 expands only the active/DOING block; Density 3 embeds the full evidence box and inline raw conversation drawer), retiring the old header density toggle; observes `tools/result` for staleness radar, re-verification, deliverables/plans, Worktree `Concurrent edit` conflicts, and unread background wakeup dots.
-- **Lossless `sourceTurns` Refine & Safe Failure**: Clusters into 3-level topics via the session model (`48000`-char window guard), never wiping existing nodes on error/empty output, and preserves evidence, pins, importance, and manual statuses via `sourceTurns`.
-- **Double-Click Chat Jump & One-Way Lexical Quote**: Double-clicking any row scrolls to the matching chat message with a 1.6s ochre flash (falling back to drawer/snippet); Quote writes via the DSH `0.3.x` Lexical composer draft API (falling back to `contenteditable`/`<textarea>`) and clipboard without auto-sending.
-- **6 Model Tools & Direct `/outline`**: `outline_record_turn`, `outline_get`, `outline_export`, `outline_regroup`, `outline_refine_apply`, and `outline_clear` (all compatible with DSH `0.3.0-rc.3+` explicit `additionalProperties` schema checks), plus synchronous zero-turn `/outline`.
+- **Native Right-Sidebar Tab**: Registers a session-scoped `Outline` tab via `ctx.sidebarRightTabs` and `sidebar.right.pane.tab` (docking, resizing, floating, fullscreen, wrapped in a React `ErrorBoundary`). `client.js` requires only the platform-provided `react`.
+- **Auto-Sync and Local Cache**: Syncs on mount via `GET /outline?sync=1` (Density 1 by default), combines event refreshes with `3s → 8s → 20s` `since` backoff polling, and keeps a 5-minute `localStorage` cache for faster first render.
+- **3 Density Levels and Tool Tracking**: The bottom-right slider switches Density 1 / 2 / 3 (Density 1 expands active items only; Density 3 embeds edited files, command logs, and raw transcript). Observes `tools/result` for file-change staleness, re-verification, plans/artifacts, concurrent file-edit notices, and unread reply dots.
+- **Refine and Failure Protection**: Uses the session model to cluster turns into up to 3 levels (`48000`-char window guard). Keeps existing nodes unchanged on error or empty output, and preserves evidence, pins, importance, and manual statuses via `sourceTurns`.
+- **Double-Click Jump and One-Way Quote**: Double-clicking a row scrolls the chat pane to the matching message with a 1.6s highlight (falling back to detail view + copy snippet if not found). Quote writes via the DSH `0.3.x` Lexical composer draft API (falling back to `contenteditable`/`<textarea>`) and clipboard without auto-sending.
+- **6 Model Tools and `/outline`**: `outline_record_turn`, `outline_get`, `outline_export`, `outline_regroup`, `outline_refine_apply`, and `outline_clear` (compatible with DSH `0.3.0-rc.3+` explicit `additionalProperties` schema checks), plus `/outline` returning Markdown directly.
 
 <details>
 <summary>View <code>outline_regroup</code> JSON Example</summary>
@@ -272,22 +277,23 @@ Pass `parentId: null` to promote a mis-nested child back to a top-level root.
 
 </details>
 
-## Development & Verification
+## 5. Development and Verification
 
 | Directory / Files | Role |
 |---|---|
-| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | Shared zero-dependency core (3-level tree, staleness radar, 8-status model, parsers, branch utils, refine schema, session store & MCP transport) |
-| `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity (`agy`) Sidecar (shared frontend with Codex), MCP server & passive hooks |
-| `codex/` | OpenAI Codex Desktop (`codex`) MCP Apps shim, read-only SQLite sync, subagent discovery & silent refine |
-| `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness (`dsh`) Host service, auto-sync, React right sidebar & locales |
+| `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | Shared zero-dependency core (3-level tree cap, file-change staleness detection, 8-status model, parsers, branch helpers, Refine schema, session store, MCP transport) |
+| `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity (`agy`) Sidecar (shared frontend with Codex), MCP server, and passive hooks |
+| `codex/` | OpenAI Codex Desktop (`codex`) MCP Apps shim, read-only SQLite sync, subagent discovery, and background Refine |
+| `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness (`dsh`) Host service, auto-sync, React right sidebar, and locales |
 | `.claude-plugin/` · `hooks/` · `fonts/` · `tools/` · `tests/` | Legacy Claude Code archive (read-only) |
 
 Common verification and sync commands at the repository root:
 
 ```bash
+npm run lint         # Syntax check plus architecture, version-sync, no-external-URL, zero-dep, and subprocess checks
 npm run verify       # Unified 4-platform verification suite (Parts A–D)
 npm run sync:agy     # Sync Antigravity runtime install
-npm run sync:codex   # Sync Codex Desktop local marketplace & plugin cache
+npm run sync:codex   # Sync Codex Desktop local marketplace and plugin cache
 ```
 
 ## Claude Code Edition (Legacy / Unmaintained)

@@ -97,7 +97,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         threadId: { type: 'string' },
-        lens: { type: 'string', enum: ['all', 'conclusions', 'open'] },
+        lens: { type: 'string', enum: ['all', 'qa', 'conclusions', 'open'] },
         sync: { type: 'boolean' },
         since: { type: 'number' }
       },
