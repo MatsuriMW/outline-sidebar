@@ -35,11 +35,11 @@
 
 ### 下载与安装
 
-需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。下载独立压缩包 [`outline-sidebar-antigravity-v1.4.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3)）：
+需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。下载独立压缩包 [`outline-sidebar-antigravity-v1.4.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.4)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip
-unzip -o outline-sidebar-antigravity-v1.4.3.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip
+unzip -o outline-sidebar-antigravity-v1.4.4.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -90,11 +90,11 @@ The plugin splits those two workflows in the right sidebar:
 
 ### Download & Installation
 
-Requires **Node.js 18+** and the Antigravity CLI (`agy`). Download [`outline-sidebar-antigravity-v1.4.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3):
+Requires **Node.js 18+** and the Antigravity CLI (`agy`). Download [`outline-sidebar-antigravity-v1.4.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.4):
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip
-unzip -o outline-sidebar-antigravity-v1.4.3.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip
+unzip -o outline-sidebar-antigravity-v1.4.4.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list

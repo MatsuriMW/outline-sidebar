@@ -49,7 +49,7 @@ function handleRpcRequest(msg) {
         },
         serverInfo: {
           name: 'outline-sidebar',
-          version: '1.4.3'
+          version: '1.4.4'
         }
       }
     };

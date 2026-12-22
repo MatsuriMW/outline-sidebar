@@ -6,15 +6,15 @@
 
 > Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲插件，把单向往下滚的长对话整理成最多 3 层的结构目录。
 
-> 当前维护三个客户端版本：**Google Antigravity（`agy` `v1.4.3`）**、**OpenAI Codex Desktop（`codex` `v1.1.3`）**、**DeepSeek Harness（`dsh` `v1.8.3`）**。三端的配置文件路径互相独立，共存在同一个仓库里不会冲突。*（原 **Claude Code** `v0.15.0` 版已停止维护，相关说明与截图归档在文末。）*
+> 当前维护三个客户端版本：**Google Antigravity（`agy` `v1.4.4`）**、**OpenAI Codex Desktop（`codex` `v1.1.4`）**、**DeepSeek Harness（`dsh` `v1.8.4`）**。三端的配置文件路径互相独立，共存在同一个仓库里不会冲突。*（原 **Claude Code** `v0.15.0` 版已停止维护，相关说明与截图归档在文末。）*
 
 > **快速安装（推荐）：** 直接跳到 [**一键复制 AI 安装提示词**](#30-一键复制让你的-ai-帮我装推荐)，粘贴给你正在用的 Antigravity / Codex / DeepSeek Harness，让 Agent 自动识别客户端并完成安装。
 
 | 客户端平台 | 版本与入口清单 | 维护状态 | 主要特性 | 跳转 |
 |---|---|---|---|---|
-| **Google Antigravity**（App / IDE / `agy`） | `v1.4.3` · `.antigravity-plugin/plugin.json` | **现役维护** | 独立 Sidecar 面板（按会话隔离）、三档信息密度切换、双击复制片段配合 `Ctrl+F` 定位、上下文压缩标记与用量显示、子代理/Swarm 分支树、后台静默 Refine | [安装](#31-google-antigravityagy-v143) · [实现](#google-antigravityagy-v143) |
-| **OpenAI Codex Desktop**（`codex`） | `v1.1.3` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps 侧边栏（复用 AGY 前端）、只读 `node:sqlite` / rollout 同步、上下文压缩标记与用量显示、单会话手动选择、后台静默 `codex exec --ephemeral` Refine | [安装](#32-openai-codex-desktopcodex-v113) · [实现](#openai-codex-desktopcodex-v113) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.3` · `package.json` + `cordis.patch.yml` | **现役维护** | Cordis 原生右侧栏、三档信息密度切换、双击直接跳转对话原文并高亮、上下文用量与待确认提醒、6 个模型工具与 `/outline` | [安装](#33-deepseek-harnessdsh-v183) · [实现](#deepseek-harnessdsh-v183) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.4.4` · `.antigravity-plugin/plugin.json` | **现役维护** | 独立 Sidecar 面板（按会话隔离）、三档信息密度切换、双击复制片段配合 `Ctrl+F` 定位、上下文压缩标记与用量显示、子代理/Swarm 分支树、后台静默 Refine | [安装](#31-google-antigravityagy-v144) · [实现](#google-antigravityagy-v144) |
+| **OpenAI Codex Desktop**（`codex`） | `v1.1.4` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps 侧边栏（复用 AGY 前端）、只读 `node:sqlite` / rollout 同步、上下文压缩标记与用量显示、单会话手动选择、后台静默 `codex exec --ephemeral` Refine | [安装](#32-openai-codex-desktopcodex-v114) · [实现](#openai-codex-desktopcodex-v114) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.4` · `package.json` + `cordis.patch.yml` | **现役维护** | Cordis 原生右侧栏、三档信息密度切换、双击直接跳转对话原文并高亮、上下文用量与待确认提醒、6 个模型工具与 `/outline` | [安装](#33-deepseek-harnessdsh-v184) · [实现](#deepseek-harnessdsh-v184) |
 | **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 归档** | 6 个视图、证据验收、4 秒自动回传状态、终端中文输入法自动切换 | [Claude Code 归档](#claude-code-版已停止维护--历史归档) |
 
 ## 目录
@@ -24,9 +24,9 @@
 - [2. 怎么使用它](#2-怎么使用它)
 - [3. 安装说明](#3-安装说明)
 - [4. 各平台特性与实现说明](#4-各平台特性与实现说明)
-  - [Google Antigravity（agy v1.4.3）](#google-antigravityagy-v143)
-  - [OpenAI Codex Desktop（codex v1.1.3）](#openai-codex-desktopcodex-v113)
-  - [DeepSeek Harness（dsh v1.8.3）](#deepseek-harnessdsh-v183)
+  - [Google Antigravity（agy v1.4.4）](#google-antigravityagy-v144)
+  - [OpenAI Codex Desktop（codex v1.1.4）](#openai-codex-desktopcodex-v114)
+  - [DeepSeek Harness（dsh v1.8.4）](#deepseek-harnessdsh-v184)
 - [5. 本地开发与四端验证](#5-本地开发与四端验证)
 - [Claude Code 版（已停止维护 / 历史归档）](#claude-code-版已停止维护--历史归档)
 - [许可证](#许可证)
@@ -48,7 +48,7 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
 
 ### 界面与功能说明
 
-> 以下截图来自 **Google Antigravity（`agy` `v1.4.3`）** 与 **OpenAI Codex Desktop（`codex` `v1.1.3`）** 共用的同一套前端，**DeepSeek Harness（`dsh` `v1.8.3`）** 提供对应的交互与界面。
+> 以下截图来自 **Google Antigravity（`agy` `v1.4.4`）** 与 **OpenAI Codex Desktop（`codex` `v1.1.4`）** 共用的同一套前端，**DeepSeek Harness（`dsh` `v1.8.4`）** 提供对应的交互与界面。
 
 #### 右上角 Refine：重新梳理长对话的语义拓扑
 
@@ -166,15 +166,15 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
 4. 完成后告诉我安装结果、实际版本号，以及怎么打开右侧栏 Outline（例如发送 /outline 或在右侧栏打开 Outline）。
 ```
 
-> **手动下载：** **Antigravity（`v1.4.3` ZIP）** [`outline-sidebar-antigravity-v1.4.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip) · **Codex Desktop（`v1.1.3` ZIP）** [`outline-sidebar-codex-v1.1.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.3.zip) · **DeepSeek Harness（`v1.8.3` TGZ）** [`dsh-plugin-outline-sidebar-1.8.3.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.3.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3)
+> **手动下载：** **Antigravity（`v1.4.4` ZIP）** [`outline-sidebar-antigravity-v1.4.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip) · **Codex Desktop（`v1.1.4` ZIP）** [`outline-sidebar-codex-v1.1.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.4.zip) · **DeepSeek Harness（`v1.8.4` TGZ）** [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.4)
 
-### 3.1 Google Antigravity（`agy` `v1.4.3`）
+### 3.1 Google Antigravity（`agy` `v1.4.4`）
 
 需 **Node.js 18+** 与 `agy` CLI（下载后解压校验并安装）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.3.zip
-unzip -o outline-sidebar-antigravity-v1.4.3.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip
+unzip -o outline-sidebar-antigravity-v1.4.4.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -190,7 +190,7 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 
 </details>
 
-### 3.2 OpenAI Codex Desktop（`codex` `v1.1.3`）
+### 3.2 OpenAI Codex Desktop（`codex` `v1.1.4`）
 
 需 **Node.js 22+** 与 `codex` CLI。一键同步安装（自动备份 `~/.codex/{config.toml,hooks.json}`）：
 
@@ -202,7 +202,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与 /outline 自动绑定钩子</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.1.3.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.3.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.1.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.4.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 可选写入 `~/.codex/hooks.json` 的 `SessionStart` 钩子，让 `/outline` 自动绑定当前 `threadId`（首次安装后请在 Codex Settings > Hooks 批准一次）：
 
 ```bash
@@ -211,9 +211,9 @@ npm run sync:codex -- --install-hooks
 
 </details>
 
-### 3.3 DeepSeek Harness（`dsh` `v1.8.3`）
+### 3.3 DeepSeek Harness（`dsh` `v1.8.4`）
 
-- **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.3.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.3.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.3.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
+- **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.4.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
 
 <details>
 <summary>Web 端与源码联调挂载</summary>
@@ -232,7 +232,7 @@ dsh web
 
 ## 4. 各平台特性与实现说明
 
-### Google Antigravity（`agy` `v1.4.3`）
+### Google Antigravity（`agy` `v1.4.4`）
 
 运行在官方 Sidecar（`sidecars/outline_pane/`）中，绑定 `window.sidecar.conversationId`，每个会话独立一份目录，不回退到全局最新会话。
 
@@ -244,7 +244,7 @@ dsh web
 - **本地存储与安全**：不读取或代理 `antigravity-oauth-token` 及内部数据库；元数据保存在 `~/.gemini/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse`，返回 `{}` 且退出码为 `0`；Sidecar 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，前端不含外部链接。
 - **后台检查更新（三端通用）**：后端每 12 小时通过 GitHub Releases API 和 `ETag` 检查一次对应平台的版本号（不阻塞面板，不上传用户数据，钩子不联网）。发现新版时顶部显示可忽略提示条，可复制升级指令或打开发布页；设环境变量 `OUTLINE_UPDATE_CHECK=0` 可关闭。
 
-### OpenAI Codex Desktop（`codex` `v1.1.3`）
+### OpenAI Codex Desktop（`codex` `v1.1.4`）
 
 基于 MCP Apps 的 **Codex Desktop** 右侧栏插件（`codex/`），通过 `codex/mcp-app-shim.js` 直接复用 `sidecars/outline_pane/*` 前端代码，无需构建步骤。
 
@@ -255,7 +255,7 @@ dsh web
 - **可选钩子与 MCP 工具**：由于 Codex 已移除 `plugin_hooks`，可通过 `npm run sync:codex -- --install-hooks` 向 `~/.codex/hooks.json` 追加 `SessionStart` 钩子（保留已有配置）以注入 `session_id`；暴露 `outline_panel`、`outline_open`、3 个仅供界面调用的数据工具和 6 个模型工具。
 - **本地隔离与隐私**：元数据保存在 `~/.codex/plugin-data/outline-sidebar/`（最多保留最近 100 个线程），前端无外链，不读取凭证。
 
-### DeepSeek Harness（`dsh` `v1.8.3`）
+### DeepSeek Harness（`dsh` `v1.8.4`）
 
 面向 **DeepSeek Harness（`dsh`）**（Cordis 4）的原生右侧栏扩展（包名 `dsh-plugin-outline-sidebar`），无构建步骤，无外部运行时依赖。
 
