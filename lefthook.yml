@@ -1,0 +1,15 @@
+pre-commit:
+  parallel: true
+  commands:
+    arch-lint:
+      glob: "{lib/**,scripts/**,codex/**,sidecars/**,.antigravity-plugin/**,package.json,hooks.json,mcp_config.json,.gitattributes}"
+      run: npm run lint
+    diff-whitespace:
+      run: git diff --cached --check
+    secrets:
+      run: gitleaks protect --staged --no-banner
+
+pre-push:
+  commands:
+    verify:
+      run: npm run lint && npm run verify
