@@ -28,6 +28,6 @@ npm run verify
 
 ## Pull Request Workflow
 
-- Open small, focused PRs against `main` (e.g. `gh pr create --draft` while local checks are pending, then `gh pr ready` once green).
+- Open single-topic, structurally complete PRs against `main` (for larger iterations or UX refactors, complete the cohesive design, clean up superseded paths, and verify on one feature branch rather than splitting half-finished work for a smaller diff; e.g. `gh pr create --draft` while local checks are pending, then `gh pr ready` once green).
 - Describe the scope of the change and list the exact verification commands you ran in the PR body.
 - Address review feedback with follow-up commits on the same branch (briefly explain any unaddressed suggestion). Do not push directly to `main` or self-merge without explicit approval.
