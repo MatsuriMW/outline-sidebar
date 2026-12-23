@@ -29,6 +29,7 @@ const SYNC_MAP = [
   ['lib/turn-builder.mjs', 'lib/turn-builder.mjs'],
   ['lib/parsers/agy-transcript.mjs', 'lib/parsers/agy-transcript.mjs'],
   ['lib/parsers/codex-transcript.mjs', 'lib/parsers/codex-transcript.mjs'],
+  ['lib/parsers/workbuddy-transcript.mjs', 'lib/parsers/workbuddy-transcript.mjs'],
   ['lib/transcript-parser.mjs', 'lib/transcript-parser.mjs'],
   ['lib/branch-utils.mjs', 'lib/branch-utils.mjs'],
   ['lib/refine-core.mjs', 'lib/refine-core.mjs'],

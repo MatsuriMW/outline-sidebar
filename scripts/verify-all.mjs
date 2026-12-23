@@ -4038,6 +4038,38 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     assert(fs.existsSync(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/plugins/outline-sidebar/workbuddy/mcp-server.mjs')));
     assert(fs.existsSync(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/plugins/outline-sidebar/lib/parsers/workbuddy-transcript.mjs')));
 
+    // 7b. Packaging import smoke checks: ensure synced AGY, Codex, and WorkBuddy bundles have no missing ESM imports
+    const smokeImport = (entryAbs, extraEnv = {}) => {
+      const res = spawnSync(
+        process.execPath,
+        ['--no-warnings', '--input-type=module', '-e', `import { pathToFileURL } from 'node:url'; await import(pathToFileURL(process.argv[1]).href);`, entryAbs],
+        { encoding: 'utf8', env: { ...process.env, ...extraEnv } }
+      );
+      assert.equal(res.status, 0, `Synced bundle import failed for ${entryAbs}: ${res.stderr || res.stdout}`);
+    };
+    const tmpAgySync = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-agy-pack-'));
+    const tmpCodexSync = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-codex-pack-'));
+    try {
+      const agySyncProc = spawnSync(process.execPath, [path.join(ROOT, 'scripts/sync-agy.mjs')], {
+        encoding: 'utf8',
+        env: { ...process.env, OUTLINE_AGY_DEST: tmpAgySync }
+      });
+      assert.equal(agySyncProc.status, 0, agySyncProc.stderr || agySyncProc.stdout);
+      smokeImport(path.join(tmpAgySync, 'sidecars/outline_pane/main.mjs'), { OUTLINE_SIDECAR_NO_LISTEN: '1' });
+
+      const codexSyncProc = spawnSync(process.execPath, [path.join(ROOT, 'codex/sync-codex.mjs'), '--files-only'], {
+        encoding: 'utf8',
+        env: { ...process.env, OUTLINE_CODEX_MARKETPLACE_DIR: tmpCodexSync }
+      });
+      assert.equal(codexSyncProc.status, 0, codexSyncProc.stderr || codexSyncProc.stdout);
+      smokeImport(path.join(tmpCodexSync, 'plugins/outline-sidebar/codex/mcp-server.mjs'), { OUTLINE_CODEX_NO_LISTEN: '1' });
+
+      smokeImport(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/plugins/outline-sidebar/workbuddy/mcp-server.mjs'), { OUTLINE_WORKBUDDY_NO_LISTEN: '1' });
+    } finally {
+      fs.rmSync(tmpAgySync, { recursive: true, force: true });
+      fs.rmSync(tmpCodexSync, { recursive: true, force: true });
+    }
+
     // 8. README WorkBuddy showcase assets & install guide links
     const wbShotOverview = path.join(ROOT, 'docs/components/workbuddy-panel-overview.webp');
     const wbShotEntry = path.join(ROOT, 'docs/components/workbuddy-entry-points.webp');
