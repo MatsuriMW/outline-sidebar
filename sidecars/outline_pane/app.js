@@ -62,6 +62,10 @@
         normalizeBranchFileConflictsMap
       } = window.__OUTLINE_DENSITY__ || {};
 
+      const HOST_LABEL =
+        (window.sidecar && typeof window.sidecar.hostLabel === 'string' && window.sidecar.hostLabel.trim()) ||
+        'Codex';
+
       const I18N = {
         zh: {
           defaultTitle: '会话认知目录',
@@ -158,10 +162,10 @@
           filterFilePrefix: '筛选文件：',
           filterFileBtnTip: (cnt) => `点击筛选所有触碰此文件的 ${cnt} 轮`,
           turnsCount: (cnt) => `${cnt}轮`,
-          pickThreadTitle: '选择当前 Codex 会话',
+          pickThreadTitle: `选择当前 ${HOST_LABEL} 会话`,
           pickThreadHint: '点击下方会话绑定到本右侧面板（严格单会话隔离，绝不串台）',
-          pickThreadEmpty: '暂无最近 Codex 会话，发送消息后点刷新。',
-          switchThreadTip: '切换绑定的 Codex 会话',
+          pickThreadEmpty: `暂无最近 ${HOST_LABEL} 会话，发送消息后点刷新。`,
+          switchThreadTip: `切换绑定的 ${HOST_LABEL} 会话`,
           loadingThreads: '正在读取会话列表…',
           updateAvailable: (v) => `有新版本 v${v}`,
           updateTip: (cur, next) => `当前 v${cur} → 最新 v${next}`,
@@ -267,10 +271,10 @@
           filterFilePrefix: 'File: ',
           filterFileBtnTip: (cnt) => `Filter all ${cnt} turns touching this file`,
           turnsCount: (cnt) => `${cnt}t`,
-          pickThreadTitle: 'Bind Codex Thread',
+          pickThreadTitle: `Bind ${HOST_LABEL} Thread`,
           pickThreadHint: 'Click a thread below to bind this panel (strict single-thread isolation).',
-          pickThreadEmpty: 'No recent Codex threads found yet.',
-          switchThreadTip: 'Switch bound Codex thread',
+          pickThreadEmpty: `No recent ${HOST_LABEL} threads found yet.`,
+          switchThreadTip: `Switch bound ${HOST_LABEL} thread`,
           loadingThreads: 'Loading threads…',
           updateAvailable: (v) => `Update v${v}`,
           updateTip: (cur, next) => `Current v${cur} → Latest v${next}`,

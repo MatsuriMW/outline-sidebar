@@ -6,15 +6,16 @@
 
 > Outline Sidebar is a right-sidebar plugin for AI coding clients that turns long, linear chats into a structured outline capped at 3 levels.
 
-> Three active editions live in this repository: **Google Antigravity (`agy` `v1.4.4`)**, **OpenAI Codex Desktop (`codex` `v1.1.4`)**, and **DeepSeek Harness (`dsh` `v1.8.4`)**. Their manifests and hooks use separate paths and coexist cleanly. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
+> Four active editions live in this repository: **Google Antigravity (`agy` `v1.4.4`)**, **OpenAI Codex Desktop (`codex` `v1.1.4`)**, **WorkBuddy Desktop (`workbuddy` `v1.0.0`)**, and **DeepSeek Harness (`dsh` `v1.8.4`)**. Their manifests and hooks use separate paths and coexist cleanly. *(The legacy **Claude Code** `v0.15.0` edition is archived with its screenshot at the bottom of this README.)*
 
-> **Quick Install (Recommended):** Jump straight to [**One-Click Copy AI Install Prompt**](#30-one-click-copy-let-your-ai-install-it-recommended), paste it into Antigravity / Codex / DeepSeek Harness, and let your agent detect the client and install it.
+> **Quick Install (Recommended):** Jump straight to [**One-Click Copy AI Install Prompt**](#30-one-click-copy-let-your-ai-install-it-recommended), paste it into Antigravity / Codex / WorkBuddy / DeepSeek Harness, and let your agent detect the client and install it.
 
 | Client Platform | Version & Manifest | Status | Key Features | Jump To |
 |---|---|---|---|---|
 | **Google Antigravity** (App / IDE / `agy`) | `v1.4.4` · `.antigravity-plugin/plugin.json` | **Active** | Per-conversation Sidecar panel, 3 density levels, double-click copy snippet for `Ctrl+F` lookup, compaction marker & context usage readout, subagent/Swarm branches, silent background Refine | [Install](#31-google-antigravity-agy-v144) · [Details](#google-antigravity-agy-v144) |
 | **OpenAI Codex Desktop** (`codex`) | `v1.1.4` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **Active** | MCP Apps sidebar (reuses AGY frontend), read-only `node:sqlite`/rollout sync, compaction marker & context usage readout, manual thread picker, silent `codex exec --ephemeral` Refine | [Install](#32-openai-codex-desktop-codex-v114) · [Details](#openai-codex-desktop-codex-v114) |
-| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.8.4` · `package.json` + `cordis.patch.yml` | **Active** | Cordis native right sidebar, 3 density levels, double-click scroll & highlight in chat, context usage & confirmation alerts, 6 model tools & `/outline` | [Install](#33-deepseek-harness-dsh-v184) · [Details](#deepseek-harness-dsh-v184) |
+| **WorkBuddy Desktop** (`workbuddy`) | `v1.0.0` · `workbuddy/.codebuddy-plugin/plugin.json` + `workbuddy/.mcp.json` | **Active** | MCP Apps native right panel (reuses AGY frontend), active session auto-binding, native composer quote pills, noise-free transcript parsing & compaction markers, silent CLI / in-chat Refine | [Install](#33-workbuddy-desktop-workbuddy-v100) · [Details](#workbuddy-desktop-workbuddy-v100) |
+| **DeepSeek Harness** (`dsh` Web / Desktop / TUI) | `v1.8.4` · `package.json` + `cordis.patch.yml` | **Active** | Cordis native right sidebar, 3 density levels, double-click scroll & highlight in chat, context usage & confirmation alerts, 6 model tools & `/outline` | [Install](#34-deepseek-harness-dsh-v184) · [Details](#deepseek-harness-dsh-v184) |
 | **Claude Code** (CLI & Desktop) | `v0.15.0` · `.claude-plugin/plugin.json` | **Legacy / Archived** | 6 views, evidence review gate, 4s auto-feedback loop, macOS CJK IME switching | [Claude Code Archive](#claude-code-edition-legacy--unmaintained) |
 
 ## Contents
@@ -26,6 +27,7 @@
 - [4. Platform-Specific Features and Implementation](#4-platform-specific-features-and-implementation)
   - [Google Antigravity (`agy` `v1.4.4`)](#google-antigravity-agy-v144)
   - [OpenAI Codex Desktop (`codex` `v1.1.4`)](#openai-codex-desktop-codex-v114)
+  - [WorkBuddy Desktop (`workbuddy` `v1.0.0`)](#workbuddy-desktop-workbuddy-v100)
   - [DeepSeek Harness (`dsh` `v1.8.4`)](#deepseek-harness-dsh-v184)
 - [5. Development and Verification](#5-development-and-verification)
 - [Claude Code Edition (Legacy / Unmaintained)](#claude-code-edition-legacy--unmaintained)
@@ -48,14 +50,22 @@ Outline Sidebar maintains a live, structured outline in the right sidebar and se
 
 ### UI and Features
 
-> These screenshots come from the frontend shared by **Google Antigravity (`agy` `v1.4.4`)** and **OpenAI Codex Desktop (`codex` `v1.1.4`)**. **DeepSeek Harness (`dsh` `v1.8.4`)** provides the matching layout and interactions.
+> These screenshots come from the frontend shared by **Google Antigravity (`agy` `v1.4.4`)**, **OpenAI Codex Desktop (`codex` `v1.1.4`)**, and **WorkBuddy Desktop (`workbuddy` `v1.0.0`)**. **DeepSeek Harness (`dsh` `v1.8.4`)** provides the matching layout and interactions.
 
 #### Top-Right Refine: Reorganizing Semantic Topology
 
-Click the red-boxed second button **Refine** in the top-right corner to re-cluster long conversations into a 3-level topic tree, align task statuses and nesting, and update the session title in the background without posting to the main chat. Turns containing substantive user questions carry higher weight and are kept as distinct visible nodes rather than merged away; pinned items, edited files, command records, and subagent branches are preserved via `sourceTurns`. Use it when wrapping up a task and reviewing what happened.
+Click the red-boxed second button **Refine** in the top-right corner to re-cluster long conversations into a 3-level topic tree, align task statuses and nesting, and update the session title in the background without posting to the main chat. **Turns containing substantive user questions carry higher weight and are kept as distinct visible nodes rather than merged away; pinned items, edited files, command records, and subagent branches are preserved via `sourceTurns`. Use it when wrapping up a task and reviewing what happened.**
 
 <p align="center">
   <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar screenshot highlighting the top-right Refine button used to reorganize topic hierarchy and task statuses in long conversations" width="380" />
+</p>
+
+#### Q&A Tab: Reviewing User Questions and Answers
+
+Switch to the second tab (**Q&A**) to review all user-asked questions together with their answers in one place and clear knowledge debt afterward. Even while the bottom-right density slider stays on the default Density 1, the Q&A tab expands every answer directly without folding any question away.
+
+<p align="center">
+  <img src="docs/components/qa-knowledge-debt-view.webp" alt="Outline Sidebar Q&A tab screenshot showing user questions and expanded answers directly at default Density 1" width="420" />
 </p>
 
 #### 1. Pinned Summary Bar, Blocking Alerts, and Filtering
@@ -118,12 +128,31 @@ The bottom **Attention Ruler** renders the session as a scrollable horizontal st
   <img src="docs/components/attention-ruler-zipper.webp" alt="Bottom Attention Ruler in light theme (compaction divider and estimated 87% usage) and dark theme (hover preview and 64k exact token count)" width="640" />
 </p>
 
+#### 8. WorkBuddy Desktop Showcase and Entry Points
+
+In **WorkBuddy Desktop**, Outline runs as a native right-hand panel tab, automatically binds the active session without cross-session bleed, and inserts native inline quote pills (such as `[目录 TCP RST / #2 RST 是什么]`) into the composer **without auto-sending**.
+
+<p align="center">
+  <img src="docs/components/workbuddy-panel-overview.webp" alt="WorkBuddy Desktop live screenshot: native right-hand Outline tab at Density 3 with the bottom Attention Ruler, and a native inline quote pill inside the composer" width="820" />
+</p>
+
+**Where to find the entry points (three easy options):**
+
+- **In-chat card**: after starting a session or asking WorkBuddy to open the Outline panel, click the **Outline** card in the conversation.
+- **Right-panel New Tab**: click the top-right **Open right panel** button → **New Tab (`+`)** → check **Outline** under **Artifacts**.
+- **Natural-language prompt / `/outline`**: say `"Open the Outline panel on the right"` or invoke `/outline` (note that `/` opens WorkBuddy's skill autocomplete menu, so a plain prompt is often quicker).
+
+<p align="center">
+  <img src="docs/components/workbuddy-entry-points.webp" alt="Two visual entry points in WorkBuddy Desktop: the in-chat Outline card button and the Outline checkbox under Artifacts in the right-panel New Tab page" width="820" />
+</p>
+
 ## 2. How to Use It
 
 ### Opening the Sidebar
 
 - **Google Antigravity (`agy`)**: Turn 1 emits a one-time `[Outline](sidecar://outline-sidebar/outline_pane/)` link that opens the right pane; invoke `/outline` anytime (right-click **Pin Tab** to keep it visible).
 - **OpenAI Codex Desktop (`codex`)**: Open the **Outline** tab in the right pane (or invoke `/outline`). If the entry does not include a `threadId`, choose a thread manually from the popup picker (strictly single-thread, never falling back to a global latest thread).
+- **WorkBuddy Desktop (`workbuddy`)**: Say `"Open the Outline panel on the right"` in any chat (or invoke `/outline`, noting WorkBuddy's `/` autocomplete menu), click the in-chat **Outline** card, or check **Outline** under **Artifacts** in the right-panel New Tab page (`+`). The bundled `SessionStart` hook also guides new sessions to open the panel on their first substantive reply. It auto-binds the active `sessionId`, and clicking the panel header lets you switch bound sessions manually (strictly single-session isolated).
 - **DeepSeek Harness (`dsh`)**: Open the **Outline** tab in the right sidebar, or invoke `/outline` (returns Markdown directly without a model call).
 
 ### Common Actions
@@ -132,38 +161,39 @@ The bottom **Attention Ruler** renders the session as a scrollable horizontal st
 |---|---|
 | **Click status icon** / **`Shift+Click`** | Open 8-status picker (with **Auto** reset) / cycle `Todo → Doing → Done → Todo` and save |
 | **Click title row** | Fold/expand children or summary (collapsed parents show `+N` / `↳ N`) |
-| **Double-click title row** | **Antigravity / Codex**: expand turn details (Density 3) and copy a text snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate the original message; branches open their child thread directly. **DeepSeek Harness**: scroll the chat pane to the matching message with a 1.6s highlight (falls back to detail view + copy snippet if not found) |
-| **Click below-title file row** | Expand edited files and command logs; click a file to open it in the host (`toggleAuxPane` / `openai/files/open` / `openResource`) |
-| **Click `…` or right-click card** | Expand inline action bar beneath the row (status / pin / importance `0–3` / quote / fold); **Quote** only fills context/draft and never auto-sends |
-| **4 header icons** | Refresh · Background **Refine** (reorganize topic hierarchy and task statuses) · Copy current view Markdown · Fold / Expand all |
+| **Double-click title row** | **Antigravity / Codex / WorkBuddy**: expand turn details (Density 3) and copy a text snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate the original message; branches open their child thread directly. **DeepSeek Harness**: scroll the chat pane to the matching message with a 1.6s highlight (falls back to detail view + copy snippet if not found) |
+| **Click below-title file row** | Expand edited files and command logs; click a file to open it in the host (`toggleAuxPane` / `openai/files/open` / OS open on WorkBuddy / `openResource`) |
+| **Click `…` or right-click card** | Expand inline action bar beneath the row (status / pin / importance `0–3` / quote / fold); **Quote** only fills context/draft (inserts a native composer pill on WorkBuddy) and **never auto-sends** |
+| **4 header icons** | Refresh · Background **Refine** (reorganize topic hierarchy and task statuses; WorkBuddy falls back seamlessly to in-chat `outline_refine_apply` when CLI auth is unavailable) · Copy current view Markdown · Fold / Expand all |
 | **Bottom-right 3-density slider** | Click or drag between Density 1 (active only) / Density 2 (summary) / Density 3 (full details) |
 | **Bottom Attention Ruler** | Opens scrolled to the rightmost latest turn; vertical wheel scrolls horizontally; clicking a bar only expands that item step by step (children → summary → earlier siblings → evidence → raw transcript) |
-| **Keyboard** (AGY & Codex) | `/` focus search, `Esc` close menu or clear search, `↑/↓` move across visible rows, `Enter` toggle highlighted node (IME-safe) |
+| **Keyboard** (AGY / Codex / WorkBuddy) | `/` focus search, `Esc` close menu or clear search, `↑/↓` move across visible rows, `Enter` toggle highlighted node (IME-safe) |
 
 ### Slash Commands
 
 - `/outline`: open the right-hand panel (on DSH, also outputs Markdown text).
 - `/outline export [filepath]`: export Markdown filtered by `all` / `qa` / `conclusions` / `open`.
 - `/outline regroup`: reorganize parent-child topic grouping (capped at 3 levels).
-- `/outline clear`: clear the current session's outline (`confirm: true` required on AGY / Codex MCP tools).
+- `/outline clear`: clear the current session's outline (`confirm: true` required on AGY / Codex / WorkBuddy MCP tools).
 
 ## 3. Installation
 
 ### 3.0 One-Click Copy: Let Your AI Install It (Recommended)
 
-Click the **Copy button** at the top-right corner of the box below and paste it straight into your Antigravity / Codex Desktop / DeepSeek Harness chat—your agent will detect the client, install the plugin, and verify it for you.
+Click the **Copy button** at the top-right corner of the box below and paste it straight into your Antigravity / Codex Desktop / WorkBuddy Desktop / DeepSeek Harness chat—your agent will detect the client, install the plugin, and verify it for you.
 
 ```text
 Please install the Outline Sidebar plugin for me (repo: https://github.com/MatsuriMW/outline-sidebar , latest release: https://github.com/MatsuriMW/outline-sidebar/releases/latest ).
 
 Follow these steps:
-1. Detect which client you are running in (Google Antigravity / OpenAI Codex Desktop / DeepSeek Harness). If you are unsure or want to know whether to install for multiple clients, ask me once first.
-2. Check prerequisites (Node.js 18+ for Antigravity, Node.js 22+ for Codex Desktop, Node.js 20+ for DeepSeek Harness Web). Back up any existing user config before editing it, and never delete or overwrite my other plugins or data.
+1. Detect which client you are running in (Google Antigravity / OpenAI Codex Desktop / WorkBuddy Desktop / DeepSeek Harness). If you are unsure or want to know whether to install for multiple clients, ask me once first.
+2. Check prerequisites (Node.js 18+ for Antigravity / WorkBuddy, Node.js 22+ for Codex Desktop, Node.js 20+ for DeepSeek Harness Web). Back up any existing user config before editing it, and never delete or overwrite my other plugins or data.
 3. Run the minimal install path for the detected client:
    - Google Antigravity: download outline-sidebar-antigravity-*.zip from the latest release (or clone the repo), unzip it, run `agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar`, and verify with `agy plugin list`.
    - OpenAI Codex Desktop: clone the repo locally and run `npm run sync:codex` (automatically backs up ~/.codex/{config.toml,hooks.json} and registers the local plugin). Ask whether I also want `npm run sync:codex -- --install-hooks` for `/outline` thread auto-binding, and remind me to restart Codex Desktop if an older version was already running.
+   - WorkBuddy Desktop: clone the repo locally and run `npm run sync:workbuddy` (automatically backs up ~/.workbuddy config, registers the local marketplace, and enables outline-sidebar; add `-- --target workbuddy-ai` for the international edition). Remind me to restart WorkBuddy Desktop once, then tell me how to open the Outline panel (say "Open the Outline panel on the right", click the in-chat Outline card, or check Outline under Artifacts in the right-panel New Tab page).
    - DeepSeek Harness: for Desktop, download the latest dsh-plugin-outline-sidebar-*.tgz and guide me to add `file:/<absolute-path>/dsh-plugin-outline-sidebar-*.tgz` under Plugins -> Add plugin (if updating an existing ~/.dsh/profiles/desktop/package.json, back it up first), then remind me to restart Desktop so the backend reloads; for Web, clone the repo and run `dsh plugin --profile web add link:./outline-sidebar`.
-4. Confirm the installed version and tell me how to open the Outline sidebar (send `/outline` or open Outline from the right sidebar).
+4. Confirm the installed version and tell me how to open the Outline sidebar.
 ```
 
 > **Manual Downloads:** **Antigravity (`v1.4.4` ZIP)** [`outline-sidebar-antigravity-v1.4.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip) · **Codex Desktop (`v1.1.4` ZIP)** [`outline-sidebar-codex-v1.1.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.4.zip) · **DeepSeek Harness (`v1.8.4` TGZ)** [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz) · [All releases & SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.4)
@@ -211,7 +241,40 @@ npm run sync:codex -- --install-hooks
 
 </details>
 
-### 3.3 DeepSeek Harness (`dsh` `v1.8.4`)
+### 3.3 WorkBuddy Desktop (`workbuddy` `v1.0.0`)
+
+Requires **Node.js 18+**.
+
+**Option 1: One-click copy and paste into WorkBuddy (easiest)**
+
+```text
+Please install the WorkBuddy edition of Outline Sidebar for me (repo: https://github.com/MatsuriMW/outline-sidebar ).
+Follow these steps:
+1. Check Node.js (18+) and clone the repo locally (or run `git pull` if it already exists).
+2. From the repo root, run `npm run sync:workbuddy` (automatically backs up ~/.workbuddy config, registers the local marketplace, and enables outline-sidebar).
+3. Do not delete or overwrite my existing plugins or data.
+4. Confirm the installed version, remind me to restart WorkBuddy Desktop once, and tell me how to open the right-hand Outline panel (say "Open the Outline panel on the right", click the in-chat Outline card, or check Outline under Artifacts in the right-panel New Tab page).
+```
+
+**Option 2: Two-line manual terminal install**
+
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+cd outline-sidebar && npm run sync:workbuddy
+```
+
+Restart **WorkBuddy Desktop** once, then say `"Open the Outline panel on the right"` or select **Outline** in the right-hand panel.
+
+<details>
+<summary>Optional flags: WorkBuddy AI (international) & direct MCP mode</summary>
+
+- International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
+- Install for both editions: `npm run sync:workbuddy -- --target all`
+- Direct MCP registration (bypass local marketplace): `npm run sync:workbuddy -- --mcp-direct`
+
+</details>
+
+### 3.4 DeepSeek Harness (`dsh` `v1.8.4`)
 
 - **Desktop**: Download [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz), open **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.8.4.tgz`, enable it, and restart Desktop to open **Outline** in the right sidebar.
 
@@ -242,7 +305,7 @@ Runs in the official Sidecar (`sidecars/outline_pane/`) bound to `window.sidecar
 - **Silent Background Refine**: Clicking **Refine** runs a local `agy` CLI call (`Gemini Hydrogen (Low)`) in the background to reorganize turns into a bounded 3-level topic tree and update `sessionTitle` without posting to the main chat. `sourceTurns` preserves evidence, pins, manual statuses, and branch attachments.
 - **Shared Signals and Density Model**: Shares `lib/harness-signals.mjs` and `lib/density-model.mjs` for native `CHECKPOINT` compaction markers (click to quote pre-compaction pins), context usage readout (exact tokens before compaction, threshold-estimated `%` after), confirmation/error alerts (`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`), plan/artifact cards, worktree tags and `Concurrent edit` notices, unread reply dots, and the bottom-right 3-density slider.
 - **Local Storage and Safety**: Never reads or proxies `antigravity-oauth-token` or internal databases. Metadata lives in `~/.gemini/plugin-data/outline-sidebar/` (up to 100 sessions). `hooks.json` listens only to `SessionStart` and `PostToolUse`, exiting `0` with `{}`. The Sidecar listens only on `127.0.0.1`, checks `X-Sidecar-Token` on mutations, and contains no external URLs in the UI.
-- **Update Check (All 3 Active Editions)**: The backend checks GitHub Releases API with `ETag` every 12 hours in the background for each platform's own version (non-blocking, no user data sent, hooks stay offline). When a newer version exists, a dismissible bar offers a copyable upgrade prompt or release link. Set `OUTLINE_UPDATE_CHECK=0` to disable.
+- **Update Check (All 4 Active Editions)**: The backend checks GitHub Releases API with `ETag` every 12 hours in the background for each platform's own version (non-blocking, no user data sent, hooks stay offline). When a newer version exists, a dismissible bar offers a copyable upgrade prompt or release link. Set `OUTLINE_UPDATE_CHECK=0` to disable.
 
 ### OpenAI Codex Desktop (`codex` `v1.1.4`)
 
@@ -254,6 +317,16 @@ An MCP Apps right-sidebar plugin for **Codex Desktop** (`codex/`). `codex/mcp-ap
 - **Silent Background Refine**: Clicking **Refine** runs a read-only ephemeral `codex exec` call (`gpt-6-luna` with `--output-schema` JSON validation) without writing to the main thread or altering the existing outline on failure.
 - **Optional Hook and MCP Tools**: Because Codex removed `plugin_hooks`, `npm run sync:codex -- --install-hooks` optionally adds a `SessionStart` hook to `~/.codex/hooks.json` (preserving existing hooks) to inject `session_id`. Exposes `outline_panel`, `outline_open`, 3 app-only data tools, and 6 model tools.
 - **Local Isolation and Privacy**: Metadata lives in `~/.codex/plugin-data/outline-sidebar/` (up to 100 threads), with no external URLs in the UI and no credential access.
+
+### WorkBuddy Desktop (`workbuddy` `v1.0.0`)
+
+An MCP Apps native right-panel plugin for **WorkBuddy Desktop** (`workbuddy/`). `workbuddy/mcp-app-shim.js` reuses `sidecars/outline_pane/*` directly with no build step.
+
+- **Native Right Panel and Auto-Binding**: Launches directly in WorkBuddy's right-hand panel via `ui://outline-sidebar/workbuddy-panel-v1`, `launchSurface: 'panel'`, and `workbuddy.ai/artifact` tab title/dedup metadata. Calls `host/getWBCurrentSessionId` on startup to bind the active `sessionId` automatically, strictly isolated per session with no fallback to a global latest conversation.
+- **High-Signal Transcript Parsing**: `lib/parsers/workbuddy-transcript.mjs` extracts only human `<user_query>` text—stripping `<system-reminder>`, `<user_info>`, `<image_local_path>`, `<message_quote>`, `@image#N:...`, leading `@"/abs/path"` attachment clusters, and `@[目录 #...]` quote echoes. It also recovers real follow-ups marked `startsNewUserRequest: false`, detects `<conversation_history_summary>` compaction boundaries, reads `context-usage` token totals, emits separate assistant messages so conclusions capture the final answer rather than pre-tool narration, and tracks `present_files` / `show_widget` artifacts plus `AskUserQuestion` gates.
+- **Native One-Way Quote Pills**: Quote uses `ui/update-model-context` to insert atomic composer pills (`[目录 ...]`) directly into WorkBuddy's input box without auto-sending.
+- **Dual-Mode Refine**: Runs silent background `codebuddy --print` when the standalone CLI is authenticated; on `401` or missing CLI auth, seamlessly falls back on explicit Refine clicks to `ui/message` (verifying `activeWbSid === actionSid` first to prevent cross-session posts), executes `outline_refine_apply`, and polls `refinedAt` to refresh automatically. The internal `[Outline Refine]` prompt is isolated by the parser so it never creates a junk turn.
+- **Local Storage, Hooks, and Privacy**: Metadata lives in `~/.workbuddy/plugin-data/outline-sidebar/` (up to 100 sessions); `workbuddy/hooks/hooks.json` registers fail-open `SessionStart` and `PostToolUse` hooks; never reads OAuth/credentials, never modifies `/Applications/WorkBuddy.app`, and contains no external URLs in the UI.
 
 ### DeepSeek Harness (`dsh` `v1.8.4`)
 
@@ -284,6 +357,7 @@ Pass `parentId: null` to promote a mis-nested child back to a top-level root.
 | `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | Shared zero-dependency core (3-level tree cap, file-change staleness detection, 8-status model, parsers, branch helpers, Refine schema, session store, MCP transport) |
 | `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity (`agy`) Sidecar (shared frontend with Codex), MCP server, and passive hooks |
 | `codex/` | OpenAI Codex Desktop (`codex`) MCP Apps shim, read-only SQLite sync, subagent discovery, and background Refine |
+| `workbuddy/` | WorkBuddy Desktop (`workbuddy`) MCP Apps shim, noise-free JSONL sync, hooks, and dual-mode Refine |
 | `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness (`dsh`) Host service, auto-sync, React right sidebar, and locales |
 | `.claude-plugin/` · `hooks/` · `fonts/` · `tools/` · `tests/` | Legacy Claude Code archive (read-only) |
 
@@ -293,7 +367,8 @@ Common verification and sync commands at the repository root:
 npm run lint         # Syntax check plus architecture, version-sync, no-external-URL, zero-dep, and subprocess checks
 npm run verify       # Unified 4-platform verification suite (Parts A–D)
 npm run sync:agy     # Sync Antigravity runtime install
-npm run sync:codex   # Sync Codex Desktop local marketplace and plugin cache
+npm run sync:codex     # Sync Codex Desktop local marketplace and plugin cache
+npm run sync:workbuddy # Sync WorkBuddy Desktop local marketplace and plugin cache
 ```
 
 ## Claude Code Edition (Legacy / Unmaintained)

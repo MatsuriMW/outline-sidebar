@@ -1,0 +1,23 @@
+{
+  "name": "outline-sidebar",
+  "displayName": "Outline Sidebar",
+  "version": "1.0.0",
+  "description": "Lightweight 3-level topic cognitive map right-hand panel for WorkBuddy with automatic JSONL sync, pin/importance marks, staleness radar, and Attention Ruler.",
+  "author": {
+    "name": "MatsuriMW",
+    "url": "https://github.com/MatsuriMW"
+  },
+  "homepage": "https://github.com/MatsuriMW/outline-sidebar",
+  "repository": "https://github.com/MatsuriMW/outline-sidebar",
+  "license": "AGPL-3.0-only",
+  "category": "Productivity",
+  "keywords": [
+    "workbuddy",
+    "codebuddy",
+    "outline",
+    "sidebar",
+    "cognitive-map",
+    "mcp-app"
+  ],
+  "skills": "./skills"
+}
