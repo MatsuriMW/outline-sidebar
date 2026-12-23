@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-outline-sidebar",
-  "version": "1.8.4",
-  "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh) and Google Antigravity. · 面向 DeepSeek Harness 与 Google Antigravity 的三层话题认知目录侧边栏插件。",
+  "version": "1.8.5",
+  "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh), Google Antigravity, OpenAI Codex Desktop, and WorkBuddy Desktop. · 面向 DeepSeek Harness、Google Antigravity、OpenAI Codex Desktop 与 WorkBuddy Desktop 的三层话题认知目录侧边栏插件。",
   "type": "module",
   "main": "./index.js",
   "license": "AGPL-3.0-only",
@@ -21,6 +21,8 @@
     "dsh-plugin",
     "deepseek-harness-plugin",
     "antigravity",
+    "codex",
+    "workbuddy",
     "claude-code",
     "outline",
     "sidebar",

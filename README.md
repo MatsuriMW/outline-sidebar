@@ -6,16 +6,18 @@
 
 > Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲插件，把单向往下滚的长对话整理成最多 3 层的结构目录。
 
-> 当前维护四个客户端版本：**Google Antigravity（`agy` `v1.4.4`）**、**OpenAI Codex Desktop（`codex` `v1.1.4`）**、**WorkBuddy Desktop（`workbuddy` `v1.0.0`）**、**DeepSeek Harness（`dsh` `v1.8.4`）**。各端配置文件路径互相独立，共存在同一个仓库里不会冲突。*（原 **Claude Code** `v0.15.0` 版已停止维护，相关说明与截图归档在文末。）*
+> 当前维护四个客户端版本：**Google Antigravity（`agy` `v1.4.5`）**、**OpenAI Codex Desktop（`codex` `v1.1.5`）**、**WorkBuddy Desktop（`workbuddy` `v1.0.0`）**、**DeepSeek Harness（`dsh` `v1.8.5`）**。各端配置文件路径互相独立，共存在同一个仓库里不会冲突。*（原 **Claude Code** `v0.15.0` 版已停止维护，相关说明与截图归档在文末。）*
+
+> **新版本已支持 WorkBuddy Desktop（`v1.0.0`）！** 与 Antigravity、Codex Desktop、DeepSeek Harness 并列为现役四端，提供原生右侧面板标签页、自动绑定当前会话、原生输入框引用芯片与双通道 Refine。[查看 WorkBuddy 实拍与入口](#8-workbuddy-desktop-实拍效果与功能入口) · [安装 WorkBuddy 版](#33-workbuddy-desktopworkbuddy-v100)
 
 > **快速安装（推荐）：** 直接跳到 [**一键复制 AI 安装提示词**](#30-一键复制让你的-ai-帮我装推荐)，粘贴给你正在用的 Antigravity / Codex / WorkBuddy / DeepSeek Harness，让 Agent 自动识别客户端并完成安装。
 
 | 客户端平台 | 版本与入口清单 | 维护状态 | 主要特性 | 跳转 |
 |---|---|---|---|---|
-| **Google Antigravity**（App / IDE / `agy`） | `v1.4.4` · `.antigravity-plugin/plugin.json` | **现役维护** | 独立 Sidecar 面板（按会话隔离）、三档信息密度切换、双击复制片段配合 `Ctrl+F` 定位、上下文压缩标记与用量显示、子代理/Swarm 分支树、后台静默 Refine | [安装](#31-google-antigravityagy-v144) · [实现](#google-antigravityagy-v144) |
-| **OpenAI Codex Desktop**（`codex`） | `v1.1.4` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps 侧边栏（复用 AGY 前端）、只读 `node:sqlite` / rollout 同步、上下文压缩标记与用量显示、单会话手动选择、后台静默 `codex exec --ephemeral` Refine | [安装](#32-openai-codex-desktopcodex-v114) · [实现](#openai-codex-desktopcodex-v114) |
+| **Google Antigravity**（App / IDE / `agy`） | `v1.4.5` · `.antigravity-plugin/plugin.json` | **现役维护** | 独立 Sidecar 面板（按会话隔离）、三档信息密度切换、双击复制片段配合 `Ctrl+F` 定位、上下文压缩标记与用量显示、子代理/Swarm 分支树、后台静默 Refine | [安装](#31-google-antigravityagy-v144) · [实现](#google-antigravityagy-v144) |
+| **OpenAI Codex Desktop**（`codex`） | `v1.1.5` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps 侧边栏（复用 AGY 前端）、只读 `node:sqlite` / rollout 同步、上下文压缩标记与用量显示、单会话手动选择、后台静默 `codex exec --ephemeral` Refine | [安装](#32-openai-codex-desktopcodex-v114) · [实现](#openai-codex-desktopcodex-v114) |
 | **WorkBuddy Desktop**（`workbuddy`） | `v1.0.0` · `workbuddy/.codebuddy-plugin/plugin.json` + `workbuddy/.mcp.json` | **现役维护** | MCP Apps 原生右侧面板（复用 AGY 前端）、自动绑定当前会话、原生输入框引用芯片、语义净化与压缩边界检测、静默 CLI / 对话内 Refine 双通道 | [安装](#33-workbuddy-desktopworkbuddy-v100) · [实现](#workbuddy-desktopworkbuddy-v100) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.4` · `package.json` + `cordis.patch.yml` | **现役维护** | Cordis 原生右侧栏、三档信息密度切换、双击直接跳转对话原文并高亮、上下文用量与待确认提醒、6 个模型工具与 `/outline` | [安装](#34-deepseek-harnessdsh-v184) · [实现](#deepseek-harnessdsh-v184) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.5` · `package.json` + `cordis.patch.yml` | **现役维护** | Cordis 原生右侧栏、三档信息密度切换、双击直接跳转对话原文并高亮、上下文用量与待确认提醒、6 个模型工具与 `/outline` | [安装](#34-deepseek-harnessdsh-v184) · [实现](#deepseek-harnessdsh-v184) |
 | **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 归档** | 6 个视图、证据验收、4 秒自动回传状态、终端中文输入法自动切换 | [Claude Code 归档](#claude-code-版已停止维护--历史归档) |
 
 ## 目录
@@ -25,10 +27,10 @@
 - [2. 怎么使用它](#2-怎么使用它)
 - [3. 安装说明](#3-安装说明)
 - [4. 各平台特性与实现说明](#4-各平台特性与实现说明)
-  - [Google Antigravity（agy v1.4.4）](#google-antigravityagy-v144)
-  - [OpenAI Codex Desktop（codex v1.1.4）](#openai-codex-desktopcodex-v114)
+  - [Google Antigravity（agy v1.4.5）](#google-antigravityagy-v144)
+  - [OpenAI Codex Desktop（codex v1.1.5）](#openai-codex-desktopcodex-v114)
   - [WorkBuddy Desktop（workbuddy v1.0.0）](#workbuddy-desktopworkbuddy-v100)
-  - [DeepSeek Harness（dsh v1.8.4）](#deepseek-harnessdsh-v184)
+  - [DeepSeek Harness（dsh v1.8.5）](#deepseek-harnessdsh-v184)
 - [5. 本地开发与四端验证](#5-本地开发与四端验证)
 - [Claude Code 版（已停止维护 / 历史归档）](#claude-code-版已停止维护--历史归档)
 - [许可证](#许可证)
@@ -50,7 +52,7 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
 
 ### 界面与功能说明
 
-> 以下截图来自 **Google Antigravity（`agy` `v1.4.4`）**、**OpenAI Codex Desktop（`codex` `v1.1.4`）** 与 **WorkBuddy Desktop（`workbuddy` `v1.0.0`）** 共用的同一套前端，**DeepSeek Harness（`dsh` `v1.8.4`）** 提供对应的交互与界面。
+> 以下截图来自 **Google Antigravity（`agy` `v1.4.5`）**、**OpenAI Codex Desktop（`codex` `v1.1.5`）** 与 **WorkBuddy Desktop（`workbuddy` `v1.0.0`）** 共用的同一套前端，**DeepSeek Harness（`dsh` `v1.8.5`）** 提供对应的交互与界面。
 
 #### 右上角 Refine：重新梳理长对话的语义拓扑
 
@@ -196,15 +198,15 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
 4. 完成后告诉我安装结果、实际版本号，以及怎么打开右侧栏 Outline。
 ```
 
-> **手动下载：** **Antigravity（`v1.4.4` ZIP）** [`outline-sidebar-antigravity-v1.4.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip) · **Codex Desktop（`v1.1.4` ZIP）** [`outline-sidebar-codex-v1.1.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.4.zip) · **DeepSeek Harness（`v1.8.4` TGZ）** [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.4)
+> **手动下载：** **Antigravity（`v1.4.5` ZIP）** [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip) · **Codex Desktop（`v1.1.5` ZIP）** [`outline-sidebar-codex-v1.1.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.5.zip) · **WorkBuddy Desktop（`v1.0.0` ZIP）** [`outline-sidebar-workbuddy-v1.0.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.0.0.zip) · **DeepSeek Harness（`v1.8.5` TGZ）** [`dsh-plugin-outline-sidebar-1.8.5.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.5.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5)
 
-### 3.1 Google Antigravity（`agy` `v1.4.4`）
+### 3.1 Google Antigravity（`agy` `v1.4.5`）
 
 需 **Node.js 18+** 与 `agy` CLI（下载后解压校验并安装）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip
-unzip -o outline-sidebar-antigravity-v1.4.4.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip
+unzip -o outline-sidebar-antigravity-v1.4.5.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -220,7 +222,7 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 
 </details>
 
-### 3.2 OpenAI Codex Desktop（`codex` `v1.1.4`）
+### 3.2 OpenAI Codex Desktop（`codex` `v1.1.5`）
 
 需 **Node.js 22+** 与 `codex` CLI。一键同步安装（自动备份 `~/.codex/{config.toml,hooks.json}`）：
 
@@ -232,7 +234,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与 /outline 自动绑定钩子</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.1.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.4.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.1.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.5.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 可选写入 `~/.codex/hooks.json` 的 `SessionStart` 钩子，让 `/outline` 自动绑定当前 `threadId`（首次安装后请在 Codex Settings > Hooks 批准一次）：
 
 ```bash
@@ -266,17 +268,18 @@ cd outline-sidebar && npm run sync:workbuddy
 安装完成后 **重启一次 WorkBuddy Desktop**，在任意对话里说「打开右侧 Outline 面板」或点右侧面板中的 **Outline** 即可使用。
 
 <details>
-<summary>可选参数：国际版 WorkBuddy AI 与直连 MCP 模式</summary>
+<summary>可选参数：独立压缩包、国际版 WorkBuddy AI 与直连 MCP 模式</summary>
 
+- 独立压缩包：[`outline-sidebar-workbuddy-v1.0.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.0.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）
 - 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
 - 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
 - 直连 MCP 模式（不走本地插件市场）：`npm run sync:workbuddy -- --mcp-direct`
 
 </details>
 
-### 3.4 DeepSeek Harness（`dsh` `v1.8.4`）
+### 3.4 DeepSeek Harness（`dsh` `v1.8.5`）
 
-- **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.4.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
+- **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.5.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.5.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.5.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
 
 <details>
 <summary>Web 端与源码联调挂载</summary>
@@ -295,7 +298,7 @@ dsh web
 
 ## 4. 各平台特性与实现说明
 
-### Google Antigravity（`agy` `v1.4.4`）
+### Google Antigravity（`agy` `v1.4.5`）
 
 运行在官方 Sidecar（`sidecars/outline_pane/`）中，绑定 `window.sidecar.conversationId`，每个会话独立一份目录，不回退到全局最新会话。
 
@@ -307,7 +310,7 @@ dsh web
 - **本地存储与安全**：不读取或代理 `antigravity-oauth-token` 及内部数据库；元数据保存在 `~/.gemini/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse`，返回 `{}` 且退出码为 `0`；Sidecar 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，前端不含外部链接。
 - **后台检查更新（四端通用）**：后端每 12 小时通过 GitHub Releases API 和 `ETag` 检查一次对应平台的版本号（不阻塞面板，不上传用户数据，钩子不联网）。发现新版时顶部显示可忽略提示条，可复制升级指令或打开发布页；设环境变量 `OUTLINE_UPDATE_CHECK=0` 可关闭。
 
-### OpenAI Codex Desktop（`codex` `v1.1.4`）
+### OpenAI Codex Desktop（`codex` `v1.1.5`）
 
 基于 MCP Apps 的 **Codex Desktop** 右侧栏插件（`codex/`），通过 `codex/mcp-app-shim.js` 直接复用 `sidecars/outline_pane/*` 前端代码，无需构建步骤。
 
@@ -328,7 +331,7 @@ dsh web
 - **双通道 Refine（精细化）**：若本机 `codebuddy` CLI 已登录，优先静默在后台运行 `codebuddy --print` 重组目录；若遇到 `401` 或 CLI 未登录，自动回退为显式点击 Refine 才触发的 `ui/message`（发送前校验 `activeWbSid === actionSid` 防跨会话误发），调用 `outline_refine_apply` 并轮询 `refinedAt` 自动刷新。回退提示词以 `[Outline Refine]` 开头并在解析器中完全隔离，不会在目录里产生垃圾轮次。
 - **本地存储、钩子与隐私**：元数据保存在 `~/.workbuddy/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）；`workbuddy/hooks/hooks.json` 监听 `SessionStart` 与 `PostToolUse` 并始终 fail-open 返回 `{}`；不读取或代理任何 OAuth/凭证、不修改 `/Applications/WorkBuddy.app`、前端无外链。
 
-### DeepSeek Harness（`dsh` `v1.8.4`）
+### DeepSeek Harness（`dsh` `v1.8.5`）
 
 面向 **DeepSeek Harness（`dsh`）**（Cordis 4）的原生右侧栏扩展（包名 `dsh-plugin-outline-sidebar`），无构建步骤，无外部运行时依赖。
 
