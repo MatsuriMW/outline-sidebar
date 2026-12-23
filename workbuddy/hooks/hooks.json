@@ -1,0 +1,28 @@
+{
+  "description": "Outline Sidebar passive lifecycle hooks for WorkBuddy (fail-open, zero LLM cost).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"${CODEBUDDY_PLUGIN_ROOT}/workbuddy/workbuddy-hook-handler.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"${CODEBUDDY_PLUGIN_ROOT}/workbuddy/workbuddy-hook-handler.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

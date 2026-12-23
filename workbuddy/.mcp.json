@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "outline-sidebar": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--no-warnings",
+        "${CODEBUDDY_PLUGIN_ROOT}/workbuddy/mcp-server.mjs"
+      ],
+      "cwd": "${CODEBUDDY_PLUGIN_ROOT}",
+      "defer_loading": false
+    }
+  }
+}

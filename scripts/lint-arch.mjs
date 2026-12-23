@@ -45,7 +45,7 @@ export function discoverActiveJsFiles(rootDir = DEFAULT_ROOT) {
       const rel = path.relative(rootDir, abs).replace(/\\/g, "/");
       const top = rel.split("/")[0];
       if (ent.isDirectory()) {
-        if (top.startsWith(".") && top !== ".antigravity-plugin" && top !== ".codex-plugin") continue;
+        if (top.startsWith(".") && top !== ".antigravity-plugin" && top !== ".codex-plugin" && top !== ".codebuddy-plugin") continue;
         if (EXCLUDED_TOP_DIRS.has(rel.split("/")[0]) || ent.name === "node_modules" || ent.name === ".git") continue;
         walk(abs);
       } else if ((ent.name.endsWith(".js") || ent.name.endsWith(".mjs")) && rel !== "scripts/lint-arch.test.mjs") {
@@ -80,7 +80,8 @@ export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
           target === "client.js" ||
           target.startsWith("scripts/") ||
           target.startsWith("sidecars/") ||
-          target.startsWith("codex/")
+          target.startsWith("codex/") ||
+          target.startsWith("workbuddy/")
         ) {
           errs.push(`${rel}: [core-isolation] shared core must not import ${target}`);
         }
@@ -164,6 +165,15 @@ export function checkThreePlatformVersionSync(rootDir = DEFAULT_ROOT) {
     ["codex/mcp-server.mjs", matchVersion(path.join(rootDir, "codex/mcp-server.mjs"), /\bVERSION\s*=\s*['"]([^'"]+)['"]/)],
     ["codex/mcp-app-shim.js", matchVersion(path.join(rootDir, "codex/mcp-app-shim.js"), /appInfo\s*:\s*\{[^}]*version\s*:\s*['"]([^'"]+)['"]/)],
   ]);
+
+  const wbVer = fs.existsSync(path.join(rootDir, "workbuddy/.codebuddy-plugin/plugin.json"))
+    ? readJson(path.join(rootDir, "workbuddy/.codebuddy-plugin/plugin.json")).version
+    : "";
+  checkGroup("workbuddy", [
+    ["workbuddy/.codebuddy-plugin/plugin.json", wbVer],
+    ["workbuddy/mcp-server.mjs", matchVersion(path.join(rootDir, "workbuddy/mcp-server.mjs"), /\bVERSION\s*=\s*['"]([^'"]+)['"]/)],
+    ["workbuddy/mcp-app-shim.js", matchVersion(path.join(rootDir, "workbuddy/mcp-app-shim.js"), /appInfo\s*:\s*\{[^}]*version\s*:\s*['"]([^'"]+)['"]/)],
+  ]);
   return errs;
 }
 
@@ -209,7 +219,7 @@ function extractBalancedArgs(source, openParenIdx) {
 export function checkSubprocessSafety(rootDir = DEFAULT_ROOT, files = discoverActiveJsFiles(rootDir)) {
   const errs = [];
   for (const rel of files) {
-    if (!/^(lib|scripts|codex)\//.test(rel) || rel === "scripts/lint-arch.mjs") continue;
+    if (!/^(lib|scripts|codex|workbuddy)\//.test(rel) || rel === "scripts/lint-arch.mjs") continue;
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
     const src = fs.readFileSync(abs, "utf8");

@@ -68,6 +68,7 @@ test("checkThreePlatformVersionSync catches version drift", () => {
     fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "codex/.codex-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "workbuddy/.codebuddy-plugin"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ version: "1.0.0" }));
     fs.writeFileSync(path.join(tmp, "client.js"), "const CLIENT_BUILD = '1.0.1';");
     fs.writeFileSync(path.join(tmp, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "2.0.0" }));
@@ -77,9 +78,15 @@ test("checkThreePlatformVersionSync catches version drift", () => {
     fs.writeFileSync(path.join(tmp, "codex/.codex-plugin/plugin.json"), JSON.stringify({ version: "3.0.0" }));
     fs.writeFileSync(path.join(tmp, "codex/mcp-server.mjs"), "export const VERSION = '3.0.0';");
     fs.writeFileSync(path.join(tmp, "codex/mcp-app-shim.js"), "const s = { appInfo: { name: 'outline-sidebar', version: '3.0.0' } };");
+    fs.writeFileSync(path.join(tmp, "workbuddy/.codebuddy-plugin/plugin.json"), JSON.stringify({ version: "4.0.0" }));
+    fs.writeFileSync(path.join(tmp, "workbuddy/mcp-server.mjs"), "export const VERSION = '4.0.0';");
+    fs.writeFileSync(path.join(tmp, "workbuddy/mcp-app-shim.js"), "const s = { appInfo: { name: 'outline-sidebar', version: '4.0.0' } };");
     const errs = checkThreePlatformVersionSync(tmp);
     assert.equal(errs.length, 1);
     assert.match(errs[0], /dsh/);
+    fs.writeFileSync(path.join(tmp, "workbuddy/mcp-app-shim.js"), "const s = { appInfo: { name: 'outline-sidebar', version: '4.0.1' } };");
+    const errs2 = checkThreePlatformVersionSync(tmp);
+    assert.ok(errs2.some((e) => e.includes("workbuddy")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

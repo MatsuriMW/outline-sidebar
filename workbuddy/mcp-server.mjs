@@ -1,0 +1,581 @@
+#!/usr/bin/env node
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { wrapZeroImportEsmAsGlobal } from '../lib/fs-utils.mjs';
+import { createUpdateChecker, openValidatedReleaseUrl } from '../lib/update-checker.mjs';
+import {
+  buildCoreOutlineTools,
+  dispatchCoreOutlineTool,
+  startStdioRpcServer
+} from '../lib/mcp-transport.mjs';
+import { listRecentWorkBuddySessions, readWorkBuddyHostLocale } from './workbuddy-db.mjs';
+import {
+  buildWorkBuddyInChatRefineFallback,
+  refineWorkBuddySessionWithModel
+} from './workbuddy-refine-llm.mjs';
+import {
+  backfillWorkBuddyOutline,
+  buildWorkBuddyOutlinePayload,
+  clearWorkBuddyOutlineSession,
+  getWorkBuddyStoreDir,
+  loadWorkBuddySession,
+  recordWorkBuddyTurnNode,
+  refineWorkBuddyOutline,
+  regroupWorkBuddyOutlineNodes,
+  requireSessionId,
+  syncWorkBuddySession,
+  toMarkdown,
+  updateWorkBuddyNodeFlags
+} from './workbuddy-store.mjs';
+
+export const VERSION = '1.0.0';
+export const PANEL_RESOURCE_URI = 'ui://outline-sidebar/workbuddy-panel-v1';
+export const updateChecker = createUpdateChecker({
+  platform: 'workbuddy',
+  currentVersion: VERSION,
+  getStoreDir: getWorkBuddyStoreDir
+});
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '..');
+const SIDECAR_DIR = path.join(REPO_ROOT, 'sidecars', 'outline_pane');
+const ASSET_PATHS = {
+  html: path.join(SIDECAR_DIR, 'index.html'),
+  styles: path.join(SIDECAR_DIR, 'styles.css'),
+  icons: path.join(SIDECAR_DIR, 'icons.js'),
+  density: path.join(REPO_ROOT, 'lib', 'density-model.mjs'),
+  ruler: path.join(SIDECAR_DIR, 'ruler.js'),
+  app: path.join(SIDECAR_DIR, 'app.js'),
+  shim: path.join(__dirname, 'mcp-app-shim.js')
+};
+const assetCache = { sig: '', html: '' };
+
+const SESSION_ID_DESC =
+  'Exact WorkBuddy sessionId (required to isolate per-session outlines).';
+
+export const TOOLS = [
+  {
+    name: 'outline_open',
+    title: 'Outline',
+    description:
+      'Open the Outline Sidebar right-hand panel for the active WorkBuddy session. Pass sessionId if known from SessionStart, otherwise omit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: SESSION_ID_DESC }
+      }
+    },
+    annotations: { readOnlyHint: true },
+    _meta: {
+      ui: { resourceUri: PANEL_RESOURCE_URI },
+      workbuddy: { ui: { launchSurface: 'panel' } }
+    }
+  },
+  {
+    name: 'outline_panel_get',
+    title: 'Outline Panel Get',
+    description: 'App-only: fetch the outline payload for a bound WorkBuddy session.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string' },
+        lens: { type: 'string', enum: ['all', 'qa', 'conclusions', 'open'] },
+        sync: { type: 'boolean' },
+        since: { type: 'number' }
+      },
+      required: ['sessionId']
+    },
+    annotations: { readOnlyHint: true },
+    _meta: { ui: { visibility: ['app'] } }
+  },
+  {
+    name: 'outline_panel_action',
+    title: 'Outline Panel Action',
+    description: 'App-only: perform an outline mutation (backfill/mark/regroup/clear/refine/open_file/dismiss_update/open_release).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string' },
+        sessionId: { type: 'string' },
+        path: { type: 'string' },
+        id: { type: 'string' },
+        pinned: { type: 'boolean' },
+        importance: { type: 'integer' },
+        status: { type: 'string' },
+        mappings: { type: 'array' },
+        sessionTitle: { type: 'string' },
+        topics: { type: 'array' },
+        version: { type: 'string' },
+        url: { type: 'string' }
+      },
+      required: ['action']
+    },
+    _meta: { ui: { visibility: ['app'] } }
+  },
+  {
+    name: 'outline_panel_list_sessions',
+    title: 'Outline Panel List Sessions',
+    description: 'App-only: list recent WorkBuddy sessions for explicit single-session binding.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer' }
+      }
+    },
+    annotations: { readOnlyHint: true },
+    _meta: { ui: { visibility: ['app'] } }
+  },
+  ...buildCoreOutlineTools({
+    idField: 'sessionId',
+    idDescription: SESSION_ID_DESC,
+    includeAnnotations: true
+  })
+];
+
+export function readAssembledPanelHtml() {
+  const sig = Object.values(ASSET_PATHS)
+    .map((p) => {
+      try {
+        const st = fs.statSync(p);
+        return `${Math.floor(st.mtimeMs)}:${st.size}`;
+      } catch {
+        return 'missing';
+      }
+    })
+    .join('|');
+  if (assetCache.html && assetCache.sig === sig) {
+    return assetCache.html;
+  }
+  const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
+  const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
+  const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
+  const density = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.density, 'utf8'),
+    '__OUTLINE_DENSITY__'
+  );
+  const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
+  const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
+  const shim = fs.readFileSync(ASSET_PATHS.shim, 'utf8');
+  const assembled = tpl
+    .replace('<script src="/preload.js"></script>', () => `<script>\n${shim}\n</script>`)
+    .replace('/* __OUTLINE_STYLES__ */', () => styles)
+    .replace('/* __OUTLINE_ICONS__ */', () => icons)
+    .replace('/* __OUTLINE_DENSITY__ */', () => density)
+    .replace('/* __OUTLINE_RULER__ */', () => ruler)
+    .replace('/* __OUTLINE_APP__ */', () => app);
+  assetCache.sig = sig;
+  assetCache.html = assembled;
+  return assembled;
+}
+
+function extractMetaSessionId(meta) {
+  if (!meta || typeof meta !== 'object') return '';
+  const keys = ['sessionId', 'session_id', 'conversationId', 'conversation_id', 'wbSessionId'];
+  for (const k of keys) {
+    const v = meta[k];
+    if (typeof v === 'string' && v.trim()) {
+      try {
+        return requireSessionId(v);
+      } catch {
+        // Continue checking
+      }
+    }
+  }
+  return '';
+}
+
+function resolveOptionalSessionId(args, meta) {
+  const raw =
+    (args && (args.sessionId || args.conversationId)) ||
+    extractMetaSessionId(meta) ||
+    process.env.WORKBUDDY_SESSION_ID ||
+    process.env.CODEBUDDY_SESSION_ID ||
+    '';
+  if (!raw) return '';
+  try {
+    return requireSessionId(raw);
+  } catch {
+    return '';
+  }
+}
+
+function resolveRequiredSessionId(args, meta) {
+  const raw =
+    (args && (args.sessionId || args.conversationId)) ||
+    extractMetaSessionId(meta) ||
+    process.env.WORKBUDDY_SESSION_ID ||
+    process.env.CODEBUDDY_SESSION_ID ||
+    '';
+  try {
+    return requireSessionId(raw);
+  } catch {
+    throw new Error('A valid sessionId is required to prevent cross-session leakage.');
+  }
+}
+
+function jsonToolResult(payload, textOverride, extraMeta = undefined) {
+  const out = {
+    content: [{ type: 'text', text: textOverride !== undefined ? textOverride : JSON.stringify(payload) }],
+    structuredContent: payload,
+    isError: false
+  };
+  if (extraMeta && typeof extraMeta === 'object') {
+    out._meta = extraMeta;
+  }
+  return out;
+}
+
+function execOpenSafe(target) {
+  if (process.env.OUTLINE_WORKBUDDY_NO_LISTEN === '1') return;
+  try {
+    let child;
+    if (process.platform === 'darwin') {
+      child = execFile('open', [target], { timeout: 5000 }, () => {});
+    } else if (process.platform === 'win32') {
+      child = execFile('cmd', ['/c', 'start', '', target], { timeout: 5000, windowsHide: true }, () => {});
+    } else {
+      child = execFile('xdg-open', [target], { timeout: 5000 }, () => {});
+    }
+    if (child && typeof child.unref === 'function') child.unref();
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function handleRpcRequest(msg) {
+  const { id, method, params } = msg || {};
+
+  if (method === 'initialize') {
+    const clientVersion = (params && params.protocolVersion) || '2025-11-25';
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: clientVersion,
+        capabilities: {
+          tools: { listChanged: false },
+          resources: { subscribe: false, listChanged: false }
+        },
+        serverInfo: {
+          name: 'outline-sidebar',
+          version: VERSION
+        }
+      }
+    };
+  }
+
+  if (method === 'ping') {
+    return { jsonrpc: '2.0', id, result: {} };
+  }
+
+  if (method === 'resources/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        resources: [
+          {
+            uri: PANEL_RESOURCE_URI,
+            name: 'outline-panel',
+            title: 'Outline Sidebar',
+            mimeType: 'text/html;profile=mcp-app'
+          }
+        ]
+      }
+    };
+  }
+
+  if (method === 'resources/read') {
+    const uri = params && params.uri;
+    if (uri !== PANEL_RESOURCE_URI) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32002, message: `Resource not found: ${uri}` }
+      };
+    }
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        contents: [
+          {
+            uri: PANEL_RESOURCE_URI,
+            mimeType: 'text/html;profile=mcp-app',
+            text: readAssembledPanelHtml(),
+            _meta: {
+              ui: {
+                prefersBorder: false,
+                permissions: { clipboardWrite: {} },
+                csp: { connectDomains: [], resourceDomains: [] }
+              }
+            }
+          }
+        ]
+      }
+    };
+  }
+
+  if (method === 'tools/list') {
+    return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+  }
+
+  if (method === 'tools/call') {
+    const toolName = params && params.name;
+    const args = (params && params.arguments) || {};
+    const meta = (params && params._meta) || null;
+
+    try {
+      if (toolName === 'outline_open') {
+        const sid = resolveOptionalSessionId(args, meta);
+        const hostLocale = readWorkBuddyHostLocale();
+        const updateInfo = updateChecker.getUpdateInfo();
+        const artifactMeta = {
+          'workbuddy.ai/artifact': {
+            stableId: sid ? `outline-${sid}` : 'outline-panel',
+            title: 'Outline'
+          }
+        };
+        if (sid) {
+          const session = syncWorkBuddySession(sid);
+          const outline = {
+            ...buildWorkBuddyOutlinePayload(session, 'all', { includeMarkdown: false }),
+            updateInfo
+          };
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: jsonToolResult(
+              { ok: true, sessionId: sid, conversationId: sid, hostLocale, outline, sessions: [], updateInfo },
+              `Outline panel ready for session ${sid} (${outline.stats.totalTurns} turns).`,
+              artifactMeta
+            )
+          };
+        }
+        const sessions = listRecentWorkBuddySessions(20);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: jsonToolResult(
+            { ok: true, sessionId: '', conversationId: '', hostLocale, outline: null, sessions, updateInfo },
+            'Outline panel opened.',
+            artifactMeta
+          )
+        };
+      }
+
+      if (toolName === 'outline_panel_list_sessions') {
+        const sessions = listRecentWorkBuddySessions(args.limit || 20);
+        return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, sessions }) };
+      }
+
+      if (toolName === 'outline_panel_get') {
+        const sid = resolveRequiredSessionId(args, meta);
+        const lens = args.lens || 'all';
+        const wantsSync = args.sync === true || args.sync === '1' || args.sync === 'true';
+        const session = wantsSync ? syncWorkBuddySession(sid) : loadWorkBuddySession(sid);
+        const since = Number(args.since);
+        const updateInfo = updateChecker.getUpdateInfo();
+        if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: jsonToolResult({
+              ok: true,
+              unchanged: true,
+              updatedAt: session.updatedAt,
+              ...(updateInfo ? { updateInfo } : {})
+            })
+          };
+        }
+        const value = {
+          ...buildWorkBuddyOutlinePayload(session, lens, { includeMarkdown: false }),
+          updateInfo
+        };
+        return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value }) };
+      }
+
+      if (toolName === 'outline_panel_action') {
+        const action = String(args.action || '');
+        if (action === 'dismiss_update') {
+          updateChecker.dismissVersion(args.version || '');
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: jsonToolResult({
+              ok: true,
+              value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() }
+            })
+          };
+        }
+        if (action === 'open_release') {
+          const targetUrl =
+            args.url ||
+            (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
+            '';
+          openValidatedReleaseUrl(targetUrl);
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { opened: true } }) };
+        }
+        const sid = resolveRequiredSessionId(args, meta);
+        if (action === 'open_file') {
+          const fp = String(args.path || '').trim();
+          if (!fp || !path.isAbsolute(fp) || !fs.existsSync(fp)) {
+            throw new Error('File does not exist or path is not absolute.');
+          }
+          execOpenSafe(fp);
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { opened: fp } }) };
+        }
+        if (action === 'backfill') {
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: backfillWorkBuddyOutline(sid) }) };
+        }
+        if (action === 'mark') {
+          if (!args.id || typeof args.id !== 'string') throw new Error('Marking requires a node id.');
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: updateWorkBuddyNodeFlags(sid, args.id, args) }) };
+        }
+        if (action === 'regroup') {
+          const mappings = Array.isArray(args.mappings) ? args.mappings : [];
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: regroupWorkBuddyOutlineNodes(sid, mappings) }) };
+        }
+        if (action === 'clear') {
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: clearWorkBuddyOutlineSession(sid) }) };
+        }
+        if (action === 'refine_apply') {
+          const opts =
+            typeof args.sessionTitle === 'string' && args.sessionTitle.trim()
+              ? { sessionTitle: args.sessionTitle.trim() }
+              : {};
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: refineWorkBuddyOutline(sid, args.topics, opts) }) };
+        }
+        if (action === 'refine') {
+          try {
+            const payload = await refineWorkBuddySessionWithModel(sid);
+            return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
+          } catch (err) {
+            const msg = String((err && err.message) || err || '');
+            if (!/No conversation turns|already running/i.test(msg)) {
+              const fallback = buildWorkBuddyInChatRefineFallback(sid, msg);
+              if (fallback) {
+                return { jsonrpc: '2.0', id, result: jsonToolResult(fallback) };
+              }
+            }
+            throw err;
+          }
+        }
+        throw new Error(`Unknown action: ${action}`);
+      }
+
+      const coreReply = dispatchCoreOutlineTool(id, toolName, args, {
+        resolveId: (a) => resolveRequiredSessionId(a, meta),
+        recordTurn: (sid, a) => recordWorkBuddyTurnNode({ ...a, sessionId: sid }),
+        loadSessionForGet: syncWorkBuddySession,
+        buildPayload: buildWorkBuddyOutlinePayload,
+        toMarkdown,
+        regroup: regroupWorkBuddyOutlineNodes,
+        refine: refineWorkBuddyOutline,
+        clear: clearWorkBuddyOutlineSession,
+        clearMessage: 'Outline cleared for current WorkBuddy session.'
+      });
+      if (coreReply) return coreReply;
+
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32601, message: `Unknown tool: ${toolName}` }
+      };
+    } catch (err) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: `Outline tool error: ${err.message}` }],
+          isError: true
+        }
+      };
+    }
+  }
+
+  if (id === undefined || id === null) return null;
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: { code: -32601, message: `Method not found: ${method}` }
+  };
+}
+
+const isNoListen = process.env.OUTLINE_WORKBUDDY_NO_LISTEN === '1';
+const isStandalone = process.argv.includes('--standalone');
+
+if (!isNoListen && isStandalone) {
+  const portArgIdx = process.argv.indexOf('--port');
+  const port = portArgIdx >= 0 ? Number(process.argv[portArgIdx + 1]) || 0 : 0;
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(readAssembledPanelHtml());
+      return;
+    }
+    if (url.pathname === '/api/sessions' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, value: listRecentWorkBuddySessions(20) }));
+      return;
+    }
+    if (url.pathname === '/api/outline' && req.method === 'GET') {
+      const sid = url.searchParams.get('conversationId') || url.searchParams.get('sessionId') || '';
+      const lens = url.searchParams.get('lens') || 'all';
+      try {
+        const clean = requireSessionId(sid);
+        const session = syncWorkBuddySession(clean);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            value: {
+              ...buildWorkBuddyOutlinePayload(session, lens, { includeMarkdown: false }),
+              updateInfo: updateChecker.getUpdateInfo()
+            }
+          })
+        );
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+      return;
+    }
+    if (url.pathname === '/api/action' && req.method === 'POST') {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', async () => {
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          body = {};
+        }
+        const rpc = await handleRpcRequest({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'outline_panel_action', arguments: body }
+        });
+        const payload = (rpc && rpc.result && rpc.result.structuredContent) || { ok: false, error: 'Failed' };
+        res.writeHead(rpc && rpc.result && rpc.result.isError ? 400 : 200, {
+          'Content-Type': 'application/json; charset=utf-8'
+        });
+        res.end(JSON.stringify(payload));
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end('Not found');
+  });
+  server.listen(port, '127.0.0.1', () => {
+    const addr = server.address();
+    console.log(`[workbuddy outline standalone] listening on 127.0.0.1:${addr.port}`);
+  });
+} else if (!isNoListen) {
+  startStdioRpcServer(handleRpcRequest);
+}

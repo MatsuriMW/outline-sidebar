@@ -34,7 +34,8 @@
     "lint": "node ./scripts/lint-arch.mjs && node --test ./scripts/lint-arch.test.mjs",
     "verify": "node ./scripts/verify-all.mjs",
     "sync:agy": "node ./scripts/sync-agy.mjs",
-    "sync:codex": "node ./codex/sync-codex.mjs"
+    "sync:codex": "node ./codex/sync-codex.mjs",
+    "sync:workbuddy": "node ./workbuddy/sync-workbuddy.mjs"
   },
   "dsh": {
     "bundle": {

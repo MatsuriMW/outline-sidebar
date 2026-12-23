@@ -3189,7 +3189,7 @@ for (const rel of [
       { name: 'dsh-plugin-outline-sidebar-1.8.2.tgz' }
     ]
   });
-  assert.deepEqual(multiParsed.versions, { agy: '1.4.2', codex: '1.1.2', dsh: '1.8.2' });
+  assert.deepEqual(multiParsed.versions, { agy: '1.4.2', codex: '1.1.2', workbuddy: '', dsh: '1.8.2' });
 
   const agyOnlyParsed = uc.parseReleaseVersions({
     tag_name: 'v1.4.3',
@@ -3198,6 +3198,7 @@ for (const rel of [
   });
   assert.equal(agyOnlyParsed.versions.agy, '1.4.3');
   assert.equal(agyOnlyParsed.versions.codex, '', 'AGY-only tag must not bleed into Codex version');
+  assert.equal(agyOnlyParsed.versions.workbuddy, '', 'AGY-only tag must not bleed into WorkBuddy version');
   assert.equal(agyOnlyParsed.versions.dsh, '', 'AGY-only tag must not bleed into DSH version');
   assert.equal(agyOnlyParsed.releaseUrl, uc.RELEASES_LATEST_URL, 'Unsafe html_url sanitizes to official latest URL');
 
@@ -3685,4 +3686,412 @@ for (const rel of [
 }
 
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
+
+// ============================================================================
+// PART H: WorkBuddy Desktop (`workbuddy` v1.0.0) Adapter & MCP App Verification
+// ============================================================================
+{
+  const tmpWbHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-home-'));
+  const tmpWbData = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-data-'));
+  const tmpWbSync = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-sync-'));
+  const prevEnv = {
+    OUTLINE_WORKBUDDY_HOME: process.env.OUTLINE_WORKBUDDY_HOME,
+    OUTLINE_WORKBUDDY_DATA_DIR: process.env.OUTLINE_WORKBUDDY_DATA_DIR,
+    OUTLINE_WORKBUDDY_NO_LISTEN: process.env.OUTLINE_WORKBUDDY_NO_LISTEN
+  };
+  process.env.OUTLINE_WORKBUDDY_HOME = tmpWbHome;
+  process.env.OUTLINE_WORKBUDDY_DATA_DIR = tmpWbData;
+  process.env.OUTLINE_WORKBUDDY_NO_LISTEN = '1';
+
+  try {
+    // 1. Manifests & versions
+    const wbManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/.codebuddy-plugin/plugin.json'), 'utf8'));
+    const wbMcpCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/.mcp.json'), 'utf8'));
+    const wbHooksCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/hooks/hooks.json'), 'utf8'));
+    const wbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/outline/SKILL.md'), 'utf8');
+    assert.equal(wbManifest.name, 'outline-sidebar');
+    assert.equal(wbManifest.version, '1.0.0');
+    assert(wbMcpCfg.mcpServers['outline-sidebar'].args.some((a) => a.includes('${CODEBUDDY_PLUGIN_ROOT}')), 'WorkBuddy .mcp.json uses CODEBUDDY_PLUGIN_ROOT');
+    assert(Array.isArray(wbHooksCfg.hooks.SessionStart) && Array.isArray(wbHooksCfg.hooks.PostToolUse), 'WorkBuddy hooks.json defines SessionStart and PostToolUse');
+    assert(wbSkill.includes('outline_open') && wbSkill.includes('host/getWBCurrentSessionId'), 'WorkBuddy SKILL.md documents outline_open auto-bind');
+
+    // 2. Transcript parser with Harness signals
+    const wbParser = await importRel('lib/parsers/workbuddy-transcript.mjs');
+    const projDir = path.join(tmpWbHome, 'projects', 'Users-example-repo');
+    fs.mkdirSync(projDir, { recursive: true });
+    fs.mkdirSync(path.join(tmpWbHome, 'app'), { recursive: true });
+    fs.writeFileSync(path.join(tmpWbHome, 'app', 'app-config.json'), JSON.stringify({ locale: 'zh-CN' }), 'utf8');
+
+    const wbSid = 'wb-sess-001';
+    const wbJsonl = [
+      JSON.stringify({ type: 'session-meta', id: 'm1', sessionId: wbSid, timestamp: 1700000000000 }),
+      JSON.stringify({ type: 'ai-title', id: 't0', aiTitle: 'WorkBuddy 测试会话', sessionId: wbSid, cwd: '/repo', timestamp: 1700000001000 }),
+      // Injected context block (must be ignored!)
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: false }, content: [{ type: 'input_text', text: '<system-reminder data-role="additional-data"><current_time>2026</current_time></system-reminder>' }], timestamp: 1700000002000 }),
+      // Real turn 1: edit + passing test + artifact
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'text', text: '修复登录逻辑并跑测试' }], cwd: '/repo', timestamp: 1700000010000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c1', name: 'Edit', arguments: JSON.stringify({ file_path: '/repo/src/auth.js', old_string: 'a', new_string: 'b' }), cwd: '/repo', timestamp: 1700000011000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c1', name: 'Edit', status: 'completed', output: { type: 'text', text: 'ok' }, timestamp: 1700000012000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c2', name: 'Bash', arguments: JSON.stringify({ command: 'npm test' }), cwd: '/repo', timestamp: 1700000013000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c2', name: 'Bash', status: 'completed', output: { type: 'text', text: 'pass' }, providerData: { toolResult: { rawResponse: { exitCode: 0 } } }, timestamp: 1700000014000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c3', name: 'present_files', arguments: JSON.stringify({ files: ['/repo/docs/report.md'], cwd: '/repo' }), timestamp: 1700000015000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c3', name: 'present_files', status: 'completed', output: [{ type: 'text', text: 'ok' }], timestamp: 1700000016000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c4', name: 'show_widget', arguments: JSON.stringify({ title: '指标看板' }), timestamp: 1700000017000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c4', name: 'show_widget', status: 'completed', output: [{ type: 'text', text: 'ok' }], timestamp: 1700000018000 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', providerData: { usage: { inputTokens: 30000, outputTokens: 2000, totalTokens: 32000 } }, content: [{ type: 'text', text: '已修复登录逻辑，测试全部通过。' }], timestamp: 1700000019000 }),
+      // Compaction boundary
+      JSON.stringify({ type: 'compact_boundary', id: 'wb-cp-1', timestamp: 1700000025000 }),
+      // Turn 2: failed Bash with status='completed' and rawResponse.exitCode=1, plus completed AskUserQuestion
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'text', text: '为什么认证失败了？' }], cwd: '/repo', timestamp: 1700000030000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c5', name: 'Write', arguments: JSON.stringify({ file_path: '/repo/src/auth.js', content: 'x' }), cwd: '/repo', timestamp: 1700000031000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c5', name: 'Write', status: 'completed', output: { type: 'text', text: 'ok' }, timestamp: 1700000032000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c6', name: 'Bash', arguments: JSON.stringify({ command: 'npm run verify' }), cwd: '/repo', timestamp: 1700000033000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c6', name: 'Bash', status: 'completed', output: { type: 'text', text: 'failed' }, providerData: { toolResult: { rawResponse: { exitCode: 1 } } }, timestamp: 1700000034000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c7', name: 'AskUserQuestion', arguments: JSON.stringify({ questions: [{ question: '要继续吗？' }] }), timestamp: 1700000035000 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'c7', name: 'AskUserQuestion', status: 'completed', output: { type: 'text', text: 'yes' }, timestamp: 1700000036000 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', providerData: { usage: { totalTokens: 16000 } }, content: [{ type: 'text', text: '因为 token 校验漏了空值判断。' }], timestamp: 1700000037000 }),
+      // Turn 3: pending AskUserQuestion gate
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'text', text: '确认下一步方案' }], cwd: '/repo', timestamp: 1700000040000 }),
+      JSON.stringify({ type: 'function_call', callId: 'c8', name: 'AskUserQuestion', arguments: JSON.stringify({ questions: [{ question: '是否直接合并？' }] }), timestamp: 1700000041000 })
+    ].join('\n');
+    fs.writeFileSync(path.join(projDir, `${wbSid}.jsonl`), wbJsonl, 'utf8');
+
+    const wbParsed = wbParser.parseWorkBuddyTranscriptWithSignals(wbJsonl, ['/repo']);
+    assert.equal(wbParsed.aiTitle, 'WorkBuddy 测试会话', 'WorkBuddy ai-title parsed');
+    assert.equal(wbParsed.compactions.length, 1, 'WorkBuddy compaction boundary parsed');
+    assert.equal(wbParsed.compactions[0].afterTurn, 1);
+    assert.equal(wbParsed.contextUsage.mode, 'adaptive', 'WorkBuddy contextUsage switches to adaptive after compaction');
+    assert.equal(wbParsed.contextUsage.usedTokens, 16000);
+    assert.equal(wbParsed.contextUsage.maxTokens, 32000);
+
+    const wbTurns = buildNodesFromMessages(wbParsed.messages, ['/repo']);
+    assert.equal(wbTurns.length, 3, 'startsNewUserRequest:false context reminder filtered out');
+    assert.equal(wbTurns[0].verifiedByCommand, true, 'Turn 1 verified by passing npm test');
+    assert.equal(wbTurns[0].isStale, true, 'Turn 1 flagged stale after Turn 2 writes src/auth.js');
+    assert.equal(wbTurns[0].artifacts.length, 2, 'present_files and show_widget recorded as artifacts');
+    assert.equal(wbTurns[1].commands.find((c) => c.command.includes('npm run verify')).isOk, false, 'Bash status=completed with rawResponse.exitCode=1 is marked failed');
+    assert.equal(wbTurns[1].question, '为什么认证失败了？', 'Turn 2 question extracted');
+    assert.notEqual(wbTurns[1].status, 'NEEDOK', 'Completed AskUserQuestion clears gate');
+    assert.equal(wbTurns[2].status, 'NEEDOK', 'Pending AskUserQuestion sets NEEDOK gate');
+    assert.equal(wbTurns[2].gateReason, '是否直接合并？', 'Pending AskUserQuestion populates gateReason');
+
+    // Live DOING tail check
+    const wbDoingParsed = wbParser.parseWorkBuddyTranscriptWithSignals([
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'text', text: 'Run build' }], timestamp: 1000 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'incomplete', content: [], timestamp: 2000 })
+    ].join('\n'));
+    const wbDoingTurns = buildNodesFromMessages(wbDoingParsed.messages, []);
+    assert.equal(wbDoingTurns[0].status, 'DOING', 'Incomplete empty assistant turn maps to DOING');
+
+    // 3. Store isolation, sync, mark, regroup, refine, clear, hooks, listRecent
+    const wbDb = await importRel('workbuddy/workbuddy-db.mjs');
+    const wbStore = await importRel('workbuddy/workbuddy-store.mjs');
+    assert.throws(() => wbStore.requireSessionId(''), 'rejects empty sessionId');
+    assert.throws(() => wbStore.requireSessionId('auto'), 'rejects auto sessionId');
+    assert.throws(() => wbStore.requireSessionId('current'), 'rejects current sessionId');
+    assert.throws(() => wbStore.requireSessionId('default'), 'rejects default sessionId');
+    assert.equal(wbDb.readWorkBuddyHostLocale(), 'zh', 'reads WorkBuddy app-config.json locale');
+    const recentWb = wbDb.listRecentWorkBuddySessions(10);
+    assert.equal(recentWb.length, 1);
+    assert.equal(recentWb[0].id, wbSid);
+    assert.equal(recentWb[0].title, 'WorkBuddy 测试会话');
+
+    const wbSynced = wbStore.syncWorkBuddySession(wbSid);
+    assert.equal(wbSynced.nodes.length, 3);
+    assert.equal(wbSynced.title, 'WorkBuddy 测试会话');
+
+    const targetNodeId = wbSynced.nodes[0].id;
+    wbStore.updateWorkBuddyNodeFlags(wbSid, targetNodeId, { pinned: true, importance: 2 });
+    const refinedWb = wbStore.refineWorkBuddyOutline(wbSid, [
+      { title: '认证模块', children: [{ title: '修复登录逻辑', sourceTurns: [1], conclusion: '已修好' }, { title: '失败根因', sourceTurns: [2], question: '为什么认证失败了？', conclusion: '空值校验缺失' }] }
+    ]);
+    assert.equal(refinedWb.refined, true);
+    const preservedPin = refinedWb.nodes.find((n) => Array.isArray(n.sourceTurns) && n.sourceTurns.includes(1));
+    assert.equal(preservedPin.pinned, true, 'WorkBuddy refine preserves pinned flag');
+    assert.equal(preservedPin.importance, 2, 'WorkBuddy refine preserves importance flag');
+
+    wbStore.clearWorkBuddyOutlineSession(wbSid);
+    const afterClearWb = wbStore.syncWorkBuddySession(wbSid);
+    assert.equal(afterClearWb.nodes.length, 0, 'clearedTranscriptSig suppresses immediate re-sync after clear');
+
+    wbStore.recordWorkBuddyHookEvent({
+      hook_event_name: 'SessionStart',
+      session_id: 'wb-hook-test',
+      cwd: '/repo'
+    });
+    wbStore.recordWorkBuddyHookEvent({
+      hook_event_name: 'PostToolUse',
+      session_id: 'wb-hook-test',
+      cwd: '/repo',
+      tool_name: 'Edit',
+      tool_input: { file_path: '/repo/src/a.js' },
+      tool_response: { ok: true }
+    });
+    assert(wbStore.loadWorkBuddySession('wb-hook-test').pendingEvidence.touchedFiles.includes('src/a.js'), 'PostToolUse Edit captured in pendingEvidence');
+
+    // Hook handler subprocess fail-open & SessionStart output
+    const hookProc = spawnSync(process.execPath, [path.join(ROOT, 'workbuddy/workbuddy-hook-handler.mjs')], {
+      input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'wb-hook-cli', cwd: '/repo' }),
+      encoding: 'utf8',
+      env: { ...process.env }
+    });
+    assert.equal(hookProc.status, 0);
+    const hookOut = JSON.parse(hookProc.stdout.trim());
+    assert.equal(hookOut.hookSpecificOutput.hookEventName, 'SessionStart');
+    assert(hookOut.hookSpecificOutput.additionalContext.includes('wb-hook-cli'));
+    assert(hookOut.hookSpecificOutput.additionalContext.includes('first substantive reply') && hookOut.hookSpecificOutput.additionalContext.includes('outline_open'), 'SessionStart instructs first-turn auto-open');
+
+    // 2b. Semantic extraction & meta-turn isolation regression suite
+    assert.equal(
+      wbParser.cleanWorkBuddyUserText('<system-reminder data-role="user-context"><user_info>SOUL.md</user_info></system-reminder><user_query>解释 TCP 三次握手</user_query><image_local_path>/tmp/a.png</image_local_path>'),
+      '解释 TCP 三次握手',
+      'cleanWorkBuddyUserText keeps only <user_query> inner text'
+    );
+    assert.equal(
+      wbParser.cleanWorkBuddyUserText('<user_query>RST 是什么 @[目录 #1 <user_query>上一轮问题]</user_query>'),
+      'RST 是什么',
+      'cleanWorkBuddyUserText strips Outline quote pill echo'
+    );
+    assert.equal(
+      wbParser.cleanWorkBuddyUserText('<user_query>@image#1:photo.png @"/repo/docs/a.md" @"/repo/docs/b.md" 帮我整理</user_query>'),
+      '帮我整理',
+      'cleanWorkBuddyUserText strips image tokens and leading abs path attachments'
+    );
+    assert.equal(
+      wbParser.cleanWorkBuddyUserText('<user_query>参考 @"/repo/dir/notes.md" 写总结</user_query>'),
+      '参考 notes.md 写总结',
+      'cleanWorkBuddyUserText shortens mid-sentence abs path to basename'
+    );
+    assert.equal(
+      wbParser.cleanWorkBuddyUserText('<user_query><message_quote><table>x</table></message_quote>做成挖空卡</user_query>'),
+      '做成挖空卡',
+      'cleanWorkBuddyUserText strips message_quote block when prose remains'
+    );
+    assert.equal(
+      wbParser.cleanWorkBuddyUserText('<user_query><message_quote><table>x</table></message_quote></user_query>'),
+      '[引用内容]',
+      'cleanWorkBuddyUserText keeps placeholder for quote-only turn'
+    );
+    const wbSemJsonl = [
+      JSON.stringify({ type: 'context-usage', contextTokens: 45678, timestamp: 100 }),
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'input_text', text: '<system-reminder>x</system-reminder>' }, { type: 'input_text', text: '<user_query>修改插件位置</user_query>' }], cwd: '/repo', timestamp: 1000 }),
+      JSON.stringify({ type: 'function_call', callId: 'ow1', name: 'mcp__outline_sidebar__outline_open', arguments: JSON.stringify({ sessionId: wbSid }), timestamp: 1100 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'ow1', name: 'mcp__outline_sidebar__outline_open', status: 'completed', output: 'ok', timestamp: 1200 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'text', text: '我先找到这个插件的位置。' }], timestamp: 1300 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'text', text: '三处都改好了，已在插件目录生效。' }], timestamp: 1400 }),
+      // Real follow-up marked startsNewUserRequest: false WITH <user_query>
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: false }, content: [{ type: 'input_text', text: '<user_query>它最终目标是什么？</user_query>' }], timestamp: 2000 }),
+      // Synthetic compaction summary & continuation & task notification (must NOT create turns or break curSeg)
+      JSON.stringify({ type: 'message', role: 'user', content: [{ type: 'input_text', text: '<conversation_history_summary>Summary...</conversation_history_summary>' }], timestamp: 2100 }),
+      JSON.stringify({ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Please continue with the conversation based on the summarized context above. Maintain the same level of detail.' }], timestamp: 2200 }),
+      JSON.stringify({ type: 'message', role: 'user', content: [{ type: 'input_text', text: '<task-notification><task-id>1</task-id></task-notification>' }], timestamp: 2300 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'text', text: '最终目标是输出可直接粘贴的提示词。' }], timestamp: 2400 }),
+      // Internal [Outline Refine] meta-turn (must NOT pollute turns or append onto Turn 2)
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'input_text', text: '<user_query>[Outline Refine] Call outline_refine_apply right now for sessionId="s1".</user_query>' }], timestamp: 3000 }),
+      JSON.stringify({ type: 'function_call', callId: 'rf1', name: 'mcp__outline_sidebar__outline_refine_apply', arguments: JSON.stringify({ sessionId: 's1', topics: [] }), timestamp: 3100 }),
+      JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'text', text: '已完成目录精排。' }], timestamp: 3200 })
+    ].join('\n');
+    const wbSemParsed = wbParser.parseWorkBuddyTranscriptWithSignals(wbSemJsonl, ['/repo']);
+    assert.equal(wbSemParsed.contextUsage.usedTokens, 45678, 'context-usage record updates usedTokens');
+    assert.equal(wbSemParsed.compactions.length, 1, 'conversation_history_summary produces compaction boundary');
+    const wbSemTurns = buildNodesFromMessages(wbSemParsed.messages, ['/repo']);
+    assert.equal(wbSemTurns.length, 2, 'recovers startsNewUserRequest:false follow-up and drops compaction/task/[Outline Refine] turns');
+    assert.equal(wbSemTurns[0].conclusion, '三处都改好了，已在插件目录生效。', 'multi-step assistant picks final answer over narration');
+    assert.equal(wbSemTurns[0].title, '修改插件位置');
+    assert.equal(wbSemTurns[1].title, '它最终目标是什么？');
+    assert.equal(wbSemTurns[1].conclusion, '最终目标是输出可直接粘贴的提示词。', 'answer after compaction attaches to real follow-up turn');
+    assert.equal((wbSemTurns[1].artifacts || []).length, 0, 'underscore mcp__outline_sidebar__outline_* tool ignored');
+
+    // Regression: fresh non-refined transcript re-sync must NOT resurrect stale prevHit.question while keeping pins
+    const { applyGeneratedOutline } = await importRel('lib/outline-core.mjs');
+    const staleSession = {
+      nodes: [
+        { id: 't1', turn: 1, title: 'RST 是什么', question: '<user_query>stale dirty question？', userPreview: '<user_query>old', replyPreview: 'old reply', source: 'transcript', pinned: true, importance: 1 }
+      ]
+    };
+    const freshNodes = [
+      { id: 't1', turn: 1, title: 'RST 是什么', question: '', userPreview: 'RST 是什么', replyPreview: 'RST 是复位标志', source: 'transcript' }
+    ];
+    applyGeneratedOutline(staleSession, freshNodes, false);
+    assert.equal(staleSession.nodes[0].question, '', 'non-refined transcript re-sync does not resurrect stale question');
+    assert.equal(staleSession.nodes[0].userPreview, 'RST 是什么', 'keeps fresh userPreview');
+    assert.equal(staleSession.nodes[0].pinned, true, 'still preserves pinned flag across re-sync');
+    assert.equal(staleSession.nodes[0].importance, 1, 'still preserves importance flag across re-sync');
+
+    const hookBad = spawnSync(process.execPath, [path.join(ROOT, 'workbuddy/workbuddy-hook-handler.mjs')], {
+      input: '{bad json',
+      encoding: 'utf8',
+      env: { ...process.env }
+    });
+    assert.equal(hookBad.status, 0);
+    assert.equal(hookBad.stdout.trim(), '{}', 'Hook handler fails open on invalid JSON');
+
+    // 4. Refine LLM wrapper (raw JSON, CodeBuddy envelope, failure preserves outline)
+    const wbRefine = await importRel('workbuddy/workbuddy-refine-llm.mjs');
+    assert.equal(
+      wbRefine.extractRefineOutputText(JSON.stringify({ structured_output: { sessionTitle: 'T', topics: [{ title: 'A' }] } })),
+      JSON.stringify({ sessionTitle: 'T', topics: [{ title: 'A' }] }),
+      'extractRefineOutputText unwraps structured_output'
+    );
+    wbStore.backfillWorkBuddyOutline(wbSid);
+    await wbRefine.refineWorkBuddySessionWithModel(wbSid, {
+      runner: async () => JSON.stringify({ result: JSON.stringify({ sessionTitle: '精排标题', topics: [{ title: '登录', children: [{ title: '修复测试', sourceTurns: [1] }] }] }) })
+    });
+    const wbAfterRefine = wbStore.loadWorkBuddySession(wbSid);
+    assert.equal(wbAfterRefine.refined, true);
+    assert.equal(wbAfterRefine.title, '精排标题');
+    let wbRefineFailed = false;
+    try {
+      await wbRefine.refineWorkBuddySessionWithModel(wbSid, {
+        runner: async () => { throw new Error('simulated failure'); }
+      });
+    } catch {
+      wbRefineFailed = true;
+    }
+    assert.equal(wbRefineFailed, true);
+    assert.equal(wbStore.loadWorkBuddySession(wbSid).nodes.length, wbAfterRefine.nodes.length, 'Failed refine preserves existing WorkBuddy outline');
+
+    // 5. MCP server contract & assembled HTML
+    const wbServer = await importRel('workbuddy/mcp-server.mjs');
+    const wbInit = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-01-26' } });
+    assert.equal(wbInit.result.serverInfo.version, '1.0.0');
+    const wbResList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
+    assert.equal(wbResList.result.resources[0].mimeType, 'text/html;profile=mcp-app');
+    const wbResRead = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: wbServer.PANEL_RESOURCE_URI } });
+    const wbHtml = wbResRead.result.contents[0].text;
+    assert(wbHtml.includes('window.__OUTLINE_DENSITY__'), 'WorkBuddy HTML inlines __OUTLINE_DENSITY__');
+    assert(wbHtml.includes('window.__OUTLINE_RULER__'), 'WorkBuddy HTML inlines __OUTLINE_RULER__');
+    assert(wbHtml.includes('host/getWBCurrentSessionId'), 'WorkBuddy HTML includes host/getWBCurrentSessionId auto-bind');
+    assert(wbHtml.includes("hostLabel: 'WorkBuddy'"), 'WorkBuddy HTML sets hostLabel to WorkBuddy');
+    assert(wbHtml.includes("sendRpc('ui/update-model-context'"), 'WorkBuddy Quote uses ui/update-model-context');
+    const addCommentIdx = wbHtml.indexOf('addArtifactComment: function');
+    const toggleAuxIdx = wbHtml.indexOf('toggleAuxPane: function');
+    assert(addCommentIdx > 0 && toggleAuxIdx > addCommentIdx && !wbHtml.slice(addCommentIdx, toggleAuxIdx).includes('ui/message'), 'WorkBuddy Quote handler never sends ui/message');
+    assert(wbHtml.includes('activeWbSid !== actionSid'), 'In-chat Refine fallback verifies active WorkBuddy sessionId before sending ui/message');
+    assert(!wbHtml.includes('/* __OUTLINE_'), 'WorkBuddy HTML has no unresolved inline markers');
+    assert(!/https?:\/\/[^\s"'`)>]+/.test(wbHtml.replaceAll("new URL(url, 'http://localhost')", '')), 'WorkBuddy HTML has no external URLs');
+
+    const wbToolsList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 4, method: 'tools/list' });
+    const openTool = wbToolsList.result.tools.find((t) => t.name === 'outline_open');
+    assert.equal(openTool._meta.workbuddy.ui.launchSurface, 'panel', 'outline_open launches in WorkBuddy right-hand panel');
+    assert.equal(openTool._meta.ui.resourceUri, wbServer.PANEL_RESOURCE_URI);
+
+    const openRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'outline_open', arguments: { sessionId: wbSid } } });
+    assert.equal(openRes.result.isError, false);
+    assert.equal(openRes.result._meta['workbuddy.ai/artifact'].stableId, `outline-${wbSid}`);
+    assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Outline');
+
+    const listRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'outline_panel_list_sessions', arguments: { limit: 5 } } });
+    assert.equal(listRes.result.structuredContent.sessions.length, 1);
+
+    const badGet = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'outline_panel_get', arguments: { sessionId: 'auto' } } });
+    assert.equal(badGet.result.isError, true, 'outline_panel_get rejects auto sessionId');
+
+    const okGet = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'outline_panel_get', arguments: { sessionId: wbSid, lens: 'qa', sync: true } } });
+    assert.equal(okGet.result.isError, false);
+    assert.equal(okGet.result.structuredContent.value.conversationId, wbSid);
+
+    const markRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'mark', sessionId: wbSid, id: 't1', pinned: true } } });
+    assert.equal(markRes.result.isError, false);
+
+    // 5b. Fallback Refine payload on CLI auth failure + outline_refine_apply sessionTitle & refinedAt
+    const wbFallback = wbRefine.buildWorkBuddyInChatRefineFallback(wbSid, '401 Authentication required');
+    assert(wbFallback && wbFallback.needsInChatRefine === true, 'buildWorkBuddyInChatRefineFallback sets needsInChatRefine');
+    assert(wbFallback.refinePrompt.startsWith('[Outline Refine]'), 'in-chat Refine prompt starts with [Outline Refine]');
+    assert(wbFallback.refinePrompt.includes(wbSid), 'in-chat Refine prompt includes target sessionId');
+    const prevRefinedAt = wbStore.loadWorkBuddySession(wbSid).refinedAt || 0;
+    const applyRes = await wbServer.handleRpcRequest({
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'tools/call',
+      params: {
+        name: 'outline_refine_apply',
+        arguments: {
+          sessionId: wbSid,
+          sessionTitle: '精排测试标题',
+          topics: [{ title: '认证', children: [{ title: '修复登录', sourceTurns: [1], conclusion: '完成' }] }]
+        }
+      }
+    });
+    assert.equal(applyRes.result.isError, false);
+    assert.equal(applyRes.result.structuredContent.title, '精排测试标题', 'outline_refine_apply applies sessionTitle');
+    assert(applyRes.result.structuredContent.refinedAt > prevRefinedAt, 'outline_refine_apply advances refinedAt');
+
+    // 6. Update checker supports platform='workbuddy'
+    const ucMod = await importRel('lib/update-checker.mjs');
+    const parsedRel = ucMod.parseReleaseVersions({
+      tag_name: 'v1.4.5',
+      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5',
+      assets: [{ name: 'outline-sidebar-workbuddy-1.2.0.zip' }]
+    });
+    assert.equal(parsedRel.versions.workbuddy, '1.2.0', 'update-checker extracts WorkBuddy asset version');
+    const wbPrompts = ucMod.buildUpgradePrompts('workbuddy', { currentVersion: '1.0.0', latestVersion: '1.2.0', releaseUrl: parsedRel.releaseUrl });
+    assert(wbPrompts.upgradePromptZh.includes('npm run sync:workbuddy') && wbPrompts.upgradePromptEn.includes('npm run sync:workbuddy'));
+
+    // 7. sync-workbuddy.mjs --files-only into isolated temp home
+    const syncProc = spawnSync(process.execPath, [path.join(ROOT, 'workbuddy/sync-workbuddy.mjs'), '--files-only'], {
+      encoding: 'utf8',
+      env: { ...process.env, OUTLINE_WORKBUDDY_HOME: tmpWbSync }
+    });
+    assert.equal(syncProc.status, 0, syncProc.stderr || syncProc.stdout);
+    assert(fs.existsSync(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/.codebuddy-plugin/marketplace.json')));
+    assert(fs.existsSync(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/plugins/outline-sidebar/workbuddy/mcp-server.mjs')));
+    assert(fs.existsSync(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/plugins/outline-sidebar/lib/parsers/workbuddy-transcript.mjs')));
+
+    // 7b. Packaging import smoke checks: ensure synced AGY, Codex, and WorkBuddy bundles have no missing ESM imports
+    const smokeImport = (entryAbs, extraEnv = {}) => {
+      const res = spawnSync(
+        process.execPath,
+        ['--no-warnings', '--input-type=module', '-e', `import { pathToFileURL } from 'node:url'; await import(pathToFileURL(process.argv[1]).href);`, entryAbs],
+        { encoding: 'utf8', env: { ...process.env, ...extraEnv } }
+      );
+      assert.equal(res.status, 0, `Synced bundle import failed for ${entryAbs}: ${res.stderr || res.stdout}`);
+    };
+    const tmpAgySync = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-agy-pack-'));
+    const tmpCodexSync = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-codex-pack-'));
+    try {
+      const agySyncProc = spawnSync(process.execPath, [path.join(ROOT, 'scripts/sync-agy.mjs')], {
+        encoding: 'utf8',
+        env: { ...process.env, OUTLINE_AGY_DEST: tmpAgySync }
+      });
+      assert.equal(agySyncProc.status, 0, agySyncProc.stderr || agySyncProc.stdout);
+      smokeImport(path.join(tmpAgySync, 'sidecars/outline_pane/main.mjs'), { OUTLINE_SIDECAR_NO_LISTEN: '1' });
+
+      const codexSyncProc = spawnSync(process.execPath, [path.join(ROOT, 'codex/sync-codex.mjs'), '--files-only'], {
+        encoding: 'utf8',
+        env: { ...process.env, OUTLINE_CODEX_MARKETPLACE_DIR: tmpCodexSync }
+      });
+      assert.equal(codexSyncProc.status, 0, codexSyncProc.stderr || codexSyncProc.stdout);
+      smokeImport(path.join(tmpCodexSync, 'plugins/outline-sidebar/codex/mcp-server.mjs'), { OUTLINE_CODEX_NO_LISTEN: '1' });
+
+      smokeImport(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/plugins/outline-sidebar/workbuddy/mcp-server.mjs'), { OUTLINE_WORKBUDDY_NO_LISTEN: '1' });
+    } finally {
+      fs.rmSync(tmpAgySync, { recursive: true, force: true });
+      fs.rmSync(tmpCodexSync, { recursive: true, force: true });
+    }
+
+    // 8. README WorkBuddy showcase assets & install guide links
+    const wbShotOverview = path.join(ROOT, 'docs/components/workbuddy-panel-overview.webp');
+    const wbShotEntry = path.join(ROOT, 'docs/components/workbuddy-entry-points.webp');
+    assert(fs.existsSync(wbShotOverview) && fs.statSync(wbShotOverview).size > 0, 'workbuddy-panel-overview.webp exists and is non-empty');
+    assert(fs.existsSync(wbShotEntry) && fs.statSync(wbShotEntry).size > 0, 'workbuddy-entry-points.webp exists and is non-empty');
+    const readmeZh = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+    const readmeEn = fs.readFileSync(path.join(ROOT, 'README.en.md'), 'utf8');
+    for (const [label, text] of [['README.md', readmeZh], ['README.en.md', readmeEn]]) {
+      assert(text.includes('docs/components/workbuddy-panel-overview.webp'), `${label} embeds workbuddy-panel-overview.webp`);
+      assert(text.includes('docs/components/workbuddy-entry-points.webp'), `${label} embeds workbuddy-entry-points.webp`);
+      assert(text.includes('npm run sync:workbuddy'), `${label} documents npm run sync:workbuddy`);
+    }
+  } finally {
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    fs.rmSync(tmpWbHome, { recursive: true, force: true });
+    fs.rmSync(tmpWbData, { recursive: true, force: true });
+    fs.rmSync(tmpWbSync, { recursive: true, force: true });
+  }
+}
+
+console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

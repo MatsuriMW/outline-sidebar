@@ -6,15 +6,16 @@
 
 > Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲插件，把单向往下滚的长对话整理成最多 3 层的结构目录。
 
-> 当前维护三个客户端版本：**Google Antigravity（`agy` `v1.4.4`）**、**OpenAI Codex Desktop（`codex` `v1.1.4`）**、**DeepSeek Harness（`dsh` `v1.8.4`）**。三端的配置文件路径互相独立，共存在同一个仓库里不会冲突。*（原 **Claude Code** `v0.15.0` 版已停止维护，相关说明与截图归档在文末。）*
+> 当前维护四个客户端版本：**Google Antigravity（`agy` `v1.4.4`）**、**OpenAI Codex Desktop（`codex` `v1.1.4`）**、**WorkBuddy Desktop（`workbuddy` `v1.0.0`）**、**DeepSeek Harness（`dsh` `v1.8.4`）**。各端配置文件路径互相独立，共存在同一个仓库里不会冲突。*（原 **Claude Code** `v0.15.0` 版已停止维护，相关说明与截图归档在文末。）*
 
-> **快速安装（推荐）：** 直接跳到 [**一键复制 AI 安装提示词**](#30-一键复制让你的-ai-帮我装推荐)，粘贴给你正在用的 Antigravity / Codex / DeepSeek Harness，让 Agent 自动识别客户端并完成安装。
+> **快速安装（推荐）：** 直接跳到 [**一键复制 AI 安装提示词**](#30-一键复制让你的-ai-帮我装推荐)，粘贴给你正在用的 Antigravity / Codex / WorkBuddy / DeepSeek Harness，让 Agent 自动识别客户端并完成安装。
 
 | 客户端平台 | 版本与入口清单 | 维护状态 | 主要特性 | 跳转 |
 |---|---|---|---|---|
 | **Google Antigravity**（App / IDE / `agy`） | `v1.4.4` · `.antigravity-plugin/plugin.json` | **现役维护** | 独立 Sidecar 面板（按会话隔离）、三档信息密度切换、双击复制片段配合 `Ctrl+F` 定位、上下文压缩标记与用量显示、子代理/Swarm 分支树、后台静默 Refine | [安装](#31-google-antigravityagy-v144) · [实现](#google-antigravityagy-v144) |
 | **OpenAI Codex Desktop**（`codex`） | `v1.1.4` · `codex/.codex-plugin/plugin.json` + `codex/.mcp.json` | **现役维护** | MCP Apps 侧边栏（复用 AGY 前端）、只读 `node:sqlite` / rollout 同步、上下文压缩标记与用量显示、单会话手动选择、后台静默 `codex exec --ephemeral` Refine | [安装](#32-openai-codex-desktopcodex-v114) · [实现](#openai-codex-desktopcodex-v114) |
-| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.4` · `package.json` + `cordis.patch.yml` | **现役维护** | Cordis 原生右侧栏、三档信息密度切换、双击直接跳转对话原文并高亮、上下文用量与待确认提醒、6 个模型工具与 `/outline` | [安装](#33-deepseek-harnessdsh-v184) · [实现](#deepseek-harnessdsh-v184) |
+| **WorkBuddy Desktop**（`workbuddy`） | `v1.0.0` · `workbuddy/.codebuddy-plugin/plugin.json` + `workbuddy/.mcp.json` | **现役维护** | MCP Apps 原生右侧面板（复用 AGY 前端）、自动绑定当前会话、原生输入框引用芯片、语义净化与压缩边界检测、静默 CLI / 对话内 Refine 双通道 | [安装](#33-workbuddy-desktopworkbuddy-v100) · [实现](#workbuddy-desktopworkbuddy-v100) |
+| **DeepSeek Harness**（`dsh` Web / Desktop / TUI） | `v1.8.4` · `package.json` + `cordis.patch.yml` | **现役维护** | Cordis 原生右侧栏、三档信息密度切换、双击直接跳转对话原文并高亮、上下文用量与待确认提醒、6 个模型工具与 `/outline` | [安装](#34-deepseek-harnessdsh-v184) · [实现](#deepseek-harnessdsh-v184) |
 | **Claude Code**（CLI & Desktop） | `v0.15.0` · `.claude-plugin/plugin.json` | **已停止维护 / 归档** | 6 个视图、证据验收、4 秒自动回传状态、终端中文输入法自动切换 | [Claude Code 归档](#claude-code-版已停止维护--历史归档) |
 
 ## 目录
@@ -26,6 +27,7 @@
 - [4. 各平台特性与实现说明](#4-各平台特性与实现说明)
   - [Google Antigravity（agy v1.4.4）](#google-antigravityagy-v144)
   - [OpenAI Codex Desktop（codex v1.1.4）](#openai-codex-desktopcodex-v114)
+  - [WorkBuddy Desktop（workbuddy v1.0.0）](#workbuddy-desktopworkbuddy-v100)
   - [DeepSeek Harness（dsh v1.8.4）](#deepseek-harnessdsh-v184)
 - [5. 本地开发与四端验证](#5-本地开发与四端验证)
 - [Claude Code 版（已停止维护 / 历史归档）](#claude-code-版已停止维护--历史归档)
@@ -48,14 +50,22 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
 
 ### 界面与功能说明
 
-> 以下截图来自 **Google Antigravity（`agy` `v1.4.4`）** 与 **OpenAI Codex Desktop（`codex` `v1.1.4`）** 共用的同一套前端，**DeepSeek Harness（`dsh` `v1.8.4`）** 提供对应的交互与界面。
+> 以下截图来自 **Google Antigravity（`agy` `v1.4.4`）**、**OpenAI Codex Desktop（`codex` `v1.1.4`）** 与 **WorkBuddy Desktop（`workbuddy` `v1.0.0`）** 共用的同一套前端，**DeepSeek Harness（`dsh` `v1.8.4`）** 提供对应的交互与界面。
 
 #### 右上角 Refine：重新梳理长对话的语义拓扑
 
-点击右上角红框标出的第二个按钮 **Refine**，会在后台重新归纳长对话里的话题层级和任务状态（最多 3 层），校准各节点归属并更新顶部会话标题，不往主对话发消息。用户提出实质性问题的轮次权重更高，不会被合并或省略，确保都能在目录中显现；原有置顶项、改动文件、命令执行记录和子代理分支通过 `sourceTurns` 保留。适合任务告一段落、回头梳理时使用。
+点击右上角红框标出的第二个按钮 **Refine**，会在后台重新归纳长对话里的话题层级和任务状态（最多 3 层），校准各节点归属并更新顶部会话标题，不往主对话发消息。**用户提出实质性问题的轮次权重更高，不会被合并或省略，确保都能在目录中显现；原有置顶项、改动文件、命令执行记录和子代理分支通过 `sourceTurns` 保留。适合任务告一段落、回头梳理时使用。**
 
 <p align="center">
   <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar 截图：右上角红框标出第二个 Refine 按钮，用于在后台重新梳理长对话的话题层级和任务状态" width="380" />
+</p>
+
+#### 问答分类：集中查看用户提出的问题与答案
+
+点击顶栏第二个 **问答** 分类，专门集中展示当前会话里用户提出的问题与对应答案，用来在事后逐条梳理和消解知识债务。即使右下角仍处于默认的密度 1，问答分类也会直接展开每条回答，不折叠隐藏任何提问。
+
+<p align="center">
+  <img src="docs/components/qa-knowledge-debt-view.webp" alt="Outline Sidebar 问答分类实拍：集中展示当前会话中用户提出的问题与答案，即使在默认密度 1 下也直接展开回答" width="420" />
 </p>
 
 #### 1. 顶部摘要栏、阻塞提醒与筛选
@@ -118,12 +128,31 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
   <img src="docs/components/attention-ruler-zipper.webp" alt="底部注意力刻度尺浅色主题（压缩分隔标记与估算用量 87%）和深色主题（悬停预览与实际 token 计数 64k）对比" width="640" />
 </p>
 
+#### 8. WorkBuddy Desktop 实拍效果与功能入口
+
+在 **WorkBuddy Desktop** 中，Outline 以原生右侧面板标签页运行，打开时自动绑定当前会话，不会串到其他对话；点击「引用」会直接往 WorkBuddy 输入框插入原生引用芯片（如 `[目录 TCP RST / #2 RST 是什么]`），**不会自动发送消息**。
+
+<p align="center">
+  <img src="docs/components/workbuddy-panel-overview.webp" alt="WorkBuddy Desktop 实拍：右侧原生 Outline 标签页（密度 3 完整细节与底部注意力刻度尺）及左下角原生输入框引用芯片" width="820" />
+</p>
+
+**在哪里找到入口（三种方式任选）：**
+
+- **对话内卡片**：新会话或输入「打开右侧 Outline 面板」后，点击对话里的 **Outline** 卡片即可展开右侧面板。
+- **右侧面板新标签页**：点右上角「打开右侧面板」→ 新标签页（`+`）→ 下方 **产物** 中勾选 **Outline**。
+- **直接发话 / 技能触发**：在任意对话中输入「打开右侧 Outline 面板」或 `/outline`（注意 WorkBuddy 的 `/` 会弹出技能联想菜单，直接用自然语言说「打开右侧 Outline 面板」最省事）。
+
+<p align="center">
+  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop 中打开 Outline 的两个可视化入口：对话内 Outline 卡片，以及右侧面板新标签页产物列表中的 Outline 勾选框" width="820" />
+</p>
+
 ## 2. 怎么使用它
 
 ### 打开侧栏
 
 - **Google Antigravity（`agy`）**：新对话首轮回复末尾会自动附一次 `[Outline](sidecar://outline-sidebar/outline_pane/)` 打开右侧栏，也可输入 `/outline` 随时打开（建议右键 **Pin Tab** 常驻）。
 - **OpenAI Codex Desktop（`codex`）**：在右侧面板打开 **Outline** 标签页（或在对话中输入 `/outline`）。如果入口没有自动带上 `threadId`，可以在弹窗里的会话列表中手动选择当前线程（严格按单会话隔离，不会默认跳到全局最新会话）。
+- **WorkBuddy Desktop（`workbuddy`）**：在任意对话里直接说「打开右侧 Outline 面板」（或输入 `/outline`，注意 `/` 会弹出联想菜单），然后点击对话内的 **Outline** 卡片，或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 **Outline**；安装时注册的 `SessionStart` 钩子也会引导模型在新建对话首次实质回复时自动打开。面板打开后会自动绑定当前会话；点击顶部标题可手动切换绑定的会话（严格单会话隔离）。
 - **DeepSeek Harness（`dsh`）**：在右侧栏打开 **Outline** 标签页，或输入 `/outline`（直接返回当前视图 Markdown，不消耗模型调用）。
 
 ### 常用操作
@@ -132,38 +161,39 @@ Outline Sidebar 在对话右侧维护一份随对话同步更新的结构大纲�
 |---|---|
 | **点击行首状态图标** / **`Shift+Click`** | 弹出 8 状态选择器（含恢复「自动」） / 按 `Todo → Doing → Done → Todo` 快捷切换并保存 |
 | **单击标题行** | 折叠/展开子项或摘要（折叠后的父节点在右侧显示 `+N` / `↳ N`） |
-| **双击标题行** | **Antigravity / Codex**：展开该轮详情（切到密度 3）并自动复制定位文本片段到剪贴板，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位原文；分支行双击直接打开子会话。**DeepSeek Harness**：直接滚动聊天区到对应消息并高亮 1.6 秒（未命中时回退为展开详情并复制片段） |
-| **点击标题下的文件行** | 展开改动文件与命令记录；点击具体文件在宿主侧栏打开（AGY `toggleAuxPane` / Codex `openai/files/open` / DSH `openResource`） |
-| **点击 `…` 或右键卡片** | 在当前行下方展开行内操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠）；「引用」只填进输入框或上下文，不会自动发送 |
-| **顶栏 4 个图标** | 刷新同步 · 后台 **Refine**（重新梳理话题层级与任务状态） · 复制当前视图 Markdown · 全部折展 |
+| **双击标题行** | **Antigravity / Codex / WorkBuddy**：展开该轮详情（切到密度 3）并自动复制定位文本片段到剪贴板，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位原文；分支行双击直接打开子会话。**DeepSeek Harness**：直接滚动聊天区到对应消息并高亮 1.6 秒（未命中时回退为展开详情并复制片段） |
+| **点击标题下的文件行** | 展开改动文件与命令记录；点击具体文件在宿主侧栏打开（AGY `toggleAuxPane` / Codex `openai/files/open` / WorkBuddy 系统打开 / DSH `openResource`） |
+| **点击 `…` 或右键卡片** | 在当前行下方展开行内操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠）；「引用」只填进输入框或上下文（WorkBuddy 会插入原生芯片 `[目录 ...]`），**不会自动发送** |
+| **顶栏 4 个图标** | 刷新同步 · 后台 **Refine**（重新梳理话题层级与任务状态；WorkBuddy 在 CLI 未登录时无缝走对话内 `outline_refine_apply` 回退） · 复制当前视图 Markdown · 全部折展 |
 | **右下角三个密度等级滑块** | 点击或拖动在密度 1（仅进行中）/ 密度 2（摘要）/ 密度 3（完整细节）之间切换 |
 | **底部注意力刻度尺** | 默认滚至最右侧最新一轮，竖滚轮可横向滚动；点击色块只对那一条逐层展开（子节点 → 摘要 → 早期同级 → 证据 → 原文详情） |
-| **键盘快捷键**（AGY & Codex） | `/` 聚焦搜索、`Esc` 关菜单或清搜索、`↑/↓` 在可见节点间移动、`Enter` 折展高亮节点（已处理中文输入法误触） |
+| **键盘快捷键**（AGY / Codex / WorkBuddy） | `/` 聚焦搜索、`Esc` 关菜单或清搜索、`↑/↓` 在可见节点间移动、`Enter` 折展高亮节点（已处理中文输入法误触） |
 
 ### 斜杠命令
 
 - `/outline`：打开当前会话的右侧栏（DSH 端同时输出 Markdown 文本）。
 - `/outline export [路径]`：按当前筛选导出 Markdown（支持 `all` / `qa` / `conclusions` / `open`）。
 - `/outline regroup`：按话题重新整理父子层级（上限 3 层）。
-- `/outline clear`：清空当前会话目录（AGY / Codex 工具要求传 `confirm: true`）。
+- `/outline clear`：清空当前会话目录（AGY / Codex / WorkBuddy 工具要求传 `confirm: true`）。
 
 ## 3. 安装说明
 
 ### 3.0 一键复制，让你的 AI 帮我装（推荐）
 
-点击下方代码块右上角的 **复制按钮**，直接粘贴到你的 Antigravity / Codex Desktop / DeepSeek Harness 对话框即可——Agent 会自动判断当前客户端并完成安装与校验。
+点击下方代码块右上角的 **复制按钮**，直接粘贴到你的 Antigravity / Codex Desktop / WorkBuddy Desktop / DeepSeek Harness 对话框即可——Agent 会自动判断当前客户端并完成安装与校验。
 
 ```text
 请帮我安装 Outline Sidebar 插件（仓库：https://github.com/MatsuriMW/outline-sidebar ，最新发布：https://github.com/MatsuriMW/outline-sidebar/releases/latest ）。
 
 请严格按以下步骤操作：
-1. 先识别你当前运行的客户端（Google Antigravity / OpenAI Codex Desktop / DeepSeek Harness）；如果无法确定，或者你想确认是否同时装多个客户端，先问我一次再继续。
-2. 检查环境前置条件（Antigravity 需 Node.js 18+，Codex Desktop 需 Node.js 22+，DeepSeek Harness Web 需 Node.js 20+）。修改任何已有配置前先做好备份，不要删除或覆盖我已有的其他插件与数据。
+1. 先识别你当前运行的客户端（Google Antigravity / OpenAI Codex Desktop / WorkBuddy Desktop / DeepSeek Harness）；如果无法确定，或者你想确认是否同时装多个客户端，先问我一次再继续。
+2. 检查环境前置条件（Antigravity / WorkBuddy 需 Node.js 18+，Codex Desktop 需 Node.js 22+，DeepSeek Harness Web 需 Node.js 20+）。修改任何已有配置前先做好备份，不要删除或覆盖我已有的其他插件与数据。
 3. 按对应客户端执行最简安装：
    - Google Antigravity：从 latest Release 下载 outline-sidebar-antigravity-*.zip（或 clone 仓库），解压后运行 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar，再用 agy plugin list 确认已启用。
    - OpenAI Codex Desktop：clone 仓库到本地目录后运行 npm run sync:codex（会自动备份 ~/.codex/{config.toml,hooks.json} 并注册本地插件）。装完后问我是否需要额外运行 npm run sync:codex -- --install-hooks 来开启 /outline 自动绑定当前线程，并提醒我：如果之前装过旧版，请重启一次 Codex Desktop。
+   - WorkBuddy Desktop：clone 仓库到本地目录后运行 npm run sync:workbuddy（会自动备份 ~/.workbuddy 配置、注册本地插件市场并安装启用 outline-sidebar；如装的是国际版可加 -- --target workbuddy-ai）。完成后提醒我重启一次 WorkBuddy Desktop，并告诉我在任意对话里说「打开右侧 Outline 面板」、点对话内 Outline 卡片，或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 Outline。
    - DeepSeek Harness：桌面端请从 latest Release 下载 dsh-plugin-outline-sidebar-*.tgz，引导我在「插件 → 添加插件」中填入 file:/<绝对路径>/dsh-plugin-outline-sidebar-*.tgz（如需更新已有 ~/.dsh/profiles/desktop/package.json，先备份再改）并提醒我重启桌面端以重载后端；Web 端请 clone 仓库后运行 dsh plugin --profile web add link:./outline-sidebar。
-4. 完成后告诉我安装结果、实际版本号，以及怎么打开右侧栏 Outline（例如发送 /outline 或在右侧栏打开 Outline）。
+4. 完成后告诉我安装结果、实际版本号，以及怎么打开右侧栏 Outline。
 ```
 
 > **手动下载：** **Antigravity（`v1.4.4` ZIP）** [`outline-sidebar-antigravity-v1.4.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.4.zip) · **Codex Desktop（`v1.1.4` ZIP）** [`outline-sidebar-codex-v1.1.4.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.4.zip) · **DeepSeek Harness（`v1.8.4` TGZ）** [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz) · [全部版本与 SHA-256](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.4)
@@ -211,7 +241,40 @@ npm run sync:codex -- --install-hooks
 
 </details>
 
-### 3.3 DeepSeek Harness（`dsh` `v1.8.4`）
+### 3.3 WorkBuddy Desktop（`workbuddy` `v1.0.0`）
+
+需 **Node.js 18+**。
+
+**方式一：直接复制下面这段话发给 WorkBuddy，让它自己装（最省事）**
+
+```text
+请帮我安装 Outline Sidebar 插件的 WorkBuddy 版（仓库：https://github.com/MatsuriMW/outline-sidebar ）。
+请按以下步骤操作：
+1. 检查本机 Node.js（需 18+），在合适的本地目录 clone 仓库（如已有则 git pull 更新）。
+2. 进入仓库根目录运行 `npm run sync:workbuddy`（会自动备份 ~/.workbuddy 配置、注册本地插件市场并安装启用 outline-sidebar）。
+3. 不要删除或覆盖我已有的其他插件与数据。
+4. 完成后告诉我安装结果、版本号，并提醒我重启一次 WorkBuddy Desktop；重启后告诉我如何打开右侧 Outline 面板（例如说「打开右侧 Outline 面板」、点对话内的 Outline 卡片，或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 Outline）。
+```
+
+**方式二：终端两行命令手动安装**
+
+```bash
+git clone https://github.com/MatsuriMW/outline-sidebar.git
+cd outline-sidebar && npm run sync:workbuddy
+```
+
+安装完成后 **重启一次 WorkBuddy Desktop**，在任意对话里说「打开右侧 Outline 面板」或点右侧面板中的 **Outline** 即可使用。
+
+<details>
+<summary>可选参数：国际版 WorkBuddy AI 与直连 MCP 模式</summary>
+
+- 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
+- 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
+- 直连 MCP 模式（不走本地插件市场）：`npm run sync:workbuddy -- --mcp-direct`
+
+</details>
+
+### 3.4 DeepSeek Harness（`dsh` `v1.8.4`）
 
 - **桌面端（Desktop）**：下载 [`dsh-plugin-outline-sidebar-1.8.4.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.4.tgz)，在「插件 → 添加插件」填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.4.tgz`，安装启用后重启桌面端即可在右侧栏打开 **Outline**。
 
@@ -242,7 +305,7 @@ dsh web
 - **后台静默 Refine**：点击右上角 **Refine** 会在后台调用本地 `agy` CLI（`Gemini Hydrogen (Low)`），把长对话重新归类为最多 3 层的话题树并更新会话标题，不往主对话发消息；通过 `sourceTurns` 保留证据、置顶项、手动状态和分支关系。
 - **公共信号与密度模型**：复用 `lib/harness-signals.mjs` 与 `lib/density-model.mjs`，支持原生 `CHECKPOINT` 压缩分隔标记（点开可引用压缩前置顶项）、上下文用量显示（压缩前显示实际 token 数，压缩后按阈值估算 `%`）、待确认与报错提醒（`ask_question` / `RequestFeedback` / `ERROR_MESSAGE`）、方案/产物卡片、工作区隔离与 `同改此文件` 冲突提示、后台新回复提示点，以及右下角三个密度等级滑块。
 - **本地存储与安全**：不读取或代理 `antigravity-oauth-token` 及内部数据库；元数据保存在 `~/.gemini/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）；`hooks.json` 仅监听 `SessionStart` 与 `PostToolUse`，返回 `{}` 且退出码为 `0`；Sidecar 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，前端不含外部链接。
-- **后台检查更新（三端通用）**：后端每 12 小时通过 GitHub Releases API 和 `ETag` 检查一次对应平台的版本号（不阻塞面板，不上传用户数据，钩子不联网）。发现新版时顶部显示可忽略提示条，可复制升级指令或打开发布页；设环境变量 `OUTLINE_UPDATE_CHECK=0` 可关闭。
+- **后台检查更新（四端通用）**：后端每 12 小时通过 GitHub Releases API 和 `ETag` 检查一次对应平台的版本号（不阻塞面板，不上传用户数据，钩子不联网）。发现新版时顶部显示可忽略提示条，可复制升级指令或打开发布页；设环境变量 `OUTLINE_UPDATE_CHECK=0` 可关闭。
 
 ### OpenAI Codex Desktop（`codex` `v1.1.4`）
 
@@ -254,6 +317,16 @@ dsh web
 - **后台静默 Refine**：点击 **Refine** 在后台运行只读临时调用 `codex exec --ephemeral`（`gpt-6-luna`，配合 `--output-schema` 校验 JSON），不写入主对话，失败时保留原目录。
 - **可选钩子与 MCP 工具**：由于 Codex 已移除 `plugin_hooks`，可通过 `npm run sync:codex -- --install-hooks` 向 `~/.codex/hooks.json` 追加 `SessionStart` 钩子（保留已有配置）以注入 `session_id`；暴露 `outline_panel`、`outline_open`、3 个仅供界面调用的数据工具和 6 个模型工具。
 - **本地隔离与隐私**：元数据保存在 `~/.codex/plugin-data/outline-sidebar/`（最多保留最近 100 个线程），前端无外链，不读取凭证。
+
+### WorkBuddy Desktop（`workbuddy` `v1.0.0`）
+
+基于 MCP Apps 的 **WorkBuddy Desktop** 原生右侧面板插件（`workbuddy/`），通过 `workbuddy/mcp-app-shim.js` 零构建复用 `sidecars/outline_pane/*` 前端代码。
+
+- **原生右侧面板与自动绑定**：通过 `ui://outline-sidebar/workbuddy-panel-v1`、`launchSurface: 'panel'` 与 `workbuddy.ai/artifact` 标签页标题/去重机制直接挂载到 WorkBuddy 右侧面板。启动时经 `host/getWBCurrentSessionId` 自动绑定当前活跃会话，严格按 `sessionId` 隔离，绝不回退到全局最新会话。
+- **高信噪比语义解析**：`lib/parsers/workbuddy-transcript.mjs` 只提取 `<user_query>` 内的人类正文，剥离 `<system-reminder>`、`<user_info>`、`<image_local_path>`、`<message_quote>`、`@image#N:...`、前置 `@"/abs/path"` 附件簇及 `@[目录 #...]` 引用回显；恢复被标记为 `startsNewUserRequest: false` 的真实追问；将 `<conversation_history_summary>` 识别为压缩边界并读取 `context-usage` 实际 token 数；逐条输出 assistant 回复确保结论取最终答复而非过程旁白；同时记录 `present_files` / `show_widget` 产物与 `AskUserQuestion` 待确认状态。
+- **原生单向引用芯片**：点击「引用」走 `ui/update-model-context` 直接往 WorkBuddy 输入框插入原生芯片（如 `[目录 ...]`），**绝不自动发送消息**。
+- **双通道 Refine（精细化）**：若本机 `codebuddy` CLI 已登录，优先静默在后台运行 `codebuddy --print` 重组目录；若遇到 `401` 或 CLI 未登录，自动回退为显式点击 Refine 才触发的 `ui/message`（发送前校验 `activeWbSid === actionSid` 防跨会话误发），调用 `outline_refine_apply` 并轮询 `refinedAt` 自动刷新。回退提示词以 `[Outline Refine]` 开头并在解析器中完全隔离，不会在目录里产生垃圾轮次。
+- **本地存储、钩子与隐私**：元数据保存在 `~/.workbuddy/plugin-data/outline-sidebar/`（最多保留最近 100 个会话）；`workbuddy/hooks/hooks.json` 监听 `SessionStart` 与 `PostToolUse` 并始终 fail-open 返回 `{}`；不读取或代理任何 OAuth/凭证、不修改 `/Applications/WorkBuddy.app`、前端无外链。
 
 ### DeepSeek Harness（`dsh` `v1.8.4`）
 
@@ -284,6 +357,7 @@ dsh web
 | `lib/{fs-utils,evidence,status,turn-builder,parsers/*,transcript-parser,branch-utils,refine-core,outline-core,session-store,mcp-transport}.mjs` | 共享无依赖核心（3 层树上限、文件改动过期检测、8 状态模型、多端解析、分支工具、Refine Schema、会话存储与 MCP 传输） |
 | `sidecars/outline_pane/` · `scripts/` · `.antigravity-plugin/` | Google Antigravity（`agy`）Sidecar 面板（Codex 共用前端）、MCP 服务与被动钩子 |
 | `codex/` | OpenAI Codex Desktop（`codex`）MCP Apps 垫片、只读 SQLite 同步、子代理发现与后台 Refine |
+| `workbuddy/` | WorkBuddy Desktop（`workbuddy`）MCP Apps 垫片、JSONL 语义净化同步、钩子与双通道 Refine |
 | `index.js` · `client.js` · `lib/dsh-sync.mjs` · `lib/store.js` · `locale/` | DeepSeek Harness（`dsh`）Host 服务、自动同步、React 右侧栏与本地化 |
 | `.claude-plugin/` · `hooks/` · `fonts/` · `tools/` · `tests/` | Claude Code 遗留归档（只读保留） |
 
@@ -293,7 +367,8 @@ dsh web
 npm run lint         # 动态语法检查与架构/版本同步/零外链/零依赖/子进程安全检查
 npm run verify       # 四端校验测试（含 8 状态、单会话隔离、Schema 与 MCP Apps）
 npm run sync:agy     # 同步 Antigravity 运行态
-npm run sync:codex   # 同步 Codex Desktop 本地 marketplace 与插件缓存
+npm run sync:codex     # 同步 Codex Desktop 本地 marketplace 与插件缓存
+npm run sync:workbuddy # 同步 WorkBuddy Desktop 本地插件市场与缓存
 ```
 
 ## Claude Code 版（已停止维护 / 历史归档）
