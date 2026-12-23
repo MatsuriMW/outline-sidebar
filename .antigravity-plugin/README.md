@@ -1,9 +1,23 @@
-# Outline Sidebar (中文 / English)
+# Outline Sidebar
 
-> 在 Google Antigravity 右侧栏显示当前会话的结构大纲（最多 3 层），用于消解 vibe coding 中的认知债务，以及减少多任务切换时的注意力耗损。
-> A right-sidebar outline for Google Antigravity (capped at 3 levels) for clearing vibe-coding cognitive debt and reducing task-switching overhead.
+在 Google Antigravity 右侧栏显示当前会话的结构大纲（最多 3 层），用于消解 vibe coding 中攒下的认知债务，以及减少多任务切换时的注意力耗损。
 
-[中文说明](#中文说明) · [English Documentation](#english-documentation)
+A right-sidebar outline for Google Antigravity (capped at 3 levels) for clearing vibe-coding cognitive debt and reducing task-switching overhead.
+
+## 目录 / Contents
+
+- [中文说明](#中文说明)
+  - [为什么做这个插件](#为什么做这个插件)
+  - [主要功能](#主要功能)
+  - [下载与安装](#下载与安装)
+  - [怎么使用](#怎么使用)
+  - [隐私与安全](#隐私与安全)
+- [English Guide](#english-guide)
+  - [Why This Plugin Exists](#why-this-plugin-exists)
+  - [Key Features](#key-features)
+  - [Download and Install](#download-and-install)
+  - [How to Use](#how-to-use)
+  - [Privacy and Safety](#privacy-and-safety)
 
 ---
 
@@ -11,31 +25,26 @@
 
 ### 为什么做这个插件
 
-做 Outline Sidebar 的目标有两个：用工程手段消解 vibe coding 中攒下的认知债务，以及提高多任务之间切换时的注意力效率、减少耗损。
+- **推进时顾不上停下来细看**：为了保持连贯、尽快完成任务，通常先往前推进，事后再回头理解细节。
+- **事后翻聊天记录很耗精力**：任务做完后，在一长串线性对话里往上找改动、方案和待确认项非常累。
 
-- 一方面，为了保持开发连贯、赶紧推进进度（有时也是为了趁 prompt 缓存没过期继续跑），人很少在每一步都停下来把所有技术细节看完再继续，通常是做完任务再回头搞明白。
-- 另一方面，任务做完之后，回头翻一长串线性对话去把认知债务逐条搞清楚，非常累。
+Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录，并把两类场景分开处理：
 
-插件在右侧栏把这两类场景分开处理：
-
-- **回溯审视时**：先把长对话的语义拓扑梳理成最多 3 层的结构；对话变长后点右上角 **Refine** 在后台重新归类话题层级和任务状态，并提高用户提问部分的权重确保都能显现；再用顶部的 **问答** 分类集中查看用户提出的问题与答案（消解知识债务），配合右下角的 **三个密度等级**（密度 1 仅展开进行中 / 密度 2 摘要 / 密度 3 完整细节）按需展开改动文件、命令记录和原始对话。
-- **开发与切换任务时**：用底部的 **注意力刻度尺** 跟踪当前进度、回看前面某一轮和来回切换任务（点击某一格只展开那一条）；顶部摘要栏固定显示当前话题、最新结论和待确认/报错项。
-- **Antigravity 定位原文的方式**：宿主本身不支持插件直接跳转到对话里的某一行，因此双击普通条目会展开该轮详情并自动复制一段定位文本到剪贴板，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位。双击分支条目直接打开子会话。
+- **事后回溯**：点右上角 **Refine** 在后台重新梳理话题层级和任务状态（保留用户提问轮次不被合并或省略），切到 **问答** 分类集中查看问题与答案，再用右下角 **三档信息密度** 按需展开改动文件、命令记录和原始对话。
+- **开发与切换任务**：用底部 **注意力刻度尺** 跟踪进度、回看前面某一轮和切换任务（点击某一格只展开那一条）；顶部摘要栏固定显示当前话题、最新结论和待确认或报错项。
 
 ### 主要功能
 
-- **最多 3 层话题树与自动折叠**：同话题轮次并列挂在首块下，换话题另起顶层块，嵌套上限 **3 层**（`MAX_DEPTH = 2`）；同层超过 5 项时自动折叠较早轮次，置顶与标了重要度的节点保持显示。
-- **顶部摘要栏与四项筛选**：固定显示当前话题、最新结论和待确认/报错项，点击可定位到对应条目；支持在 **全览 / 问答 / 结论 / 待定** 之间切换和 `/` 搜索。其中 **问答** 分类专门展示用户提出的问题与答案（默认密度 1 下也直接展开回答），用于梳理知识债务。
-- **文件改动过期提示**：通过 `PostToolUse` 钩子记录每轮改动的文件和命令退出状态（不额外消耗模型 token）。如果后续轮次改了已验证结论依赖的文件，旧条目会标出 `待复验`，测试重跑通过后自动清除。
-- **自动同步与子代理分支**：打开会话自动读取本地 `transcript.jsonl`（轮询间隔 `3s → 8s → 20s`，隐藏时暂停），默认密度 1 仅展开进行中项；`invoke_subagent` 与 Swarm worker（含二级帮手）折叠挂在发起轮次下，显示模型简称并支持打开子会话。
-- **后台 Refine**：点击右上角 **Refine** 在后台调用本地轻量模型（`Gemini Hydrogen (Low)`），不往主对话发消息；通过 `sourceTurns` 保留置顶项、改动文件、命令记录、手动状态和分支关系。
-- **8 种任务状态**：行首图标对应实际运行状态（`Doing`、`Paused`、`Errored`、`NeedOK?`、`ToReview` 等），点击可切换并支持恢复「自动」，`Shift+Click` 可快捷切换；不设强制验收关口，不自动代发消息。
-- **单向引用与底部注意力刻度尺**：点 `…` 或右键在当前行下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠），「引用」不会自动发送；底部注意力刻度尺默认滚至最右最新一轮，支持滚轮横向滚动，点击某格只逐层展开那一条。
-- **单会话隔离与本地沙箱**：绑定 `window.sidecar.conversationId`（不回退到全局最新会话），全部 MCP 工具要求传 `conversationId`；`sidecars/outline_pane/` 内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），前端不含外部链接，不读取凭证。
+- **最多 3 层话题树与自动折叠**：同话题轮次并列归纳，同层超过 5 项自动折叠较早轮次，置顶和标了重要度的条目保持显示。
+- **顶部摘要栏与四项筛选**：固定显示当前话题、最新结论和待确认或报错项；支持 **全览 / 问答 / 结论 / 待定** 四项筛选和 `/` 搜索。**问答** 分类在默认密度 1 下也会直接展开回答。
+- **文件改动过期提示**：记录每轮改动的文件和命令结果，不额外消耗模型额度；后续轮次改动了旧结论依赖的文件时标出 `待复验`，测试重跑通过后自动清除。
+- **三档信息密度**：密度 1（默认，仅展开进行中）/ 密度 2（摘要）/ 密度 3（完整细节，含文件改动、命令记录和原始对话）。
+- **8 种任务状态与行内操作栏**：点击行首图标切换状态（支持恢复「自动」），`Shift+Click` 快捷切换；点 `…` 或右键在当前行下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠），「引用」不会自动发送。
+- **子代理分支与底部注意力刻度尺**：子代理和并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动和悬停预览，点击某一格只逐层展开那一条。
 
 ### 下载与安装
 
-需要本机已安装 **Node.js 18+** 与 Antigravity CLI (`agy`)。下载独立压缩包 [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5)）：
+要求：**Node.js 18+** 与 `agy` 命令行工具。下载独立安装包 [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5)）：
 
 ```bash
 curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip
@@ -45,52 +54,49 @@ agy plugin install ./outline-sidebar
 agy plugin list
 ```
 
-### 斜杠命令
+### 怎么使用
 
-- `/outline` — 在右侧栏（`aux_pane`）打开或刷新当前会话大纲（CLI 终端下输出缩进文本树）。
-- `/outline export [文件路径]` — 将当前会话大纲和结论导出为 Markdown。
-- `/outline regroup` — 按话题重新归拢现有轮次的父子层级（最多 3 层）。
-- `/outline clear` — 清空当前会话的大纲记录。
+- **打开右侧栏**：新对话首次回复末尾会自动给出打开链接，也可随时输入 `/outline` 打开（建议右键标签页选择 **Pin Tab** 常驻）。
+- **双击定位原文**：双击普通条目或话题标题会展开该轮详情并自动复制定位文本片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位；双击分支直接打开子会话。
+- **斜杠命令**：
+  - `/outline`：打开或刷新当前会话右侧栏。
+  - `/outline export [文件路径]`：将当前大纲导出为 Markdown。
+  - `/outline regroup`：按话题重新整理父子层级（最多 3 层）。
+  - `/outline clear`：清空当前会话的大纲记录。
 
-### 合规与账号安全
+### 隐私与安全
 
-本插件仅使用 Google Antigravity 官方公开的扩展接口：
-
-1. **不读取凭证与存储隔离**：不读取、提取或代理 `~/.gemini/antigravity` 下的 OAuth 令牌或内部数据库；自动同步与分支发现只读取当前会话公开落盘的 `transcript.jsonl`、`.system_generated/swarm/` 和子会话尾部状态，后台 Refine 仅在手动点击 **Refine** 时通过本地 `agy` CLI 触发；大纲元数据仅保存在 `~/.gemini/plugin-data/outline-sidebar/`。
-2. **被动本地钩子**：`hooks.json` 仅监听 `SessionStart`、`PostToolUse` 与被动 `Stop` 事件（仅记录真实 `terminationReason` / `fullyIdle` 以对齐运行态），经 `scripts/session-io.mjs` 处理标准 `stdin` 参数后返回 `{}`（退出码恒为 `0`），不联网、不在后台偷调模型、不强制续跑。
-3. **本地 Sidecar 沙箱**：`sidecars/outline_pane/` 仅监听 `127.0.0.1`，写请求校验 `X-Sidecar-Token`，服务端内联组装 `styles.css`/`icons.js`/`app.js`（`Cache-Control: no-store`），前端不含外部 URL 或 CDN 脚本；后端每 12 小时仅通过 GitHub Releases API + `ETag` 检查一次新版本（不上传用户数据，设 `OUTLINE_UPDATE_CHECK=0` 可关闭）。
+- **数据只存在本机，按会话隔离**：每个会话的大纲独立保存在本机插件数据目录（最多保留最近 100 个会话），不跨会话混用。
+- **不读取登录凭证**：不读取、提取或转发账号令牌、密码或其他内部凭证。
+- **不替你自动发消息**：「引用」只填进输入框或上下文，由你自己决定是否发送。
+- **可选的后台版本检查**：后台每 12 小时检查一次是否有新版本，不上传任何对话或用户数据；设置环境变量 `OUTLINE_UPDATE_CHECK=0` 可关闭。
 
 ---
 
-## English Documentation
+## English Guide
 
 ### Why This Plugin Exists
 
-Outline Sidebar has two goals: clearing cognitive debt accumulated during vibe coding with engineering tooling, and improving attention efficiency (reducing switching overhead) when moving between tasks.
+- **You rarely stop to read every detail while moving fast**: to keep momentum, you usually finish the task first and review the details afterward.
+- **Scrolling back through long chat history is tiring**: finding what changed, what was decided, and what still needs checking inside a linear chat stream takes effort.
 
-- While actively coding, you stay in flow and keep moving forward (or work before prompt cache expires) instead of stopping at every step to read every detail, so understanding usually happens afterward.
-- Going back through a long linear chat afterward to clear that cognitive debt is tiring.
+Outline Sidebar keeps a live outline capped at 3 levels in the right sidebar and separates those two workflows:
 
-The plugin splits those two workflows in the right sidebar:
-
-- **Reviewing afterward**: it organizes the conversation's semantic topology into a tree capped at 3 levels. Click **Refine** in the top-right corner to re-cluster topic hierarchy and task statuses in the background, weighting user question turns higher so they stay visible. Use the **Q&A** tab at the top to review user questions and answers (clearing knowledge debt), and the **3 density levels** in the bottom-right corner (Density 1 active only / Density 2 summary / Density 3 full details) to expand edited files, command logs, and raw transcript as needed.
-- **Live coding and task switching**: use the bottom **Attention Ruler** to track progress, check earlier turns, and switch between tasks (clicking a bar only expands that single item). The pinned summary bar at the top shows the active topic, latest conclusion, and pending confirmation/error alerts.
-- **Locating original messages in Antigravity**: because Antigravity does not expose line-level chat jump to plugins, double-clicking a regular row expands its detail view and copies a text snippet to the clipboard; switch to the chat pane and press `Ctrl+F` (`Cmd+F` on macOS) to locate it. Double-clicking a branch opens its child conversation directly.
+- **Reviewing afterward**: click **Refine** in the top-right corner to reorganize topic hierarchy and task statuses in the background while keeping user question turns visible; switch to the **Q&A** tab to read questions alongside their answers, and use the **3 density levels** in the bottom-right corner to expand edited files, command logs, and raw conversation text when needed.
+- **Live coding and task switching**: use the bottom **Attention Ruler** to track progress, check earlier turns, and switch between tasks (clicking a bar expands only that item). The pinned summary bar at the top keeps the active topic, latest conclusion, and open or error alerts visible.
 
 ### Key Features
 
-- **Bounded 3-Level Topic Tree and Automatic Folding**: Follow-up turns sit side-by-side under their topic root; new topics open a new root, capped at **3 levels** (`MAX_DEPTH = 2`). Sibling lists exceeding 5 items fold earlier turns automatically while pinned or starred items stay visible.
-- **Pinned Summary Bar and Four Filter Tabs**: Keeps the active topic, latest conclusion, and pending confirmation/error items visible at the top, clickable to jump to the row; filter in place between **All / Q&A / Decisions / Open** plus `/` search. The **Q&A** tab lists user questions with their answers expanded even at Density 1 to help clear knowledge debt.
-- **File Change Staleness Notice**: `PostToolUse` hooks record edited file paths and command exit status without extra model tokens. If a later turn modifies a file behind a verified conclusion, the older row shows a `stale` notice until verification re-passes.
-- **Auto-Sync and Subagent Branches**: Reads the active conversation's local `transcript.jsonl` with backoff polling (`3s → 8s → 20s`, paused when hidden), opening at Density 1 by default (active items expanded only). `invoke_subagent` calls and Swarm workers (including nested helpers) fold under their launching turn with model short names and links to open the child conversation.
-- **Background Refine**: Clicking **Refine** in the top-right corner calls the local lightweight model (`Gemini Hydrogen (Low)`) without posting to the main chat, preserving pins, edited files, command logs, manual statuses, and branch links via `sourceTurns`.
-- **8 Task Statuses**: Leading icons match live run state (`Doing`, `Paused`, `Errored`, `NeedOK?`, `ToReview`, etc.). Click to open the picker (with an **Auto** reset), or `Shift+Click` to cycle quickly. No forced review gates and no auto-submitted messages.
-- **One-Way Quote and Bottom Attention Ruler**: Click `…` or right-click to expand the inline action bar beneath the row (status / pin / importance `0–3` / quote / fold); **Quote** never sends automatically. The bottom Attention Ruler opens scrolled to the latest rightmost turn, scrolls horizontally with the wheel, and expands only the clicked item step by step.
-- **Per-Conversation Isolation and Local Sandbox**: Bound to `window.sidecar.conversationId` (no global latest fallback), with all MCP tools requiring `conversationId`. `sidecars/outline_pane/` inlines `styles.css`/`icons.js`/`app.js` with `Cache-Control: no-store`, zero external URLs in UI, and zero credential access.
+- **Bounded 3-Level Topic Tree and Auto-Folding**: Related turns group under one topic; sibling lists past 5 items fold older turns automatically while pinned or starred items stay visible.
+- **Pinned Summary Bar and Four Filter Tabs**: Shows the active topic, latest conclusion, and open or error alerts at the top, with **All / Q&A / Decisions / Open** tabs and `/` search. The **Q&A** tab expands answers directly even at default Density 1.
+- **File-Change Staleness Notice**: Tracks edited files and command results without extra model tokens; later edits to files behind an earlier verified conclusion trigger a stale notice until re-verified.
+- **3 Density Levels**: Density 1 (default, active only) / Density 2 (summary) / Density 3 (full details including files, command logs, and raw conversation text).
+- **8 Task Statuses and Inline Action Bar**: Click the row status icon to pick a state (with **Auto** reset), or `Shift+Click` to cycle quickly; click `…` or right-click to expand the inline action bar (status / pin / importance `0–3` / quote / fold). **Quote** never auto-sends.
+- **Subagent Branches and Bottom Attention Ruler**: Subagents and parallel branches fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
-### Download & Installation
+### Download and Install
 
-Requires **Node.js 18+** and the Antigravity CLI (`agy`). Download [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5):
+Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5):
 
 ```bash
 curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip
@@ -100,17 +106,19 @@ agy plugin install ./outline-sidebar
 agy plugin list
 ```
 
-### Slash Commands
+### How to Use
 
-- `/outline` — Open or refresh the Outline Sidebar tab (`aux_pane`) in Antigravity App (falls back to indented text in CLI).
-- `/outline export [filepath]` — Export the topic hierarchy and conclusions to Markdown.
-- `/outline regroup` — Re-cluster existing turns into top-level topics (up to 3 levels).
-- `/outline clear` — Clear the outline for the active conversation.
+- **Open the panel**: the first reply in a new conversation includes a link to open the right panel, and `/outline` opens it anytime (right-click the tab and select **Pin Tab** to keep it visible).
+- **Double-click lookup**: double-clicking a regular row or topic expands its details and copies a snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate it; double-clicking a branch opens the child session directly.
+- **Slash commands**:
+  - `/outline`: open or refresh the Outline panel for the current conversation.
+  - `/outline export [filepath]`: export the current outline as Markdown.
+  - `/outline regroup`: reorganize parent-child topic grouping (up to 3 levels).
+  - `/outline clear`: clear the outline for the current conversation.
 
-### Compliance & Account Safety
+### Privacy and Safety
 
-Built strictly on Google Antigravity's official public extension interfaces:
-
-1. **Zero Credential Access & Isolated Storage**: Never reads, scrapes, or proxies `antigravity-oauth-token` or internal databases under `~/.gemini/antigravity`. Auto-sync and branch discovery read only the active conversation's local `transcript.jsonl`, `.system_generated/swarm/`, and child transcript tails; background Refine runs only when you click **Refine** via the local `agy` CLI. Outline metadata lives only in `~/.gemini/plugin-data/outline-sidebar/`.
-2. **Passive Local Hooks**: `hooks.json` uses only `SessionStart`, `PostToolUse`, and passive `Stop` handlers (recording `terminationReason` / `fullyIdle` to match live run state) via `scripts/session-io.mjs`, exiting `0` with `{}`—no network requests, no hidden background model calls, no forced continuation loops.
-3. **Localhost Sidecar Sandbox**: `sidecars/outline_pane/` binds only to `127.0.0.1` via `sidecar_sdk`, authenticates mutations with `X-Sidecar-Token`, inlines `styles.css`/`icons.js`/`app.js` (`Cache-Control: no-store`), and contains no external URLs.
+- **Local storage, isolated per session**: each conversation's outline is saved locally in the plugin data folder (up to the 100 most recent sessions) and never mixes across sessions.
+- **No credential access**: never reads, extracts, or forwards account tokens, passwords, or internal credentials.
+- **Never sends messages on your behalf**: **Quote** only fills the composer or context; you decide when to send.
+- **Optional background update check**: checks GitHub Releases every 12 hours for newer versions without uploading conversation or user data; set `OUTLINE_UPDATE_CHECK=0` to disable it.
