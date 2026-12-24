@@ -12,4 +12,4 @@ pre-commit:
 pre-push:
   commands:
     verify:
-      run: npm run lint && npm run verify
+      run: npm run lint && npm run test:fuzz && npm run verify
