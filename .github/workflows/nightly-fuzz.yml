@@ -1,0 +1,37 @@
+name: Nightly Fuzz
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '37 19 * * *'
+  workflow_dispatch:
+    inputs:
+      fuzz_seed:
+        description: 'Optional deterministic FUZZ_SEED (blank = random)'
+        required: false
+        default: ''
+      fuzz_iters:
+        description: 'Number of fuzz iterations per property'
+        required: false
+        default: '1000'
+
+jobs:
+  fuzz:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run outline core fuzz suite
+        env:
+          INPUT_SEED: ${{ inputs.fuzz_seed }}
+          INPUT_ITERS: ${{ inputs.fuzz_iters }}
+        run: |
+          FUZZ_SEED="${INPUT_SEED:-$(node -e 'console.log((Date.now() ^ (process.pid << 12)) >>> 0)')}"
+          FUZZ_ITERS="${INPUT_ITERS:-1000}"
+          echo "Running fuzz with FUZZ_SEED=$FUZZ_SEED FUZZ_ITERS=$FUZZ_ITERS"
+          FUZZ_SEED="$FUZZ_SEED" FUZZ_ITERS="$FUZZ_ITERS" node --test ./scripts/outline-core-fuzz.test.mjs

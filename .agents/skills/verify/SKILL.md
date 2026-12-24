@@ -1,22 +1,31 @@
 ---
 name: verify
-description: Project verification entry for outline-sidebar wrapping npm run lint, npm run verify, git diff --check, and conditional multi-host plugin validation.
+description: Project verification entry for outline-sidebar using diff-routed npm run verify:fast (inner loop) and npm run verify:full (closure), plus conditional multi-host plugin validation.
 ---
 
 # Outline Sidebar Verify Skill
 
-This repository has zero build steps and zero runtime dependencies. The first two gates (`npm run lint` and `npm run verify`) match `.github/workflows/ci.yml`; the third (`git diff --no-ext-diff --check`) is a local whitespace and conflict-marker check (`lefthook.yml` runs `git diff --cached --check` on pre-commit):
+This repository has zero build steps and zero runtime dependencies. Use `verify-loop.mjs` as the default verification workflow:
 
 ```sh
-# 1. Dynamic syntax + architecture + version parity + zero-external-link + zero-deps lint
-npm run lint
+# 1. Inner loop: diff-routed fast verification (lint-arch + relevant tests/suites)
+npm run verify:fast
 
-# 2. Full cross-host unit & integration suite (Part A-H)
-npm run verify
+# 2. Closure before commit/PR ready: full suite + fuzz + git diff --check (matches .github/workflows/ci.yml)
+npm run verify:full
 
-# 3. Whitespace & conflict marker check
-git diff --no-ext-diff --check
+# Optional: inspect planned routing without running steps
+node ./scripts/verify-loop.mjs --dry-run --json
+
+# Optional: deterministic or custom-iteration core fuzzing
+FUZZ_SEED=424242 FUZZ_ITERS=500 npm run test:fuzz
 ```
+
+Direct gate commands (preserved for CI parity with `.github/workflows/ci.yml`):
+
+- `npm run lint`: static syntax + architecture + version parity + zero-external-link + zero-deps lint.
+- `npm run verify`: full cross-host unit & integration suite (Part A-H).
+- `git diff --no-ext-diff --check`: local whitespace & conflict-marker check (`lefthook.yml` runs `git diff --cached --check` on pre-commit).
 
 ## Conditional Host Sync & Validation
 

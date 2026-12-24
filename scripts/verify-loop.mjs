@@ -1,0 +1,562 @@
+#!/usr/bin/env node
+// Zero-dependency diff-routed verification runner for outline-sidebar (verify-loop-ops v3).
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DEFAULT_BRANCHES = new Set(["main", "master"]);
+const ANSI_ESC = String.fromCharCode(27);
+const ANSI_BEL = String.fromCharCode(7);
+const ANSI_OSC_RE = new RegExp(`${ANSI_ESC}\\]8;;.*?(?:${ANSI_ESC}\\\\|${ANSI_BEL})`, "g");
+const ANSI_CSI_RE = new RegExp(`${ANSI_ESC}\\[[0-9;?]*[ -/]*[@-~]`, "g");
+const NODE_WRAPPER_RE = /^(?:npm error\s+(?:Lifecycle script|code|path|command|errno|A complete log)|npm ERR!|ELIFECYCLE\b|Node\.js v\d)/i;
+const DOC_EXT_RE = /\.(?:md|mdx|txt|rst|svg|png|jpg|jpeg|gif|webp)$/i;
+const CODE_EXT_RE = /\.(?:js|mjs|cjs|ts|tsx)$/i;
+const MANIFEST_EXACT = new Set(["package.json", "mcp_config.json", "hooks.json"]);
+const LOG_DIR_PREFIX = "outline-sidebar-verify-";
+const MAX_BUFFER = 64 * 1024 * 1024;
+const STEP_TIMEOUT_MS = 180_000;
+
+export function normalizeRelPath(filePath) {
+  return String(filePath || "")
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "")
+    .replace(/\/+/g, "/")
+    .trim();
+}
+
+export function parseStatusPorcelain(stdout) {
+  const lines = String(stdout || "").split(/\r?\n/);
+  const changed = [];
+  const untracked = [];
+  let hasStaged = false;
+
+  for (const rawLine of lines) {
+    if (rawLine.length < 4) continue;
+    const x = rawLine[0];
+    const y = rawLine[1];
+    let filePart = rawLine.slice(3);
+    const arrowIdx = filePart.indexOf(" -> ");
+    if (arrowIdx !== -1) {
+      filePart = filePart.slice(arrowIdx + 4);
+    }
+    const rel = normalizeRelPath(filePart);
+    if (!rel) continue;
+    changed.push(rel);
+    if (x !== " " && x !== "?") hasStaged = true;
+    if (x === "?" && y === "?") untracked.push(rel);
+  }
+
+  return {
+    hasChanges: changed.length > 0,
+    hasStaged,
+    changed: [...new Set(changed)].sort(),
+    untracked: [...new Set(untracked)].sort(),
+  };
+}
+
+function stripAnsi(text) {
+  return String(text || "").replace(ANSI_OSC_RE, "").replace(ANSI_CSI_RE, "");
+}
+
+export function extractTopErrors(text, limit = 5) {
+  const cleanedLines = stripAnsi(text)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const highSignal = [];
+  const fallback = [];
+  const seen = new Set();
+
+  const push = (bucket, line) => {
+    const snippet = line.slice(0, 240);
+    if (!seen.has(snippet)) {
+      seen.add(snippet);
+      bucket.push(snippet);
+    }
+  };
+
+  for (const line of cleanedLines) {
+    if (NODE_WRAPPER_RE.test(line)) continue;
+    if (/^(?:✓|✔|ok\s+\d+\b)/i.test(line)) continue;
+    if (/^(?:✗|✖|×)\s*failing tests:?$/i.test(line)) continue;
+    if (
+      /^(?:✗|✖|×|not ok\b|test at .+:\d+(?::\d+)?$|AssertionError\b|SyntaxError\b|TypeError\b|ReferenceError\b|FAIL\b)/i.test(line)
+      || /\S+:\d+(?::\d+)?:\s*error:\s+/i.test(line)
+    ) {
+      push(highSignal, line);
+      continue;
+    }
+    if (/^(?:error\b|err\b|fail\b|failed\b)/i.test(line) || /error:|failed|✗|✖|assertionerror/i.test(line)) {
+      push(fallback, line);
+    }
+  }
+
+  const results = [...highSignal, ...fallback].slice(0, limit);
+  if (results.length === 0 && cleanedLines.length > 0) {
+    return [cleanedLines[cleanedLines.length - 1].slice(0, 240)];
+  }
+  return results;
+}
+
+export function pruneOldVerifyDirs(baseDir, keep = 10, prefix = LOG_DIR_PREFIX) {
+  let entries;
+  try {
+    entries = fs.readdirSync(baseDir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  const candidates = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(prefix)) continue;
+    const full = path.join(baseDir, entry.name);
+    try {
+      const mtimeNs = fs.statSync(full, { bigint: true }).mtimeNs;
+      candidates.push({ full, mtimeNs });
+    } catch {
+      continue;
+    }
+  }
+  candidates.sort((a, b) => (b.mtimeNs > a.mtimeNs ? 1 : b.mtimeNs < a.mtimeNs ? -1 : 0));
+  let removed = 0;
+  for (const item of candidates.slice(Math.max(keep, 0))) {
+    try {
+      fs.rmSync(item.full, { recursive: true, force: true });
+      removed += 1;
+    } catch {
+      continue;
+    }
+  }
+  return removed;
+}
+
+function stripGitEnvVars(env = process.env) {
+  const out = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (!k.startsWith("GIT_")) out[k] = v;
+  }
+  return out;
+}
+
+function writeFileAtomic(targetPath, content) {
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmpPath, content, "utf8");
+  fs.renameSync(tmpPath, targetPath);
+}
+
+function isManifestFile(rel) {
+  return MANIFEST_EXACT.has(rel) || /^\.[a-z0-9-]+-plugin\/plugin\.json$/i.test(rel);
+}
+
+function isDocsOrSkillsFile(rel) {
+  return (
+    rel.startsWith("docs/")
+    || rel.startsWith(".agents/")
+    || rel.startsWith("skills/")
+    || rel.startsWith("rules/")
+    || /^README.*\.md$/i.test(rel)
+    || DOC_EXT_RE.test(rel)
+  );
+}
+
+function isCoreSurfaceFile(rel) {
+  return rel.startsWith("lib/") || rel === "scripts/outline-core-fuzz.test.mjs";
+}
+
+function isToolingScriptFile(rel) {
+  return (
+    rel === "scripts/verify-loop.mjs"
+    || rel === "scripts/verify-loop.test.mjs"
+    || rel === "scripts/lint-arch.mjs"
+    || rel === "scripts/lint-arch.test.mjs"
+  );
+}
+
+function isHostSurfaceFile(rel) {
+  return (
+    rel.startsWith("sidecars/")
+    || rel.startsWith("codex/")
+    || rel.startsWith("workbuddy/")
+    || rel === "index.js"
+    || rel === "client.js"
+    || rel.startsWith("hooks/")
+    || rel.startsWith("locale/")
+    || isManifestFile(rel)
+  );
+}
+
+function makeCatalogSteps() {
+  return {
+    "lint-arch": {
+      id: "lint-arch",
+      label: "node scripts/lint-arch.mjs",
+      cmd: [process.execPath, "scripts/lint-arch.mjs"],
+      stripGitEnv: true,
+    },
+    "test-lint-arch": {
+      id: "test-lint-arch",
+      label: "node --test scripts/lint-arch.test.mjs",
+      cmd: [process.execPath, "--test", "scripts/lint-arch.test.mjs"],
+      stripGitEnv: true,
+    },
+    "test-verify-loop": {
+      id: "test-verify-loop",
+      label: "node --test scripts/verify-loop.test.mjs",
+      cmd: [process.execPath, "--test", "scripts/verify-loop.test.mjs"],
+      stripGitEnv: true,
+    },
+    "fuzz-core": {
+      id: "fuzz-core",
+      label: "node --test scripts/outline-core-fuzz.test.mjs",
+      cmd: [process.execPath, "--test", "scripts/outline-core-fuzz.test.mjs"],
+      stripGitEnv: true,
+    },
+    "verify-all": {
+      id: "verify-all",
+      label: "node scripts/verify-all.mjs",
+      cmd: [process.execPath, "scripts/verify-all.mjs"],
+      stripGitEnv: true,
+    },
+    "git-diff-check": {
+      id: "git-diff-check",
+      label: "git diff --no-ext-diff --check",
+      cmd: ["git", "-c", "core.quotepath=false", "diff", "--no-ext-diff", "--check"],
+      stripGitEnv: false,
+    },
+    "git-diff-cached-check": {
+      id: "git-diff-cached-check",
+      label: "git diff --cached --no-ext-diff --check",
+      cmd: ["git", "-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--check"],
+      stripGitEnv: false,
+    },
+  };
+}
+
+export function planVerification({
+  changedFiles = [],
+  mode = "fast",
+  hasStaged = false,
+  branch = "",
+  hasWorktreeChanges = false,
+} = {}) {
+  const normalized = [...new Set(changedFiles.map(normalizeRelPath).filter(Boolean))].sort();
+  const catalog = makeCatalogSteps();
+  const flags = {
+    dirtyOnDefaultBranch: Boolean(hasWorktreeChanges && DEFAULT_BRANCHES.has(branch)),
+    fallbackUsed: false,
+    agySyncRecommended: false,
+    codexSyncRecommended: false,
+    workbuddySyncRecommended: false,
+    dshPackRecommended: false,
+  };
+  const unmappedFiles = [];
+
+  if (mode === "full") {
+    const ids = ["lint-arch", "test-lint-arch", "test-verify-loop", "fuzz-core", "verify-all", "git-diff-check"];
+    if (hasStaged) ids.push("git-diff-cached-check");
+    return {
+      mode,
+      steps: ids.map((id) => catalog[id]),
+      flags,
+      unmappedFiles,
+    };
+  }
+
+  const wanted = new Set(["lint-arch", "test-lint-arch"]);
+  let sawAnyMatched = false;
+
+  for (const rel of normalized) {
+    if (rel.startsWith("sidecars/") || rel.startsWith("hooks/") || rel === "mcp_config.json" || rel === "hooks.json" || rel.startsWith(".antigravity-plugin/")) {
+      flags.agySyncRecommended = true;
+    }
+    if (rel.startsWith("codex/") || rel.startsWith(".codex-plugin/")) {
+      flags.codexSyncRecommended = true;
+    }
+    if (rel.startsWith("workbuddy/") || rel.startsWith(".codebuddy-plugin/")) {
+      flags.workbuddySyncRecommended = true;
+    }
+    if (rel === "index.js" || rel === "client.js" || rel.startsWith("locale/") || rel === "package.json") {
+      flags.dshPackRecommended = true;
+    }
+
+    if (isCoreSurfaceFile(rel)) {
+      wanted.add("fuzz-core");
+      wanted.add("verify-all");
+      sawAnyMatched = true;
+    } else if (isToolingScriptFile(rel)) {
+      wanted.add("test-verify-loop");
+      sawAnyMatched = true;
+    } else if (isHostSurfaceFile(rel)) {
+      wanted.add("verify-all");
+      sawAnyMatched = true;
+    } else if (isDocsOrSkillsFile(rel)) {
+      wanted.add("git-diff-check");
+      sawAnyMatched = true;
+    } else if (CODE_EXT_RE.test(rel)) {
+      wanted.add("fuzz-core");
+      wanted.add("verify-all");
+      flags.fallbackUsed = true;
+      unmappedFiles.push(rel);
+      sawAnyMatched = true;
+    }
+  }
+
+  if (!sawAnyMatched) {
+    wanted.add("git-diff-check");
+  }
+  if (hasStaged) {
+    wanted.add("git-diff-cached-check");
+  }
+
+  const order = [
+    "lint-arch",
+    "test-lint-arch",
+    "test-verify-loop",
+    "fuzz-core",
+    "verify-all",
+    "git-diff-check",
+    "git-diff-cached-check",
+  ];
+  return {
+    mode,
+    steps: order.filter((id) => wanted.has(id)).map((id) => catalog[id]),
+    flags,
+    unmappedFiles,
+  };
+}
+
+function runGit(rootDir, args) {
+  return spawnSync("git", args, {
+    cwd: rootDir,
+    encoding: "utf8",
+    maxBuffer: MAX_BUFFER,
+    windowsHide: true,
+  });
+}
+
+export function collectGitChanges(rootDir = DEFAULT_ROOT, baseRef = null, { worktreeOnly = false } = {}) {
+  const branchRes = runGit(rootDir, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const branch = branchRes.status === 0 ? branchRes.stdout.trim() : "unknown";
+
+  const statusRes = runGit(rootDir, ["-c", "core.quotepath=false", "status", "--porcelain=v1", "-uall"]);
+  const status = statusRes.status === 0
+    ? parseStatusPorcelain(statusRes.stdout)
+    : { hasChanges: false, hasStaged: false, changed: [], untracked: [] };
+
+  const files = new Set(status.changed);
+  let diffBase = "worktree";
+
+  if (!worktreeOnly) {
+    let resolvedBase = baseRef;
+    if (!resolvedBase && !DEFAULT_BRANCHES.has(branch)) {
+      for (const candidate of ["main", "master", "origin/main", "origin/master"]) {
+        const probe = runGit(rootDir, ["merge-base", "HEAD", candidate]);
+        if (probe.status === 0 && probe.stdout.trim()) {
+          resolvedBase = candidate;
+          break;
+        }
+      }
+    }
+    if (resolvedBase) {
+      diffBase = resolvedBase;
+      const diffRes = runGit(rootDir, ["-c", "core.quotepath=false", "diff", "--no-ext-diff", "--name-only", `${resolvedBase}...HEAD`]);
+      if (diffRes.status === 0) {
+        for (const line of diffRes.stdout.split(/\r?\n/)) {
+          const rel = normalizeRelPath(line);
+          if (rel) files.add(rel);
+        }
+      }
+    }
+  }
+
+  return {
+    branch,
+    diffBase,
+    hasStaged: status.hasStaged,
+    hasWorktreeChanges: status.hasChanges,
+    changedFiles: [...files].sort(),
+  };
+}
+
+function parseArgs(argv) {
+  let mode = "fast";
+  let base = null;
+  let worktreeOnly = false;
+  let dryRun = false;
+  let json = false;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--mode" && argv[i + 1]) {
+      mode = argv[i + 1];
+      i += 1;
+    } else if (arg.startsWith("--mode=")) {
+      mode = arg.slice("--mode=".length);
+    } else if (arg === "--base" && argv[i + 1]) {
+      base = argv[i + 1];
+      i += 1;
+    } else if (arg.startsWith("--base=")) {
+      base = arg.slice("--base=".length);
+    } else if (arg === "--worktree-only") {
+      worktreeOnly = true;
+    } else if (arg === "--dry-run") {
+      dryRun = true;
+    } else if (arg === "--json") {
+      json = true;
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  if (mode !== "fast" && mode !== "full") {
+    throw new Error(`Invalid --mode "${mode}" (expected "fast" or "full")`);
+  }
+  return { mode, base, worktreeOnly, dryRun, json };
+}
+
+function formatDuration(ms) {
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const gitInfo = collectGitChanges(DEFAULT_ROOT, opts.base, { worktreeOnly: opts.worktreeOnly });
+  const plan = planVerification({
+    changedFiles: gitInfo.changedFiles,
+    mode: opts.mode,
+    hasStaged: gitInfo.hasStaged,
+    branch: gitInfo.branch,
+    hasWorktreeChanges: gitInfo.hasWorktreeChanges,
+  });
+
+  if (opts.dryRun) {
+    const payload = {
+      repo: "outline-sidebar",
+      dryRun: true,
+      branch: gitInfo.branch,
+      diffBase: gitInfo.diffBase,
+      changedFiles: gitInfo.changedFiles,
+      flags: plan.flags,
+      unmappedFiles: plan.unmappedFiles,
+      mode: plan.mode,
+      steps: plan.steps,
+    };
+    if (opts.json) {
+      console.log(JSON.stringify(payload, null, 2));
+    } else {
+      console.log(`DRY-RUN outline-sidebar (${opts.mode}) branch=${gitInfo.branch} diffBase=${gitInfo.diffBase} files=${gitInfo.changedFiles.length}`);
+      for (const step of plan.steps) {
+        console.log(`  [PLAN] ${step.id}: ${step.label}`);
+      }
+    }
+    return;
+  }
+
+  const runStartedAt = Date.now();
+  const tmpRoot = os.tmpdir();
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const logDir = path.join(tmpRoot, `${LOG_DIR_PREFIX}${stamp}-${process.pid}`);
+  fs.mkdirSync(logDir, { recursive: true });
+  pruneOldVerifyDirs(tmpRoot, 10, LOG_DIR_PREFIX);
+
+  const stepResults = [];
+  let failed = false;
+
+  for (let i = 0; i < plan.steps.length; i += 1) {
+    const step = plan.steps[i];
+    if (failed) {
+      stepResults.push({
+        id: step.id,
+        label: step.label,
+        status: "SKIP",
+        durationMs: 0,
+        exitCode: null,
+        reason: "previous step failed",
+        logPath: null,
+        topErrors: [],
+      });
+      continue;
+    }
+
+    const logPath = path.join(logDir, `${String(i + 1).padStart(2, "0")}-${step.id}.log`);
+    const env = step.stripGitEnv ? stripGitEnvVars(process.env) : process.env;
+    const started = Date.now();
+    const res = spawnSync(step.cmd[0], step.cmd.slice(1), {
+      cwd: DEFAULT_ROOT,
+      env,
+      encoding: "utf8",
+      maxBuffer: MAX_BUFFER,
+      timeout: STEP_TIMEOUT_MS,
+      windowsHide: true,
+    });
+    const durationMs = Date.now() - started;
+    const combined = `${res.stdout || ""}${res.stderr || ""}${res.error ? `\n${String(res.error)}\n` : ""}`;
+    writeFileAtomic(logPath, combined);
+
+    const ok = !res.error && res.status === 0;
+    const topErrors = ok ? [] : extractTopErrors(combined, 5);
+    stepResults.push({
+      id: step.id,
+      label: step.label,
+      status: ok ? "PASS" : "FAIL",
+      durationMs,
+      exitCode: res.status ?? (res.error ? 1 : 0),
+      logPath,
+      topErrors,
+    });
+    if (!ok) failed = true;
+  }
+
+  const totalDurationMs = Date.now() - runStartedAt;
+  const summary = {
+    repo: "outline-sidebar",
+    ok: !failed,
+    mode: opts.mode,
+    branch: gitInfo.branch,
+    diffBase: gitInfo.diffBase,
+    changedFiles: gitInfo.changedFiles,
+    flags: plan.flags,
+    metrics: { totalDurationMs },
+    logDir,
+    steps: stepResults,
+  };
+  const summaryPath = path.join(logDir, "summary.json");
+  writeFileAtomic(summaryPath, `${JSON.stringify(summary, null, 2)}\n`);
+
+  if (opts.json) {
+    console.log(JSON.stringify({ ...summary, summaryPath }, null, 2));
+  } else {
+    console.log(`\n=== outline-sidebar verify (${opts.mode}) [${summary.ok ? "PASS" : "FAIL"}] ===`);
+    console.log(`Branch: ${gitInfo.branch} | Diff base: ${gitInfo.diffBase} (${gitInfo.changedFiles.length} file(s))`);
+    for (const s of stepResults) {
+      const extra = s.status === "SKIP" ? `(${s.reason})` : `${formatDuration(s.durationMs)} -> ${s.logPath}`;
+      console.log(`  [${s.status}] ${s.id.padEnd(22)} ${s.label}  ${extra}`);
+      for (const err of (s.topErrors || []).slice(0, 3)) {
+        console.log(`         error: ${err}`);
+      }
+    }
+    if (plan.flags.agySyncRecommended) console.log("HINT: Antigravity surface changed -> consider npm run sync:agy");
+    if (plan.flags.codexSyncRecommended) console.log("HINT: Codex surface changed -> consider npm run sync:codex");
+    if (plan.flags.workbuddySyncRecommended) console.log("HINT: WorkBuddy surface changed -> consider npm run sync:workbuddy");
+    if (plan.flags.dshPackRecommended) console.log("HINT: DSH surface changed -> consider npm pack --pack-destination ./dist");
+    console.log(`Metrics: totalDurationMs=${totalDurationMs}`);
+    console.log(`Summary: ${summaryPath}`);
+  }
+
+  if (failed) process.exit(1);
+}
+
+const normEntry = (p) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+const isCli = Boolean(process.argv[1] && normEntry(process.argv[1]) === normEntry(fileURLToPath(import.meta.url)));
+if (isCli) {
+  try {
+    main();
+  } catch (err) {
+    console.error(`verify-loop failed: ${err?.message || err}`);
+    process.exit(1);
+  }
+}
