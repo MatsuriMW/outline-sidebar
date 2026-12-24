@@ -22,6 +22,8 @@ const SYNC_MAP = [
   ['lib/status.mjs', 'lib/status.mjs'],
   ['lib/harness-signals.mjs', 'lib/harness-signals.mjs'],
   ['lib/density-model.mjs', 'lib/density-model.mjs'],
+  ['lib/board-core.mjs', 'lib/board-core.mjs'],
+  ['lib/board-layout.mjs', 'lib/board-layout.mjs'],
   ['lib/ruler.mjs', 'lib/ruler.mjs'],
   ['lib/turn-builder.mjs', 'lib/turn-builder.mjs'],
   ['lib/parsers/agy-transcript.mjs', 'lib/parsers/agy-transcript.mjs'],

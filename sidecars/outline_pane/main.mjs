@@ -163,7 +163,14 @@ export function handleOutlineAction(body, fallbackConvId = '') {
       return { status: 200, body: { ok: true, value: payload } };
     }
     if (action === 'refine_apply') {
-      const payload = refineOutline(convId, data.topics);
+      const opts = {};
+      if (typeof data.sessionTitle === 'string' && data.sessionTitle.trim()) {
+        opts.sessionTitle = data.sessionTitle.trim();
+      }
+      if (Object.prototype.hasOwnProperty.call(data, 'flow')) {
+        opts.flow = data.flow;
+      }
+      const payload = refineOutline(convId, data.topics, opts);
       return { status: 200, body: { ok: true, value: payload } };
     }
     if (action === 'refine') {
@@ -200,6 +207,8 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/status.mjs'),
     path.resolve(__dirname, '../../lib/harness-signals.mjs'),
     path.resolve(__dirname, '../../lib/density-model.mjs'),
+    path.resolve(__dirname, '../../lib/board-core.mjs'),
+    path.resolve(__dirname, '../../lib/board-layout.mjs'),
     path.resolve(__dirname, '../../lib/ruler.mjs'),
     path.resolve(__dirname, '../../lib/turn-builder.mjs'),
     path.resolve(__dirname, '../../lib/parsers/agy-transcript.mjs'),

@@ -198,7 +198,7 @@ function buildFreshTurns(dshSession, cwd) {
 // ---------------------------------------------------------------------------
 
 const REFINE_MAX_CHARS = 48000;
-const REFINE_MAX_TOKENS = 4000;
+const REFINE_MAX_TOKENS = 5000;
 const REFINE_TIMEOUT_MS = 120000;
 
 async function refineWithLlm(llm, dshSession, inputNodes) {
@@ -409,11 +409,16 @@ export function apply(ctx) {
         topics: {
           type: 'array',
           items: { type: 'object', additionalProperties: true },
-          description: 'Non-empty array of root topic objects ({ title, sourceTurns?, status?, question?, conclusion?, openItems?, children? }).'
+          description: 'Non-empty array of root topic objects ({ title, sourceTurns?, status?, question?, conclusion?, openItems?, phase?, blockSummary?, stepKind?, why?, children? }).'
         },
         sessionTitle: {
           type: 'string',
           description: 'Optional short overall session title (<= 20 chars).'
+        },
+        flow: {
+          type: 'object',
+          additionalProperties: true,
+          description: 'Optional compact semantic thought-chain flow ({ summary?, edges?, pivots? }).'
         },
         sessionId: {
           type: 'string',
@@ -436,6 +441,7 @@ export function apply(ctx) {
         const payload = refineOutline(sid, topics, {
           cwd,
           sessionTitle: (args && args.sessionTitle) || '',
+          flow: args && Object.prototype.hasOwnProperty.call(args, 'flow') ? args.flow : null,
           transcriptTurns,
           descendants,
           sessionsService: sessionsSvc,
@@ -705,6 +711,7 @@ export function apply(ctx) {
               const payload = refineOutline(sid, body.topics, {
                 cwd,
                 sessionTitle: typeof body.sessionTitle === 'string' ? body.sessionTitle : '',
+                flow: Object.prototype.hasOwnProperty.call(body, 'flow') ? body.flow : null,
                 transcriptTurns,
                 descendants,
                 sessionsService: sessionsSvc,
@@ -742,11 +749,12 @@ export function apply(ctx) {
                       agentTeam
                     })
                   : existing.nodes || [];
-              const { topics, sessionTitle } = await refineWithLlm(llmSvc, dshSession, inputNodes);
+              const { topics, sessionTitle, flow } = await refineWithLlm(llmSvc, dshSession, inputNodes);
               const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
               const payload = refineOutline(sid, topics, {
                 cwd,
                 sessionTitle,
+                flow,
                 transcriptTurns: freshTurns,
                 descendants,
                 sessionsService: sessionsSvc,

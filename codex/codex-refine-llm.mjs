@@ -18,7 +18,7 @@ import {
 } from './codex-store.mjs';
 
 const DEFAULT_MODEL = 'gpt-6-luna';
-const REFINE_TIMEOUT_MS = 75000;
+const REFINE_TIMEOUT_MS = 90000;
 
 const inFlightRefines = new Set();
 
@@ -153,8 +153,8 @@ export async function refineCodexSessionWithLightweightModel(
     }
     const prompt = buildRefinePrompt(serialized);
     const rawOutput = await runner(prompt, model);
-    const { topics, sessionTitle } = parseRefinedPayloadJson(rawOutput);
-    return refineCodexOutline(threadId, topics, { sessionTitle });
+    const { topics, sessionTitle, flow } = parseRefinedPayloadJson(rawOutput);
+    return refineCodexOutline(threadId, topics, { sessionTitle, flow });
   } finally {
     inFlightRefines.delete(threadId);
   }

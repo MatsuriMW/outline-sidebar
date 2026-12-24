@@ -16,7 +16,7 @@ import {
   syncWorkBuddySession
 } from './workbuddy-store.mjs';
 
-const REFINE_TIMEOUT_MS = 75000;
+const REFINE_TIMEOUT_MS = 90000;
 const inFlightRefines = new Set();
 
 export function resolveWorkBuddyCli() {
@@ -159,8 +159,8 @@ export async function refineWorkBuddySessionWithModel(
     const prompt = buildRefinePrompt(serialized);
     const rawOutput = await runner(prompt, model);
     const extracted = extractRefineOutputText(rawOutput);
-    const { topics, sessionTitle } = parseRefinedPayloadJson(extracted);
-    return refineWorkBuddyOutline(sessionId, topics, { sessionTitle });
+    const { topics, sessionTitle, flow } = parseRefinedPayloadJson(extracted);
+    return refineWorkBuddyOutline(sessionId, topics, { sessionTitle, flow });
   } finally {
     inFlightRefines.delete(sessionId);
   }
@@ -183,8 +183,9 @@ export function buildWorkBuddyInChatRefineFallback(sessionId, errorMessage = '')
     `[Outline Refine] Call outline_refine_apply right now for sessionId="${sessionId}".`,
     'Organize the conversation turns below into a clean 3-level topic tree (max 3 levels: root topic -> turn -> optional sub-problem):',
     '- Provide `sessionTitle` (<= 20 chars, same language as the conversation).',
-    '- Every root block = one distinct task/subject (noun phrase title <= 20 chars; leave question/conclusion/openItems empty and sourceTurns [] if it has children).',
-    '- Map every input `turn` number via `sourceTurns: [N]` so pins, files, and command verification stay attached.',
+    '- Every root block = one distinct task/subject (noun phrase title <= 20 chars; set `phase` to one of explore/hypothesize/pivot/build/verify/decide and `blockSummary` <= 60 chars; leave question/conclusion/openItems empty and sourceTurns [] if it has children).',
+    '- Map every input `turn` number via `sourceTurns: [N]` so pins, files, and command verification stay attached. Optionally set `stepKind` (goal/question/hypothesis/finding/pivot/decision/action/blocker) and `why` (<= 80 chars only for key decisions/pivots/blockers).',
+    '- Optionally pass `flow: { summary, edges: [{ fromTurn, toTurn, type, label }], pivots: [{ turn, from, to, reason }] }` with only non-trivial semantic edges (`pivots_to`, `revises`, `blocks`, `raises`, `resolves`, `merges_into`).',
     '- Ignore meta-instructions like opening the Outline panel; group only substantive user tasks/questions.',
     '- Keep every substantive user question as its own node with a concise `question` (<= 120 chars) and concrete answer in `conclusion` (1–2 sentences).',
     '- Only keep genuinely unresolved items in `openItems`; otherwise use [].',
