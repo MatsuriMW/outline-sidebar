@@ -5,7 +5,7 @@ description: Project verification entry for outline-sidebar wrapping npm run lin
 
 # Outline Sidebar Verify Skill
 
-This repository has zero build steps and zero runtime dependencies. `.github/workflows/ci.yml` runs the exact same core gates:
+This repository has zero build steps and zero runtime dependencies. The first two gates (`npm run lint` and `npm run verify`) match `.github/workflows/ci.yml`; the third (`git diff --no-ext-diff --check`) is a local whitespace and conflict-marker check (`lefthook.yml` runs `git diff --cached --check` on pre-commit):
 
 ```sh
 # 1. Dynamic syntax + architecture + version parity + zero-external-link + zero-deps lint
