@@ -200,7 +200,7 @@ test(`fuzz: tree invariants (seed=${SEED}, iters=${ITERS})`, () => {
       const clamped = clampParent(session.nodes, req, self);
       if (clamped !== null) {
         assert.notEqual(clamped, self, `${label}: clampParent returned selfId`);
-        assert.ok(getNodeDepth(session.nodes, clamped) < MAX_DEPTH || getNodeDepth(session.nodes, clamped) <= MAX_DEPTH, `${label}: invalid clamped depth`);
+        assert.ok(getNodeDepth(session.nodes, clamped) < MAX_DEPTH, `${label}: invalid clamped depth`);
       }
     }
 
