@@ -4207,7 +4207,87 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const addCommentIdx = wbHtml.indexOf('addArtifactComment: function');
     const toggleAuxIdx = wbHtml.indexOf('toggleAuxPane: function');
     assert(addCommentIdx > 0 && toggleAuxIdx > addCommentIdx && !wbHtml.slice(addCommentIdx, toggleAuxIdx).includes('ui/message'), 'WorkBuddy Quote handler never sends ui/message');
-    assert(wbHtml.includes('activeWbSid !== actionSid'), 'In-chat Refine fallback verifies active WorkBuddy sessionId before sending ui/message');
+    assert(wbHtml.includes('!activeWbSid || activeWbSid !== actionSid'), 'In-chat Refine fallback fails closed unless active WorkBuddy sessionId matches bound sessionId');
+    // Deterministic behavioral check: runInChatRefineFallback must reject empty or mismatched session IDs with 409 and never post ui/message
+    {
+      const posted = [];
+      const mockWindow = {
+        __ANTIGRAVITY_SIDECAR_SEARCH__: '?sessionId=wb-bound-1',
+        __mcpHostTestApi: { getWBCurrentSessionId: () => Promise.resolve('') },
+        parent: null,
+        addEventListener() {},
+        dispatchEvent() {},
+        postMessage() {}
+      };
+      mockWindow.parent = {
+        postMessage(msg) {
+          posted.push(msg);
+          if (msg.method === 'tools/call') {
+            mockMessageHandler({
+              data: {
+                jsonrpc: '2.0',
+                id: msg.id,
+                result: {
+                  isError: false,
+                  structuredContent: { ok: false, needsInChatRefine: true, refinePrompt: '[Outline Refine] secret', baselineRefinedAt: 0 }
+                }
+              }
+            });
+          } else if (msg.method === 'host/getWBCurrentSessionId') {
+            mockMessageHandler({ data: { jsonrpc: '2.0', id: msg.id, result: '' } });
+          } else if (msg.method === 'ui/initialize') {
+            mockMessageHandler({ data: { jsonrpc: '2.0', id: msg.id, result: {} } });
+          }
+        }
+      };
+      let mockMessageHandler = () => {};
+      mockWindow.addEventListener = (type, fn) => {
+        if (type === 'message') mockMessageHandler = fn;
+      };
+      const wbShimSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/mcp-app-shim.js'), 'utf8');
+      vm.runInNewContext(wbShimSrc, {
+        window: mockWindow,
+        document: { title: '', head: { appendChild() {} }, querySelector: () => null, createElement: () => ({}) },
+        location: { search: '?sessionId=wb-bound-1' },
+        URL,
+        URLSearchParams,
+        CustomEvent: function CustomEvent(t, o) { this.type = t; this.detail = o?.detail; },
+        Map,
+        Promise,
+        setTimeout: () => 0,
+        clearTimeout() {}
+      });
+      const emptyRes = await mockWindow.sidecar.fetch('/api/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'refine', sessionId: 'wb-bound-1' })
+      });
+      assert.equal(emptyRes.status, 409, 'In-chat Refine fallback returns 409 when active WorkBuddy sessionId is empty');
+      assert(!posted.some((m) => m.method === 'ui/message'), 'In-chat Refine fallback must not send ui/message when active sessionId is unverifiable');
+
+      mockWindow.parent.postMessage = (msg) => {
+        posted.push(msg);
+        if (msg.method === 'tools/call') {
+          mockMessageHandler({
+            data: {
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: {
+                isError: false,
+                structuredContent: { ok: false, needsInChatRefine: true, refinePrompt: '[Outline Refine] secret', baselineRefinedAt: 0 }
+              }
+            }
+          });
+        } else if (msg.method === 'host/getWBCurrentSessionId') {
+          mockMessageHandler({ data: { jsonrpc: '2.0', id: msg.id, result: 'wb-other-2' } });
+        }
+      };
+      const mismatchRes = await mockWindow.sidecar.fetch('/api/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'refine', sessionId: 'wb-bound-1' })
+      });
+      assert.equal(mismatchRes.status, 409, 'In-chat Refine fallback returns 409 when active WorkBuddy sessionId mismatches');
+      assert(!posted.some((m) => m.method === 'ui/message'), 'In-chat Refine fallback must not send ui/message on sessionId mismatch');
+    }
     assert(!wbHtml.includes('/* __OUTLINE_'), 'WorkBuddy HTML has no unresolved inline markers');
     assert(!/https?:\/\/[^\s"'`)>]+/.test(wbHtml.replaceAll("new URL(url, 'http://localhost')", '')), 'WorkBuddy HTML has no external URLs');
 
@@ -4459,6 +4539,14 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const flatVm = boardCore.deriveBoardViewModel(flatNodes, null, { refined: false, compactions: [{ afterTurn: 8 }] });
   assert.equal(flatVm.isFallback, true, 'Unrefined board marks isFallback: true');
   assert(flatVm.blocks.length >= 3, `Expected >=3 chunks for time gap + compaction, got ${flatVm.blocks.length}`);
+
+  // Regression: flat unrefined session with both mainTurns and orphan branch keeps the orphan branch card (PR #23)
+  const flatOrphanVm = boardCore.deriveBoardViewModel([
+    ...flatNodes.slice(0, 2),
+    { id: 'ob1', turn: 3, parentId: null, kind: 'subagent', title: 'Orphan helper', status: 'DONE', effectiveStatus: 'DONE' }
+  ], null, { refined: false });
+  assert(flatOrphanVm.cards.some((c) => c.id === 'ob1'), 'Flat unrefined board preserves orphan branch alongside main turns');
+  assert(flatOrphanVm.blocks[flatOrphanVm.blocks.length - 1].stepIds.includes('ob1'), 'Orphan branch attaches to final flat chunk');
 
   const refinedNodes = outlineCore.buildNodesFromTopics([
     {
@@ -4807,13 +4895,18 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       { id: 'sr1', parentId: null, isTopicGroup: true, title: '方案迭代', turn: 0 },
       { id: 's1', parentId: 'sr1', title: '旧报错尝试', status: 'ERRORED', effectiveStatus: 'ERRORED', openItems: ['待查'], turn: 1, sourceTurns: [1] },
       { id: 's2', parentId: 'sr1', title: '新修复方案', status: 'DONE', effectiveStatus: 'DONE', turn: 2, sourceTurns: [2] },
-      { id: 's3', parentId: 'sr1', title: '待复核项', status: 'TOREVIEW', effectiveStatus: 'TOREVIEW', turn: 3, sourceTurns: [3] }
+      { id: 's3', parentId: 'sr1', title: '待复核项', status: 'TOREVIEW', effectiveStatus: 'TOREVIEW', openItems: ['保留待办'], turn: 3, sourceTurns: [3] }
     ];
     const supAttFlow = { summary: '', edges: [{ fromTurn: 1, toTurn: 2, type: 'pivots_to', label: '换方案' }], pivots: [] };
     const supAttVm = boardCore.deriveBoardViewModel(supAttNodes, supAttFlow, { refined: true });
     assert.equal(supAttVm.cards.find((c) => c.id === 's1').isSuperseded, true);
     assert.deepEqual(supAttVm.attentionCardIds, ['s3'], 'attentionCardIds skips superseded ERRORED/openItems card');
     assert.equal(supAttVm.blocks[0].attentionCount, 1, 'block attentionCount excludes superseded card');
+    assert.deepEqual(
+      supAttVm.outcome.openItems.map((item) => item.nodeId),
+      ['s3'],
+      'outcome.openItems skips superseded node openItems (PR #53)'
+    );
     assert.equal(hbVm.blocks[0].hasDoing, true, 'block summary marks hasDoing');
     assert(hbVm.outcome.decisions.some((d) => d.nodeId === 'hb-18'), 'outcome decisions include pivot target with conclusion');
     assert(hbVm.outcome.artifacts.every((a) => Boolean(a.path)), 'outcome drops no-path note artifacts when path artifacts exist');

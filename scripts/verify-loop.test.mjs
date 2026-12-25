@@ -235,6 +235,18 @@ test("check-staged-files blocks oversized blobs while allowlisting docs/views-sh
     const bypassed = validateStagedFiles({ root: tmp, allowLarge: true });
     assert.equal(bypassed.ok, true);
     assert.ok(bypassed.warnings.length >= 1);
+
+    // Oversized replacement of allowlisted docs/views-showcase.png must still be blocked
+    fs.writeFileSync(path.join(tmp, "docs", "views-showcase.png"), Buffer.alloc(1200 * 1024));
+    git("add", "docs/views-showcase.png");
+    const overCap = validateStagedFiles({ root: tmp, allowLarge: false });
+    assert.equal(overCap.ok, false);
+    assert.ok(overCap.errors.some((e) => e.includes("docs/views-showcase.png")));
+
+    // Missing cwd triggers spawn error and surfaces error.message instead of empty detail
+    const missingRootRes = validateStagedFiles({ root: path.join(tmp, "does-not-exist"), allowLarge: false });
+    assert.equal(missingRootRes.ok, false);
+    assert.ok(missingRootRes.errors.some((e) => /git diff --cached failed: \S+/.test(e)));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

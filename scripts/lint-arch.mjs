@@ -266,7 +266,7 @@ function matchVersion(filePath, re) {
   return m ? m[1] : "";
 }
 
-export function checkThreePlatformVersionSync(rootDir = DEFAULT_ROOT) {
+export function checkFourPlatformVersionSync(rootDir = DEFAULT_ROOT) {
   const errs = [];
   const checkGroup = (label, entries) => {
     const valid = entries.filter(([, v]) => Boolean(v));
@@ -726,7 +726,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
   errs.push(...checkSyncMapsCompleteness(rootDir));
   errs.push(...checkDocsConsistency(rootDir));
   errs.push(...checkSidecarNoExternalUrls(rootDir));
-  errs.push(...checkThreePlatformVersionSync(rootDir));
+  errs.push(...checkFourPlatformVersionSync(rootDir));
   errs.push(...checkNoPersonalPaths(rootDir, files));
   errs.push(...checkSubprocessSafety(rootDir, files));
   errs.push(...checkPluginManifests(rootDir));
