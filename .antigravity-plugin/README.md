@@ -40,15 +40,16 @@ Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录，�
 - **文件改动过期提示**：记录每轮改动的文件和命令结果，不额外消耗模型额度；后续轮次改动了旧结论依赖的文件时标出 `待复验`，测试重跑通过后自动清除。
 - **三档信息密度**：密度 1（默认，仅展开进行中）/ 密度 2（摘要）/ 密度 3（完整细节，含文件改动、命令记录和原始对话）。
 - **8 种任务状态与行内操作栏**：点击行首图标切换状态（支持恢复「自动」），`Shift+Click` 快捷切换；点 `…` 或右键在当前行下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠），「引用」不会自动发送。
+- **只读思维链白板（`目录 | 白板` / `B`）**：Refine 前自动按压缩点/30 分钟/6 轮分块；Refine 后展示阶段块、语义连线与关键转向条，支持平移、指针中心缩放、`0`/`F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
 - **子代理分支与底部注意力刻度尺**：子代理和并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动和悬停预览，点击某一格只逐层展开那一条。
 
 ### 下载与安装
 
-要求：**Node.js 18+** 与 `agy` 命令行工具。下载独立安装包 [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5)）：
+要求：**Node.js 18+** 与 `agy` 命令行工具。下载独立安装包 [`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip
-unzip -o outline-sidebar-antigravity-v1.4.5.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
+unzip -o outline-sidebar-antigravity-v1.5.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -92,15 +93,16 @@ Outline Sidebar keeps a live outline capped at 3 levels in the right sidebar and
 - **File-Change Staleness Notice**: Tracks edited files and command results without extra model tokens; later edits to files behind an earlier verified conclusion trigger a stale notice until re-verified.
 - **3 Density Levels**: Density 1 (default, active only) / Density 2 (summary) / Density 3 (full details including files, command logs, and raw conversation text).
 - **8 Task Statuses and Inline Action Bar**: Click the row status icon to pick a state (with **Auto** reset), or `Shift+Click` to cycle quickly; click `…` or right-click to expand the inline action bar (status / pin / importance `0–3` / quote / fold). **Quote** never auto-sends.
+- **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Auto-chunks flat sessions before Refine; displays phase blocks, semantic edges, and a collapsible pivot strip afterward, with pan/zoom, `0`/`F` fit view, Copy Mermaid, and a click inspector (double-click reveals in outline at Density 3).
 - **Subagent Branches and Bottom Attention Ruler**: Subagents and parallel branches fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
 ### Download and Install
 
-Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5):
+Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0):
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip
-unzip -o outline-sidebar-antigravity-v1.4.5.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
+unzip -o outline-sidebar-antigravity-v1.5.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list

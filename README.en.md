@@ -6,7 +6,7 @@
 
 Outline Sidebar is a right-sidebar plugin for AI coding clients that organizes long conversations into a structured outline capped at 3 levels, paired with a bottom Attention Ruler for tracking progress.
 
-Four active editions are maintained: **Google Antigravity (`v1.4.5`)**, **OpenAI Codex Desktop (`v1.1.5`)**, **WorkBuddy Desktop (`v1.0.0`)**, and **DeepSeek Harness (`v1.8.5`)**.
+Four active editions are maintained: **Google Antigravity (`v1.5.0`)**, **OpenAI Codex Desktop (`v1.2.0`)**, **WorkBuddy Desktop (`v1.1.0`)**, and **DeepSeek Harness (`v1.8.6`)**.
 
 ## Contents
 
@@ -32,10 +32,10 @@ Four active editions are maintained: **Google Antigravity (`v1.4.5`)**, **OpenAI
 
 | Client | Version | Highlights | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.4.5` | Per-session outline, 3 density levels, double-click copy snippet for find lookup, subagent branch tree, background Refine | [Install](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.1.5` | Same sidebar UI as Antigravity, manual thread binding, subagent branch tree, double-click copy snippet for find lookup, background Refine | [Install](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.0.0` | Native right-panel tab, automatic session binding, native composer quote pills, noise-free transcript filtering, background or in-chat Refine | [Install](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.8.5` | Native right-sidebar tab, 3 density levels, double-click scroll & highlight in chat, one-click view export | [Install](#deepseek-harness) |
+| **Google Antigravity** | `v1.5.0` | Per-session outline, read-only Thought-Chain Board (`Outline \| Board`), 3 density levels, double-click copy snippet for find lookup, subagent branch tree, background Refine | [Install](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.2.0` | Same sidebar UI and read-only Thought-Chain Board as Antigravity, manual thread binding, subagent branch tree, double-click copy snippet for find lookup, background Refine | [Install](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.1.0` | Native right-panel tab with read-only Thought-Chain Board, automatic session binding, native composer quote pills, noise-free transcript filtering, background or in-chat Refine | [Install](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.8.6` | Native right-sidebar tab, 3 density levels, double-click scroll & highlight in chat, expanded Refine semantic graph output, one-click view export | [Install](#deepseek-harness) |
 
 The legacy **Claude Code** edition (`v0.15.0`) is no longer maintained and is archived at the bottom of this page.
 
@@ -63,6 +63,18 @@ Click the red-boxed second button (**Refine**) in the top-right corner to reorga
 
 <p align="center">
   <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar top-right Refine button for reorganizing topic hierarchy and task statuses in long conversations" width="380" />
+</p>
+
+### Read-Only Thought-Chain Board (`Outline | Board`)
+
+In **Google Antigravity**, **OpenAI Codex Desktop**, and **WorkBuddy Desktop**, click **Board** in the top header (or press **`B`** when the panel is focused) to switch to the lightweight, read-only Thought-Chain Board (panels open on **Outline** by default):
+
+- **Works before Refine**: flat long threads auto-group into dashed draft phase blocks at context compaction points, 30-minute gaps, or every 6 turns with zero extra model tokens.
+- **Semantic edges and pivots after Refine**: a single **Refine** pass updates both the 3-level outline and the thought-chain graph—phase blocks (explore / hypothesis / pivot / implement / verify / blocked), pivot strip, semantic edges, and `why` reasoning cues.
+- **Read-only inspection and export**: supports pan and `⌘/Ctrl+wheel` zoom, adaptive narrow-column vertical flow / wide-column 3-column spatial grid, `0` / `F` fit-to-view, filter and `/` search spotlighting, clicking a card to highlight direct neighbors and open a bottom read-only inspector (one-way quote / open file / jump to outline / open child session), and one-click **Copy Mermaid**.
+
+<p align="center">
+  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar read-only Thought-Chain Board showing 3-column semantic phase blocks, pivot strip, and labeled Bezier edges" width="760" />
 </p>
 
 ### Q&A Tab: Reviewing Questions and Answers
@@ -173,19 +185,19 @@ Follow these steps:
 
 **Manual downloads:**
 
-- **Google Antigravity (`v1.4.5`)**: [`outline-sidebar-antigravity-v1.4.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip)
-- **OpenAI Codex Desktop (`v1.1.5`)**: [`outline-sidebar-codex-v1.1.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.5.zip)
-- **WorkBuddy Desktop (`v1.0.0`)**: [`outline-sidebar-workbuddy-v1.0.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.0.0.zip)
-- **DeepSeek Harness (`v1.8.5`)**: [`dsh-plugin-outline-sidebar-1.8.5.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.5.tgz)
-- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5)
+- **Google Antigravity (`v1.5.0`)**: [`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip)
+- **OpenAI Codex Desktop (`v1.2.0`)**: [`outline-sidebar-codex-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.2.0.zip)
+- **WorkBuddy Desktop (`v1.1.0`)**: [`outline-sidebar-workbuddy-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.1.0.zip)
+- **DeepSeek Harness (`v1.8.6`)**: [`dsh-plugin-outline-sidebar-1.8.6.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.6.tgz)
+- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0)
 
 ### Google Antigravity
 
 Requires **Node.js 18+** and the `agy` CLI.
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.4.5.zip
-unzip -o outline-sidebar-antigravity-v1.4.5.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
+unzip -o outline-sidebar-antigravity-v1.5.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -213,7 +225,7 @@ Restart **Codex Desktop** once if an older version was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.1.5.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.1.5.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.2.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` automatically binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -249,7 +261,7 @@ Restart **WorkBuddy Desktop** once after installation.
 <details>
 <summary>Optional: standalone ZIP, international edition, and direct mode</summary>
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.0.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.0.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.1.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration (without local marketplace): `npm run sync:workbuddy -- --mcp-direct`
@@ -258,7 +270,7 @@ Restart **WorkBuddy Desktop** once after installation.
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.8.5.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.5.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.8.5.tgz`, enable it, and restart Desktop.
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.8.6.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.6.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.8.6.tgz`, enable it, and restart Desktop.
 
 <details>
 <summary>Web edition install</summary>
@@ -294,7 +306,8 @@ dsh web
 | **4 header icons** | Refresh · Background **Refine** · Copy current view as Markdown · Fold / Expand all |
 | **Bottom-right density slider** | Switch between Density 1 (active only) / Density 2 (summary) / Density 3 (full details) |
 | **Bottom Attention Ruler** | Opens at the rightmost latest turn; vertical scroll moves horizontally; clicking a bar expands only that item step by step |
-| **Keyboard** (AGY / Codex / WorkBuddy) | `/` search, `Esc` close menu or clear search, `↑/↓` move, `Enter` toggle fold (IME-safe) |
+| **Header `Outline \| Board` toggle** (AGY / Codex / WorkBuddy) | Switch between the 3-level outline and the read-only Thought-Chain Board (or press `B`); supports pan, `⌘/Ctrl+wheel` zoom, `0`/`F` fit-to-view, vertical/spatial switch, and Copy Mermaid |
+| **Keyboard** (AGY / Codex / WorkBuddy) | `/` search, `B` toggle Outline/Board, `0`/`F` fit board view, `Esc` close menu, inspector, or clear search, `↑/↓` move, `Enter` toggle fold (IME-safe) |
 
 ### Slash Commands
 
@@ -311,7 +324,8 @@ dsh web
 | Session binding | Automatic | Manual picker or automatic with optional helper hook | Automatic; click header to switch | Automatic |
 | Double-click jump | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Scroll chat directly to message with highlight |
 | Quote behavior | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft and clipboard, no auto-send |
-| Refine | Silent in background | Silent in background | Silent in background when local CLI is signed in; falls back to in-chat Refine otherwise | Uses the current session model |
+| Refine | Silent in background (with semantic graph output) | Silent in background (with semantic graph output) | Silent in background when local CLI is signed in; falls back to in-chat Refine otherwise | Uses the current session model (emits `flow`/`board` data) |
+| Read-only Thought-Chain Board | Supported (`Outline \| Board` / `B`) | Supported (`Outline \| Board` / `B`) | Supported (`Outline \| Board` / `B`) | Exposes API data; board view not mounted yet |
 
 ## Privacy and Safety
 

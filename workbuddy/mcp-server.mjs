@@ -31,7 +31,7 @@ import {
   updateWorkBuddyNodeFlags
 } from './workbuddy-store.mjs';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const PANEL_RESOURCE_URI = 'ui://outline-sidebar/workbuddy-panel-v1';
 export const updateChecker = createUpdateChecker({
   platform: 'workbuddy',
