@@ -5630,7 +5630,7 @@
                     );
                   })()
                 : null,
-              !hasRealPivot && board && board.isFallback
+              !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
                 ? h('div', { className: 'dsh-ol-board-drafthint' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
                 : hasRealPivot && isDrawerOpen
                   ? h('div', { className: 'dsh-ol-board-pdrawer' },
@@ -8016,11 +8016,12 @@
       const isBoard = viewMode === 'board' || isGlobal;
       const livePreview = refining && refineProgress && refineProgress.previewPayload ? refineProgress.previewPayload : null;
       const effectiveBoard = livePreview && livePreview.board ? livePreview.board : payload.board;
-      const effectiveHeaderTitle =
+      const effectiveHeaderTitle = String(
         (livePreview && livePreview.title) ||
         (refining && refineProgress && refineProgress.sessionTitle) ||
         payload.title ||
-        i18n.defaultTitle;
+        i18n.defaultTitle
+      ).replace(/`/g, '');
 
       const refineProgressBarEl = refining
         ? (() => {
