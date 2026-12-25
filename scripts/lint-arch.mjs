@@ -10,6 +10,7 @@ const EXCLUDED_TOP_DIRS = new Set(["node_modules", ".git", "tests", "tools", "ho
 const CORE_FILES = [
   "lib/outline-core.mjs",
   "lib/refine-core.mjs",
+  "lib/refine-runner.mjs",
   "lib/board-core.mjs",
   "lib/board-layout.mjs",
   "lib/fs-utils.mjs",
