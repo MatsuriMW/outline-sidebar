@@ -3410,6 +3410,24 @@ for (const rel of [
   assert.equal(checkCooldown.status, 'available');
   assert.equal(legacyReqCount, countAfterCheck1, '10s manual cooldown avoids duplicate GitHub requests');
 
+  // Fresh instance reload after dismissVersion must preserve dismissed state across 304 refresh
+  const reloadedUc = uc.createUpdateChecker({
+    platform: 'codex',
+    currentVersion: '1.1.1',
+    getStoreDir: () => tmpUcDir,
+    manualCooldownMs: 0,
+    forceEnable: true,
+    fetchFn: async () => ({
+      ok: true,
+      status: 304,
+      headers: { get: () => '"v2"' },
+      json: async () => ({})
+    })
+  });
+  await reloadedUc.refreshNow();
+  assert.equal(reloadedUc.getUpdateInfo(), null, 'reloaded update checker suppresses dismissed version after 304');
+  assert.equal(reloadedUc.getUpdateInfo({ includeDismissed: true }).dismissed, true, 'reloaded includeDismissed shares persisted cache');
+
   // Verify disabled / up_to_date / error envelopes from checkNow
   const disCheck = await disabledChecker.checkNow({ ignoreDismissed: true });
   assert.equal(disCheck.status, 'disabled');
@@ -4011,6 +4029,27 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     wbStore.clearWorkBuddyOutlineSession(wbSid);
     const afterClearWb = wbStore.syncWorkBuddySession(wbSid);
     assert.equal(afterClearWb.nodes.length, 0, 'clearedTranscriptSig suppresses immediate re-sync after clear');
+
+    // Fresh store instance reload on disk keeps clearedTranscriptSig and never resurrects cleared nodes
+    const { createSessionPersistence, createSyncedOutlineStore } = await importRel('lib/session-store.mjs');
+    const tmpReloadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'osb-clear-reload-'));
+    try {
+      const makeStore = () => createSyncedOutlineStore({
+        persistence: createSessionPersistence({ getStoreDir: () => tmpReloadDir }),
+        probeSync: () => ({ sig: 'sig-v1', branchSig: 'b0', combinedSig: 'sig-v1|b0' }),
+        readRootsForSync: () => ({ roots: [], meta: {} }),
+        readTranscriptTurns: () => [{ id: 't1', turn: 1, title: 'Keep cleared', question: 'Q', conclusion: 'A' }],
+        attachBranches: (turns) => turns,
+        mergeCuratedBranches: (nodes) => nodes
+      });
+      const firstStore = makeStore();
+      assert.equal(firstStore.syncSession('conv-reload').nodes.length, 1);
+      firstStore.clearOutlineSession('conv-reload');
+      const secondStore = makeStore();
+      assert.equal(secondStore.syncSession('conv-reload').nodes.length, 0, 'fresh reloaded store keeps cleared outline empty for same transcript sig');
+    } finally {
+      fs.rmSync(tmpReloadDir, { recursive: true, force: true });
+    }
 
     wbStore.recordWorkBuddyHookEvent({
       hook_event_name: 'SessionStart',

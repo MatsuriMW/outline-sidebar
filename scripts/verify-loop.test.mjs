@@ -204,3 +204,38 @@ test("full mode maintains CI parity with .github/workflows/ci.yml", () => {
     assert.ok(ids.has("verify-all"), "full mode missing verify-all from ci.yml");
   }
 });
+
+test("check-staged-files blocks oversized blobs while allowlisting docs/views-showcase.png", async () => {
+  const { validateStagedFiles } = await import("./check-staged-files.mjs");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-staged-size-"));
+  try {
+    const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+    const git = (...args) => {
+      const r = spawnSync("git", args, { cwd: tmp, env: gitEnv, encoding: "utf8", windowsHide: true });
+      assert.equal(r.status, 0, r.stderr || r.stdout);
+    };
+    git("init", "-q");
+    git("config", "user.email", "test@example.com");
+    git("config", "user.name", "Test");
+    fs.writeFileSync(path.join(tmp, "seed.txt"), "ok\n", "utf8");
+    git("add", "seed.txt");
+    git("commit", "-qm", "seed");
+
+    fs.mkdirSync(path.join(tmp, "docs"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "docs", "views-showcase.png"), Buffer.alloc(1050 * 1024));
+    fs.writeFileSync(path.join(tmp, "大文件.sqlite"), Buffer.alloc(1100 * 1024));
+    git("add", "docs/views-showcase.png", "大文件.sqlite");
+    fs.writeFileSync(path.join(tmp, "大文件.sqlite"), "small");
+
+    const blocked = validateStagedFiles({ root: tmp, allowLarge: false });
+    assert.equal(blocked.ok, false);
+    assert.ok(blocked.errors.some((e) => e.includes("大文件.sqlite")));
+    assert.ok(!blocked.errors.some((e) => e.includes("docs/views-showcase.png")));
+
+    const bypassed = validateStagedFiles({ root: tmp, allowLarge: true });
+    assert.equal(bypassed.ok, true);
+    assert.ok(bypassed.warnings.length >= 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
