@@ -45,6 +45,7 @@ const SYNC_MAP = [
   ['sidecars/outline_pane/styles.css', 'sidecars/outline_pane/styles.css'],
   ['sidecars/outline_pane/icons.js', 'sidecars/outline_pane/icons.js'],
   ['sidecars/outline_pane/ruler.js', 'sidecars/outline_pane/ruler.js'],
+  ['sidecars/outline_pane/board.js', 'sidecars/outline_pane/board.js'],
   ['sidecars/outline_pane/app.js', 'sidecars/outline_pane/app.js'],
   ['codex/codex-db.mjs', 'codex/codex-db.mjs'],
   ['codex/codex-branches.mjs', 'codex/codex-branches.mjs'],

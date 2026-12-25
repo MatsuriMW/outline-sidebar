@@ -40,6 +40,7 @@ const SYNC_MAP = [
   ['sidecars/outline_pane/styles.css', 'sidecars/outline_pane/styles.css'],
   ['sidecars/outline_pane/icons.js', 'sidecars/outline_pane/icons.js'],
   ['sidecars/outline_pane/ruler.js', 'sidecars/outline_pane/ruler.js'],
+  ['sidecars/outline_pane/board.js', 'sidecars/outline_pane/board.js'],
   ['sidecars/outline_pane/app.js', 'sidecars/outline_pane/app.js'],
   ['workbuddy/workbuddy-db.mjs', 'workbuddy/workbuddy-db.mjs'],
   ['workbuddy/workbuddy-store.mjs', 'workbuddy/workbuddy-store.mjs'],

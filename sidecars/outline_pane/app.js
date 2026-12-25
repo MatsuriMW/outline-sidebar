@@ -31,6 +31,12 @@
         ICON_FILE,
         ICON_ZIPPER,
         ICON_PLAN,
+        ICON_FIT_VIEW,
+        ICON_ORIENT_VERTICAL,
+        ICON_ORIENT_HORIZONTAL,
+        ICON_MERMAID,
+        ICON_MINUS,
+        ICON_PLUS,
         ZIPPER_RULER_SVG,
         FIRE_MS,
         STATUS_GROUPS,
@@ -61,6 +67,10 @@
         getTopicRootId,
         normalizeBranchFileConflictsMap
       } = window.__OUTLINE_DENSITY__ || {};
+
+      const {
+        createThoughtBoard
+      } = window.__OUTLINE_BOARD__ || {};
 
       const HOST_LABEL =
         (window.sidecar && typeof window.sidecar.hostLabel === 'string' && window.sidecar.hostLabel.trim()) ||
@@ -122,7 +132,13 @@
           synced: (n) => n > 0 ? `已同步 · ${n} 轮` : '暂无可同步对话记录',
           openedFile: (name) => `已在侧栏打开 ${name}`,
           copiedFile: '已复制文件路径',
-          refineDone: '目录已静默整理为 3 层结构',
+          viewTree: '目录',
+          viewBoard: '白板',
+          viewBoardTip: '思维链白板 (B)',
+          viewTreeTip: '认知目录 (B)',
+          refineDone: '目录与白板已静默整理完成',
+          refineDoneBoardAction: '看白板',
+          toastMermaidCopied: '已复制 Mermaid 流程图代码',
           refineSent: '正在静默整理为 3 层目录…',
           refineCopied: '整理失败，已保留原目录',
           unbound: '当前面板未绑定具体会话，请在单个对话右侧栏打开 Outline。',
@@ -231,7 +247,13 @@
           synced: (n) => n > 0 ? `Synced · ${n} turns` : 'No transcript turns found yet',
           openedFile: (name) => `Opened ${name} in side pane`,
           copiedFile: 'Copied file path',
-          refineDone: 'Refined into 3-level outline',
+          viewTree: 'Outline',
+          viewBoard: 'Board',
+          viewBoardTip: 'Thought-chain board (B)',
+          viewTreeTip: 'Outline directory (B)',
+          refineDone: 'Outline & board refined',
+          refineDoneBoardAction: 'View board',
+          toastMermaidCopied: 'Copied Mermaid flowchart',
           refineSent: 'Refining silently into 3 levels…',
           refineCopied: 'Refinement failed; existing outline preserved',
           unbound: 'No conversation bound to this pane. Open Outline inside a specific conversation.',
@@ -406,6 +428,9 @@
         updatedAt: 0,
         nodes: [],
         ruler: null,
+        flow: null,
+        board: null,
+        viewMode: 'tree',
         compactions: [],
         contextUsage: null,
         branchFileConflicts: {},
@@ -574,6 +599,8 @@
           state.updatedAt = 0;
           state.nodes = [];
           state.ruler = null;
+          state.flow = null;
+          state.board = null;
           state.compactions = [];
           state.contextUsage = null;
           state.branchFileConflicts = {};
@@ -685,6 +712,68 @@
         render();
         const i18n = t();
         showToast(level === 1 ? i18n.detail1 : level === 2 ? i18n.detail2 : i18n.detail3);
+      }
+
+      const thoughtBoard = typeof createThoughtBoard === 'function'
+        ? createThoughtBoard({
+            stageEl: document.getElementById('boardStage'),
+            escapeHtml,
+            renderStatusSvg,
+            getStatusMeta,
+            formatTurn,
+            ICON_PIN_FILLED,
+            ICON_STALE,
+            ICON_SUBAGENT,
+            ICON_SWARM,
+            ICON_QUOTE,
+            ICON_FILE,
+            ICON_EXTERNAL,
+            ICON_FIT_VIEW,
+            ICON_ORIENT_VERTICAL,
+            ICON_ORIENT_HORIZONTAL,
+            ICON_MERMAID,
+            ICON_MINUS,
+            ICON_PLUS,
+            ICON_CHEVRON_DOWN: CHEVRON_DOWN,
+            ICON_CHEVRON_RIGHT: CHEVRON_RIGHT,
+            onQuoteNode: (nodeId) => {
+              const node = state.nodes.find((n) => n.id === nodeId);
+              if (!node) return;
+              const i18n = t();
+              const detailLabel = node.why ? (state.lang === 'zh' ? '理由' : 'Why') : '';
+              quoteToComposer(node, detailLabel, node.why || '');
+              showToast(i18n.toastQuoted);
+            },
+            onRevealInTree: (nodeId) => {
+              setViewMode('tree', { skipRender: true });
+              jumpToNode(nodeId);
+            },
+            onDoubleClickNode: (nodeId) => {
+              setViewMode('tree', { skipRender: true });
+              handleTitleRowDoubleClick(nodeId);
+            },
+            onOpenFile: (relPath) => openFileInHost(relPath),
+            onOpenConversation: (convId) => openConversationInHost(convId),
+            onCopyMermaid: (mermaidText) => {
+              copyFallback(mermaidText);
+              showToast(t().toastMermaidCopied);
+            }
+          })
+        : null;
+
+      function setViewMode(nextMode, { skipRender = false } = {}) {
+        const mode = nextMode === 'board' ? 'board' : 'tree';
+        if (mode === state.viewMode && !skipRender) return;
+        state.viewMode = mode;
+        state.menuNodeId = null;
+        state.statusPickerNodeId = null;
+        if (mode === 'board') {
+          attentionRuler.closeZipperPopover();
+        }
+        if (!skipRender) render();
+        if (mode === 'board' && thoughtBoard && !skipRender) {
+          requestAnimationFrame(() => thoughtBoard.fitView());
+        }
       }
 
       const attentionRuler = createAttentionRuler({
@@ -1042,7 +1131,11 @@
           } else {
             state.nodeDensityOverrides.clear();
           }
-          showToast(i18n.refineDone);
+          showToast(i18n.refineDone, {
+            actionLabel: i18n.refineDoneBoardAction,
+            durationMs: 4200,
+            onAction: () => setViewMode('board')
+          });
         } catch (err) {
           showToast((err && err.message) || i18n.refineCopied);
         } finally {
@@ -1068,12 +1161,34 @@
         }
       }
 
-      function showToast(text) {
+      function showToast(text, opts = null) {
         const el = document.getElementById('toast');
-        el.textContent = text;
+        el.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = text;
+        el.appendChild(span);
+        let durationMs = 1800;
+        const hasAction = Boolean(
+          opts && typeof opts === 'object' && opts.actionLabel && typeof opts.onAction === 'function'
+        );
+        el.classList.toggle('has-action', hasAction);
+        if (hasAction) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-action-btn';
+          btn.textContent = opts.actionLabel;
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            el.classList.remove('visible');
+            clearTimeout(showToast._timer);
+            opts.onAction();
+          });
+          el.appendChild(btn);
+          durationMs = Number(opts.durationMs) || 4000;
+        }
         el.classList.add('visible');
         clearTimeout(showToast._timer);
-        showToast._timer = setTimeout(() => el.classList.remove('visible'), 1800);
+        showToast._timer = setTimeout(() => el.classList.remove('visible'), durationMs);
       }
 
       function copyFallback(text) {
@@ -1183,6 +1298,8 @@
           state.updatedAt = payload.updatedAt || state.updatedAt;
           state.nodes = payload.nodes;
           state.ruler = payload.ruler || null;
+          state.flow = payload.flow || null;
+          state.board = payload.board || null;
           state.compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
           state.contextUsage = payload.contextUsage || (state.ruler && state.ruler.contextUsage) || null;
           state.branchFileConflicts =
@@ -1436,6 +1553,25 @@
       function render() {
         const i18n = t();
         const isBound = Boolean(state.conversationId);
+        const isBoard = state.viewMode === 'board';
+        const shellEl = document.querySelector('.app-shell');
+        if (shellEl) shellEl.classList.toggle('is-board-view', isBoard);
+        const viewTreeBtn = document.getElementById('viewTreeBtn');
+        const viewBoardBtn = document.getElementById('viewBoardBtn');
+        if (viewTreeBtn) {
+          viewTreeBtn.textContent = i18n.viewTree;
+          viewTreeBtn.title = i18n.viewTreeTip;
+          viewTreeBtn.classList.toggle('active', !isBoard);
+          viewTreeBtn.setAttribute('aria-selected', !isBoard ? 'true' : 'false');
+        }
+        if (viewBoardBtn) {
+          viewBoardBtn.textContent = i18n.viewBoard;
+          viewBoardBtn.title = i18n.viewBoardTip;
+          viewBoardBtn.classList.toggle('active', isBoard);
+          viewBoardBtn.setAttribute('aria-selected', isBoard ? 'true' : 'false');
+        }
+        const boardStageEl = document.getElementById('boardStage');
+        if (boardStageEl) boardStageEl.style.display = isBoard ? 'flex' : 'none';
         const canPickThread = isCodexHostWithPicker();
         const titleEl = document.getElementById('sessionTitle');
         titleEl.textContent = state.title || i18n.defaultTitle;
@@ -2097,6 +2233,18 @@
         }
         syncInteractiveClasses(indexes);
         attentionRuler.updateViewportRail();
+
+        if (isBoard && thoughtBoard) {
+          thoughtBoard.render({
+            board: state.board,
+            conversationId: state.conversationId,
+            lang: state.lang,
+            isBound,
+            nodesCount: nodes.length,
+            isFilterActive: Boolean(state.lens !== 'all' || state.query.trim() || state.fileFilter),
+            matchesCard: matchesNode
+          });
+        }
       }
 
       document.addEventListener('keydown', (e) => {
@@ -2111,7 +2259,10 @@
           }
           return;
         }
-        if (e.key === 'Escape' && (state.menuNodeId || state.statusPickerNodeId || state.fileFilter)) {
+        if (e.key === 'Escape' && (state.menuNodeId || state.statusPickerNodeId || state.fileFilter || (state.viewMode === 'board' && thoughtBoard && thoughtBoard.hasInspectorOpen()))) {
+          if (state.viewMode === 'board' && thoughtBoard && thoughtBoard.closeInspector()) {
+            return;
+          }
           state.menuNodeId = null;
           state.statusPickerNodeId = null;
           attentionRuler.closeZipperPopover();
@@ -2121,6 +2272,18 @@
         if (e.key === '/') {
           e.preventDefault();
           document.getElementById('searchInput').focus();
+          return;
+        }
+        if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          setViewMode(state.viewMode === 'board' ? 'tree' : 'board');
+          return;
+        }
+        if (state.viewMode === 'board') {
+          if ((e.key === '0' || e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            if (thoughtBoard) thoughtBoard.fitView();
+          }
           return;
         }
         const order = state.visibleOrderIds;
@@ -2433,6 +2596,11 @@
             b.classList.toggle('active', b.getAttribute('data-lens') === state.lens);
           });
           render();
+          return;
+        }
+        const viewBtn = e.target.closest('[data-view]');
+        if (viewBtn) {
+          setViewMode(viewBtn.getAttribute('data-view'));
         }
       });
 

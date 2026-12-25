@@ -32,7 +32,9 @@ const ASSET_PATHS = {
   styles: path.join(__dirname, 'styles.css'),
   icons: path.join(__dirname, 'icons.js'),
   density: path.resolve(__dirname, '../../lib/density-model.mjs'),
+  boardLayout: path.resolve(__dirname, '../../lib/board-layout.mjs'),
   ruler: path.join(__dirname, 'ruler.js'),
+  board: path.join(__dirname, 'board.js'),
   app: path.join(__dirname, 'app.js')
 };
 const assetCache = { sig: '', html: '' };
@@ -58,13 +60,20 @@ export function readIndexHtml() {
     fs.readFileSync(ASSET_PATHS.density, 'utf8'),
     '__OUTLINE_DENSITY__'
   );
+  const boardLayout = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.boardLayout, 'utf8'),
+    '__OUTLINE_BOARD_LAYOUT__'
+  );
   const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
+  const board = fs.readFileSync(ASSET_PATHS.board, 'utf8');
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const assembled = tpl
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
     .replace('/* __OUTLINE_DENSITY__ */', () => density)
+    .replace('/* __OUTLINE_BOARD_LAYOUT__ */', () => boardLayout)
     .replace('/* __OUTLINE_RULER__ */', () => ruler)
+    .replace('/* __OUTLINE_BOARD__ */', () => board)
     .replace('/* __OUTLINE_APP__ */', () => app);
   assetCache.sig = sig;
   assetCache.html = assembled;

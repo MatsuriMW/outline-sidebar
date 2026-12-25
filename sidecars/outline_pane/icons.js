@@ -29,6 +29,12 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   const ICON_FILE = '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 2.2H4.2a1 1 0 0 0-1 1v9.6a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V5.5L9.5 2.2z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M9.5 2.2V5.5h3.3" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>';
   const ICON_ZIPPER = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.2" y="1.5" width="5.6" height="4.2" rx="1.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.7v8.8" stroke="currentColor" stroke-width="1" stroke-opacity="0.45"/><path d="M5.2 7.5h2.8M8 9.2h2.8M5.2 10.9h2.8M8 12.6h2.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
   const ICON_PLAN = '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8L13.5 8 8 14.2 2.5 8 8 1.8z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>';
+  const ICON_FIT_VIEW = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><rect x="5.6" y="5.6" width="4.8" height="4.8" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>';
+  const ICON_ORIENT_VERTICAL = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4.5" y="2" width="7" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="4.5" y="10" width="7" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  const ICON_ORIENT_HORIZONTAL = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="4.5" width="4.5" height="7" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9.5" y="4.5" width="4.5" height="7" rx="1" stroke="currentColor" stroke-width="1.3"/><path d="M6.5 8h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  const ICON_MERMAID = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="3.5" cy="4" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="12.5" cy="4" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="12" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M4.8 5.2L7 10.6M11.2 5.2L9 10.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  const ICON_MINUS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const ICON_PLUS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ZIPPER_RULER_SVG = '<svg class="zipper-svg" width="14" height="46" viewBox="0 0 14 46" fill="none" aria-hidden="true"><rect x="4" y="1.5" width="6" height="5.5" rx="1.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.25"/><rect x="5.2" y="7" width="3.6" height="5.2" rx="1.2" fill="var(--bg)" stroke="currentColor" stroke-width="1.15"/><circle cx="7" cy="10.2" r="0.7" fill="currentColor"/><line x1="7" y1="13" x2="7" y2="45" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.28"/><rect x="3.5" y="14.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="17" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="19.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="22" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="24.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="27" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="29.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="32" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="34.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="37" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="39.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="42" width="3.5" height="1.7" rx="0.55" fill="currentColor"/></svg>';
 
   const FIRE_MS = 2500;
@@ -172,6 +178,12 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
     ICON_FILE,
     ICON_ZIPPER,
     ICON_PLAN,
+    ICON_FIT_VIEW,
+    ICON_ORIENT_VERTICAL,
+    ICON_ORIENT_HORIZONTAL,
+    ICON_MERMAID,
+    ICON_MINUS,
+    ICON_PLUS,
     ZIPPER_RULER_SVG,
     FIRE_MS,
     STATUS_META,

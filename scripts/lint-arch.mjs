@@ -99,6 +99,7 @@ export function checkSidecarNoExternalUrls(rootDir = DEFAULT_ROOT) {
     "sidecars/outline_pane/index.html",
     "sidecars/outline_pane/styles.css",
     "sidecars/outline_pane/ruler.js",
+    "sidecars/outline_pane/board.js",
     "sidecars/outline_pane/app.js",
   ]) {
     const abs = path.join(rootDir, rel);
