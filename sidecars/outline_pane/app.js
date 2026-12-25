@@ -647,6 +647,8 @@
           state.board = null;
           state.viewMode = detectDefaultViewMode();
           state.userChoseViewMode = false;
+          stopRefineMonitors();
+          state.refining = false;
           state.refineStartedAt = 0;
           state.refineProgress = null;
           state.compactions = [];
@@ -1267,6 +1269,7 @@
             thoughtBoard.render({
               board: previewBoard,
               conversationId: state.conversationId,
+              sessionTitle: (nextProg.previewPayload && nextProg.previewPayload.title) || nextProg.sessionTitle || state.title || t().defaultTitle,
               lang: state.lang,
               isBound: Boolean(state.conversationId),
               nodesCount: state.nodes.length,
@@ -1304,6 +1307,7 @@
 
       async function handleRefineClick(forceFull = false) {
         if (!state.conversationId || state.refining || state.busy) return;
+        const reqConvId = state.conversationId;
         clearPendingTitleClick();
         const i18n = t();
         state.refining = true;
@@ -1325,6 +1329,7 @@
         startRefineMonitors();
         try {
           await apiPostAction('refine', forceFull ? { forceFull: true } : {});
+          if (state.conversationId !== reqConvId) return;
           if (state.detail === 1) {
             const indexes = computeDerivedIndexes(state.nodes);
             applyAdaptiveStateForDensity1(state.nodes, state, indexes, getEffectiveStatus);
@@ -1337,13 +1342,16 @@
             onAction: () => setViewMode('board')
           });
         } catch (err) {
+          if (state.conversationId !== reqConvId) return;
           showToast((err && err.message) || i18n.refineCopied);
         } finally {
-          stopRefineMonitors();
-          state.refining = false;
-          state.refineStartedAt = 0;
-          state.refineProgress = null;
-          render();
+          if (state.conversationId === reqConvId) {
+            stopRefineMonitors();
+            state.refining = false;
+            state.refineStartedAt = 0;
+            state.refineProgress = null;
+            render();
+          }
         }
       }
 

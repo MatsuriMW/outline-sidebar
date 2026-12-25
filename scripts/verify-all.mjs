@@ -4323,7 +4323,10 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(!boardUiSrc.includes("closest('.board-card, .board-controls')"), 'board.js allows dragging from cards and blocks');
   assert(boardUiSrc.includes('suppressClickUntil') && boardUiSrc.includes('< 4'), 'board.js guards card clicks with 4px drag threshold');
   assert(boardUiSrc.includes('hiddenCardIds') && boardUiSrc.includes('branchClusters'), 'board.js auto-unfolds folded cards/clusters in focusCard');
+  assert(boardUiSrc.includes('.board-fold-pill, .board-branch-cluster, .board-out-chip'), 'board.js preserves selection when clicking pills/clusters/chips');
   assert(appUiSrc.includes('forceFull'), 'app.js supports Shift+Click forceFull refine');
+  assert(appUiSrc.includes('stopRefineMonitors();') && appUiSrc.includes('state.conversationId !== reqConvId'), 'app.js resets refine monitors on conversation switch and guards stale completion');
+  assert(appUiSrc.includes('isStreamingPreview: true') && appUiSrc.includes('sessionTitle: (nextProg.previewPayload'), 'app.js passes sessionTitle during streaming board preview');
 
   // 14. Streaming Refine parser & tracker (non-throwing, partial JSON, preview throttling)
   const partial1 = '```json\n{"sessionTitle":"重构白板与\\"流式\\"","topics":[{"title":"阶段一","phase":"explore","blockSummary":"拆解","sourceTurns":[],"status":"","question":"","conclusion":"","openItems":[],"children":[{"title":"排查","sourceTurns":[1,2],"status":"DONE","question":"","conclusion":"结论","openItems":[],"stepKind":"finding","why":"","children":[]}]},{"title":"阶段二","children":[{"title":"进行中","sourceTurns":[3]';

@@ -780,7 +780,9 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         if (e.target && e.target.closest && e.target.closest('.board-controls, .board-block-copy-btn, .board-outcome-copy-btn')) return;
-        const startedOnCard = Boolean(e.target && e.target.closest && e.target.closest('[data-board-card]'));
+        const startedOnCard = Boolean(
+          e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
+        );
         panDrag = {
           pointerId: e.pointerId,
           startX: e.clientX,
