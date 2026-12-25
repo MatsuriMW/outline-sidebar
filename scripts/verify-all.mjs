@@ -4631,6 +4631,51 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   }
   assert(codexRefSrc.includes('os.tmpdir()') && codexRefSrc.includes('detachChildProcess') && codexRefSrc.includes('createRefineOrchestrator'), 'Codex refine uses tmpdir cwd, shared orchestrator, and early-resolve detach');
 
+  // Regression: Codex early resolve defers tmpDir cleanup until detached child closes (PR #31)
+  {
+    const { EventEmitter: CodexEE } = await import('node:events');
+    let capturedOutPath = '';
+    let mockChild = null;
+    const validCodexPayload = JSON.stringify({
+      sessionTitle: '延迟清理',
+      topics: [{ title: '阶段', children: [{ title: '步骤', sourceTurns: [1] }] }]
+    });
+    const earlyPromise = codexRefMod.defaultCodexExecRunner('prompt', 'gpt-6-luna', {}, {
+      spawnFn: (_bin, args) => {
+        const outIdx = args.indexOf('-o');
+        capturedOutPath = outIdx >= 0 ? args[outIdx + 1] : '';
+        mockChild = new CodexEE();
+        mockChild.exitCode = null;
+        mockChild.signalCode = null;
+        mockChild.stdout = Object.assign(new CodexEE(), { resume() {}, unref() {} });
+        mockChild.stderr = Object.assign(new CodexEE(), { resume() {}, unref() {} });
+        mockChild.stdin = Object.assign(new CodexEE(), {
+          end() {
+            setImmediate(() => {
+              mockChild.stdout.emit('data', `${JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: validCodexPayload } })}\n`);
+            });
+          }
+        });
+        mockChild.kill = () => {};
+        mockChild.unref = () => {};
+        return mockChild;
+      }
+    });
+    const earlyText = await earlyPromise;
+    assert.equal(JSON.parse(earlyText).sessionTitle, '延迟清理', 'Codex runner resolves early on valid item.completed');
+    assert(capturedOutPath && fs.existsSync(path.dirname(capturedOutPath)), 'tmpDir stays alive until detached Codex child closes');
+    mockChild.exitCode = 0;
+    mockChild.emit('close', 0);
+    assert.equal(fs.existsSync(path.dirname(capturedOutPath)), false, 'tmpDir is removed once detached Codex child closes');
+  }
+
+  // Regression: AGY warm pool fallback only retries transient failures (PR #31)
+  assert.equal(agyRefMod.isTransientWarmPoolError(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })), true, 'EPIPE is transient');
+  assert.equal(agyRefMod.isTransientWarmPoolError(new Error('agy stream-json closed (1)')), true, 'stream-json closed is transient');
+  assert.equal(agyRefMod.isTransientWarmPoolError(new Error('Warm AGY refine timed out.')), false, 'timeout must not trigger fallback double-wait');
+  assert.equal(agyRefMod.isTransientWarmPoolError(new Error('Refine model status: ERROR')), false, 'model status error must not retry');
+  assert.equal(agyRefMod.isTransientWarmPoolError(new Error('401 unauthenticated quota exceeded')), false, 'auth/quota error must not retry');
+
   const dshIndexSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-host.mjs'), 'utf8');
   assert(dshIndexSrc.includes('createRefineOrchestrator') && dshIndexSrc.includes('reduceThinkingControls') && dshIndexSrc.includes('compactSchema: true'), 'DSH index.js uses shared orchestrator, compactSchema, and thinking controls reducer');
   assert(dshIndexSrc.includes('system: systemPrompt') && dshIndexSrc.includes('text: userBody'), 'DSH index.js separates systemPrompt and userBody without duplication');
@@ -4756,6 +4801,19 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(hbVm.blocks[0].cardCount, 4, 'block summary counts non-branch cards');
     assert.equal(hbVm.blocks[0].pivotCount, 1, 'block summary counts pivots');
     assert.equal(hbVm.blocks[0].attentionCount, 1, 'block summary counts attention cards');
+
+    // Regression: superseded ERRORED/TOREVIEW/openItems nodes are excluded from attentionCardIds & attentionCount (PR #35)
+    const supAttNodes = [
+      { id: 'sr1', parentId: null, isTopicGroup: true, title: '方案迭代', turn: 0 },
+      { id: 's1', parentId: 'sr1', title: '旧报错尝试', status: 'ERRORED', effectiveStatus: 'ERRORED', openItems: ['待查'], turn: 1, sourceTurns: [1] },
+      { id: 's2', parentId: 'sr1', title: '新修复方案', status: 'DONE', effectiveStatus: 'DONE', turn: 2, sourceTurns: [2] },
+      { id: 's3', parentId: 'sr1', title: '待复核项', status: 'TOREVIEW', effectiveStatus: 'TOREVIEW', turn: 3, sourceTurns: [3] }
+    ];
+    const supAttFlow = { summary: '', edges: [{ fromTurn: 1, toTurn: 2, type: 'pivots_to', label: '换方案' }], pivots: [] };
+    const supAttVm = boardCore.deriveBoardViewModel(supAttNodes, supAttFlow, { refined: true });
+    assert.equal(supAttVm.cards.find((c) => c.id === 's1').isSuperseded, true);
+    assert.deepEqual(supAttVm.attentionCardIds, ['s3'], 'attentionCardIds skips superseded ERRORED/openItems card');
+    assert.equal(supAttVm.blocks[0].attentionCount, 1, 'block attentionCount excludes superseded card');
     assert.equal(hbVm.blocks[0].hasDoing, true, 'block summary marks hasDoing');
     assert(hbVm.outcome.decisions.some((d) => d.nodeId === 'hb-18'), 'outcome decisions include pivot target with conclusion');
     assert(hbVm.outcome.artifacts.every((a) => Boolean(a.path)), 'outcome drops no-path note artifacts when path artifacts exist');
@@ -5085,6 +5143,25 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(resChunked.topics.length, seenModes.length, 'Orchestrator merges chunk topics');
     assert.equal(orch.isRunning('orch-long'), false, 'Orchestrator clears inFlight after completion');
     assert.equal(orch.getProgress('orch-long'), null, 'Orchestrator clears progress after completion');
+
+    // Regression: hooks.resetProgress clears stale previewPayload/topics while keeping startedAt (PR #31)
+    let beforeResetSnap = null;
+    let afterResetSnap = null;
+    await orch.run({
+      sessionId: 'orch-reset',
+      session: { title: '', refined: false, nodes: sparseTranscript },
+      baseNodes: sparseTranscript,
+      executePrompt: async ({ hooks }) => {
+        hooks.onDelta(JSON.stringify({ sessionTitle: '旧标题', topics: [{ title: '旧阶段', children: [{ title: '旧步', sourceTurns: [1] }] }] }));
+        beforeResetSnap = orch.getProgress('orch-reset');
+        hooks.resetProgress();
+        afterResetSnap = orch.getProgress('orch-reset');
+        return JSON.stringify({ sessionTitle: '新标题', topics: [{ title: '新阶段', children: [{ title: '新步', sourceTurns: [1] }] }] });
+      }
+    });
+    assert(beforeResetSnap && beforeResetSnap.parsedTopicsCount === 1 && beforeResetSnap.previewPayload, 'progress captured before reset');
+    assert(afterResetSnap && afterResetSnap.parsedTopicsCount === 0 && afterResetSnap.parsedTurnsCount === 0 && afterResetSnap.previewPayload === null && afterResetSnap.sessionTitle === '' && afterResetSnap.topicTitles.length === 0, 'resetProgress clears stale preview/counts/title');
+    assert.equal(afterResetSnap.startedAt, beforeResetSnap.startedAt, 'resetProgress preserves startedAt timer');
 
     // 24f. AGY warm worker pool (zero-token standby, strict isolation, reuse, drain, LRU, dispose, error cleanup)
     const { EventEmitter } = await import('node:events');

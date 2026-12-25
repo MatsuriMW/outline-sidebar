@@ -233,6 +233,29 @@ function defaultExecRunner(prompt, model, hooks = {}) {
   });
 }
 
+const TRANSIENT_POOL_ERROR_CODES = new Set([
+  'ENOENT',
+  'EPIPE',
+  'ECONNRESET',
+  'ECHILD',
+  'ERR_STREAM_DESTROYED',
+  'ERR_STREAM_WRITE_AFTER_END'
+]);
+
+/**
+ * Only transparently fall back from the warm worker pool to one-shot spawn for
+ * transient process/pipe/startup failures, never for timeouts, auth/quota, or model errors.
+ */
+export function isTransientWarmPoolError(err) {
+  if (!err) return false;
+  if (err.code && TRANSIENT_POOL_ERROR_CODES.has(String(err.code))) return true;
+  const msg = String(err.message || err);
+  if (/timed\s*out|timeout|refine model status:|unauthenticated|unauthorized|permission|quota|rate\s*limit|\b401\b|\b403\b|\b429\b/i.test(msg)) {
+    return false;
+  }
+  return /\b(?:ENOENT|EPIPE|ECONNRESET|ECHILD|ERR_STREAM_DESTROYED|ERR_STREAM_WRITE_AFTER_END)\b|stream-json closed|broken pipe|spawn\b/i.test(msg);
+}
+
 export async function refineSessionWithLightweightModel(
   conversationId,
   { runner = defaultExecRunner, model = process.env.OUTLINE_SIDEBAR_REFINE_MODEL || DEFAULT_MODEL, forceFull = false } = {}
@@ -262,8 +285,9 @@ export async function refineSessionWithLightweightModel(
       if (useWarmPool && mode !== 'chunk') {
         try {
           return await workerPool.runTurn(conversationId, prompt, model, hooks);
-        } catch {
-          // Transparent fallback to one-shot runner on warm worker error
+        } catch (err) {
+          if (!isTransientWarmPoolError(err)) throw err;
+          if (hooks && typeof hooks.resetProgress === 'function') hooks.resetProgress();
         }
       }
       return runner(prompt, model, hooks);
