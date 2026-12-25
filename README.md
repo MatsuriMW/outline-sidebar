@@ -6,7 +6,7 @@
 
 Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲与**只读思维链白板**插件：它一方面帮你**看清自己到底干了些什么**（改动文件、敲定方案、验证状态与成果总账），另一方面把冗长对话里的**骨干与思维链提取出来**（探索、假设、关键转折、取舍理由与最终定论），整理成最多 3 层的结构目录与可缩放的思维链白板（全屏窗口打开时默认直接进入白板，分屏保持目录），配合底部刻度尺跟踪进度。
 
-当前维护四个客户端版本：**Google Antigravity（`v1.8.0`）**、**OpenAI Codex Desktop（`v1.5.0`）**、**WorkBuddy Desktop（`v1.4.0`）** 和 **DeepSeek Harness（`v1.11.0`）**。
+当前维护四个客户端版本：**Google Antigravity（`v1.8.1`）**、**OpenAI Codex Desktop（`v1.5.1`）**、**WorkBuddy Desktop（`v1.4.1`）** 和 **DeepSeek Harness（`v1.11.1`）**。
 
 ## 目录
 
@@ -32,10 +32,10 @@ Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲与**只�
 
 | 客户端 | 当前版本 | 特点 | 跳转 |
 |---|---|---|---|
-| **Google Antigravity** | `v1.8.0` | 按会话独立的右侧大纲、只读思维链白板（`目录 \| 白板` / 全屏默认白板）、流式 Refine 进度条、三档信息密度、双击复制片段配合查找定位、子代理分支树 | [安装](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.5.0` | 与 Antigravity 一致的侧栏界面与只读思维链白板（全屏默认白板）、流式 Refine 进度条、支持手动绑定当前会话、子代理分支树、双击复制片段配合查找定位 | [安装](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.4.0` | 原生右侧面板标签页与只读思维链白板（全屏默认白板）、流式 Refine 进度条、自动绑定当前会话、点击引用插入输入框引用标签、过滤无关系统文本 | [安装](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.11.0` | 原生右侧栏标签页、完整只读思维链白板（全屏自动展开右侧栏并以白板打开）、流式 Refine 进度条、三档信息密度、双击直接滚动到原消息并高亮、一键导出当前视图 | [安装](#deepseek-harness) |
+| **Google Antigravity** | `v1.8.1` | 按会话独立的右侧大纲、只读思维链白板（`目录 \| 白板` / 全屏默认白板）、流式 Refine 进度条、三档信息密度、双击复制片段配合查找定位、子代理分支树 | [安装](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.5.1` | 与 Antigravity 一致的侧栏界面与只读思维链白板（全屏默认白板）、流式 Refine 进度条、支持手动绑定当前会话、子代理分支树、双击复制片段配合查找定位 | [安装](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.4.1` | 原生右侧面板标签页与只读思维链白板（全屏默认白板）、流式 Refine 进度条、自动绑定当前会话、点击引用插入输入框引用标签、过滤无关系统文本 | [安装](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.11.1` | 原生右侧栏标签页、完整只读思维链白板（全屏自动展开右侧栏并以白板打开）、流式 Refine 进度条、三档信息密度、双击直接滚动到原消息并高亮、一键导出当前视图 | [安装](#deepseek-harness) |
 
 原 **Claude Code** 版本（`v0.15.0`）已停止维护，说明与截图归档在文末。
 
@@ -215,19 +215,19 @@ Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲与�
 
 **手动下载安装包：**
 
-- **Google Antigravity（`v1.8.0`）**：[`outline-sidebar-antigravity-v1.8.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.8.0.zip)
-- **OpenAI Codex Desktop（`v1.5.0`）**：[`outline-sidebar-codex-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.5.0.zip)
-- **WorkBuddy Desktop（`v1.4.0`）**：[`outline-sidebar-workbuddy-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.5.0.zip)
-- **DeepSeek Harness（`v1.11.0`）**：[`dsh-plugin-outline-sidebar-1.11.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.11.0.tgz)
-- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.8.0)
+- **Google Antigravity（`v1.8.1`）**：[`outline-sidebar-antigravity-v1.8.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.8.1.zip)
+- **OpenAI Codex Desktop（`v1.5.1`）**：[`outline-sidebar-codex-v1.5.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.5.1.zip)
+- **WorkBuddy Desktop（`v1.4.1`）**：[`outline-sidebar-workbuddy-v1.4.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.4.1.zip)
+- **DeepSeek Harness（`v1.11.1`）**：[`dsh-plugin-outline-sidebar-1.11.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.11.1.tgz)
+- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.8.1)
 
 ### Google Antigravity
 
 要求：**Node.js 18+** 与 `agy` 命令行工具。[如何打开 →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.8.0.zip
-unzip -o outline-sidebar-antigravity-v1.8.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.8.1.zip
+unzip -o outline-sidebar-antigravity-v1.8.1.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -255,7 +255,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与自动绑定当前会话</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.5.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.5.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.5.1.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 开启 `/outline` 自动绑定当前会话的辅助钩子（首次安装后请在 Codex 设置的 Hooks 页面批准一次）：
 
 ```bash
@@ -291,7 +291,7 @@ cd outline-sidebar && npm run sync:workbuddy
 <details>
 <summary>可选：独立压缩包、国际版与直连模式</summary>
 
-- 独立压缩包：[`outline-sidebar-workbuddy-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.5.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-workbuddy-v1.4.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.4.1.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
 - 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
 - 直连模式（不走本地插件市场）：`npm run sync:workbuddy -- --mcp-direct`
@@ -300,7 +300,7 @@ cd outline-sidebar && npm run sync:workbuddy
 
 ### DeepSeek Harness
 
-- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.11.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.11.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.11.0.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
+- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.11.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.11.1.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.11.1.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
 
 <details>
 <summary>Web 端安装</summary>
