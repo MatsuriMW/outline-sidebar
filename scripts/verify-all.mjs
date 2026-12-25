@@ -4309,16 +4309,15 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const thinkingSample =
     'Actually the original cache key drops locale. ' +
     middleNoise +
-    'However the hidden middle cue should not be scanned. ' +
+    'Root cause confirmed in middle window. ' +
     middleNoise +
     'Instead we switch to a composite key. ' +
     'And later we decided to drop legacy fallback.';
   const cue = boardCore.extractThinkingCue(thinkingSample, 260);
-  assert(cue.includes('Actually the original cache key drops locale.'), 'extractThinkingCue captures head cue');
-  assert(cue.includes('Instead we switch to a composite key.'), 'extractThinkingCue captures tail cue');
-  assert(!cue.includes('decided to drop legacy fallback'), 'extractThinkingCue early-stops at 2 cues');
-  assert(!cue.includes('hidden middle cue'), 'extractThinkingCue ignores middle outside 600+600 window');
-  assert(cue.split(' · ').length <= 2, 'extractThinkingCue stops after 2 cues');
+  assert(!cue.includes('Actually the original cache key drops locale.'), 'extractThinkingCue prefers strong pivot/decision cues over weak opening contrast');
+  assert(cue.includes('Instead we switch to a composite key.'), 'extractThinkingCue captures highest-scored tail pivot cue');
+  assert(cue.includes('decided to drop legacy fallback'), 'extractThinkingCue captures later strong decision cue on tie');
+  assert(cue.split(' · ').length <= 2, 'extractThinkingCue caps at 2 cues');
   assert(cue.length <= 260, 'extractThinkingCue respects maxChars cap');
 
   // 2. AGY transcript parser captures reasoningPreview into built node
@@ -5214,6 +5213,263 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!idxHtmlSrc.includes('会话认知目录') && !idxHtmlSrc.includes('aria-label="Refresh"') && idxHtmlSrc.includes('id="langToggleBtn"'), 'index.html delegates labels to i18n runtime and mounts langToggleBtn');
   }
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
+}
+
+// ============================================================================
+// PART I: PR 2 Extraction Signals, Redaction, Multi-Host Reasoning,
+//         Anti-Double-Counting, Branch Findings, Chunk Anchors & Compaction Divider
+// ============================================================================
+{
+  const sig = await importRel('lib/extraction-signals.mjs');
+  const coreMod = await importRel('lib/outline-core.mjs');
+  const tbMod = await importRel('lib/turn-builder.mjs');
+  const refCore = await importRel('lib/refine-core.mjs');
+  const boardCore = await importRel('lib/board-core.mjs');
+  const boardLayout = await importRel('lib/board-layout.mjs');
+  const agyParser = await importRel('lib/parsers/agy-transcript.mjs');
+  const codexParser = await importRel('lib/parsers/codex-transcript.mjs');
+  const dshParser = await importRel('lib/parsers/dsh-transcript.mjs');
+  const wbParser = await importRel('lib/parsers/workbuddy-transcript.mjs');
+
+  // 1. High-entropy cipher blob skip + 3-window scored thinking cues (strong > weak, tie favors later)
+  const cipher = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+    .repeat(2)
+    .slice(0, 96);
+  assert.equal(sig.isHighEntropyCipherBlob(cipher), true, 'Detects high-entropy Base64 cipher blob');
+  assert.equal(sig.isHighEntropyCipherBlob('We decided to switch to SQLite WAL mode for safety.'), false);
+  assert.equal(sig.extractScoredThinkingCues([cipher]), '', 'Skips pure cipher blob');
+
+  const padText = 'routine inspection step '.repeat(40);
+  const longThinking = [
+    '不过一开始考虑用临时文件方案。',
+    padText,
+    '最终决定改用共享纯核心模块避免分叉。',
+    padText,
+    '其实后来又想到需要保留兼容字段。',
+    '最终排除双写方案，改为单一事实源。'
+  ].join('\n');
+  const scoredCue = sig.extractScoredThinkingCues(longThinking, { maxCues: 2, maxChars: 260 });
+  assert(scoredCue.includes('最终决定改用共享纯核心模块') || scoredCue.includes('最终排除双写方案'), 'Three-window scoring selects strong pivot/decision cues');
+  assert(!scoredCue.includes('不过一开始考虑用临时文件'), 'Strong decision cues outrank weak opening contrast');
+
+  // 2. Failure hint extraction + secret redaction (construct fake secrets dynamically)
+  const fakeSk = 'sk-' + 'AbCdEf1234567890';
+  const fakeAiza = 'AIza' + 'SyDummyKey1234567890';
+  const fakeGhp = 'ghp_' + '1234567890abcdef1234';
+  const noisyErr = [
+    'running build...',
+    `AssertionError: failed with ${fakeSk} and ${fakeAiza} and ${fakeGhp} Bearer mySecretTokenValue token=supersecret123`,
+    'Command exited with code 1'
+  ].join('\n');
+  const hint = sig.extractCommandFailureHint(noisyErr, 90);
+  assert(hint.startsWith('AssertionError:'), 'Prefers explicit error class over exit code');
+  assert(hint.length <= 90, 'Truncates failureHint to <= 90 chars');
+  assert(!hint.includes(fakeSk) && !hint.includes(fakeAiza) && !hint.includes(fakeGhp) && !hint.includes('mySecretTokenValue') && !hint.includes('supersecret123'), 'Redacts all API keys, bearer tokens, and assignments');
+  assert.equal(sig.extractCommandFailureHint('all done cleanly\noutput ok'), '', 'Returns empty when no error pattern matches');
+
+  // 3. Polite offer filter vs real choice questions
+  assert.equal(sig.isPoliteOfferQuestion('需要我帮你再检查一下其他文件吗？'), true);
+  assert.equal(sig.isPoliteOfferQuestion('Would you like me to run the test suite?'), true);
+  assert.equal(sig.isPoliteOfferQuestion('该用方案 A 还是方案 B？'), false);
+  assert.equal(sig.isPoliteOfferQuestion('Which port should the server bind to?'), false);
+
+  // 4. Log / stack title extraction
+  const stackTitle = sig.extractLogOrStackTitle('TypeError: Cannot read properties of undefined (reading foo)\n    at run (/app/index.js:12:3)');
+  assert(stackTitle.startsWith('TypeError:'), 'Extracts exception line from stack trace');
+  assert.equal(sig.extractLogOrStackTitle('请帮我排查这个登录报错，我贴在下面：\nError: timeout'), '', 'Preserves natural-language first line');
+
+  // 5. B heuristic: skip preface, prefer summary heading, filter polite offer questions
+  const bSem = tbMod.extractAssistantSemantics([
+    [
+      '好的，我先来看一下相关文件。',
+      '',
+      '这里是一些中间分析步骤，检查了多个模块和依赖。',
+      '',
+      '## 总结',
+      '已修复缓存失效逻辑并补齐回归测试。',
+      '',
+      '需要我帮你推送到远端吗？'
+    ].join('\n')
+  ]);
+  assert(bSem.conclusion.includes('已修复缓存失效逻辑'), 'Prefers explicit 总结 section over opening preface');
+  assert.deepEqual(bSem.openItems, [], 'Filters polite offer question out of openItems');
+
+  // 6. Failure -> pass recovery + failureHint propagation & mega-turn milestones
+  const recoveryMsgs = [
+    { role: 'user', source: { kind: 'user' }, content: '修一下测试并验证' },
+    {
+      role: 'assistant',
+      content: '## 排查失败原因\n先跑一遍测试。',
+      evidence: {
+        touchedFiles: ['a.mjs'],
+        commands: [{ command: 'npm test', isOk: false, failureHint: 'AssertionError: expected 1 to equal 2' }],
+        subagents: [],
+        artifacts: [{ kind: 'plan', label: '修复方案', path: '' }]
+      }
+    },
+    {
+      role: 'assistant',
+      content: '## 修改逻辑\n已更新断言。',
+      evidence: { touchedFiles: ['b.mjs'], commands: [], subagents: [], artifacts: [] }
+    },
+    {
+      role: 'assistant',
+      content: '## 复验通过\n测试全部通过。',
+      evidence: { touchedFiles: ['c.mjs'], commands: [{ command: 'npm test', isOk: true, verified: true }], subagents: [], artifacts: [] }
+    }
+  ];
+  const recNodes = coreMod.buildNodesFromMessages(recoveryMsgs);
+  assert.equal(recNodes.length, 1);
+  assert.equal(recNodes[0].recoveredFromError, true, 'Detects fail-then-pass recovery');
+  assert(recNodes[0].failureHint && recNodes[0].failureHint.includes('AssertionError'), 'Preserves failureHint after recovery');
+  assert(Array.isArray(recNodes[0].milestones) && recNodes[0].milestones.length >= 2, 'Extracts 2-4 milestones for mega-turns');
+
+  // 7. Four parsers reasoning extraction + codex-db SQL security check (never reads encrypted_content)
+  const codexDbSrc = fs.readFileSync(path.join(ROOT, 'codex/codex-db.mjs'), 'utf8');
+  assert(codexDbSrc.includes("json_extract(item_json, '$.summary')") && !codexDbSrc.includes("json_extract(item_json, '$.encrypted_content')"), 'codex-db projects only reasoning.summary');
+  const codexItemsRes = codexParser.parseCodexThreadItemsWithSignals([
+    { turnId: 'tu1', itemType: 'userMessage', item: { content: 'Fix auth' } },
+    { turnId: 'tu1', itemType: 'reasoning', item: { summary: ['Root cause is stale cache; decided to switch to atomic write.'], encrypted_content: cipher } },
+    { turnId: 'tu1', itemType: 'commandExecution', item: { command: 'npm test', status: 'failed', exitCode: 1, failureOutput: 'TypeError: bad token=' + 'xyz123456' } },
+    { turnId: 'tu1', itemType: 'agentMessage', item: { text: 'Updated cache writer.' } }
+  ]);
+  const codexAsst = codexItemsRes.messages.find((m) => m.role === 'assistant');
+  assert(codexAsst && codexAsst.reasoningPreview.includes('Root cause'), 'Codex parser extracts reasoning summary');
+  assert(!codexAsst.reasoningPreview.includes(cipher.slice(0, 16)), 'Codex parser never leaks encrypted_content');
+  assert(codexAsst.evidence.commands[0].failureHint.includes('TypeError:') && !codexAsst.evidence.commands[0].failureHint.includes('xyz123456'), 'Codex parser extracts redacted failureHint');
+
+  const dshParsed = dshParser.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: 'Check bug' },
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: [
+        { type: 'reasoning_content', reasoning_content: 'However, the real root cause is missing await; decided to add await.' },
+        { type: 'text', text: 'Fixed missing await.' }
+      ]
+    }
+  ]);
+  assert(dshParsed.messages.some((m) => m.reasoningPreview && m.reasoningPreview.includes('root cause')), 'DSH parser extracts reasoning_content');
+
+  const wbParsed = wbParser.parseWorkBuddyTranscriptWithSignals([
+    JSON.stringify({ type: 'message', role: 'user', content: '<user_query>Debug test</user_query>' }),
+    JSON.stringify({ type: 'thinking', thinking: 'Wait, actually we should switch to atomic rename to avoid race.' }),
+    JSON.stringify({ type: 'message', role: 'assistant', content: [{ type: 'text', text: 'Switched to atomic rename.' }] })
+  ].join('\n'));
+  assert(wbParsed.messages.some((m) => m.reasoningPreview && m.reasoningPreview.includes('switch to atomic rename')), 'WorkBuddy parser extracts thinking cues');
+
+  const agyParsed = agyParser.parseAntigravityTranscriptWithSignals([
+    JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Run verify' }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Running', tool_calls: [{ name: 'run_command', args: { CommandLine: '"npm test"' } }] }),
+    JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'Command exited with code 1\nSyntaxError: Unexpected token' })
+  ].join('\n'));
+  assert(agyParsed.messages.some((m) => m.evidence && m.evidence.commands[0] && m.evidence.commands[0].failureHint.includes('SyntaxError:')), 'AGY parser attaches failureHint');
+
+  // 8. Anti-double-counting in applyGeneratedOutline + buildOutlineStats
+  const dedupSession = {
+    title: 'Dedup',
+    nodes: [{
+      id: 't1',
+      turn: 1,
+      parentId: null,
+      title: 'Mega turn',
+      touchedFiles: ['a.mjs'],
+      commands: [{ command: 'npm test', isOk: true, verified: true }],
+      verifiedByCommand: true,
+      recoveredFromError: true,
+      failureHint: 'AssertionError: old'
+    }]
+  };
+  const splitTopics = [{
+    title: 'Topic A',
+    children: [{
+      title: 'Parent step',
+      sourceTurns: [1],
+      status: 'DONE',
+      children: [
+        { title: 'Sub milestone 1', sourceTurns: [1], status: 'DONE' },
+        { title: 'Sub milestone 2', sourceTurns: [1], status: 'DONE' }
+      ]
+    }]
+  }];
+  const builtSplit = coreMod.buildNodesFromTopics(splitTopics);
+  coreMod.applyGeneratedOutline(dedupSession, builtSplit, true, { transcriptTurns: dedupSession.nodes });
+  const l1Node = dedupSession.nodes.find((n) => n.title === 'Parent step');
+  const subNodes = dedupSession.nodes.filter((n) => n.title.startsWith('Sub milestone'));
+  assert.equal(l1Node.verifiedByCommand, true, 'First node claims verifiedByCommand');
+  assert.equal(l1Node.touchedFiles.length, 1, 'First node claims touchedFiles');
+  assert.equal(l1Node.recoveredFromError, true, 'First node claims recoveredFromError');
+  assert(subNodes.every((sn) => sn.isSubStep === true && !sn.verifiedByCommand && sn.touchedFiles.length === 0), 'Duplicate sourceTurns sub-steps marked isSubStep with zero duplicated evidence');
+  const dedupStats = coreMod.buildOutlineStats(dedupSession.nodes);
+  assert.equal(dedupStats.totalTurns, 1, 'totalTurns excludes isSubStep nodes');
+  assert.equal(dedupStats.verifiedCount, 1, 'verifiedCount excludes isSubStep nodes');
+
+  // 9. Refine schema unchanged + branch findings + chunk priorAnchors + incremental keyNodes + afterCompaction
+  assert.deepEqual(
+    refCore.REFINE_OUTPUT_JSON_SCHEMA.required,
+    ['sessionTitle', 'topics', 'flow'],
+    'REFINE_OUTPUT_JSON_SCHEMA root stays strictly compatible'
+  );
+  const richNodes = Array.from({ length: 20 }, (_, i) => ({
+    id: `t${i + 1}`,
+    turn: i + 1,
+    parentId: null,
+    kind: 'turn',
+    title: `Step ${i + 1}`,
+    question: i === 2 ? 'Why did it fail?' : '',
+    conclusion: `Done ${i + 1}`,
+    recoveredFromError: i === 3,
+    failureHint: i === 3 ? 'Error: boom' : '',
+    milestones: i === 4 ? ['Step A', 'Step B'] : undefined,
+    createdAt: 100000 + i * 60000
+  }));
+  richNodes.push({
+    id: 'b1',
+    turn: 2,
+    parentId: 't2',
+    kind: 'subagent',
+    title: 'Code reviewer',
+    status: 'DONE',
+    conclusion: 'Found race condition in cache'
+  });
+  const serJson = JSON.parse(refCore.serializeSessionForRefine(richNodes, 32000, { compactions: [{ afterTurn: 5, index: 1 }] }));
+  assert.equal(serJson[1].branches[0].role, 'Code reviewer', 'Branches serialize as { role, status, finding }');
+  assert.equal(serJson[1].branches[0].finding, 'Found race condition in cache');
+  assert.equal(serJson[3].recoveredFromError, true);
+  assert.equal(serJson[3].failureHint, 'Error: boom');
+  assert.deepEqual(serJson[4].milestones, ['Step A', 'Step B']);
+  assert.equal(serJson[5].afterCompaction, true, 'Marks turn immediately after compaction');
+
+  const chunkPlan = refCore.splitTurnsForParallelRefine(richNodes, { compactions: [{ afterTurn: 10 }] });
+  assert(chunkPlan && chunkPlan.chunks.length >= 2);
+  assert.equal(chunkPlan.chunks[0].priorAnchors.length, 0, 'Chunk 0 has no priorAnchors');
+  assert(chunkPlan.chunks[1].priorAnchors.length >= 2 && JSON.stringify(chunkPlan.chunks[1].priorAnchors).length <= 320, 'Chunk >= 2 has compact priorAnchors');
+
+  const incSession = {
+    refined: true,
+    hasUnrefinedTurns: true,
+    nodes: [
+      { id: 'g1', turn: 0, parentId: null, isTopicGroup: true, title: 'Auth' },
+      { id: 'c1', turn: 1, parentId: 'g1', title: 'Investigate', sourceTurns: [1], stepKind: 'question' },
+      { id: 'c2', turn: 2, parentId: 'g1', title: 'Switch token', sourceTurns: [2], stepKind: 'decision' }
+    ]
+  };
+  const incPlan = refCore.extractIncrementalRefinePlan(incSession, richNodes.slice(0, 4));
+  assert.equal(incPlan.isIncremental, true);
+  assert(Array.isArray(incPlan.existingSummary[0].keyNodes) && incPlan.existingSummary[0].keyNodes.length >= 2, 'Incremental summary includes keyNodes');
+
+  // 10. Board compaction divider
+  const cpVm = boardCore.deriveBoardViewModel(
+    [
+      { id: 'n1', turn: 1, parentId: null, title: 'Before', conclusion: 'Done' },
+      { id: 'n2', turn: 2, parentId: null, title: 'After', conclusion: 'Done' }
+    ],
+    null,
+    { refined: false, compactions: [{ index: 1, afterTurn: 1 }] }
+  );
+  assert.equal(cpVm.cards[1].afterCompaction, true, 'Board marks card right after compaction');
+  const cpLayout = boardLayout.computeBoardLayout(cpVm, { mode: 'vertical', viewportW: 360 });
+  assert(Array.isArray(cpLayout.compactionDividers) && cpLayout.compactionDividers.length === 1, 'computeBoardLayout emits compactionDividers');
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

@@ -640,6 +640,8 @@
       .dsh-ol-board-ccue.thinking { color: var(--dsh-ol-muted); background: var(--dsh-ol-elevated); }
       .dsh-ol-board-cfoot { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 2px; font-family: ui-monospace, Menlo, monospace; font-size: 9px; color: var(--dsh-ol-muted); }
       .dsh-ol-board-tailtag { font-family: ui-monospace, Menlo, monospace; font-size: 8.5px; padding: 0 4px; border-radius: 3px; color: var(--dsh-ol-warn); border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); white-space: nowrap; }
+      .dsh-ol-board-cpdiv { position: absolute; height: 0; border-top: 1px dashed var(--dsh-ol-border-strong); display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 4; }
+      .dsh-ol-board-cpdiv span { font-family: ui-monospace, Menlo, monospace; font-size: 9px; line-height: 1.2; padding: 0 6px; border-radius: 999px; background: var(--dsh-ol-bg); color: var(--dsh-ol-muted); border: 1px solid var(--dsh-ol-border); white-space: nowrap; }
       .dsh-ol-board-ctrls { position: absolute; right: 10px; bottom: 10px; z-index: 10; display: inline-flex; align-items: center; gap: 1px; padding: 3px; border-radius: 8px; border: 1px solid var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 92%, transparent); box-shadow: 0 3px 12px rgba(0,0,0,0.10); backdrop-filter: blur(8px); }
       .dsh-ol-board-cbtn { width: 24px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-sec); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
       .dsh-ol-board-cbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
@@ -5832,6 +5834,15 @@
                       (p.titles || []).length > 0
                         ? h('span', { className: 'dsh-ol-board-fpill-prev' }, (p.titles || []).slice(0, 2).join(' / '))
                         : null
+                    )
+                  ),
+                  (layout.compactionDividers || []).map((cd) =>
+                    h('div', {
+                      key: cd.id,
+                      className: 'dsh-ol-board-cpdiv',
+                      style: { left: `${cd.x}px`, top: `${cd.y}px`, width: `${cd.w}px` }
+                    },
+                      h('span', null, `${i18n.compactedTag} #${cd.compactionIndex || 1}`)
                     )
                   ),
                   (layout.branchClusters || []).map((cl) =>

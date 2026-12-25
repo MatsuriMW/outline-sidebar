@@ -26,16 +26,28 @@ const PROBE_CACHE_TTL_MS = 2000;
 const rolloutTokenCache = new Map();
 const TOKEN_CACHE_MAX = 32;
 
-const PROJECTED_ITEM_TYPES_SQL = `'userMessage', 'agentMessage', 'fileChange', 'commandExecution', 'mcpToolCall', 'collabAgentToolCall', 'subAgentActivity', 'plan', 'exitedReviewMode', 'contextCompaction'`;
+const PROJECTED_ITEM_TYPES_SQL = `'userMessage', 'agentMessage', 'reasoning', 'fileChange', 'commandExecution', 'mcpToolCall', 'collabAgentToolCall', 'subAgentActivity', 'plan', 'exitedReviewMode', 'contextCompaction'`;
+// SECURITY: omit `reasoning` from the unprojected fallback so encrypted_content is never read.
+const PLAIN_ITEM_TYPES_SQL = `'userMessage', 'agentMessage', 'fileChange', 'commandExecution', 'mcpToolCall', 'collabAgentToolCall', 'subAgentActivity', 'plan', 'exitedReviewMode', 'contextCompaction'`;
 
 const PROJECTED_ITEMS_SQL = `
   SELECT turn_id, item_id, rollout_ordinal, item_type, created_at_ms,
          CASE
+           WHEN item_type = 'reasoning' THEN json_object(
+             'type', 'reasoning',
+             'summary', json_extract(item_json, '$.summary')
+           )
            WHEN item_type = 'commandExecution' THEN json_object(
              'type', 'commandExecution',
              'command', json_extract(item_json, '$.command'),
              'status', json_extract(item_json, '$.status'),
-             'exitCode', json_extract(item_json, '$.exitCode')
+             'exitCode', json_extract(item_json, '$.exitCode'),
+             'failureOutput', CASE
+               WHEN lower(coalesce(json_extract(item_json, '$.status'), '')) IN ('failed', 'error')
+                 OR (json_extract(item_json, '$.exitCode') IS NOT NULL AND json_extract(item_json, '$.exitCode') != 0)
+               THEN substr(coalesce(json_extract(item_json, '$.aggregatedOutput'), json_extract(item_json, '$.stderr'), ''), -1200)
+               ELSE NULL
+             END
            )
            WHEN item_type = 'mcpToolCall' THEN json_object(
              'type', 'mcpToolCall',
@@ -88,7 +100,7 @@ const PLAIN_ITEMS_SQL = `
   SELECT turn_id, item_id, rollout_ordinal, item_type, created_at_ms, item_json
     FROM thread_items
    WHERE thread_id = ?
-     AND item_type IN (${PROJECTED_ITEM_TYPES_SQL})
+     AND item_type IN (${PLAIN_ITEM_TYPES_SQL})
    ORDER BY rollout_ordinal ASC
 `;
 

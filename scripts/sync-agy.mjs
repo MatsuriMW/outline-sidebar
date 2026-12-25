@@ -40,6 +40,7 @@ const SYNC_MAP = [
   ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
   ['lib/session-store.mjs', 'lib/session-store.mjs'],
   ['lib/mcp-transport.mjs', 'lib/mcp-transport.mjs'],
+  ['lib/extraction-signals.mjs', 'lib/extraction-signals.mjs'],
   ['lib/panel-assembler.mjs', 'lib/panel-assembler.mjs'],
   ['lib/update-checker.mjs', 'lib/update-checker.mjs'],
   ['scripts/session-io.mjs', 'scripts/session-io.mjs'],
