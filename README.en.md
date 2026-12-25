@@ -82,10 +82,31 @@ In all four active clients (**Google Antigravity**, **OpenAI Codex Desktop**, **
   - **Hover over the board** (phase blocks or step cards) + vertical scroll: **zoom at pointer** (`⌘/Ctrl + wheel` also zooms anywhere).
   - **Hover outside the board** (dot-grid blank canvas) + scroll: **pan the canvas**.
   - **Drag from anywhere** (on blocks/cards or blank space): **free 2D pan** (movements `< 4px` still register as normal click / double-click on cards).
+- **Upgraded thought-chain extraction pipeline**: all four clients share scored reasoning-cue extraction (skipping high-entropy cipher blobs and polite-offer noise while sampling head/middle/tail decisions), error-recovery tracking with secret redaction, anti-double-counting evidence attribution, subagent finding roll-ups, parallel-chunk cross-segment anchors, and compaction divider lines on the board.
 - **Adaptive layout and inspection**: narrow columns (`< 560px`) use vertical flow with right-side detour lanes; wide columns (`>= 560px`) switch to a 3-column spatial grid (below), with `0` / `F` fit-to-view, filter and `/` search spotlighting, clicking a card to highlight direct neighbors and open a bottom read-only inspector (one-way quote / open file / reveal in outline / open child session), double-click to reveal at Density 3 (or jump to chat in DeepSeek Harness), and one-click **Copy Mermaid**.
 
 <p align="center">
   <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar wide 3-column spatial grid Thought-Chain Board showing semantic phase blocks, pivot strip, and labeled Bezier edges" width="760" />
+</p>
+
+### Global Thought Chain (`Outline | Board | Global`)
+
+Switch to the third header tab (**Global**) to see an overview of parallel top-level sessions inside the **same host client** on the same bounded swimlane whiteboard (strictly single-host; subagent/Swarm workers attached to a parent session are automatically deduplicated):
+
+<p align="center">
+  <img src="docs/components/global-thought-chain.webp" alt="Live screenshot: Global Thought-Chain swimlane board showing workspace and time filters, 4-bucket sorting, cross-session file conflict and PR handoff links" width="780" />
+</p>
+
+- **4-bucket priority sorting**: groups sessions automatically into **Needs me** (blocked / errored / stale / unread wakeup) → **Active** (running or updated within 15 min) → **Open** → **Settled**, normalizing git worktrees back to their main repository root.
+- **Zero-LLM hard-evidence links**: detects and highlights cross-session **same-file conflicts** (solid red line + `Conflict` badge), **file handoffs**, **parent-child lineage**, and **`PR #N` ref handoffs** (dashed amber line), with a rolled-up global situation ledger.
+- **Compact filters & quick jump**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`, jump to **Focus current**, or **Copy global Markdown**. On Antigravity, clicking **Link threads** runs an explicit on-demand synthesis pass, double-clicking jumps straight to that chat, and quoting sends a one-way reference into the current composer without auto-sending.
+
+### Header Update Button & Popover
+
+A persistent **version / update** icon button sits at the far right of the header (neutral outline when up to date, subtle ochre dot when an update is available, faint badge even after dismissing the top banner). Click to open a compact popover showing the version diff and up to 3 plain-text highlights, with **Recheck** (10 s cooldown), **Release notes**, **Dismiss**, and one-click **Insert upgrade prompt** (one-way composer insert + clipboard fallback, never auto-sends).
+
+<p align="center">
+  <img src="docs/components/update-check-popover.webp" alt="Live screenshot: header update icon button and compact popover showing version diff, highlights, and insert-upgrade-prompt action" width="400" />
 </p>
 
 ### Reorganizing Long Threads (Refine)
@@ -172,16 +193,6 @@ In **WorkBuddy Desktop**, Outline runs as a native right-panel tab and automatic
   <img src="docs/components/workbuddy-panel-overview.webp" alt="WorkBuddy Desktop live screenshot showing the native right-panel Outline tab and a native composer quote pill" width="820" />
 </p>
 
-Three ways to open Outline in WorkBuddy Desktop:
-
-- **In-chat card**: after starting a session or asking `"Open the Outline panel on the right"`, click the **Outline** card in the conversation.
-- **Right-panel New Tab**: click the top-right **Open right panel** button → **New Tab (`+`)** → check **Outline** under **Artifacts**.
-- **Direct prompt**: type `"Open the Outline panel on the right"` or `/outline` (because `/` opens the skill autocomplete menu, typing the plain sentence is usually faster).
-
-<p align="center">
-  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop entry points: the in-chat Outline card and the Outline checkbox under Artifacts in the right-panel New Tab page" width="820" />
-</p>
-
 ## Quick Install
 
 ### One-Click Copy AI Install Prompt
@@ -212,7 +223,7 @@ Follow these steps:
 
 ### Google Antigravity
 
-Requires **Node.js 18+** and the `agy` CLI.
+Requires **Node.js 18+** and the `agy` CLI. [How to open →](#open-antigravity)
 
 ```bash
 curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.7.0.zip
@@ -232,7 +243,7 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 
 ### OpenAI Codex Desktop
 
-Requires **Node.js 22+** and the `codex` CLI. The install script backs up your existing Codex config first.
+Requires **Node.js 22+** and the `codex` CLI. The install script backs up your existing Codex config first. [How to open →](#open-codex)
 
 ```bash
 git clone https://github.com/MatsuriMW/outline-sidebar.git
@@ -255,7 +266,7 @@ npm run sync:codex -- --install-hooks
 
 ### WorkBuddy Desktop
 
-Requires **Node.js 18+**.
+Requires **Node.js 18+**. [How to open →](#open-workbuddy)
 
 **Option 1: copy and paste this prompt into WorkBuddy**
 
@@ -289,7 +300,7 @@ Restart **WorkBuddy Desktop** once after installation.
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.10.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.10.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.10.0.tgz`, enable it, and restart Desktop.
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.10.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.10.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.10.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
 
 <details>
 <summary>Web edition install</summary>
@@ -308,10 +319,33 @@ dsh web
 
 ### Opening the Panel
 
-- **Google Antigravity**: the first reply in a new conversation includes a link to open the right panel, and `/outline` opens it anytime; right-click the tab and choose **Pin Tab** to keep it visible.
-- **OpenAI Codex Desktop**: open the **Outline** tab in the right panel, or run `/outline`. If the panel is not yet linked to the current session, pick it from the popup list.
-- **WorkBuddy Desktop**: say `"Open the Outline panel on the right"` (or `/outline`), click the in-chat **Outline** card, or check **Outline** under **Artifacts** in the right-panel New Tab page. The panel automatically binds the active session; click the top title to switch sessions manually.
-- **DeepSeek Harness**: open the **Outline** tab in the right sidebar, or run `/outline` (also outputs the outline as Markdown).
+<a id="open-antigravity"></a>
+#### Google Antigravity
+
+- The first reply in a new conversation includes a link to open the right panel, and `/outline` opens it anytime.
+- Right-click the tab and choose **Pin Tab** to keep it visible while switching files.
+
+<a id="open-codex"></a>
+#### OpenAI Codex Desktop
+
+- Open the **Outline** tab in the right panel, or run `/outline`.
+- If the panel is not yet linked to the current session, pick it from the popup list (pass `--install-hooks` during install to enable automatic session binding).
+
+<a id="open-workbuddy"></a>
+#### WorkBuddy Desktop
+
+- Say `"Open the Outline panel on the right"` (or `/outline`), click the in-chat **Outline** card, or check **Outline** under **Artifacts** in the right-panel New Tab page.
+- The panel automatically binds the active session; click the top title to switch sessions manually.
+
+<p align="center">
+  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop entry points: the in-chat Outline card and the Outline checkbox under Artifacts in the right-panel New Tab page" width="820" />
+</p>
+
+<a id="open-dsh"></a>
+#### DeepSeek Harness
+
+- Open the **Outline** tab in the right sidebar, or run `/outline` (also outputs the outline as Markdown).
+- Opening a session while the window is fullscreen auto-expands the right sidebar directly into Board view.
 
 ### Common Actions
 
@@ -322,11 +356,11 @@ dsh web
 | **Double-click title row** | **DeepSeek Harness**: scroll chat directly to the matching message and highlight it. **Antigravity / Codex / WorkBuddy**: expand full turn details and copy a text snippet so you can press `Ctrl+F` (`Cmd+F` on macOS) in chat to locate it; double-clicking a branch opens the child session |
 | **Click file row under title** | Expand edited files and command logs; click a file to open it in the client or OS |
 | **Click `…` or right-click row** | Expand the inline action bar beneath the row (status / pin / importance `0–3` / quote / fold); **Quote** only inserts into the composer or context and never auto-sends |
-| **4 header icons** | Refresh · Background **Refine** · Copy current view as Markdown · Fold / Expand all |
+| **Header icon buttons** | Refresh · Background **Refine** · Copy current view as Markdown · Fold / Expand all · **Update check / popover** |
 | **Bottom-right density slider** | Switch between Density 1 (active only) / Density 2 (summary) / Density 3 (full details) |
 | **Bottom Attention Ruler** | Opens at the rightmost latest turn; vertical scroll moves horizontally; clicking a bar expands only that item step by step |
-| **Header `Outline \| Board` toggle** (all 4 clients) | Switch between the 3-level outline and the read-only Thought-Chain Board (or press `B`). Fullscreen opens directly in Board view. Scroll on blocks/cards to zoom, scroll outside to pan, drag anywhere to pan, `0`/`F` fit-to-view, vertical/spatial switch, and Copy Mermaid |
-| **Keyboard** (all 4 clients) | `/` search, `B` toggle Outline/Board, `0`/`F` fit board view, `Esc` close menu, inspector, or clear search, `↑/↓` move, `Enter` toggle fold (IME-safe) |
+| **Header `Outline \| Board \| Global` toggle** (all 4 clients) | Switch between the 3-level outline, single-session Thought-Chain Board, and same-host parallel **Global** swimlane board (`B` toggles Outline/Board). Fullscreen opens directly in Board view |
+| **Keyboard** (all 4 clients) | `/` search, `B` toggle Outline/Board, `0`/`F` fit board view, `Esc` close menu, popover, or inspector, `↑/↓` move, `Enter` toggle fold (IME-safe) |
 
 ### Slash Commands
 
@@ -345,6 +379,8 @@ dsh web
 | Quote behavior | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft and clipboard, no auto-send |
 | Refine | Silent streaming in background (progress bar + live preview + semantic graph) | Silent streaming in background (progress bar + live preview + semantic graph) | Silent streaming when local CLI is signed in; falls back to in-chat Refine otherwise | Uses the current session model with live streaming progress bar & preview |
 | Read-only Thought-Chain Board | Supported (auto-Board when fullscreen / `B`) | Supported (auto-Board when fullscreen / `B`) | Supported (auto-Board when fullscreen / `B`) | Supported (auto-opens sidebar in Board view when fullscreen / `B`) |
+| Global Thought Chain (same host) | Full (conflict links + explicit synthesis + chat jump) | Supported (conflict links + filters + ledger copy) | Supported (conflict links + filters + ledger copy) | Supported (conflict links + filters + ledger copy) |
+| Explicit update button & popover | Supported (header icon + highlights + one-way insert) | Supported (header icon + highlights + one-way insert) | Supported (header icon + highlights + one-way insert) | Supported (header icon + highlights + one-way insert) |
 
 ## Privacy and Safety
 
