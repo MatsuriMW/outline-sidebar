@@ -139,7 +139,7 @@ assert(sidecarApp.includes('toggleAuxPane'), 'sidecar app.js calls toggleAuxPane
 assert(sidecarApp.includes('toggleConversation'), 'sidecar app.js calls toggleConversation');
 assert(sidecarApp.includes('data-open-conv'), 'sidecar app.js includes data-open-conv');
 assert(sidecarApp.includes('raw-convo-box') && !sidecarApp.includes('turn-drawer'), 'sidecar app.js consolidates turn-drawer into Density 3 raw-convo-box');
-assert(sidecarApp.includes("apiPostAction('refine')"), 'sidecar app.js triggers silent backend refine');
+assert(sidecarApp.includes("apiPostAction('refine'"), 'sidecar app.js triggers silent backend refine');
 assert(!sidecarApp.includes('agent.sendMessage'), 'sidecar app.js refine does not pollute main chat via sendMessage');
 assert(sidecarApp.includes("qs.set('sync', '1')"), 'sidecar app.js polls with sync=1');
 assert(sidecarApp.includes('inline-actionbar') && sidecarApp.includes('createAttentionRuler') && sidecarRuler.includes('data-spark-id'), 'sidecar includes inline-actionbar and extracted ruler.js');
@@ -4317,6 +4317,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(boardLayout.isHostFullscreenLike({ outerWidth: 756, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'Split-screen window is not fullscreen');
   assert.equal(boardLayout.isHostFullscreenLike({ outerWidth: 1512, outerHeight: 500, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'Short window height is not fullscreen');
   assert.equal(boardLayout.isHostFullscreenLike({ fullscreenElement: true }), true, 'fullscreenElement forces fullscreen');
+
+  // 13. Board wheel/drag, auto-unfold & forceFull UI contract
+  assert(boardUiSrc.includes('isPointOnBoardContent'), 'board.js routes wheel events using isPointOnBoardContent');
+  assert(!boardUiSrc.includes("closest('.board-card, .board-controls')"), 'board.js allows dragging from cards and blocks');
+  assert(boardUiSrc.includes('suppressClickUntil') && boardUiSrc.includes('< 4'), 'board.js guards card clicks with 4px drag threshold');
+  assert(boardUiSrc.includes('hiddenCardIds') && boardUiSrc.includes('branchClusters'), 'board.js auto-unfolds folded cards/clusters in focusCard');
+  assert(appUiSrc.includes('forceFull'), 'app.js supports Shift+Click forceFull refine');
 
   // 14. Streaming Refine parser & tracker (non-throwing, partial JSON, preview throttling)
   const partial1 = '```json\n{"sessionTitle":"重构白板与\\"流式\\"","topics":[{"title":"阶段一","phase":"explore","blockSummary":"拆解","sourceTurns":[],"status":"","question":"","conclusion":"","openItems":[],"children":[{"title":"排查","sourceTurns":[1,2],"status":"DONE","question":"","conclusion":"结论","openItems":[],"stepKind":"finding","why":"","children":[]}]},{"title":"阶段二","children":[{"title":"进行中","sourceTurns":[3]';
