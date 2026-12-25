@@ -763,6 +763,21 @@
         boardSupersededTag: "已转向",
         boardStageDefault: "阶段",
         boardStageFallback: "阶段 {n}",
+        boardLocateCurrent: "当前任务",
+        boardLocateCurrentLive: "正在进行",
+        boardLocateCurrentTip: "一键定位当前正在做的任务块",
+        boardLocateAttention: "待处理",
+        boardLocateAttentionTip: "定位下一个阻塞、出错或待复验卡片",
+        boardLocateStageTip: "点击定位并居中该阶段块",
+        boardStageActiveBadge: "进行中",
+        boardStageCurrentBadge: "当前",
+        boardCollapseOthers: "聚焦当前",
+        boardExpandAllBlocks: "展开阶段",
+        boardCollapseBlock: "收起此阶段",
+        boardExpandBlock: "展开此阶段",
+        boardCollapsedMeta: "{steps} 步",
+        boardCollapsedDecisions: "{n} 定论",
+        boardCollapsedPivots: "{n} 转向",
         boardFoldRoutine: "+{n} 执行步",
         boardSubagentsLabel: "{n} 子任务",
         boardSubagentsCollapse: "收起 {n} 子任务",
@@ -1002,6 +1017,21 @@
         boardSupersededTag: "Revised",
         boardStageDefault: "Stage",
         boardStageFallback: "Stage {n}",
+        boardLocateCurrent: "Current",
+        boardLocateCurrentLive: "Active",
+        boardLocateCurrentTip: "Jump to current active task block (G)",
+        boardLocateAttention: "Attention",
+        boardLocateAttentionTip: "Cycle blocked, errored, or stale cards (!)",
+        boardLocateStageTip: "Focus and center this stage section",
+        boardStageActiveBadge: "Active",
+        boardStageCurrentBadge: "Current",
+        boardCollapseOthers: "Focus active",
+        boardExpandAllBlocks: "Expand stages",
+        boardCollapseBlock: "Collapse section",
+        boardExpandBlock: "Expand section",
+        boardCollapsedMeta: "{steps} steps",
+        boardCollapsedDecisions: "{n} decided",
+        boardCollapsedPivots: "{n} pivots",
         boardFoldRoutine: "+{n} routine",
         boardSubagentsLabel: "{n} subagents",
         boardSubagentsCollapse: "Hide {n} subagents",
@@ -1317,6 +1347,13 @@
         updateAvailable: (v) => formatTpl(d.updateAvailable, { v }),
         updateTip: (cur, next) => formatTpl(d.updateTip, { cur, next }),
         boardStageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
+        boardCollapsedSummary: (steps, decisions, pivots) => {
+          const parts = [];
+          if (steps > 0) parts.push(formatTpl(d.boardCollapsedMeta, { steps }));
+          if (decisions > 0) parts.push(formatTpl(d.boardCollapsedDecisions, { n: decisions }));
+          if (pivots > 0) parts.push(formatTpl(d.boardCollapsedPivots, { n: pivots }));
+          return parts.join(' · ');
+        },
         foldRoutine: (n) => formatTpl(d.boardFoldRoutine, { n }),
         branchClusterCollapsed: (n, ok, err, run) => {
           const parts = [formatTpl(d.boardSubagentsLabel, { n })];
@@ -2866,13 +2903,16 @@
     const BLOCK_PAD_TOP = 54;
     const BLOCK_PAD_BOTTOM = 16;
     const CARD_GAP_Y = 14;
+    const LABELED_CARD_GAP_Y = 30;
     const BLOCK_GAP_Y = 36;
-    const BLOCK_GAP_X = 56;
+    const BLOCK_GAP_X = 68;
     const SPATIAL_COLS = 3;
     const LANE_OFFSET_BASE = 24;
     const LANE_STEP = 28;
     const OUTER_PAD = 24;
     const SPATIAL_BREAKPOINT_W = 560;
+    const COLLAPSED_BLOCK_H_BASE = 66;
+    const COLLAPSED_BLOCK_H_SUMMARY = 84;
 
     function clamp(v, lo, hi) {
       return Math.max(lo, Math.min(hi, v));
@@ -2943,6 +2983,59 @@
       const x = (vw - bw * zoom) / 2;
       const y = pad - focusY * zoom;
       return { x, y, zoom };
+    }
+
+    function clampCamera(cam, bounds, viewportW, viewportH, opts = {}) {
+      const zoom = clamp(Number(cam && cam.zoom) || 1, ZOOM_MIN, ZOOM_MAX);
+      const cx = Number(cam && cam.x) || 0;
+      const cy = Number(cam && cam.y) || 0;
+      const vw = Number(viewportW) || 0;
+      const vh = Number(viewportH) || 0;
+      if (vw < 40 || vh < 40 || !bounds) {
+        return { x: cx, y: cy, zoom };
+      }
+      const sw = Math.max(1, Number(bounds.width) || 1) * zoom;
+      const sh = Math.max(1, Number(bounds.height) || 1) * zoom;
+      const keepX = clamp(Math.round(vw * 0.28), 72, 160);
+      const keepY = clamp(Math.round(vh * 0.28), 72, 160);
+      const overSlack = Number.isFinite(Number(opts.overSlack)) ? Number(opts.overSlack) : 60;
+
+      const loX = keepX - sw;
+      const hiX = vw - keepX;
+      const x = loX <= hiX ? clamp(cx, loX, hiX) : clamp(cx, (vw - sw) / 2 - overSlack, (vw - sw) / 2 + overSlack);
+
+      const loY = keepY - sh;
+      const hiY = vh - keepY;
+      const y = loY <= hiY ? clamp(cy, loY, hiY) : clamp(cy, (vh - sh) / 2 - overSlack, (vh - sh) / 2 + overSlack);
+
+      return { x, y, zoom };
+    }
+
+    function focusRect(rect, viewportW, viewportH, opts = {}) {
+      const vw = Math.max(1, Number(viewportW) || 1);
+      const vh = Math.max(1, Number(viewportH) || 1);
+      if (!rect) return { x: 0, y: 0, zoom: 1 };
+      const pad = Number.isFinite(Number(opts.pad)) ? Number(opts.pad) : 28;
+      const minZ = clamp(Number.isFinite(Number(opts.minZoom)) ? Number(opts.minZoom) : 0.55, ZOOM_MIN, ZOOM_MAX);
+      const maxZ = clamp(Number.isFinite(Number(opts.maxZoom)) ? Number(opts.maxZoom) : 1.0, minZ, ZOOM_MAX);
+      const rw = Math.max(1, Number(rect.w) || 1);
+      const rh = Math.max(1, Number(rect.h) || 1);
+      const fitZ = Math.min(Math.max(1, vw - pad * 2) / rw, Math.max(1, vh - pad * 2) / rh);
+      const zoom = clamp(
+        opts.preferZoom ? Math.max(Number(opts.preferZoom), Math.min(fitZ, maxZ)) : fitZ,
+        minZ,
+        maxZ
+      );
+      return {
+        x: vw / 2 - ((Number(rect.x) || 0) + rw / 2) * zoom,
+        y: vh / 2 - ((Number(rect.y) || 0) + rh / 2) * zoom,
+        zoom
+      };
+    }
+
+    function getZoomTier(zoom) {
+      const z = Number(zoom) || 1;
+      return z < 0.58 ? 'overview' : z < 0.85 ? 'mid' : 'detail';
     }
 
     /**
@@ -3048,7 +3141,7 @@
       const titleH = titleLines * 16;
       const concLines = card.conclusion ? estimateWrappedLines(card.conclusion, 36, 2) : 0;
       const concH = concLines > 0 ? 3 + concLines * 14.5 : 0;
-      const cueText = card.why || card.reasoningPreview || '';
+      const cueText = card.why || '';
       const cueH = cueText ? 20 : 0;
       const hasFooter =
         Boolean(card.isBranch) ||
@@ -3110,8 +3203,36 @@
       return best;
     }
 
-    function routeSpatialEdge(fromRect, toRect) {
-      const pair = pickNearestAnchors(fromRect, toRect);
+    function pickDirectionalAnchors(fromRect, toRect) {
+      const aMap = sideAnchors(fromRect);
+      const bMap = sideAnchors(toRect);
+      if (toRect.x >= fromRect.x + fromRect.w - 10) {
+        const a = aMap.right;
+        const b = bMap.left;
+        return { from: a, to: b, dist: Math.hypot(b.x - a.x, b.y - a.y), fromSide: 'right', toSide: 'left' };
+      }
+      if (fromRect.x >= toRect.x + toRect.w - 10) {
+        const a = aMap.left;
+        const b = bMap.right;
+        return { from: a, to: b, dist: Math.hypot(b.x - a.x, b.y - a.y), fromSide: 'left', toSide: 'right' };
+      }
+      return pickNearestAnchors(fromRect, toRect);
+    }
+
+    function pointHitsAnyCard(x, y, rects, padX = 48, padY = 12) {
+      if (!Array.isArray(rects) || rects.length === 0) return false;
+      for (let i = 0; i < rects.length; i += 1) {
+        const r = rects[i];
+        if (!r) continue;
+        if (x + padX >= r.x && x - padX <= r.x + r.w && y + padY >= r.y && y - padY <= r.y + r.h) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function routeSpatialEdge(fromRect, toRect, allCardRects = []) {
+      const pair = pickDirectionalAnchors(fromRect, toRect);
       const { from, to, dist } = pair;
       const handle = clamp(dist * 0.42, 26, 110);
       const p0 = { x: from.x, y: from.y };
@@ -3119,12 +3240,20 @@
       const p2 = { x: to.x + to.nx * handle, y: to.y + to.ny * handle };
       const p3 = { x: to.x, y: to.y };
       const path = `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)}C${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`;
-      const mid = cubicPoint(p0, p1, p2, p3, 0.5);
+      const tCandidates = [0.5, 0.34, 0.66, 0.24, 0.76];
+      let bestMid = cubicPoint(p0, p1, p2, p3, 0.5);
+      for (const t of tCandidates) {
+        const cand = cubicPoint(p0, p1, p2, p3, t);
+        if (!pointHitsAnyCard(cand.x, cand.y, allCardRects)) {
+          bestMid = cand;
+          break;
+        }
+      }
       const arrowPath = buildArrowHeadPath(p3.x, p3.y, -to.nx, -to.ny, 7);
       return {
         path,
         arrowPath,
-        labelPos: { x: Math.round(mid.x), y: Math.round(mid.y) },
+        labelPos: { x: Math.round(bestMid.x), y: Math.round(bestMid.y) },
         lane: -1
       };
     }
@@ -3166,8 +3295,10 @@
       return laneIntervals.length - 1;
     }
 
-    function routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight) {
-      const laneX = blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP;
+    function routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight, laneOpts = null) {
+      const base = laneOpts && Number.isFinite(Number(laneOpts.base)) ? Number(laneOpts.base) : LANE_OFFSET_BASE;
+      const step = laneOpts && Number.isFinite(Number(laneOpts.step)) ? Number(laneOpts.step) : LANE_STEP;
+      const laneX = blockRight + base + laneIdx * step;
       const x1 = fromRect.x + fromRect.w;
       const y1 = fromRect.y + fromRect.h / 2;
       const x2 = toRect.x + toRect.w;
@@ -3207,26 +3338,45 @@
       return st === 'DOING' || st === 'ERRORED' || st === 'NEEDOK';
     }
 
-    function estimateOutcomeHeight(outcome) {
+    function estimateOutcomeHeight(outcome, outW = BLOCK_W) {
       if (!outcome) return 0;
       let h = 44; // Header + padding
       if (Array.isArray(outcome.decisions) && outcome.decisions.length > 0) {
         h += 22 + Math.min(outcome.decisions.length, 6) * 20;
       }
-      const hasDeliv =
-        (Array.isArray(outcome.deliverableRefs) && outcome.deliverableRefs.length > 0) ||
-        (Array.isArray(outcome.artifacts) && outcome.artifacts.length > 0) ||
-        (Array.isArray(outcome.files) && outcome.files.length > 0);
+      const refs = Array.isArray(outcome.deliverableRefs) ? outcome.deliverableRefs.slice(0, 6) : [];
+      const arts = Array.isArray(outcome.artifacts) ? outcome.artifacts.slice(0, 4) : [];
+      const files = Array.isArray(outcome.files) ? outcome.files.slice(0, 6) : [];
+      const totalFiles = Number(outcome.totalFilesCount) || files.length;
+      const hasMore = totalFiles > 6;
+      const hasDeliv = refs.length > 0 || arts.length > 0 || files.length > 0;
       if (hasDeliv) {
-        const fileLines = outcome.files && outcome.files.length > 0 ? Math.min(3, Math.ceil(outcome.files.length / 4)) : 0;
-        const artLines = outcome.artifacts && outcome.artifacts.length > 0 ? 1 : 0;
-        const refLines = outcome.deliverableRefs && outcome.deliverableRefs.length > 0 ? 1 : 0;
-        h += 22 + (fileLines + artLines + refLines) * 22;
+        const availW = Math.max(180, (Number(outW) || BLOCK_W) - 24);
+        const chipWidths = [
+          ...refs.map(() => 56),
+          ...arts.map(() => 126),
+          ...files.map(() => 96),
+          ...(hasMore ? [34] : [])
+        ];
+        let rows = 1;
+        let rowW = 0;
+        for (let i = 0; i < chipWidths.length; i += 1) {
+          const cw = Math.min(chipWidths[i], availW);
+          if (rowW === 0) {
+            rowW = cw;
+          } else if (rowW + 4 + cw <= availW) {
+            rowW += 4 + cw;
+          } else {
+            rows += 1;
+            rowW = cw;
+          }
+        }
+        h += 22 + rows * 22;
       }
       if (Array.isArray(outcome.openItems) && outcome.openItems.length > 0) {
         h += 22 + Math.min(outcome.openItems.length, 4) * 18;
       }
-      return Math.max(88, Math.round(h + 10));
+      return Math.max(88, Math.round(h + 12));
     }
 
     function buildBlockItems(blk, cardById, detailMode, expandedClusters, forceExpandIds) {
@@ -3377,6 +3527,25 @@
      * Compute pixel-locked block & card rects plus SVG edge paths for `vertical` or `spatial` layout.
      * Supports `'spine' | 'full'` detail mode, side-attached branch clusters, and bottom Outcome card.
      */
+    function itemCardIds(item) {
+      if (!item) return [];
+      if (item.itemKind === 'fold-pill') return item.hiddenCardIds || [];
+      if (item.itemKind === 'card' && item.card && item.card.id) return [item.card.id];
+      return [];
+    }
+
+    function hasLabeledLinkBetweenItems(a, b, labeledEdgePairs) {
+      if (!labeledEdgePairs || labeledEdgePairs.size === 0) return false;
+      const idsA = itemCardIds(a);
+      const idsB = itemCardIds(b);
+      for (let i = 0; i < idsA.length; i += 1) {
+        for (let j = 0; j < idsB.length; j += 1) {
+          if (labeledEdgePairs.has(`${idsA[i]}->${idsB[j]}`)) return true;
+        }
+      }
+      return false;
+    }
+
     function computeBoardLayout(boardVm, opts = {}) {
       const vw = Number(opts && opts.viewportW) || 380;
       const requested = opts && opts.mode;
@@ -3388,6 +3557,7 @@
             : 'vertical';
       const detailMode = opts && opts.detailMode === 'spine' ? 'spine' : 'full';
       const expandedClusters = toIdSet(opts && opts.expandedClusters);
+      const collapsedBlockIds = toIdSet(opts && opts.collapsedBlockIds);
       const forceExpandIds = toIdSet(opts && opts.forceExpandCardIds);
       const includeOutcome = Boolean(opts && opts.includeOutcome);
 
@@ -3406,6 +3576,7 @@
           width: BLOCK_W + OUTER_PAD * 2,
           height: 160,
           blocks: [],
+          blockMap: {},
           cards: [],
           cardMap: {},
           edges: [],
@@ -3413,26 +3584,52 @@
           branchClusters: [],
           outcomeRect: null,
           activeBlockId: null,
-          activeBlockRect: null
+          activeBlockRect: null,
+          activeCardId: null,
+          activeCardRect: null
         };
       }
 
+      const labeledEdgePairs = new Set();
+      for (const e of vmEdges) {
+        if (e && e.isSemantic && e.label && e.fromNodeId && e.toNodeId) {
+          labeledEdgePairs.add(`${e.fromNodeId}->${e.toNodeId}`);
+          labeledEdgePairs.add(`${e.toNodeId}->${e.fromNodeId}`);
+        }
+      }
+
       const layoutBlocks = [];
+      const blockRectMap = {};
       const layoutCards = [];
       const foldPills = [];
       const branchClusters = [];
       const cardMap = {};
       const pillMap = {};
       const hiddenToPillId = new Map();
+      const hiddenToCollapsedBlockId = new Map();
       const dockedBranchIds = new Set();
+      const blockItemOrder = {};
       const mainOrderIds = [];
       const mainOrderIndex = {};
 
       const blockPlans = vmBlocks.map((blk) => {
+        const hasForcedMatch = (blk.stepIds || []).some((sid) => forceExpandIds.has(sid));
+        const isCollapsed = collapsedBlockIds.has(blk.id) && !hasForcedMatch;
+        if (isCollapsed) {
+          for (const sid of blk.stepIds || []) hiddenToCollapsedBlockId.set(sid, blk.id);
+          return {
+            blk,
+            isCollapsed: true,
+            items: [],
+            gapAfter: [],
+            height: blk.summary ? COLLAPSED_BLOCK_H_SUMMARY : COLLAPSED_BLOCK_H_BASE
+          };
+        }
         const plan = buildBlockItems(blk, cardById, detailMode, expandedClusters, forceExpandIds);
         for (const [hid, pid] of plan.hiddenToPillId.entries()) hiddenToPillId.set(hid, pid);
         for (const bid of plan.dockedBranchIds) dockedBranchIds.add(bid);
         let innerH = 0;
+        const gapAfter = [];
         for (let i = 0; i < plan.items.length; i += 1) {
           innerH += plan.items[i].h;
           if (i < plan.items.length - 1) {
@@ -3442,24 +3639,40 @@
               next.itemKind === 'branch-cluster' ||
               (cur.itemKind === 'branch-cluster' && next.itemKind === 'branch-card') ||
               (cur.itemKind === 'branch-card' && next.itemKind === 'branch-card');
-            innerH += isDockTight ? 6 : CARD_GAP_Y;
+            const gap = isDockTight
+              ? 6
+              : hasLabeledLinkBetweenItems(cur, next, labeledEdgePairs)
+                ? LABELED_CARD_GAP_Y
+                : CARD_GAP_Y;
+            gapAfter.push(gap);
+            innerH += gap;
+          } else {
+            gapAfter.push(0);
           }
         }
         return {
           blk,
+          isCollapsed: false,
           items: plan.items,
+          gapAfter,
           height: BLOCK_PAD_TOP + Math.max(40, innerH) + BLOCK_PAD_BOTTOM
         };
       });
 
       const placeBlockItems = (bp, bx, by) => {
-        layoutBlocks.push({
+        const blkRect = {
           ...bp.blk,
+          isCollapsed: Boolean(bp.isCollapsed),
           x: bx,
           y: by,
           w: BLOCK_W,
           h: bp.height
-        });
+        };
+        layoutBlocks.push(blkRect);
+        blockRectMap[blkRect.id] = blkRect;
+        blockItemOrder[blkRect.id] = [];
+        if (bp.isCollapsed) return;
+
         let curY = by + BLOCK_PAD_TOP;
         const baseCardX = bx + BLOCK_PAD_X;
         for (let i = 0; i < bp.items.length; i += 1) {
@@ -3479,6 +3692,7 @@
             };
             foldPills.push(pill);
             pillMap[pill.id] = pill;
+            blockItemOrder[blkRect.id].push(pill.id);
             mainOrderIndex[pill.id] = mainOrderIds.length;
             mainOrderIds.push(pill.id);
           } else if (it.itemKind === 'branch-cluster') {
@@ -3531,20 +3745,12 @@
             layoutCards.push(rect);
             cardMap[it.card.id] = rect;
             if (!it.card.isBranch) {
+              blockItemOrder[blkRect.id].push(it.card.id);
               mainOrderIndex[it.card.id] = mainOrderIds.length;
               mainOrderIds.push(it.card.id);
             }
           }
-          if (i < bp.items.length - 1) {
-            const next = bp.items[i + 1];
-            const isDockTight =
-              next.itemKind === 'branch-cluster' ||
-              (it.itemKind === 'branch-cluster' && next.itemKind === 'branch-card') ||
-              (it.itemKind === 'branch-card' && next.itemKind === 'branch-card');
-            curY += it.h + (isDockTight ? 6 : CARD_GAP_Y);
-          } else {
-            curY += it.h;
-          }
+          curY += it.h + (bp.gapAfter[i] || 0);
         }
       };
 
@@ -3564,7 +3770,7 @@
         let rowY = OUTER_PAD;
         for (let i = 0; i < blockPlans.length; i += cols) {
           const rowSlice = blockPlans.slice(i, i + cols);
-          const maxRowH = Math.max(...rowSlice.map((bp) => bp.height), 100);
+          const maxRowH = Math.max(...rowSlice.map((bp) => bp.height), 66);
           for (let col = 0; col < rowSlice.length; col += 1) {
             const bp = rowSlice[col];
             const bx = OUTER_PAD + col * (BLOCK_W + BLOCK_GAP_X);
@@ -3577,13 +3783,16 @@
       }
 
       const resolveEdgeRect = (nodeId) => {
-        if (cardMap[nodeId]) return { id: nodeId, rect: cardMap[nodeId] };
+        if (cardMap[nodeId]) return { id: nodeId, rect: cardMap[nodeId], blockId: cardMap[nodeId].blockId };
         const pid = hiddenToPillId.get(nodeId);
-        if (pid && pillMap[pid]) return { id: pid, rect: pillMap[pid] };
+        if (pid && pillMap[pid]) return { id: pid, rect: pillMap[pid], blockId: pillMap[pid].blockId };
+        const cbid = hiddenToCollapsedBlockId.get(nodeId);
+        if (cbid && blockRectMap[cbid]) return { id: cbid, rect: blockRectMap[cbid], blockId: cbid };
         return null;
       };
 
       const laneIntervals = [];
+      const blockLaneIntervals = {};
       const blockRight = OUTER_PAD + BLOCK_W;
       let maxLaneX = maxRight;
       const layoutEdges = [];
@@ -3601,7 +3810,37 @@
         const fromRect = fromHit.rect;
         const toRect = toHit.rect;
         let routed;
-        if (mode === 'vertical') {
+        const sameBlock = Boolean(fromHit.blockId && fromHit.blockId === toHit.blockId);
+        if (sameBlock) {
+          const order = blockItemOrder[fromHit.blockId] || [];
+          const fIdx = order.indexOf(fromHit.id);
+          const tIdx = order.indexOf(toHit.id);
+          const isDirectInBlock = fIdx >= 0 && tIdx === fIdx + 1 && toRect.y >= fromRect.y + fromRect.h;
+          if (isDirectInBlock) {
+            routed = routeVerticalDirectEdge(fromRect, toRect);
+          } else if (mode === 'vertical') {
+            const laneIdx = allocateDetourLane(
+              laneIntervals,
+              fromRect.y + fromRect.h / 2,
+              toRect.y + toRect.h / 2
+            );
+            routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight);
+            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 44);
+          } else {
+            const bid = fromHit.blockId;
+            if (!blockLaneIntervals[bid]) blockLaneIntervals[bid] = [];
+            const blkRect = blockRectMap[bid];
+            const laneIdx = allocateDetourLane(
+              blockLaneIntervals[bid],
+              fromRect.y + fromRect.h / 2,
+              toRect.y + toRect.h / 2
+            );
+            const laneOpts = { base: 16, step: 16 };
+            const rightEdge = blkRect ? blkRect.x + blkRect.w : Math.max(fromRect.x + fromRect.w, toRect.x + toRect.w);
+            routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, rightEdge, laneOpts);
+            maxLaneX = Math.max(maxLaneX, rightEdge + laneOpts.base + laneIdx * laneOpts.step + 44);
+          }
+        } else if (mode === 'vertical') {
           const fromIdx = mainOrderIndex[fromHit.id];
           const toIdx = mainOrderIndex[toHit.id];
           const isDirectSpineForward =
@@ -3618,10 +3857,10 @@
               toRect.y + toRect.h / 2
             );
             routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight);
-            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 36);
+            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 44);
           }
         } else {
-          routed = routeSpatialEdge(fromRect, toRect);
+          routed = routeSpatialEdge(fromRect, toRect, layoutCards);
         }
 
         layoutEdges.push({
@@ -3635,7 +3874,7 @@
       let outcomeRect = null;
       if (includeOutcome && boardVm && boardVm.outcome) {
         const outW = mode === 'spatial' ? Math.min(Math.max(BLOCK_W, maxRight - OUTER_PAD), BLOCK_W * 2 + BLOCK_GAP_X) : BLOCK_W;
-        const outH = estimateOutcomeHeight(boardVm.outcome);
+        const outH = estimateOutcomeHeight(boardVm.outcome, outW);
         outcomeRect = {
           x: OUTER_PAD,
           y: maxBottom + BLOCK_GAP_Y,
@@ -3648,6 +3887,8 @@
 
       const activeBlockId = (boardVm && boardVm.activeBlockId) || (layoutBlocks.length > 0 ? layoutBlocks[layoutBlocks.length - 1].id : null);
       const activeBlockRect = layoutBlocks.find((b) => b.id === activeBlockId) || layoutBlocks[layoutBlocks.length - 1] || null;
+      const activeCardId = (boardVm && boardVm.activeCardId) || null;
+      const activeCardRect = activeCardId && cardMap[activeCardId] ? cardMap[activeCardId] : null;
 
       return {
         mode,
@@ -3655,6 +3896,7 @@
         width: Math.ceil(Math.max(maxRight, maxLaneX) + OUTER_PAD),
         height: Math.ceil(maxBottom + OUTER_PAD),
         blocks: layoutBlocks,
+        blockMap: blockRectMap,
         cards: layoutCards,
         cardMap,
         edges: layoutEdges,
@@ -3662,7 +3904,9 @@
         branchClusters,
         outcomeRect,
         activeBlockId,
-        activeBlockRect
+        activeBlockRect,
+        activeCardId,
+        activeCardRect
       };
     }
 
@@ -3894,7 +4138,7 @@
       return lines.join('\n').trim();
     }
 
-    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown };
+    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown };
     })();
 
     function AttentionRuler({

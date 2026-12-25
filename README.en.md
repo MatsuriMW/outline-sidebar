@@ -62,11 +62,18 @@ Outline Sidebar keeps a live, structured outline and read-only Thought-Chain Boa
 In all four active clients (**Google Antigravity**, **OpenAI Codex Desktop**, **WorkBuddy Desktop**, and **DeepSeek Harness**), click **Board** in the top header (or press **`B`** when the panel is focused) to switch to the lightweight, read-only Thought-Chain Board. **When the host window is fullscreen (rather than split-screen), opening a session defaults directly to Board view** (and **DeepSeek Harness** also auto-expands the right sidebar); split-screen keeps **Outline** as the default:
 
 <p align="center">
+  <img src="docs/components/board-live-spine-outcome.webp" alt="Live screenshot: multi-column spatial Thought-Chain Board with Spine/All folding, subagent cluster, Revised pivot node, Session Outcome ledger, and bottom inspector" width="560" />
+</p>
+
+<p align="center">
   <img src="docs/components/board-live-semantic-links.webp" alt="Live screenshot: Thought-Chain Board showing phase blocks, cross-block semantic edge label, pivot strip, and bottom read-only inspector" width="340" />
   &nbsp;&nbsp;
   <img src="docs/components/board-live-subagents-flow.webp" alt="Live screenshot: Thought-Chain Board showing subagent branches, detour edge lanes, thinking cues, and zoom controls" width="340" />
 </p>
 
+- **Heptabase-style bounded whiteboard**: first-class phase sections (click headers to center, collapse sections into compact summary cards, or click **Focus active** to fold earlier stages), semantic zoom tiers (overview highlights macro stage titles; detail reveals evidence), bounded camera panning (never get lost in empty dot-grid space), and per-block right-gutter detour lanes so skip-edges and labels never cut across cards.
+- **Quick-locate keys & stage rail**: top locate controls jump directly to **Current** (`G`/`C`, with pulse highlight on the active task block), **Attention** (`!` cycling blocked/errored/stale cards), **Pivots** (`P`), and **Outcome** (`O`), alongside a scrollable stage pill rail (`[`/`]` to step between stages).
+- **Pure stratified bilingual UI**: top-bar `中`/`EN` toggle follows conversation locale automatically with one-click lock (`Auto / ZH / EN`).
 - **Works before Refine**: flat long threads auto-group into dashed draft phase blocks at context compaction points, 30-minute gaps, or every 6 turns with zero extra model tokens.
 - **Semantic edges, pivots, and incremental Refine**: a single **Refine** pass updates both the 3-level outline and the thought-chain graph—phase blocks (explore / hypothesis / pivot / implement / verify / blocked), pivot strip, semantic edges, causal `why` cues distilled in the conversation's language (nodes superseded by `pivots_to` / `revises` are marked **Revised**). When new turns arrive after a Refine pass, clicking **Refine** runs in **incremental mode** by default (freezing prior curated stages; **Shift+Click** forces a full rebuild). While running, a persistent **streaming progress bar** displays live stage, elapsed time, and incoming topic chips (with live Board block previews).
 - **Spine vs. All & side-attached subagents**: toggle **`Spine | All`** (defaults to **Spine** when routine steps or subagents exist) to fold consecutive routine steps into `+N routine` pills (auto-expanded when matched by search) and tuck subagent/Swarm branches into collapsible side-attached clusters with role badges (`Verify` / `Review` / `Research` / `Swarm`), keeping completed subagents from being mislabeled as red `Blocker`s.
