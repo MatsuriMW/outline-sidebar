@@ -177,6 +177,7 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
   try {
     fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "locale"), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, "lib/i18n-core.mjs"),
       [
@@ -189,6 +190,8 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
         "export const STATUS_GROUP_LABELS = { zh: { done: '已了结' }, en: { done: 'Completed' } };",
       ].join("\n"),
     );
+    fs.writeFileSync(path.join(tmp, "locale/zh.json"), JSON.stringify({ a: "漂移值" }));
+    fs.writeFileSync(path.join(tmp, "locale/en.json"), JSON.stringify({ a: "含中文" }));
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/app.js"), "const I18N = {};\n");
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/board.js"), "const PHASE_LABEL_ZH = {};\n");
     const errs = checkI18nArchitecture(tmp);
@@ -196,6 +199,7 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
     assert.ok(errs.some((e) => e.includes("i18n-zh-leak")));
     assert.ok(errs.some((e) => e.includes("i18n-en-leak")));
     assert.ok(errs.some((e) => e.includes("i18n-keys")));
+    assert.ok(errs.some((e) => e.includes("i18n-locale-drift")));
     assert.ok(errs.some((e) => e.includes("app.js: [i18n-ssot]")));
     assert.ok(errs.some((e) => e.includes("board.js: [i18n-ssot]")));
   } finally {

@@ -21,6 +21,14 @@ import {
 import { createUpdateChecker, openValidatedReleaseUrl } from './lib/update-checker.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
 import {
+  BRANCH_ROLE_LABELS,
+  PHASE_LABELS,
+  STATUS_GROUP_LABELS,
+  STATUS_LABELS,
+  STEP_LABELS,
+  UI_MESSAGES
+} from './lib/i18n-core.mjs';
+import {
   attachDshBranches,
   computeDshSyncSig,
   parseDshMessages
@@ -566,7 +574,20 @@ export function apply(ctx) {
         }
 
         if (req.method === 'GET' && subPath === '/locale') {
-          sendJson(res, 200, { ok: true, value: { zh: LOCALES.zh, en: LOCALES.en } });
+          sendJson(res, 200, {
+            ok: true,
+            value: {
+              zh: { ...UI_MESSAGES.zh, ...LOCALES.zh },
+              en: { ...UI_MESSAGES.en, ...LOCALES.en },
+              domains: {
+                phase: PHASE_LABELS,
+                step: STEP_LABELS,
+                branchRole: BRANCH_ROLE_LABELS,
+                status: STATUS_LABELS,
+                statusGroup: STATUS_GROUP_LABELS
+              }
+            }
+          });
           return;
         }
 
