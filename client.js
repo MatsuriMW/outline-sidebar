@@ -4613,6 +4613,12 @@
                         ev.preventDefault();
                         ev.stopPropagation();
                         if (onDoubleClickNode) onDoubleClickNode(c.id);
+                      },
+                      onKeyDown: (ev) => {
+                        if (ev.isComposing || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        setSelectedId((cur) => (cur === c.id ? null : c.id));
                       }
                     },
                       h('div', { className: 'dsh-ol-board-chead' },
@@ -4935,6 +4941,12 @@
         setRefining(false);
         setRefineProgress(null);
         setRefineStartedAt(0);
+        if (toastTimerRef.current) {
+          clearTimeout(toastTimerRef.current);
+          toastTimerRef.current = null;
+        }
+        setToast('');
+        setToastAction(null);
         if (isFull && sessionId && !autoOpenedFullscreenSessions.has(sessionId)) {
           autoOpenedFullscreenSessions.add(sessionId);
           const sr = typeof getSidebarRight === 'function' ? getSidebarRight() : null;
@@ -6622,18 +6634,17 @@
         if (typeof window === 'undefined') return undefined;
         const onKey = (e) => {
           if (e.isComposing) return;
-          const tag = document.activeElement && document.activeElement.tagName;
-          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+          const activeEl = document.activeElement;
+          const tag = activeEl && activeEl.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || (activeEl && activeEl.isContentEditable)) return;
           if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (!rootRef.current || !rootRef.current.contains(document.activeElement) && document.activeElement !== document.body) return;
+            if (!rootRef.current || (!rootRef.current.contains(activeEl) && activeEl !== document.body)) return;
             e.preventDefault();
-            setViewMode((cur) => {
-              const next = cur === 'board' ? 'tree' : 'board';
-              if (next === 'board') setBoardFitTrigger((v) => v + 1);
-              return next;
-            });
+            const next = viewMode === 'board' ? 'tree' : 'board';
+            setViewMode(next);
+            if (next === 'board') setBoardFitTrigger((v) => v + 1);
           } else if (viewMode === 'board' && (e.key === '0' || e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (!rootRef.current || !rootRef.current.contains(document.activeElement) && document.activeElement !== document.body) return;
+            if (!rootRef.current || (!rootRef.current.contains(activeEl) && activeEl !== document.body)) return;
             e.preventDefault();
             setBoardFitTrigger((v) => v + 1);
           }
