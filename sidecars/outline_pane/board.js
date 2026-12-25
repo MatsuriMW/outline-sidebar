@@ -61,6 +61,7 @@ window.__OUTLINE_BOARD__ = (function () {
       ICON_ORIENT_VERTICAL,
       ICON_ORIENT_HORIZONTAL,
       ICON_MERMAID,
+      ICON_COPY,
       ICON_MINUS,
       ICON_PLUS,
       ICON_CHEVRON_DOWN,
@@ -70,12 +71,15 @@ window.__OUTLINE_BOARD__ = (function () {
       onDoubleClickNode,
       onOpenFile,
       onOpenConversation,
-      onCopyMermaid
+      onCopyMermaid,
+      onCopyHandoff,
+      onCopyOutcome
     } = opts;
 
     let lastBoardVm = null;
     let lastLayout = null;
     let lastLang = 'zh';
+    let lastSessionTitle = '';
     let lastMatchesFn = () => true;
     let lastFilterActive = false;
     let lastIsBound = false;
@@ -83,10 +87,15 @@ window.__OUTLINE_BOARD__ = (function () {
     let cam = { x: 24, y: 24, zoom: 1 };
     let hasFittedOnce = false;
     let layoutModeOverride = ''; // '' | 'vertical' | 'spatial'
+    let detailModeOverride = ''; // '' | 'spine' | 'full'
+    let expandedClusters = new Set();
     let selectedCardId = null;
     let pivotCollapsed = false;
     let lastConvKey = '';
     let panDrag = null;
+    let suppressClickUntil = 0;
+    let isRefiningFlag = false;
+    let isStreamingPreviewFlag = false;
     let pendingAutoFit = false;
     let resizeObs = null;
 
@@ -99,6 +108,7 @@ window.__OUTLINE_BOARD__ = (function () {
         emptyUnbound: zh ? '当前面板未绑定具体会话。' : 'No conversation bound to this pane.',
         emptyWait: zh ? '会话尚无轮次，发送消息并刷新后将自动生成思维链白板。' : 'No turns yet. Send a message and refresh to see the thought-chain board.',
         draftBadge: zh ? '启发式草图 · 点「精细化」生成语义连线与转折' : 'Draft graph · click Refine for semantic links & pivots',
+        draftRefiningBadge: zh ? '正在流式整理思维链与语义连线…' : 'Streaming thought-chain blocks & semantic links…',
         pivotsTitle: zh ? '关键转向' : 'Pivots',
         collapse: zh ? '收起' : 'Hide',
         expand: zh ? '展开' : 'Show',
@@ -122,7 +132,26 @@ window.__OUTLINE_BOARD__ = (function () {
         subBadge: zh ? '子会话' : 'subagent',
         swarmBadge: 'Swarm',
         verifiedTip: zh ? '已通过命令验证' : 'Verified',
-        staleBadge: zh ? '待复验' : 'stale'
+        staleBadge: zh ? '待复验' : 'stale',
+        modeSpine: zh ? '骨干' : 'Spine',
+        modeFull: zh ? '全部' : 'All',
+        outcomeJump: zh ? '成果' : 'Outcome',
+        outcomeTitle: zh ? '本场成果总账' : 'Session Outcome',
+        outcomeDecisions: zh ? '最终定论' : 'Decisions',
+        outcomeDeliverables: zh ? '实质产出' : 'Deliverables',
+        outcomeOpen: zh ? '未尽事项' : 'Open Items',
+        copyStage: zh ? '复制阶段交接卡' : 'Copy stage handoff',
+        copyOutcome: zh ? '复制总账' : 'Copy recap',
+        supersededTag: zh ? '已转向' : 'Revised',
+        foldRoutine: (n) => (zh ? `+${n} 执行步` : `+${n} routine`),
+        branchClusterCollapsed: (n, ok, err, run) => {
+          const parts = [zh ? `${n} 子任务` : `${n} subagents`];
+          if (run > 0) parts.push(`${run}▶`);
+          if (err > 0) parts.push(`${err}!`);
+          if (ok > 0) parts.push(`${ok}✓`);
+          return parts.join(' · ');
+        },
+        branchClusterExpanded: (n) => (zh ? `收起 ${n} 子任务` : `Hide ${n} subagents`)
       };
     }
 
@@ -227,7 +256,19 @@ window.__OUTLINE_BOARD__ = (function () {
 
     function focusCard(nodeId) {
       if (!lastLayout || !lastLayout.cardMap) return;
-      const rect = lastLayout.cardMap[nodeId];
+      let rect = lastLayout.cardMap[nodeId];
+      if (!rect) {
+        const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(nodeId));
+        const hitCluster = !hitPill
+          ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === nodeId))
+          : null;
+        const hit = hitPill || hitCluster;
+        if (hit && hit.id) {
+          expandedClusters.add(hit.id);
+          renderCanvas({ forceFit: false });
+          rect = lastLayout && lastLayout.cardMap && lastLayout.cardMap[nodeId];
+        }
+      }
       if (!rect) return;
       const { w, h } = getViewportSize();
       if (w < 40 || h < 40) return;
@@ -308,12 +349,31 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.pivotStrip.style.display = 'flex';
       dom.pivotStrip.classList.toggle('is-collapsed', pivotCollapsed);
 
-      if (!hasRealContent && lastBoardVm.isFallback) {
-        dom.pivotStrip.innerHTML = `<div class="board-draft-hint">${escapeHtml(l.draftBadge)}</div>`;
+      if (!hasRealContent && lastBoardVm.isFallback && !(lastBoardVm.spineStats && (lastBoardVm.spineStats.routineCount > 0 || lastBoardVm.spineStats.branchCount > 0)) && !lastBoardVm.outcome) {
+        dom.pivotStrip.innerHTML = `<div class="board-draft-hint">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`;
         return;
       }
 
       const toggleIcon = pivotCollapsed ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN;
+      const effectiveDetail = getEffectiveDetailMode();
+      const canToggleDetail = Boolean(
+        lastBoardVm &&
+          lastBoardVm.spineStats &&
+          (lastBoardVm.spineStats.routineCount > 0 || lastBoardVm.spineStats.branchCount > 0)
+      );
+      const hasOutcome = Boolean(lastBoardVm && lastBoardVm.outcome);
+      const rightToolsHtml = [
+        canToggleDetail
+          ? `<div class="board-mode-toggle" role="tablist">` +
+            `<button type="button" class="board-mode-btn${effectiveDetail === 'spine' ? ' is-active' : ''}" data-board-detail="spine">${escapeHtml(l.modeSpine)}</button>` +
+            `<button type="button" class="board-mode-btn${effectiveDetail === 'full' ? ' is-active' : ''}" data-board-detail="full">${escapeHtml(l.modeFull)}</button>` +
+            `</div>`
+          : '',
+        hasOutcome
+          ? `<button type="button" class="board-outcome-jump" data-board-cmd="focus-outcome">${escapeHtml(l.outcomeJump)}</button>`
+          : ''
+      ].filter(Boolean).join('');
+
       const chipsHtml = pivots
         .map((p) => {
           const arrowText = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
@@ -323,11 +383,23 @@ window.__OUTLINE_BOARD__ = (function () {
         .join('');
 
       dom.pivotStrip.innerHTML = [
-        `<button type="button" class="board-pivot-toggle" data-pivot-toggle="1" title="${escapeHtml(pivotCollapsed ? l.expand : l.collapse)}">${toggleIcon}<span>${escapeHtml(l.pivotsTitle)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span></button>`,
-        pivotCollapsed
-          ? (summary ? `<span class="board-pivot-summary is-single">${escapeHtml(summary)}</span>` : '')
-          : `<div class="board-pivot-body">${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`
+        hasRealContent
+          ? `<button type="button" class="board-pivot-toggle" data-pivot-toggle="1" title="${escapeHtml(pivotCollapsed ? l.expand : l.collapse)}">${toggleIcon}<span>${escapeHtml(l.pivotsTitle)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span></button>`
+          : `<div class="board-draft-hint" style="flex:1;min-width:0;">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`,
+        hasRealContent
+          ? (pivotCollapsed
+              ? (summary ? `<span class="board-pivot-summary is-single" style="flex:1;min-width:0;">${escapeHtml(summary)}</span>` : '<span style="flex:1;"></span>')
+              : `<div class="board-pivot-body">${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`)
+          : '',
+        rightToolsHtml ? `<div class="board-pivot-tools">${rightToolsHtml}</div>` : ''
       ].join('');
+    }
+
+    function getEffectiveDetailMode() {
+      if (detailModeOverride === 'spine' || detailModeOverride === 'full') return detailModeOverride;
+      const stats = lastBoardVm && lastBoardVm.spineStats;
+      if (stats && (stats.routineCount >= 2 || stats.branchCount >= 1)) return 'spine';
+      return 'full';
     }
 
     function renderControls() {
@@ -430,14 +502,29 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.world.style.display = 'block';
       dom.controls.style.display = 'inline-flex';
       dom.empty.style.display = 'none';
+      stageEl.classList.toggle('is-refining-board', Boolean(isRefiningFlag && !isStreamingPreviewFlag));
 
       const vp = getViewportSize();
       const effectiveViewportW = vp.w > 40 ? vp.w : (stageEl.clientWidth || window.innerWidth || 380);
       const prevMode = lastLayout ? lastLayout.mode : '';
+
+      // Spotlight match set (precomputed so matching cards auto-unfold in spine mode)
+      const matchSet = new Set();
+      if (lastFilterActive) {
+        for (const c of lastBoardVm.cards) {
+          if (lastMatchesFn(c)) matchSet.add(c.id);
+        }
+      }
+
+      const activeDetailMode = getEffectiveDetailMode();
       lastLayout = engine
         ? engine.computeBoardLayout(lastBoardVm, {
             mode: layoutModeOverride || 'auto',
-            viewportW: effectiveViewportW
+            viewportW: effectiveViewportW,
+            detailMode: activeDetailMode,
+            expandedClusters,
+            forceExpandCardIds: lastFilterActive ? matchSet : null,
+            includeOutcome: true
           })
         : null;
       if (!lastLayout) return;
@@ -452,20 +539,20 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.svg.setAttribute('height', String(lastLayout.height));
       dom.svg.setAttribute('viewBox', `0 0 ${lastLayout.width} ${lastLayout.height}`);
 
-      // Spotlight match set
-      const matchSet = new Set();
-      if (lastFilterActive) {
-        for (const c of lastLayout.cards) {
-          if (lastMatchesFn(c)) matchSet.add(c.id);
-        }
-      }
-
-      // Edges SVG (backbone first, semantic edges on top)
+      // Edges SVG (backbone first, semantic edges on top, plus branch dock elbow connectors)
       const orderedEdges = [
         ...lastLayout.edges.filter((e) => !e.isSemantic),
         ...lastLayout.edges.filter((e) => e.isSemantic)
       ];
-      dom.svg.innerHTML = orderedEdges
+      const connectorPaths = [
+        ...(lastLayout.branchClusters || [])
+          .filter((cl) => cl.connectorPath)
+          .map((cl) => `<path class="board-branch-rail" d="${cl.connectorPath}" fill="none"/>`),
+        ...lastLayout.cards
+          .filter((c) => c.connectorPath)
+          .map((c) => `<path class="board-branch-rail" d="${c.connectorPath}" fill="none"/>`)
+      ].join('');
+      dom.svg.innerHTML = connectorPaths + orderedEdges
         .map((e) => {
           const isDim = lastFilterActive && !matchSet.has(e.fromNodeId) && !matchSet.has(e.toNodeId);
           const cls = [
@@ -511,6 +598,7 @@ window.__OUTLINE_BOARD__ = (function () {
             phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
             `    <span class="board-block-title" title="${escapeHtml(blk.title)}">${escapeHtml(blk.title)}</span>`,
             `    ${rangeHtml}`,
+            `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>`,
             `  </div>`,
             `  ${sumHtml}`,
             `</div>`
@@ -518,17 +606,22 @@ window.__OUTLINE_BOARD__ = (function () {
         })
         .join('');
 
-      // Step cards
+      // Step cards + routine fold pills + branch cluster pills + outcome ledger card
       const stepLabels = l.zh ? STEP_LABEL_ZH : STEP_LABEL_EN;
-      dom.cardsLayer.innerHTML = lastLayout.cards
+      const cardsHtml = lastLayout.cards
         .map((c) => {
           const stMeta = getStatusMeta(c.effectiveStatus);
-          const stepLbl = c.stepKind ? (stepLabels[c.stepKind] || '') : '';
+          const roleLabel = c.isBranch ? (l.zh ? c.branchRoleZh : c.branchRoleEn) : '';
+          const stepLbl = c.stepKind ? (stepLabels[c.stepKind] || '') : roleLabel;
           const isMatch = !lastFilterActive || matchSet.has(c.id);
           const cls = [
             'board-card',
             `is-c-${c.stepColorKey || 'gray'}`,
             c.isBranch ? 'is-branch' : '',
+            c.isMiniBranch ? 'is-mini-branch' : '',
+            c.salience === 'spine' ? 'is-spine-card' : '',
+            c.isCompact ? 'is-compact-routine' : '',
+            c.isSuperseded ? 'is-superseded' : '',
             c.isTailUnrefined ? 'is-tail' : '',
             c.isStale ? 'is-stale' : '',
             lastFilterActive ? (isMatch ? 'is-spotlit' : 'is-board-dimmed') : ''
@@ -539,24 +632,27 @@ window.__OUTLINE_BOARD__ = (function () {
               ? `<span class="board-card-turn">${escapeHtml(formatTurn(c.turn))}</span>`
               : '';
           const rightIcons = [
+            c.isSuperseded ? `<span class="board-superseded-tag">${escapeHtml(l.supersededTag)}</span>` : '',
             c.isTailUnrefined ? `<span class="board-tail-tag">${escapeHtml(l.tailTag)}</span>` : '',
             c.pinned ? `<span class="board-mini-pin">${ICON_PIN_FILLED}</span>` : '',
             c.isStale ? `<span class="board-mini-stale" title="${escapeHtml(l.staleBadge)}">${ICON_STALE}</span>` : ''
           ].filter(Boolean).join('');
-          const cueText = c.why || c.reasoningPreview || '';
+          const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || c.reasoningPreview || '') : '';
           const cueCls = c.why ? 'is-why' : 'is-thinking';
           const footParts = [];
-          if (c.isBranch) {
-            footParts.push(`<span>${escapeHtml(c.kind === 'swarm' ? l.swarmBadge : l.subBadge)}</span>`);
-          }
-          if (c.verifiedByCommand && !c.isStale) {
-            footParts.push(`<span class="board-foot-ok" title="${escapeHtml(l.verifiedTip)}">✓</span>`);
-          }
-          if (c.touchedFiles && c.touchedFiles.length > 0) {
-            footParts.push(`<span class="board-foot-file">${ICON_FILE}<span>${c.touchedFiles.length}</span></span>`);
-          }
-          if (c.openItems && c.openItems.length > 0) {
-            footParts.push(`<span class="board-foot-open">${escapeHtml(l.openItems(c.openItems.length))}</span>`);
+          if (!c.isCompact && !c.isMiniBranch) {
+            if (c.isBranch) {
+              footParts.push(`<span>${escapeHtml(c.kind === 'swarm' ? l.swarmBadge : l.subBadge)}</span>`);
+            }
+            if (c.verifiedByCommand && !c.isStale) {
+              footParts.push(`<span class="board-foot-ok" title="${escapeHtml(l.verifiedTip)}">✓</span>`);
+            }
+            if (c.touchedFiles && c.touchedFiles.length > 0) {
+              footParts.push(`<span class="board-foot-file">${ICON_FILE}<span>${c.touchedFiles.length}</span></span>`);
+            }
+            if (c.openItems && c.openItems.length > 0) {
+              footParts.push(`<span class="board-foot-open">${escapeHtml(l.openItems(c.openItems.length))}</span>`);
+            }
           }
 
           return [
@@ -577,6 +673,63 @@ window.__OUTLINE_BOARD__ = (function () {
         })
         .join('');
 
+      const pillsHtml = (lastLayout.foldPills || [])
+        .map((p) => {
+          const preview = (p.titles || []).slice(0, 2).join(' / ');
+          return `<button type="button" class="board-fold-pill" data-toggle-cluster="${escapeHtml(p.id)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;" title="${escapeHtml((p.titles || []).join(' · '))}">` +
+            `<span class="board-fold-pill-cnt">${escapeHtml(l.foldRoutine(p.count))}</span>` +
+            (preview ? `<span class="board-fold-pill-prev">${escapeHtml(preview)}</span>` : '') +
+            `</button>`;
+        })
+        .join('');
+
+      const clustersHtml = (lastLayout.branchClusters || [])
+        .map((cl) => {
+          const cls = `board-branch-cluster${cl.expanded ? ' is-expanded' : ''}${cl.errorCount > 0 ? ' is-warn' : ''}`;
+          const text = cl.expanded
+            ? l.branchClusterExpanded(cl.count)
+            : l.branchClusterCollapsed(cl.count, cl.doneCount, cl.errorCount, cl.activeCount);
+          return `<button type="button" class="${cls}" data-toggle-cluster="${escapeHtml(cl.id)}" style="left:${cl.x}px;top:${cl.y}px;width:${cl.w}px;height:${cl.h}px;">` +
+            `<span class="board-branch-cluster-ico">${ICON_SUBAGENT}</span>` +
+            `<span>${escapeHtml(text)}</span>` +
+            `</button>`;
+        })
+        .join('');
+
+      let outcomeHtml = '';
+      if (lastLayout.outcomeRect && lastBoardVm.outcome) {
+        const out = lastBoardVm.outcome;
+        const r = lastLayout.outcomeRect;
+        const badgeParts = [];
+        if (out.verifiedCount > 0) badgeParts.push(`<span class="board-out-ok">${out.verifiedCount} ✓</span>`);
+        if (out.staleCount > 0) badgeParts.push(`<span class="board-out-stale">${out.staleCount} ${escapeHtml(l.staleBadge)}</span>`);
+        const decHtml = (out.decisions || []).length > 0
+          ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeDecisions)}</div>` +
+            out.decisions.map((d) => `<button type="button" class="board-out-item" data-pivot-node="${escapeHtml(d.nodeId)}"><span class="board-out-turn">${d.turn > 0 ? escapeHtml(formatTurn(d.turn)) : '•'}</span><span class="board-out-text">${escapeHtml(d.title)}</span></button>`).join('') +
+            `</div>`
+          : '';
+        const hasDeliv = (out.deliverableRefs || []).length > 0 || (out.artifacts || []).length > 0 || (out.files || []).length > 0;
+        const delivHtml = hasDeliv
+          ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeDeliverables)}</div><div class="board-out-chips">` +
+            (out.deliverableRefs || []).map((ref) => `<span class="board-out-ref">${escapeHtml(ref)}</span>`).join('') +
+            (out.artifacts || []).map((a) => `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(a.path || a.label)}">${escapeHtml(a.label)}</button>`).join('') +
+            (out.files || []).slice(0, 8).map((f) => `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(f)}">${escapeHtml(String(f).split(/[\\/]/).pop())}</button>`).join('') +
+            (out.totalFilesCount > 8 ? `<span class="board-out-more">+${out.totalFilesCount - 8}</span>` : '') +
+            `</div></div>`
+          : '';
+        const openHtml = (out.openItems || []).length > 0
+          ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeOpen)}</div>` +
+            out.openItems.slice(0, 4).map((o) => `<button type="button" class="board-out-item is-open" data-pivot-node="${escapeHtml(o.nodeId)}"><span class="board-out-turn">${o.turn > 0 ? escapeHtml(formatTurn(o.turn)) : '○'}</span><span class="board-out-text">${escapeHtml(o.text)}</span></button>`).join('') +
+            `</div>`
+          : '';
+        outcomeHtml = `<div class="board-outcome-card" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;">` +
+          `<div class="board-outcome-head"><span class="board-outcome-title">${escapeHtml(l.outcomeTitle)}</span>${badgeParts.join('')}<span style="flex:1"></span><button type="button" class="board-outcome-copy-btn" data-board-copy-outcome="1">${ICON_COPY || ''}<span>${escapeHtml(l.copyOutcome)}</span></button></div>` +
+          decHtml + delivHtml + openHtml +
+          `</div>`;
+      }
+
+      dom.cardsLayer.innerHTML = cardsHtml + pillsHtml + clustersHtml + outcomeHtml;
+
       renderPivotStrip();
       renderControls();
       renderSelectionState();
@@ -594,49 +747,73 @@ window.__OUTLINE_BOARD__ = (function () {
         const engine = getLayoutEngine();
         if (!engine || !lastLayout) return;
         e.preventDefault();
+        const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;
+        const dx = (Number(e.deltaX) || 0) * scale;
+        const dy = (Number(e.deltaY) || 0) * scale;
+        const rect = dom.viewport.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
         if (e.metaKey || e.ctrlKey) {
-          const rect = dom.viewport.getBoundingClientRect();
-          const sx = e.clientX - rect.left;
-          const sy = e.clientY - rect.top;
-          const delta = Math.max(-120, Math.min(120, e.deltaY));
+          const delta = Math.max(-120, Math.min(120, dy));
           const factor = Math.exp(-delta * 0.004);
           cam = engine.zoomedAt(cam, sx, sy, factor);
         } else {
-          cam = engine.panned(cam, -e.deltaX, -e.deltaY);
+          const worldPt = engine.boardPoint(cam, sx, sy);
+          const onBoard =
+            typeof engine.isPointOnBoardContent === 'function' &&
+            engine.isPointOnBoardContent(lastLayout, worldPt.x, worldPt.y);
+          if (onBoard) {
+            if (Math.abs(dy) > 0) {
+              const delta = Math.max(-120, Math.min(120, dy));
+              const factor = Math.exp(-delta * 0.0035);
+              cam = engine.zoomedAt(cam, sx, sy, factor);
+            } else if (dx !== 0) {
+              cam = engine.panned(cam, -dx, 0);
+            }
+          } else {
+            cam = engine.panned(cam, -dx, -dy);
+          }
         }
         applyTransform();
       }, { passive: false });
 
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
-        if (e.target && e.target.closest && e.target.closest('.board-card, .board-controls')) return;
+        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-block-copy-btn, .board-outcome-copy-btn')) return;
+        const startedOnCard = Boolean(
+          e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
+        );
         panDrag = {
           pointerId: e.pointerId,
           startX: e.clientX,
           startY: e.clientY,
           lastX: e.clientX,
           lastY: e.clientY,
-          moved: false
+          moved: false,
+          captured: false,
+          startedOnCard
         };
-        dom.viewport.classList.add('is-panning');
-        try {
-          if (typeof dom.viewport.setPointerCapture === 'function') {
-            dom.viewport.setPointerCapture(e.pointerId);
-          }
-        } catch (_) {}
       });
 
       dom.viewport.addEventListener('pointermove', (e) => {
         if (!panDrag || e.pointerId !== panDrag.pointerId) return;
         const engine = getLayoutEngine();
         if (!engine) return;
+        if (!panDrag.moved) {
+          if (Math.hypot(e.clientX - panDrag.startX, e.clientY - panDrag.startY) < 4) return;
+          panDrag.moved = true;
+          dom.viewport.classList.add('is-panning');
+          try {
+            if (typeof dom.viewport.setPointerCapture === 'function') {
+              dom.viewport.setPointerCapture(e.pointerId);
+              panDrag.captured = true;
+            }
+          } catch (_) {}
+        }
         const dx = e.clientX - panDrag.lastX;
         const dy = e.clientY - panDrag.lastY;
         panDrag.lastX = e.clientX;
         panDrag.lastY = e.clientY;
-        if (Math.hypot(e.clientX - panDrag.startX, e.clientY - panDrag.startY) >= 4) {
-          panDrag.moved = true;
-        }
         cam = engine.panned(cam, dx, dy);
         applyTransform();
       });
@@ -644,9 +821,23 @@ window.__OUTLINE_BOARD__ = (function () {
       const endPan = (e) => {
         if (!panDrag || (e && e.pointerId !== panDrag.pointerId)) return;
         const wasMoved = panDrag.moved;
+        const startedOnCard = panDrag.startedOnCard;
+        const wasCaptured = panDrag.captured;
+        const pid = panDrag.pointerId;
         panDrag = null;
         dom.viewport.classList.remove('is-panning');
-        if (!wasMoved && selectedCardId) {
+        if (wasCaptured) {
+          try {
+            if (typeof dom.viewport.releasePointerCapture === 'function') {
+              dom.viewport.releasePointerCapture(pid);
+            }
+          } catch (_) {}
+        }
+        if (wasMoved) {
+          suppressClickUntil = Date.now() + 250;
+          return;
+        }
+        if (!startedOnCard && selectedCardId) {
           selectedCardId = null;
           renderSelectionState();
           renderInspector();
@@ -657,6 +848,37 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.addEventListener('pointercancel', endPan);
 
       stageEl.addEventListener('click', (e) => {
+        if (Date.now() < suppressClickUntil) return;
+        const copyBlockBtn = e.target.closest('[data-board-copy-block]');
+        if (copyBlockBtn) {
+          const engine = getLayoutEngine();
+          if (lastBoardVm && engine && typeof engine.blockToHandoffMarkdown === 'function' && onCopyHandoff) {
+            onCopyHandoff(engine.blockToHandoffMarkdown(lastBoardVm, copyBlockBtn.getAttribute('data-board-copy-block'), lastLang));
+          }
+          return;
+        }
+        const copyOutcomeBtn = e.target.closest('[data-board-copy-outcome]');
+        if (copyOutcomeBtn) {
+          const engine = getLayoutEngine();
+          if (lastBoardVm && engine && typeof engine.sessionOutcomeToMarkdown === 'function' && onCopyOutcome) {
+            onCopyOutcome(engine.sessionOutcomeToMarkdown(lastBoardVm, lastSessionTitle, lastLang));
+          }
+          return;
+        }
+        const detailBtn = e.target.closest('[data-board-detail]');
+        if (detailBtn) {
+          detailModeOverride = detailBtn.getAttribute('data-board-detail') === 'spine' ? 'spine' : 'full';
+          renderCanvas({ forceFit: true });
+          return;
+        }
+        const clusterBtn = e.target.closest('[data-toggle-cluster]');
+        if (clusterBtn) {
+          const cid = clusterBtn.getAttribute('data-toggle-cluster');
+          if (expandedClusters.has(cid)) expandedClusters.delete(cid);
+          else expandedClusters.add(cid);
+          renderCanvas({ forceFit: false });
+          return;
+        }
         const pivotToggle = e.target.closest('[data-pivot-toggle]');
         if (pivotToggle) {
           pivotCollapsed = !pivotCollapsed;
@@ -689,6 +911,16 @@ window.__OUTLINE_BOARD__ = (function () {
             }
           } else if (cmd === 'fit') {
             fitCamera();
+          } else if (cmd === 'focus-outcome' && lastLayout && lastLayout.outcomeRect) {
+            const { w, h } = getViewportSize();
+            const r = lastLayout.outcomeRect;
+            const targetZoom = Math.max(0.75, Math.min(1.0, (w - 32) / Math.max(r.w, 1)));
+            cam = {
+              x: w / 2 - (r.x + r.w / 2) * targetZoom,
+              y: h / 2 - (r.y + r.h / 2) * targetZoom,
+              zoom: targetZoom
+            };
+            applyTransform();
           } else if (cmd === 'toggle-mode') {
             const cur = (lastLayout && lastLayout.mode) || 'vertical';
             layoutModeOverride = cur === 'vertical' ? 'spatial' : 'vertical';
@@ -778,13 +1010,18 @@ window.__OUTLINE_BOARD__ = (function () {
           hasFittedOnce = false;
           selectedCardId = null;
           layoutModeOverride = '';
+          detailModeOverride = '';
+          expandedClusters.clear();
         }
         lastBoardVm = p.board || null;
         lastLang = p.lang || 'zh';
+        lastSessionTitle = p.sessionTitle || '';
         lastMatchesFn = typeof p.matchesCard === 'function' ? p.matchesCard : () => true;
         lastFilterActive = Boolean(p.isFilterActive);
         lastIsBound = Boolean(p.isBound);
         lastNodesLen = Number(p.nodesCount) || 0;
+        isRefiningFlag = Boolean(p.isRefining);
+        isStreamingPreviewFlag = Boolean(p.isStreamingPreview);
         renderCanvas({ forceFit: Boolean(p.forceFit) });
         if (p.scheduleFit) {
           requestAnimationFrame(() => fitCamera());

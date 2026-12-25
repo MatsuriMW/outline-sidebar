@@ -35,6 +35,7 @@
         ICON_ORIENT_VERTICAL,
         ICON_ORIENT_HORIZONTAL,
         ICON_MERMAID,
+        ICON_COPY,
         ICON_MINUS,
         ICON_PLUS,
         ZIPPER_RULER_SVG,
@@ -139,8 +140,16 @@
           refineDone: '目录与白板已静默整理完成',
           refineDoneBoardAction: '看白板',
           toastMermaidCopied: '已复制 Mermaid 流程图代码',
+          toastStageCopied: '已复制该阶段思维交接卡',
+          toastOutcomeCopied: '已复制本场成果总账',
+          refineIncrementalTip: '增量整理新增轮次（⇧点击强制全量重排）',
           refineSent: '正在静默整理为 3 层目录…',
           refineCopied: '整理失败，已保留原目录',
+          refineStagePreparing: '正在读取对话与推理线索…',
+          refineStageAnalyzing: '模型正在分析话题结构…',
+          refineStageStreaming: '正在生成阶段与卡片…',
+          refineStageLinking: '正在梳理语义连线与转折…',
+          refineStageApplying: '正在合并标记与证据…',
           unbound: '当前面板未绑定具体会话，请在单个对话右侧栏打开 Outline。',
           emptyWait: '发送首条消息后会自动同步本会话目录；也可点「刷新」立即读取。',
           emptyFilter: '当前过滤条件下无匹配目录项',
@@ -254,8 +263,16 @@
           refineDone: 'Outline & board refined',
           refineDoneBoardAction: 'View board',
           toastMermaidCopied: 'Copied Mermaid flowchart',
+          toastStageCopied: 'Copied stage handoff card',
+          toastOutcomeCopied: 'Copied session outcome recap',
+          refineIncrementalTip: 'Incrementally organize new turns (Shift+Click for full rebuild)',
           refineSent: 'Refining silently into 3 levels…',
           refineCopied: 'Refinement failed; existing outline preserved',
+          refineStagePreparing: 'Preparing turns & reasoning cues…',
+          refineStageAnalyzing: 'Model analyzing topic structure…',
+          refineStageStreaming: 'Streaming stages & cards…',
+          refineStageLinking: 'Mapping semantic links & pivots…',
+          refineStageApplying: 'Applying flags & evidence…',
           unbound: 'No conversation bound to this pane. Open Outline inside a specific conversation.',
           emptyWait: 'Outline syncs automatically once this session has turns, or click Refresh.',
           emptyFilter: 'No matching outline entries',
@@ -416,6 +433,30 @@
         return true;
       }
 
+      function detectDefaultViewMode() {
+        try {
+          const eng = window.__OUTLINE_BOARD_LAYOUT__;
+          if (!eng || typeof eng.isHostFullscreenLike !== 'function') return 'tree';
+          const isFull = eng.isHostFullscreenLike({
+            outerWidth: window.outerWidth,
+            outerHeight: window.outerHeight,
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+            screenWidth: window.screen && window.screen.width,
+            screenAvailWidth: window.screen && window.screen.availWidth,
+            screenHeight: window.screen && window.screen.height,
+            screenAvailHeight: window.screen && window.screen.availHeight,
+            fullscreenElement: Boolean(document.fullscreenElement),
+            mediaFullscreen: Boolean(
+              window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches
+            )
+          });
+          return isFull ? 'board' : 'tree';
+        } catch (_) {
+          return 'tree';
+        }
+      }
+
       const dInit = createDensityState(1);
       const initialConvId = getCurrentConvId();
 
@@ -430,7 +471,8 @@
         ruler: null,
         flow: null,
         board: null,
-        viewMode: 'tree',
+        viewMode: detectDefaultViewMode(),
+        userChoseViewMode: false,
         compactions: [],
         contextUsage: null,
         branchFileConflicts: {},
@@ -447,6 +489,8 @@
         detail: dInit.detail,
         busy: false,
         refining: false,
+        refineStartedAt: 0,
+        refineProgress: null,
         menuNodeId: null,
         statusPickerNodeId: null,
         collapsedIds: dInit.collapsedIds,
@@ -601,6 +645,12 @@
           state.ruler = null;
           state.flow = null;
           state.board = null;
+          state.viewMode = detectDefaultViewMode();
+          state.userChoseViewMode = false;
+          stopRefineMonitors();
+          state.refining = false;
+          state.refineStartedAt = 0;
+          state.refineProgress = null;
           state.compactions = [];
           state.contextUsage = null;
           state.branchFileConflicts = {};
@@ -732,6 +782,7 @@
             ICON_ORIENT_VERTICAL,
             ICON_ORIENT_HORIZONTAL,
             ICON_MERMAID,
+            ICON_COPY,
             ICON_MINUS,
             ICON_PLUS,
             ICON_CHEVRON_DOWN: CHEVRON_DOWN,
@@ -757,12 +808,23 @@
             onCopyMermaid: (mermaidText) => {
               copyFallback(mermaidText);
               showToast(t().toastMermaidCopied);
+            },
+            onCopyHandoff: (md) => {
+              if (!md) return;
+              copyFallback(md);
+              showToast(t().toastStageCopied);
+            },
+            onCopyOutcome: (md) => {
+              if (!md) return;
+              copyFallback(md);
+              showToast(t().toastOutcomeCopied);
             }
           })
         : null;
 
-      function setViewMode(nextMode, { skipRender = false } = {}) {
+      function setViewMode(nextMode, { skipRender = false, userAction = true } = {}) {
         const mode = nextMode === 'board' ? 'board' : 'tree';
+        if (userAction) state.userChoseViewMode = true;
         if (mode === state.viewMode && !skipRender) return;
         state.viewMode = mode;
         state.menuNodeId = null;
@@ -933,6 +995,9 @@
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.ok) {
           throw new Error(json.error || `HTTP ${res.status}`);
+        }
+        if (Object.prototype.hasOwnProperty.call(json, 'refineProgress')) {
+          handleRefineProgressUpdate(json.refineProgress || null);
         }
         if (json.unchanged) {
           idlePollStreak += 1;
@@ -1114,17 +1179,157 @@
         showToast(t().copiedConvId);
       }
 
-      async function handleRefineClick() {
+      let refineTickTimer = null;
+      let refinePollTimer = null;
+      function stopRefineMonitors() {
+        if (refineTickTimer) {
+          clearInterval(refineTickTimer);
+          refineTickTimer = null;
+        }
+        if (refinePollTimer) {
+          clearTimeout(refinePollTimer);
+          refinePollTimer = null;
+        }
+      }
+      function formatRefineElapsed() {
+        if (!state.refineStartedAt) return '0.0s';
+        return `${Math.max(0, (Date.now() - state.refineStartedAt) / 1000).toFixed(1)}s`;
+      }
+      function renderRefineProgressBar() {
+        const el = document.getElementById('refineProgressBar');
+        if (!el) return;
+        if (!state.refining) {
+          el.style.display = 'none';
+          el.innerHTML = '';
+          return;
+        }
+        const i18n = t();
+        const prog = state.refineProgress || {};
+        const stageMap = {
+          preparing: i18n.refineStagePreparing,
+          analyzing: i18n.refineStageAnalyzing,
+          streaming: i18n.refineStageStreaming,
+          linking: i18n.refineStageLinking,
+          applying: i18n.refineStageApplying
+        };
+        let stageText = stageMap[prog.stage] || i18n.refineStageAnalyzing;
+        const total = Number(prog.totalTurns) || 0;
+        const parsedTurns = Number(prog.parsedTurnsCount) || 0;
+        const parsedTopics = Number(prog.parsedTopicsCount) || 0;
+        if (prog.stage === 'streaming' && parsedTopics > 0) {
+          stageText = state.lang === 'zh'
+            ? `${prog.incremental ? '增量 ' : ''}已整理 ${parsedTopics} 个阶段${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} 轮` : ''}`
+            : `${prog.incremental ? 'Incremental · ' : ''}Built ${parsedTopics} stages${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} turns` : ''}`;
+        } else if (prog.incremental && (prog.stage === 'preparing' || prog.stage === 'analyzing')) {
+          stageText = state.lang === 'zh'
+            ? `正在增量整理新增 ${prog.newTurnsCount || total} 轮…`
+            : `Incrementally refining ${prog.newTurnsCount || total} new turns…`;
+        }
+        const pct = prog.stage === 'applying'
+          ? 96
+          : prog.stage === 'linking'
+            ? 84
+            : total > 0 && parsedTurns > 0
+              ? Math.max(12, Math.min(80, Math.round((parsedTurns / total) * 80)))
+              : 0;
+        const fillCls = pct > 0 ? 'refine-progress-fill' : 'refine-progress-fill is-indeterminate';
+        const fillStyle = pct > 0 ? `width:${pct}%` : '';
+        const chips = Array.isArray(prog.topicTitles)
+          ? prog.topicTitles.slice(0, 6).map((title) => `<span class="refine-progress-chip">${escapeHtml(title)}</span>`).join('')
+          : '';
+        el.style.display = 'flex';
+        el.innerHTML = [
+          '<div class="refine-progress-head">',
+          `  <span class="refine-progress-stage"><span class="refine-progress-dot" aria-hidden="true"></span><span>${escapeHtml(stageText)}</span></span>`,
+          `  <span class="refine-progress-time" data-refine-elapsed="1">${escapeHtml(formatRefineElapsed())}</span>`,
+          '</div>',
+          `<div class="refine-progress-track"><div class="${fillCls}" style="${fillStyle}"></div></div>`,
+          chips ? `<div class="refine-progress-chips">${chips}</div>` : ''
+        ].join('');
+      }
+      function handleRefineProgressUpdate(nextProg) {
+        if (!state.refining || !nextProg || !nextProg.active) return;
+        const prevTopics = (state.refineProgress && state.refineProgress.parsedTopicsCount) || 0;
+        const prevTitle = (state.refineProgress && state.refineProgress.sessionTitle) || '';
+        const prevStage = (state.refineProgress && state.refineProgress.stage) || '';
+        const prevPreview = (state.refineProgress && state.refineProgress.previewPayload) || null;
+        state.refineProgress = nextProg;
+        renderRefineProgressBar();
+        const shouldRefreshBoard =
+          nextProg.previewPayload &&
+          (nextProg.previewPayload !== prevPreview || nextProg.parsedTopicsCount > prevTopics);
+        const titleEl = document.getElementById('sessionTitle');
+        if (titleEl && (nextProg.sessionTitle || (nextProg.previewPayload && nextProg.previewPayload.title))) {
+          const liveTitle = (nextProg.previewPayload && nextProg.previewPayload.title) || nextProg.sessionTitle;
+          if (liveTitle !== prevTitle) titleEl.textContent = liveTitle;
+        }
+        if (state.viewMode === 'board' && thoughtBoard && (shouldRefreshBoard || nextProg.stage !== prevStage)) {
+          const previewBoard = nextProg.previewPayload && nextProg.previewPayload.board;
+          if (previewBoard) {
+            thoughtBoard.render({
+              board: previewBoard,
+              conversationId: state.conversationId,
+              sessionTitle: (nextProg.previewPayload && nextProg.previewPayload.title) || nextProg.sessionTitle || state.title || t().defaultTitle,
+              lang: state.lang,
+              isBound: Boolean(state.conversationId),
+              nodesCount: state.nodes.length,
+              isFilterActive: Boolean(state.lens !== 'all' || state.query.trim() || state.fileFilter),
+              matchesCard: matchesNode,
+              isRefining: true,
+              isStreamingPreview: true
+            });
+          }
+        }
+      }
+      function startRefineMonitors() {
+        stopRefineMonitors();
+        refineTickTimer = setInterval(() => {
+          if (!state.refining) {
+            stopRefineMonitors();
+            return;
+          }
+          const tEl = document.querySelector('[data-refine-elapsed]');
+          if (tEl) tEl.textContent = formatRefineElapsed();
+        }, 200);
+        const schedulePoll = () => {
+          if (!state.refining || !state.conversationId) return;
+          refinePollTimer = setTimeout(async () => {
+            refinePollTimer = null;
+            if (!state.refining || !state.conversationId) return;
+            try {
+              await apiGetOutline({ sync: false, useSince: true });
+            } catch (_) {}
+            schedulePoll();
+          }, 450);
+        };
+        schedulePoll();
+      }
+
+      async function handleRefineClick(forceFull = false) {
         if (!state.conversationId || state.refining || state.busy) return;
+        const reqConvId = state.conversationId;
         clearPendingTitleClick();
         const i18n = t();
         state.refining = true;
+        state.refineStartedAt = Date.now();
+        state.refineProgress = {
+          active: true,
+          stage: 'preparing',
+          incremental: Boolean(!forceFull && state.refined && state.hasUnrefinedTurns),
+          totalTurns: (state.stats && state.stats.totalTurns) || state.nodes.length,
+          parsedTopicsCount: 0,
+          parsedTurnsCount: 0,
+          sessionTitle: '',
+          topicTitles: [],
+          previewPayload: null
+        };
         state.userSelectedNode = false;
         state._scrollRulerToEnd = true;
         render();
-        showToast(i18n.refineSent);
+        startRefineMonitors();
         try {
-          await apiPostAction('refine');
+          await apiPostAction('refine', forceFull ? { forceFull: true } : {});
+          if (state.conversationId !== reqConvId) return;
           if (state.detail === 1) {
             const indexes = computeDerivedIndexes(state.nodes);
             applyAdaptiveStateForDensity1(state.nodes, state, indexes, getEffectiveStatus);
@@ -1137,10 +1342,16 @@
             onAction: () => setViewMode('board')
           });
         } catch (err) {
+          if (state.conversationId !== reqConvId) return;
           showToast((err && err.message) || i18n.refineCopied);
         } finally {
-          state.refining = false;
-          render();
+          if (state.conversationId === reqConvId) {
+            stopRefineMonitors();
+            state.refining = false;
+            state.refineStartedAt = 0;
+            state.refineProgress = null;
+            render();
+          }
         }
       }
 
@@ -1574,7 +1785,14 @@
         if (boardStageEl) boardStageEl.style.display = isBoard ? 'flex' : 'none';
         const canPickThread = isCodexHostWithPicker();
         const titleEl = document.getElementById('sessionTitle');
-        titleEl.textContent = state.title || i18n.defaultTitle;
+        const livePreviewTitle =
+          state.refining && state.refineProgress
+            ? (state.refineProgress.previewPayload && state.refineProgress.previewPayload.title) ||
+              state.refineProgress.sessionTitle ||
+              ''
+            : '';
+        titleEl.textContent = livePreviewTitle || state.title || i18n.defaultTitle;
+        renderRefineProgressBar();
         if (canPickThread && isBound) {
           titleEl.style.cursor = 'pointer';
           titleEl.title = i18n.switchThreadTip;
@@ -1597,7 +1815,11 @@
         if (isBound && state.nodes.length > 0) {
           refineEl.style.display = '';
           refineEl.innerHTML = ICON_REFINE;
-          refineEl.title = state.refining ? i18n.refining : i18n.refine;
+          refineEl.title = state.refining
+            ? i18n.refining
+            : state.refined && state.hasUnrefinedTurns
+              ? i18n.refineIncrementalTip
+              : i18n.refine;
           refineEl.disabled = state.busy || state.refining;
           refineEl.classList.toggle('is-refining', state.refining);
           refineEl.classList.toggle('is-accent', !state.refined || state.hasUnrefinedTurns);
@@ -2235,14 +2457,21 @@
         attentionRuler.updateViewportRail();
 
         if (isBoard && thoughtBoard) {
+          const previewBoard =
+            state.refining && state.refineProgress && state.refineProgress.previewPayload
+              ? state.refineProgress.previewPayload.board
+              : null;
           thoughtBoard.render({
-            board: state.board,
+            board: previewBoard || state.board,
             conversationId: state.conversationId,
+            sessionTitle: livePreviewTitle || state.title || i18n.defaultTitle,
             lang: state.lang,
             isBound,
             nodesCount: nodes.length,
             isFilterActive: Boolean(state.lens !== 'all' || state.query.trim() || state.fileFilter),
-            matchesCard: matchesNode
+            matchesCard: matchesNode,
+            isRefining: state.refining,
+            isStreamingPreview: Boolean(previewBoard)
           });
         }
       }
@@ -2651,7 +2880,7 @@
       });
 
       document.getElementById('refreshBtn').addEventListener('click', () => { void handleRefreshClick(); });
-      document.getElementById('refineBtn').addEventListener('click', () => { void handleRefineClick(); });
+      document.getElementById('refineBtn').addEventListener('click', (e) => { void handleRefineClick(Boolean(e && e.shiftKey)); });
       document.getElementById('sessionTitle').addEventListener('click', () => {
         if (!isCodexHostWithPicker() || !state.conversationId) return;
         state.showThreadPicker = !state.showThreadPicker;
