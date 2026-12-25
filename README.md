@@ -82,10 +82,31 @@ Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲与�
   - **悬停在白板上**（阶段块或步骤卡片区域）上下滚动：**以指针为中心放大 / 缩小**（`⌘/Ctrl + 滚轮` 在任意位置也可缩放）。
   - **悬停在白板之外的点阵空白处**上下滚动：**平移画布**。
   - **抓住白板或白板之外的任意位置拖拽**：均支持自由拖拽平移（移动 `< 4px` 仍判定为点击 / 双击卡片，互不干扰）。
+- **更精准的思维链提取管线**：四端统一使用分级推理信号打分（自动跳过高熵密文块与客套追问、保留首/中/尾决策转向）、命令先失败后恢复标记（敏感信息自动脱敏）、防重复证据计数、子代理发现回流、长会话分块跨段锚点与白板上下文压缩分割线。
 - **自适应排版与双向定位**：窄栏（`< 560px`）自动走纵向流与右侧绕行轨道，宽栏（`>= 560px`）自动切 3 列横向网格（见下图）；右下角支持 `适应画布`（`0`/`F`）、纵横切换与 **复制 Mermaid**。搜索与四分类筛选在白板上以聚光灯高亮并保留完整因果连线；单击卡片高亮上下游并弹出底部只读检验条（含结论、转向理由 / `thinking` 推理线索、单向引用与看目录原文），双击卡片切回目录并展开密度 3（DeepSeek Harness 直接跳回原消息）。
 
 <p align="center">
   <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar 宽栏 3 列空间网格白板视图：阶段块、关键转向条、语义连线与右下角缩放控制条" width="760" />
+</p>
+
+### 全局思维链（`目录 | 白板 | 全局`）
+
+切换顶栏第三个标签 **全局**，即可在同一张有界泳道白板上总览**当前宿主**的并行顶层会话（严格同宿主隔离，自动过滤已挂在父会话下的子代理/Swarm worker，避免重复）：
+
+<p align="center">
+  <img src="docs/components/global-thought-chain.webp" alt="实拍：全局思维链泳道白板，展示工作区与时间筛选、4 桶优先级排序、跨会话文件冲突与 PR 引用接力连线" width="780" />
+</p>
+
+- **4 桶优先级排序**：自动按 **待我介入**（阻塞/报错/待复验/未读唤醒） → **活跃中**（进行中或 15 分钟内活跃） → **有未决** → **已收口** 排布，跨工作树自动归一化到同一主仓库。
+- **零模型成本硬证据连线**：自动识别并高亮跨会话**同文件冲突**（红色实线 + `冲突` 徽标）、**文件接力**、**父子派生**与 **`PR #N` 引用接力**（琥珀虚线），并汇总生成全局态势总账。
+- **紧凑筛选与一键接回**：支持切换 `当前工作区 / 全部工作区`、`今日 / 近 7 天`、`全部 / 待我介入 / 有冲突`、**聚焦当前会话**、**复制全局态势 Markdown**；Antigravity 下还支持用户显式点击 **串联脉络** 补全语义关联、卡片双击直跳原对话及跨会话单向「引用到当前对话」（不自动发送）。
+
+### 顶栏版本更新按钮与浮层
+
+顶栏最右侧新增常驻 **版本更新** 图标按钮（已最新为中性细线，发现新版本带低饱和赭石提示点，忽略横幅后仍保留淡角标）。点击即可弹出紧凑更新浮层，查看版本差异与最多 3 条纯文本更新要点，并支持 **重新检查**（10 秒防刷冷却）、打开 **发布说明**、**忽略此版本** 或一键 **填入升级指令**（单向填入输入框并复制剪贴板，绝不自动发送）。
+
+<p align="center">
+  <img src="docs/components/update-check-popover.webp" alt="实拍：顶栏版本更新图标按钮与紧凑更新浮层，包含版本差、更新要点与填入升级指令按钮" width="400" />
 </p>
 
 ### 整理长对话结构（Refine）
@@ -172,16 +193,6 @@ Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲与�
   <img src="docs/components/workbuddy-panel-overview.webp" alt="WorkBuddy Desktop 实拍：右侧原生 Outline 标签页与左下角输入框引用标签" width="820" />
 </p>
 
-在 WorkBuddy Desktop 中打开 Outline 有三种方式：
-
-- **对话内卡片**：新会话或输入「打开右侧 Outline 面板」后，点击对话里的 **Outline** 卡片即可展开右侧面板。
-- **右侧面板新标签页**：点右上角「打开右侧面板」→ 新标签页（`+`）→ 下方 **产物** 中勾选 **Outline**。
-- **直接发话**：在任意对话中输入「打开右侧 Outline 面板」或 `/outline`（由于 `/` 会弹出技能联想菜单，直接输入这句话更省事）。
-
-<p align="center">
-  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop 中打开 Outline 的入口：对话内卡片与右侧面板新标签页产物列表中的 Outline 勾选框" width="820" />
-</p>
-
 ## 快速安装
 
 ### 一键复制让 AI 帮你装
@@ -212,7 +223,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲与�
 
 ### Google Antigravity
 
-要求：**Node.js 18+** 与 `agy` 命令行工具。
+要求：**Node.js 18+** 与 `agy` 命令行工具。[如何打开 →](#open-antigravity)
 
 ```bash
 curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.7.0.zip
@@ -232,7 +243,7 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 
 ### OpenAI Codex Desktop
 
-要求：**Node.js 22+** 与 `codex` 命令行工具。安装脚本会先备份现有 Codex 配置。
+要求：**Node.js 22+** 与 `codex` 命令行工具。安装脚本会先备份现有 Codex 配置。[如何打开 →](#open-codex)
 
 ```bash
 git clone https://github.com/MatsuriMW/outline-sidebar.git
@@ -255,7 +266,7 @@ npm run sync:codex -- --install-hooks
 
 ### WorkBuddy Desktop
 
-要求：**Node.js 18+**。
+要求：**Node.js 18+**。[如何打开 →](#open-workbuddy)
 
 **方式一：复制下面这段话发给 WorkBuddy，让它帮你装**
 
@@ -289,7 +300,7 @@ cd outline-sidebar && npm run sync:workbuddy
 
 ### DeepSeek Harness
 
-- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.10.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.10.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.10.0.tgz`，启用后重启桌面端。
+- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.10.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.10.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.10.0.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
 
 <details>
 <summary>Web 端安装</summary>
@@ -308,10 +319,33 @@ dsh web
 
 ### 在哪里打开
 
-- **Google Antigravity**：新对话首次回复末尾会自动给出打开右侧栏的链接，也可以随时输入 `/outline` 打开；建议右键标签页选择 **Pin Tab** 常驻。
-- **OpenAI Codex Desktop**：在右侧面板打开 **Outline** 标签页，或输入 `/outline`。如果入口未自动关联当前会话，可在弹窗列表中手动选择。
-- **WorkBuddy Desktop**：在任意对话中输入「打开右侧 Outline 面板」（或 `/outline`），再点击对话内的 **Outline** 卡片，或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 **Outline**；面板打开后自动绑定当前会话，点击顶部标题可手动切换。
-- **DeepSeek Harness**：在右侧栏打开 **Outline** 标签页，或输入 `/outline`（同时输出当前大纲文本）。
+<a id="open-antigravity"></a>
+#### Google Antigravity
+
+- 新对话首次回复末尾会自动给出打开右侧栏的链接；也可以随时输入 `/outline` 打开。
+- 打开后建议右键标签页选择 **Pin Tab** 常驻，避免切换文件时标签页被顶掉。
+
+<a id="open-codex"></a>
+#### OpenAI Codex Desktop
+
+- 在右侧面板打开 **Outline** 标签页，或在对话里输入 `/outline`。
+- 如果入口未自动关联当前会话，可在面板顶部的会话选择列表中手动绑定（安装时加 `--install-hooks` 可开启自动绑定）。
+
+<a id="open-workbuddy"></a>
+#### WorkBuddy Desktop
+
+- 在任意对话中输入「打开右侧 Outline 面板」（或 `/outline`），再点击对话内的 **Outline** 卡片；或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 **Outline**。
+- 面板打开后自动绑定当前会话，点击顶部标题可手动切换。
+
+<p align="center">
+  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop 中打开 Outline 的入口：对话内卡片与右侧面板新标签页产物列表中的 Outline 勾选框" width="820" />
+</p>
+
+<a id="open-dsh"></a>
+#### DeepSeek Harness
+
+- 在右侧栏打开 **Outline** 标签页，或在对话中输入 `/outline`（同时输出当前大纲文本）。
+- 窗口全屏或近满屏时打开会话会自动展开右侧栏并默认进入白板视图。
 
 ### 常用操作
 
@@ -322,11 +356,11 @@ dsh web
 | **双击标题行** | **DeepSeek Harness**：直接滚动聊天区到对应消息并高亮。**Antigravity / Codex / WorkBuddy**：展开该轮完整详情并复制定位文本片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位；双击子代理分支直接打开子会话 |
 | **点击标题下的文件行** | 展开改动文件与命令记录；点击具体文件可在客户端或系统中打开 |
 | **点击 `…` 或右键卡片** | 在当前行下方展开行内操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠）；「引用」只填进输入框或上下文，不会自动发送 |
-| **顶栏 4 个图标** | 刷新同步 · 后台整理（**Refine**） · 复制当前视图 Markdown · 全部展开或折叠 |
+| **顶栏图标按钮** | 刷新同步 · 后台整理（**Refine**） · 复制当前视图 Markdown · 全部展开或折叠 · **版本更新检查/浮层** |
 | **右下角密度滑块** | 在密度 1（仅进行中）/ 密度 2（摘要）/ 密度 3（完整细节）间切换 |
 | **底部注意力刻度尺** | 默认定位在最右侧最新一轮，竖滚轮可横向滚动；点击某一格只会逐层展开对应的那一条 |
-| **顶栏 `目录 \| 白板` 切换**（全四端） | 在 3 层结构目录与只读思维链白板间切换（也可按 `B`）；全屏打开时默认进入白板。白板上悬停阶段块/卡片滚动缩放、悬停空白处滚动平移、任意处拖拽平移，`0`/`F` 适应画布、纵横切换与复制 Mermaid |
-| **键盘快捷键**（全四端） | `/` 搜索、`B` 切换目录/白板、`0`/`F` 适应白板画布、`Esc` 关闭菜单或检验条、`↑/↓` 上下移动、`Enter` 展开或折叠（已适配中文输入法） |
+| **顶栏 `目录 \| 白板 \| 全局` 切换**（全四端） | 在 3 层结构目录、单会话思维链白板与同宿主并行会话 **全局** 泳道白板间切换（也可按 `B` 在目录/白板间快切）。全屏打开时默认进入白板 |
+| **键盘快捷键**（全四端） | `/` 搜索、`B` 切换目录/白板、`0`/`F` 适应白板画布、`Esc` 关闭菜单/浮层/检验条、`↑/↓` 上下移动、`Enter` 展开或折叠（已适配中文输入法） |
 
 ### 斜杠命令
 
@@ -345,6 +379,8 @@ dsh web
 | 引用方式 | 写入剪贴板或上下文，不自动发送 | 写入剪贴板或上下文，不自动发送 | 插入原生输入框引用标签，不自动发送 | 写入输入框草稿和剪贴板，不自动发送 |
 | Refine 整理 | 后台流式静默整理（进度条 + 实时预览 + 语义图谱） | 后台流式静默整理（进度条 + 实时预览 + 语义图谱） | 优先后台流式静默整理（进度条 + 实时预览）；CLI 未登录时自动改为对话内整理 | 使用当前会话模型流式整理（进度条 + 实时预览 + 语义图谱） |
 | 只读思维链白板 | 支持（全屏打开默认进白板 / `B`） | 支持（全屏打开默认进白板 / `B`） | 支持（全屏打开默认进白板 / `B`） | 支持（全屏自动展开右侧栏并以白板打开 / `B`） |
+| 全局思维链（同宿主） | 完整支持（硬证据冲突边 + 显式串联 + 直跳对话） | 支持（硬证据冲突边 + 筛选 + 复制总账） | 支持（硬证据冲突边 + 筛选 + 复制总账） | 支持（硬证据冲突边 + 筛选 + 复制总账） |
+| 显式版本更新浮层 | 支持（顶栏图标 + 更新要点 + 单向填入指令） | 支持（顶栏图标 + 更新要点 + 单向填入指令） | 支持（顶栏图标 + 更新要点 + 单向填入指令） | 支持（顶栏图标 + 更新要点 + 单向填入指令） |
 
 ## 隐私与安全
 
