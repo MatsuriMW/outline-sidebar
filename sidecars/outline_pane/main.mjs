@@ -199,6 +199,7 @@ function startCodeChangeWatcher() {
       path.join(REPO_ROOT, 'lib/refine-runner.mjs'),
       path.join(REPO_ROOT, 'lib/outline-core.mjs'),
       path.join(REPO_ROOT, 'lib/session-store.mjs'),
+      path.join(REPO_ROOT, 'lib/extraction-signals.mjs'),
       path.join(REPO_ROOT, 'lib/panel-assembler.mjs'),
       path.join(REPO_ROOT, 'lib/update-checker.mjs')
     ])

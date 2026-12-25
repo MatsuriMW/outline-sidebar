@@ -3476,6 +3476,27 @@
       color: var(--text);
       flex-shrink: 0;
     }
+    .board-compaction-div {
+      position: absolute;
+      height: 0;
+      border-top: 1px dashed var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .board-compaction-div span {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      line-height: 1.2;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
     .board-fold-pill-prev {
       color: var(--text-muted);
       overflow: hidden;

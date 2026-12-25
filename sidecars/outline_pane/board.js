@@ -117,6 +117,7 @@ window.__OUTLINE_BOARD__ = (function () {
         close: d.close,
         openItems: d.openCountLabel,
         tailTag: d.boardTailTag,
+        compactedTag: d.compactedTag,
         subBadge: d.sub,
         swarmBadge: d.swarm,
         verifiedTip: d.verifiedTip,
@@ -993,7 +994,11 @@ window.__OUTLINE_BOARD__ = (function () {
           `</div>`;
       }
 
-      dom.cardsLayer.innerHTML = cardsHtml + pillsHtml + clustersHtml + outcomeHtml;
+      const compactionDivHtml = (lastLayout.compactionDividers || [])
+        .map((cd) => `<div class="board-compaction-div" data-compaction-div="${escapeHtml(cd.id)}" style="left:${cd.x}px;top:${cd.y}px;width:${cd.w}px;"><span>${escapeHtml(l.compactedTag || 'compacted')} #${cd.compactionIndex || 1}</span></div>`)
+        .join('');
+
+      dom.cardsLayer.innerHTML = cardsHtml + pillsHtml + clustersHtml + compactionDivHtml + outcomeHtml;
 
       renderPivotStrip();
       renderControls();

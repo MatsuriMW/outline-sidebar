@@ -9,7 +9,11 @@ import {
   buildNodesFromTopics,
   buildOutlineStats,
   clampParent,
+  extractCommandFailureHint,
+  extractLogOrStackTitle,
+  extractScoredThinkingCues,
   getNodeDepth,
+  isPoliteOfferQuestion,
   parseAntigravityTranscript,
   parseCodexRolloutJsonl,
   parseCodexThreadItems,
@@ -554,5 +558,58 @@ test(`fuzz: thought-chain board flow normalization, view model & layout invarian
     const mermaid = boardToMermaid(vm);
     assert.ok(typeof mermaid === "string" && mermaid.startsWith("flowchart TD"), `${label}: invalid mermaid output`);
     assertPrototypeClean(label);
+  }
+});
+
+test("fuzz: extraction-signals and anti-double-counting invariants", () => {
+  const rng = makeRng(SEED ^ 0x51a7e1);
+  const sampleFrags = [
+    "其实应该改用缓存策略。",
+    "最终决定排除旧方案，改为单一事实源。",
+    "AssertionError: bad value with token=" + "demoValue12345",
+    "需要我帮你继续处理吗？",
+    "该用方案 A 还是方案 B？",
+    "TypeError: Cannot read x\n    at foo (/tmp/a.js:10:2)",
+    "普通中文需求描述，没有报错信息。",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/ABCDEFGH",
+    "",
+  ];
+  for (let iter = 0; iter < ITERS; iter += 1) {
+    const label = ctx(iter);
+    const n = randInt(rng, 0, 6);
+    const blocks = Array.from({ length: n }, () => pick(rng, sampleFrags));
+    const cue = extractScoredThinkingCues(blocks, { maxCues: 2, maxChars: 160 });
+    assert.equal(typeof cue, "string", `${label}: cue must be string`);
+    assert.ok(cue.length <= 160, `${label}: cue exceeds maxChars`);
+    assert.ok(!cue.includes("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"), `${label}: cipher blob leaked into cue`);
+
+    const hint = extractCommandFailureHint(blocks.join("\n"), 90);
+    assert.equal(typeof hint, "string", `${label}: hint must be string`);
+    assert.ok(hint.length <= 90, `${label}: hint exceeds 90 chars`);
+    assert.ok(!hint.includes("demoValue12345"), `${label}: secret leaked into failureHint`);
+
+    const polite = isPoliteOfferQuestion(pick(rng, sampleFrags));
+    assert.equal(typeof polite, "boolean", `${label}: isPoliteOfferQuestion must return boolean`);
+
+    const logTitle = extractLogOrStackTitle(pick(rng, sampleFrags));
+    assert.ok(logTitle.length <= 48, `${label}: logTitle exceeds 48 chars`);
+
+    const session = {
+      title: "Fuzz",
+      nodes: [{ id: "t1", turn: 1, parentId: null, title: "Turn 1", touchedFiles: ["a.mjs"], verifiedByCommand: true, commands: [{ command: "npm test", isOk: true, verified: true }] }],
+    };
+    const subCount = randInt(rng, 1, 3);
+    const built = buildNodesFromTopics([{
+      title: "Root",
+      children: [{
+        title: "L1",
+        sourceTurns: [1],
+        children: Array.from({ length: subCount }, (_, k) => ({ title: `Sub ${k}`, sourceTurns: [1] })),
+      }],
+    }]);
+    applyGeneratedOutline(session, built, true, { transcriptTurns: session.nodes });
+    const stats = buildOutlineStats(session.nodes);
+    assert.equal(stats.totalTurns, 1, `${label}: duplicate sourceTurns inflated totalTurns`);
+    assert.equal(stats.verifiedCount, 1, `${label}: duplicate sourceTurns inflated verifiedCount`);
   }
 });
