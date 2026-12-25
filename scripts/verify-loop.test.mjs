@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  checkLocalHostDrift,
   extractTopErrors,
   normalizeRelPath,
   parseStatusPorcelain,
@@ -58,6 +59,21 @@ test("extractTopErrors strips ANSI, skips npm wrappers, and prioritizes high-sig
 test("planVerification routes all surfaces accurately in fast and full modes", () => {
   const libPlan = planVerification({ changedFiles: ["lib/outline-core.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(libPlan), ["lint-arch", "test-lint-arch", "fuzz-core", "verify-all"]);
+  assert.equal(libPlan.flags.agySyncRecommended, true);
+  assert.equal(libPlan.flags.codexSyncRecommended, true);
+  assert.equal(libPlan.flags.workbuddySyncRecommended, true);
+  assert.equal(libPlan.flags.dshPackRecommended, true);
+
+  const dshOnlyLibPlan = planVerification({ changedFiles: ["lib/dsh-sync.mjs"], mode: "fast" });
+  assert.equal(dshOnlyLibPlan.flags.dshPackRecommended, true);
+  assert.equal(dshOnlyLibPlan.flags.agySyncRecommended, false);
+  assert.equal(dshOnlyLibPlan.flags.codexSyncRecommended, false);
+  assert.equal(dshOnlyLibPlan.flags.workbuddySyncRecommended, false);
+
+  const agyScriptPlan = planVerification({ changedFiles: ["scripts/store.mjs"], mode: "fast" });
+  assert.deepEqual(stepIds(agyScriptPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
+  assert.equal(agyScriptPlan.flags.fallbackUsed, false);
+  assert.equal(agyScriptPlan.flags.agySyncRecommended, true);
 
   const toolingPlan = planVerification({ changedFiles: ["scripts/verify-loop.mjs", "scripts/lint-arch.test.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(toolingPlan), ["lint-arch", "test-lint-arch", "test-verify-loop"]);
@@ -85,7 +101,7 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   const stagedDocsPlan = planVerification({ changedFiles: ["README.md"], mode: "fast", hasStaged: true });
   assert.ok(stepIds(stagedDocsPlan).includes("git-diff-cached-check"));
 
-  const fullPlan = planVerification({ changedFiles: [], mode: "full", hasStaged: true });
+  const fullPlan = planVerification({ changedFiles: ["sidecars/outline_pane/app.js"], mode: "full", hasStaged: true });
   assert.deepEqual(stepIds(fullPlan), [
     "lint-arch",
     "test-lint-arch",
@@ -95,6 +111,37 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
     "git-diff-check",
     "git-diff-cached-check",
   ]);
+  assert.equal(fullPlan.flags.agySyncRecommended, true);
+});
+
+test("checkLocalHostDrift reports outdated installed manifests and ignores missing or synced ones", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "osb-drift-repo-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "osb-drift-home-"));
+  try {
+    fs.mkdirSync(path.join(repo, ".antigravity-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "codex/.codex-plugin"), { recursive: true });
+    fs.writeFileSync(path.join(repo, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "2.0.0" }));
+    fs.writeFileSync(path.join(repo, "codex/.codex-plugin/plugin.json"), JSON.stringify({ version: "1.5.0" }));
+    fs.writeFileSync(path.join(repo, "package.json"), JSON.stringify({ version: "3.0.0" }));
+
+    fs.mkdirSync(path.join(home, ".gemini/config/plugins/outline-sidebar"), { recursive: true });
+    fs.writeFileSync(path.join(home, ".gemini/config/plugins/outline-sidebar/plugin.json"), JSON.stringify({ version: "2.0.0" }));
+    fs.mkdirSync(path.join(home, ".codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar/.codex-plugin"), { recursive: true });
+    fs.writeFileSync(
+      path.join(home, ".codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar/.codex-plugin/plugin.json"),
+      JSON.stringify({ version: "1.4.0" }),
+    );
+
+    const drift = checkLocalHostDrift(repo, home);
+    assert.equal(drift.length, 1);
+    assert.equal(drift[0].host, "codex");
+    assert.equal(drift[0].installedVersion, "1.4.0");
+    assert.equal(drift[0].repoVersion, "1.5.0");
+    assert.match(drift[0].syncHint, /sync:codex/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test("pruneOldVerifyDirs keeps newest N matching directories", () => {

@@ -5835,6 +5835,30 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(sidecarBoardJs.includes('!hasRealContent && lastBoardVm.isFallback && !isGlobal'), 'board.js hides draft hint in global mode');
   assert(dshClientJs.includes("board.isFallback && board.boardKind !== 'global'"), 'client.js hides draft hint in global mode');
   assert(sidecarAppJs.includes("replace(/`/g, '')") && dshClientJs.includes("replace(/`/g, '')"), 'Headers strip raw backticks');
+
+  // 8l. Assembled panel HTML smoke test across AGY, Codex, and WorkBuddy (placeholders, zero external URLs, vm.Script syntax)
+  const { createPanelHtmlAssembler } = await importRel('lib/panel-assembler.mjs');
+  for (const host of [
+    { name: 'agy', shimPath: '' },
+    { name: 'codex', shimPath: path.join(ROOT, 'codex', 'mcp-app-shim.js') },
+    { name: 'workbuddy', shimPath: path.join(ROOT, 'workbuddy', 'mcp-app-shim.js') }
+  ]) {
+    const html = createPanelHtmlAssembler({ repoRoot: ROOT, shimPath: host.shimPath })();
+    assert(!/\/\*\s*__OUTLINE_/.test(html), `${host.name} assembled HTML has unresolved __OUTLINE_ placeholder`);
+    const extUrls = [...html.matchAll(/https?:\/\/([^\s"'`/:)>]+)/g)]
+      .map((m) => m[1])
+      .filter((h) => h !== '127.0.0.1' && h !== 'localhost');
+    assert.deepEqual(extUrls, [], `${host.name} assembled HTML contains unexpected external URL(s): ${extUrls.join(', ')}`);
+    if (host.shimPath) {
+      assert(!html.includes('<script src="/preload.js"></script>'), `${host.name} assembled HTML must inline shim in place of /preload.js`);
+    }
+    let scriptCount = 0;
+    for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+      scriptCount += 1;
+      new vm.Script(m[1], { filename: `${host.name}-panel-script-${scriptCount}.js` });
+    }
+    assert(scriptCount >= 1, `${host.name} assembled HTML must contain at least one inline <script>`);
+  }
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

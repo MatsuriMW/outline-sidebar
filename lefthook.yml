@@ -2,7 +2,7 @@ pre-commit:
   parallel: true
   commands:
     arch-lint:
-      glob: "{lib/**,scripts/**,codex/**,sidecars/**,.antigravity-plugin/**,package.json,hooks.json,mcp_config.json,.gitattributes}"
+      glob: "{lib/**,scripts/**,codex/**,workbuddy/**,sidecars/**,.antigravity-plugin/**,locale/**,index.js,client.js,package.json,hooks.json,mcp_config.json,.gitattributes,README.md,README.en.md}"
       run: npm run lint
     diff-whitespace:
       run: git diff --cached --check
@@ -12,4 +12,4 @@ pre-commit:
 pre-push:
   commands:
     verify:
-      run: npm run lint && npm run test:fuzz && npm run verify
+      run: npm run verify:full

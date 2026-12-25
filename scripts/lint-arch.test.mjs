@@ -7,15 +7,19 @@ import { fileURLToPath } from "node:url";
 import { normalizeRelPath } from "../lib/fs-utils.mjs";
 import {
   checkCoreLayerIsolation,
+  checkDocsConsistency,
   checkI18nArchitecture,
   checkNoPersonalPaths,
   checkPluginManifests,
   checkSidecarNoExternalUrls,
   checkSubprocessSafety,
+  checkSyncMapsCompleteness,
   checkThreePlatformVersionSync,
   checkWindowsPathSafety,
+  checkZeroImportGlobals,
   checkZeroRuntimeDeps,
   discoverActiveJsFiles,
+  discoverSharedCoreFiles,
   runArchLint,
 } from "./lint-arch.mjs";
 
@@ -43,6 +47,87 @@ test("checkCoreLayerIsolation blocks static and dynamic upward imports from shar
     assert.equal(checkCoreLayerIsolation(tmp).length, 1);
     fs.writeFileSync(path.join(tmp, "lib/outline-core.mjs"), "import { x } from './fs-utils.mjs';\nexport { x };\n");
     assert.deepEqual(checkCoreLayerIsolation(tmp), []);
+    // Auto-discovery catches modules beyond the old manual list (e.g. lib/update-checker.mjs)
+    fs.writeFileSync(path.join(tmp, "lib/update-checker.mjs"), "import { x } from '../scripts/store.mjs';\nexport { x };\n");
+    assert.ok(discoverSharedCoreFiles(tmp).includes("lib/update-checker.mjs"));
+    assert.equal(checkCoreLayerIsolation(tmp).length, 1);
+    // DSH-only adapters are excluded from shared core discovery
+    fs.writeFileSync(path.join(tmp, "lib/dsh-sync.mjs"), "import { x } from '../index.js';\nexport { x };\n");
+    assert.ok(!discoverSharedCoreFiles(tmp).includes("lib/dsh-sync.mjs"));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("checkZeroImportGlobals catches imports in HTML-inlined modules", () => {
+  assert.deepEqual(checkZeroImportGlobals(ROOT_DIR), []);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-zi-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "lib/density-model.mjs"), "import fs from 'node:fs';\nexport const x = 1;\n");
+    fs.writeFileSync(path.join(tmp, "lib/board-layout.mjs"), "export const y = () => import('./a.mjs');\n");
+    const errs = checkZeroImportGlobals(tmp);
+    assert.equal(errs.length, 2);
+    assert.ok(errs.every((e) => e.includes("zero-import-global")));
+    fs.writeFileSync(path.join(tmp, "lib/density-model.mjs"), "export const x = 1;\n");
+    fs.writeFileSync(path.join(tmp, "lib/board-layout.mjs"), "export const y = 2;\n");
+    assert.deepEqual(checkZeroImportGlobals(tmp), []);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("checkSyncMapsCompleteness passes on repo and catches missing shared lib or nonexistent source", () => {
+  assert.deepEqual(checkSyncMapsCompleteness(ROOT_DIR), []);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-sync-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "lib/a.mjs"), "export const a = 1;\n");
+    fs.writeFileSync(path.join(tmp, "lib/b.mjs"), "export const b = 2;\n");
+    fs.writeFileSync(
+      path.join(tmp, "scripts/sync-agy.mjs"),
+      "const SYNC_MAP = [\n  ['lib/a.mjs', 'lib/a.mjs'],\n  ['lib/ghost.mjs', 'lib/ghost.mjs'],\n];\n",
+    );
+    const errs = checkSyncMapsCompleteness(tmp);
+    assert.ok(errs.some((e) => e.includes("sync-map-missing-src") && e.includes("lib/ghost.mjs")));
+    assert.ok(errs.some((e) => e.includes("sync-map-incomplete") && e.includes("lib/b.mjs")));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("checkDocsConsistency catches version drift, missing assets, and broken #open-* anchors", () => {
+  assert.deepEqual(checkDocsConsistency(ROOT_DIR), []);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-docs-"));
+  try {
+    fs.mkdirSync(path.join(tmp, ".antigravity-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "codex/.codex-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "workbuddy/.codebuddy-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "docs/components"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "2.0.0" }));
+    fs.writeFileSync(path.join(tmp, "codex/.codex-plugin/plugin.json"), JSON.stringify({ version: "1.5.0" }));
+    fs.writeFileSync(path.join(tmp, "workbuddy/.codebuddy-plugin/plugin.json"), JSON.stringify({ version: "1.4.0" }));
+    fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ version: "3.0.0" }));
+    fs.writeFileSync(path.join(tmp, "docs/components/ok.webp"), "ok");
+    fs.writeFileSync(
+      path.join(tmp, "README.md"),
+      [
+        "outline-sidebar-antigravity-v2.0.0.zip",
+        "outline-sidebar-workbuddy-v1.3.0.zip",
+        "dsh-plugin-outline-sidebar-2.9.0.tgz",
+        "releases/tag/v1.9.9",
+        '<img src="docs/components/ok.webp" />',
+        '<img src="docs/components/missing.webp" />',
+        '[Open](#open-missing)',
+      ].join("\n"),
+    );
+    const errs = checkDocsConsistency(tmp);
+    assert.ok(errs.some((e) => e.includes("docs-version-drift") && e.includes("workbuddy")));
+    assert.ok(errs.some((e) => e.includes("docs-version-drift") && e.includes("dsh")));
+    assert.ok(errs.some((e) => e.includes("docs-version-drift") && e.includes("release-tag")));
+    assert.ok(errs.some((e) => e.includes("docs-missing-asset") && e.includes("missing.webp")));
+    assert.ok(errs.some((e) => e.includes("docs-broken-anchor") && e.includes("#open-missing")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -53,10 +138,11 @@ test("checkSidecarNoExternalUrls blocks external URLs while allowing loopback in
   try {
     fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/index.html"), '<script src="https://cdn.example.com/a.js"></script>');
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/icons.js"), "const icon = 'https://cdn.example.com/i.svg';\n");
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "const u = new URL('/', 'http://127.0.0.1');\n");
-    assert.equal(checkSidecarNoExternalUrls(tmp).length, 1);
-    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "const u = 'https://evil.example.com';\n");
     assert.equal(checkSidecarNoExternalUrls(tmp).length, 2);
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "const u = 'https://evil.example.com';\n");
+    assert.equal(checkSidecarNoExternalUrls(tmp).length, 3);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -188,20 +274,58 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
         "export const BRANCH_ROLE_LABELS = { zh: { r: '评测' }, en: { r: 'Verify' } };",
         "export const STATUS_LABELS = { zh: { DONE: '已完成' }, en: { DONE: 'Done' } };",
         "export const STATUS_GROUP_LABELS = { zh: { done: '已了结' }, en: { done: 'Completed' } };",
+        "export function createI18n(lang) { return { ...UI_MESSAGES[lang] }; }",
       ].join("\n"),
     );
     fs.writeFileSync(path.join(tmp, "locale/zh.json"), JSON.stringify({ a: "漂移值" }));
     fs.writeFileSync(path.join(tmp, "locale/en.json"), JSON.stringify({ a: "含中文" }));
-    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/app.js"), "const I18N = {};\n");
-    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/board.js"), "const PHASE_LABEL_ZH = {};\n");
+    fs.writeFileSync(
+      path.join(tmp, "sidecars/outline_pane/app.js"),
+      [
+        "const I18N = {};",
+        "function buildAppI18n(lang) {",
+        "  const core = createI18n(lang);",
+        "  return {",
+        "    ...core,",
+        "    validAlias: core.a,",
+        "    badAlias: core.missingCore,",
+        "  };",
+        "}",
+        "const x = i18n.validAlias + t().ghostKey;",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(tmp, "sidecars/outline_pane/board.js"),
+      "const PHASE_LABEL_ZH = {};\nfunction labels() {\n  const d = createI18n('zh');\n  return { ok: d.a, bad: d.missingBoard };\n}\n",
+    );
+    fs.writeFileSync(
+      path.join(tmp, "client.js"),
+      [
+        "function buildCopy(lang) {",
+        "  const d = UI_MESSAGES[lang];",
+        "  return {",
+        "    ...d,",
+        "    okAlias: d.a,",
+        "    badD: d.missingDsh,",
+        "  };",
+        "}",
+        "const y = i18n.okAlias + i18n.ghostClient;",
+      ].join("\n"),
+    );
     const errs = checkI18nArchitecture(tmp);
-    assert.ok(errs.some((e) => e.includes("i18n-zero-import")));
+    assert.ok(checkZeroImportGlobals(tmp).some((e) => e.includes("i18n-zero-import")));
     assert.ok(errs.some((e) => e.includes("i18n-zh-leak")));
     assert.ok(errs.some((e) => e.includes("i18n-en-leak")));
     assert.ok(errs.some((e) => e.includes("i18n-keys")));
     assert.ok(errs.some((e) => e.includes("i18n-locale-drift")));
     assert.ok(errs.some((e) => e.includes("app.js: [i18n-ssot]")));
     assert.ok(errs.some((e) => e.includes("board.js: [i18n-ssot]")));
+    assert.ok(errs.some((e) => e.includes("core.missingCore")));
+    assert.ok(errs.some((e) => e.includes('unknown i18n key "ghostKey"')));
+    assert.ok(errs.some((e) => e.includes("d.missingBoard")));
+    assert.ok(errs.some((e) => e.includes("d.missingDsh")));
+    assert.ok(errs.some((e) => e.includes('unknown i18n key "ghostClient"')));
+    assert.ok(!errs.some((e) => e.includes("validAlias") || e.includes("okAlias")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
