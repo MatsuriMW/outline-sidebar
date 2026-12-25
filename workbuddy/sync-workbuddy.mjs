@@ -75,6 +75,9 @@ function copyPluginTree(destDir) {
 
 function writeMarketplaceManifest(marketplaceRoot) {
   const mpPath = path.join(marketplaceRoot, '.codebuddy-plugin', 'marketplace.json');
+  const pluginManifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'workbuddy', '.codebuddy-plugin', 'plugin.json'), 'utf8')
+  );
   fs.mkdirSync(path.dirname(mpPath), { recursive: true });
   const manifest = {
     name: MARKETPLACE_NAME,
@@ -89,7 +92,7 @@ function writeMarketplaceManifest(marketplaceRoot) {
         description: '3-level topic cognitive map right-hand panel for WorkBuddy.',
         source: './plugins/outline-sidebar',
         category: 'Productivity',
-        version: '1.4.2'
+        version: pluginManifest.version
       }
     ]
   };

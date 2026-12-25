@@ -176,17 +176,81 @@ function isToolingScriptFile(rel) {
   );
 }
 
+const NON_SHARED_DSH_LIB = new Set([
+  "lib/dsh-sync.mjs",
+  "lib/store.js",
+  "lib/parsers/dsh-transcript.mjs",
+]);
+
+function isAgyRuntimeScript(rel) {
+  return (
+    rel.startsWith("scripts/")
+    && CODE_EXT_RE.test(rel)
+    && !isToolingScriptFile(rel)
+    && rel !== "scripts/verify-all.mjs"
+    && rel !== "scripts/outline-core-fuzz.test.mjs"
+  );
+}
+
 function isHostSurfaceFile(rel) {
   return (
     rel.startsWith("sidecars/")
     || rel.startsWith("codex/")
     || rel.startsWith("workbuddy/")
+    || isAgyRuntimeScript(rel)
     || rel === "index.js"
     || rel === "client.js"
     || rel.startsWith("hooks/")
     || rel.startsWith("locale/")
     || isManifestFile(rel)
   );
+}
+
+function readJsonVersion(filePath) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"))?.version || "";
+  } catch {
+    return "";
+  }
+}
+
+export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir()) {
+  const targets = [
+    {
+      host: "agy",
+      repoManifest: path.join(rootDir, ".antigravity-plugin", "plugin.json"),
+      installedManifest: path.join(homeDir, ".gemini", "config", "plugins", "outline-sidebar", "plugin.json"),
+      syncHint: "npm run sync:agy -- --restart",
+    },
+    {
+      host: "codex",
+      repoManifest: path.join(rootDir, "codex", ".codex-plugin", "plugin.json"),
+      installedManifest: path.join(homeDir, ".codex", "local-marketplaces", "outline-sidebar", "plugins", "outline-sidebar", ".codex-plugin", "plugin.json"),
+      syncHint: "npm run sync:codex",
+    },
+    {
+      host: "workbuddy",
+      repoManifest: path.join(rootDir, "workbuddy", ".codebuddy-plugin", "plugin.json"),
+      installedManifest: path.join(homeDir, ".workbuddy", "local-marketplaces", "outline-sidebar", "plugins", "outline-sidebar", ".codebuddy-plugin", "plugin.json"),
+      syncHint: "npm run sync:workbuddy",
+    },
+    {
+      host: "dsh",
+      repoManifest: path.join(rootDir, "package.json"),
+      installedManifest: path.join(homeDir, ".dsh", "profiles", "desktop", "node_modules", "dsh-plugin-outline-sidebar", "package.json"),
+      syncHint: "npm pack --pack-destination ./dist (back up ~/.dsh/profiles/desktop/package.json first)",
+    },
+  ];
+  const drift = [];
+  for (const t of targets) {
+    if (!fs.existsSync(t.repoManifest) || !fs.existsSync(t.installedManifest)) continue;
+    const repoVersion = readJsonVersion(t.repoManifest);
+    const installedVersion = readJsonVersion(t.installedManifest);
+    if (repoVersion && installedVersion && repoVersion !== installedVersion) {
+      drift.push({ host: t.host, repoVersion, installedVersion, syncHint: t.syncHint });
+    }
+  }
+  return drift;
 }
 
 function makeCatalogSteps() {
@@ -255,6 +319,38 @@ export function planVerification({
   };
   const unmappedFiles = [];
 
+  for (const rel of normalized) {
+    if (rel.startsWith("lib/") && !NON_SHARED_DSH_LIB.has(rel)) {
+      flags.agySyncRecommended = true;
+      flags.codexSyncRecommended = true;
+      flags.workbuddySyncRecommended = true;
+      flags.dshPackRecommended = true;
+    } else if (NON_SHARED_DSH_LIB.has(rel)) {
+      flags.dshPackRecommended = true;
+    }
+    if (
+      isAgyRuntimeScript(rel)
+      || rel.startsWith("sidecars/")
+      || rel.startsWith("hooks/")
+      || rel.startsWith("rules/")
+      || rel.startsWith("skills/outline/")
+      || rel === "mcp_config.json"
+      || rel === "hooks.json"
+      || rel.startsWith(".antigravity-plugin/")
+    ) {
+      flags.agySyncRecommended = true;
+    }
+    if (rel.startsWith("codex/") || rel.startsWith(".codex-plugin/")) {
+      flags.codexSyncRecommended = true;
+    }
+    if (rel.startsWith("workbuddy/") || rel.startsWith(".codebuddy-plugin/")) {
+      flags.workbuddySyncRecommended = true;
+    }
+    if (rel === "index.js" || rel === "client.js" || rel.startsWith("locale/") || rel === "package.json") {
+      flags.dshPackRecommended = true;
+    }
+  }
+
   if (mode === "full") {
     const ids = ["lint-arch", "test-lint-arch", "test-verify-loop", "fuzz-core", "verify-all", "git-diff-check"];
     if (hasStaged) ids.push("git-diff-cached-check");
@@ -270,19 +366,6 @@ export function planVerification({
   let sawAnyMatched = false;
 
   for (const rel of normalized) {
-    if (rel.startsWith("sidecars/") || rel.startsWith("hooks/") || rel === "mcp_config.json" || rel === "hooks.json" || rel.startsWith(".antigravity-plugin/")) {
-      flags.agySyncRecommended = true;
-    }
-    if (rel.startsWith("codex/") || rel.startsWith(".codex-plugin/")) {
-      flags.codexSyncRecommended = true;
-    }
-    if (rel.startsWith("workbuddy/") || rel.startsWith(".codebuddy-plugin/")) {
-      flags.workbuddySyncRecommended = true;
-    }
-    if (rel === "index.js" || rel === "client.js" || rel.startsWith("locale/") || rel === "package.json") {
-      flags.dshPackRecommended = true;
-    }
-
     if (isCoreSurfaceFile(rel)) {
       wanted.add("fuzz-core");
       wanted.add("verify-all");
@@ -511,6 +594,9 @@ function main() {
     if (!ok) failed = true;
   }
 
+  const hostDrift = opts.mode === "full" && process.env.CI !== "true"
+    ? checkLocalHostDrift(DEFAULT_ROOT)
+    : [];
   const totalDurationMs = Date.now() - runStartedAt;
   const summary = {
     repo: "outline-sidebar",
@@ -520,6 +606,7 @@ function main() {
     diffBase: gitInfo.diffBase,
     changedFiles: gitInfo.changedFiles,
     flags: plan.flags,
+    hostDrift,
     metrics: { totalDurationMs },
     logDir,
     steps: stepResults,
@@ -543,6 +630,9 @@ function main() {
     if (plan.flags.codexSyncRecommended) console.log("HINT: Codex surface changed -> consider npm run sync:codex");
     if (plan.flags.workbuddySyncRecommended) console.log("HINT: WorkBuddy surface changed -> consider npm run sync:workbuddy");
     if (plan.flags.dshPackRecommended) console.log("HINT: DSH surface changed -> consider npm pack --pack-destination ./dist");
+    for (const d of hostDrift) {
+      console.log(`DRIFT: ${d.host} installed v${d.installedVersion} != repo v${d.repoVersion} -> ${d.syncHint}`);
+    }
     console.log(`Metrics: totalDurationMs=${totalDurationMs}`);
     console.log(`Summary: ${summaryPath}`);
   }

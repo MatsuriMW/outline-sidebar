@@ -8,23 +8,29 @@ import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXCLUDED_TOP_DIRS = new Set(["node_modules", ".git", "tests", "tools", "hooks", "bin", "dist", "out"]);
-const CORE_FILES = [
-  "lib/outline-core.mjs",
-  "lib/refine-core.mjs",
-  "lib/refine-runner.mjs",
-  "lib/extraction-signals.mjs",
-  "lib/panel-assembler.mjs",
-  "lib/board-core.mjs",
-  "lib/board-layout.mjs",
-  "lib/global-board-core.mjs",
-  "lib/global-discovery.mjs",
+const NON_SHARED_LIB_FILES = new Set([
+  "lib/dsh-sync.mjs",
+  "lib/store.js",
+  "lib/parsers/dsh-transcript.mjs",
+]);
+const ZERO_IMPORT_GLOBALS = [
   "lib/i18n-core.mjs",
-  "lib/fs-utils.mjs",
-  "lib/evidence.mjs",
-  "lib/status.mjs",
   "lib/density-model.mjs",
-  "lib/ruler.mjs",
-  "lib/turn-builder.mjs",
+  "lib/board-layout.mjs",
+];
+const SHARED_SIDECAR_ASSETS = [
+  "sidecars/outline_pane/index.html",
+  "sidecars/outline_pane/styles.css",
+  "sidecars/outline_pane/icons.js",
+  "sidecars/outline_pane/ruler.js",
+  "sidecars/outline_pane/board.js",
+  "sidecars/outline_pane/app.js",
+];
+const SHARED_ROOT_FILES = ["LICENSE", "NOTICE", "assets/logo.svg"];
+const SYNC_SCRIPTS = [
+  "scripts/sync-agy.mjs",
+  "codex/sync-codex.mjs",
+  "workbuddy/sync-workbuddy.mjs",
 ];
 const ALLOWED_ZH_LATIN_TOKENS = new Set(["Markdown", "Mermaid", "ID", "PR", "v", "B", "F"]);
 const PERSONAL_PATH_RE = /\/Users\/([A-Za-z0-9._-]+)\//g;
@@ -72,9 +78,29 @@ export function checkZeroRuntimeDeps(pkg) {
   return deps.length ? [`package.json: [zero-runtime-deps] unexpected runtime dependencies: ${deps.join(", ")}`] : [];
 }
 
+export function discoverSharedCoreFiles(rootDir = DEFAULT_ROOT) {
+  const libDir = path.join(rootDir, "lib");
+  if (!fs.existsSync(libDir)) return [];
+  const results = [];
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, ent.name);
+      const rel = path.relative(rootDir, abs).replace(/\\/g, "/");
+      if (ent.isDirectory()) {
+        if (ent.name === "node_modules" || ent.name === ".git") continue;
+        walk(abs);
+      } else if (ent.name.endsWith(".mjs") && !NON_SHARED_LIB_FILES.has(rel)) {
+        results.push(rel);
+      }
+    }
+  }
+  walk(libDir);
+  return results.sort();
+}
+
 export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
   const errs = [];
-  for (const rel of CORE_FILES) {
+  for (const rel of discoverSharedCoreFiles(rootDir)) {
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
     const src = fs.readFileSync(abs, "utf8");
@@ -101,11 +127,114 @@ export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
+export function checkZeroImportGlobals(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  for (const rel of ZERO_IMPORT_GLOBALS) {
+    const abs = path.join(rootDir, rel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, "utf8");
+    if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src) || /^\s*export\s+[\s\S]*?\bfrom\s+['"]/m.test(src)) {
+      const tag = rel === "lib/i18n-core.mjs" ? "i18n-zero-import" : "zero-import-global";
+      errs.push(`${rel}: [${tag}] must remain zero-import for HTML global wrapping`);
+    }
+  }
+  return errs;
+}
+
+export function checkSyncMapsCompleteness(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const sharedCore = discoverSharedCoreFiles(rootDir);
+  const required = [...sharedCore, ...SHARED_SIDECAR_ASSETS, ...SHARED_ROOT_FILES]
+    .filter((rel) => fs.existsSync(path.join(rootDir, rel)));
+
+  for (const scriptRel of SYNC_SCRIPTS) {
+    const abs = path.join(rootDir, scriptRel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, "utf8");
+    const blockMatch = src.match(/const\s+SYNC_MAP\s*=\s*\[([\s\S]*?)\];/);
+    if (!blockMatch) {
+      errs.push(`${scriptRel}: [sync-map-incomplete] missing SYNC_MAP array`);
+      continue;
+    }
+    const entries = [...blockMatch[1].matchAll(/\[\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*\]/g)].map((m) => m[1]);
+    const entrySet = new Set(entries);
+    for (const srcRel of entries) {
+      if (!fs.existsSync(path.join(rootDir, srcRel))) {
+        errs.push(`${scriptRel}: [sync-map-missing-src] SYNC_MAP source does not exist: ${srcRel}`);
+      }
+    }
+    for (const reqRel of required) {
+      if (!entrySet.has(reqRel)) {
+        errs.push(`${scriptRel}: [sync-map-incomplete] SYNC_MAP missing required shared file: ${reqRel}`);
+      }
+    }
+  }
+  return errs;
+}
+
+export function checkDocsConsistency(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const readPkgVer = (rel) => {
+    const abs = path.join(rootDir, rel);
+    return fs.existsSync(abs) ? readJson(abs).version || "" : "";
+  };
+  const versions = {
+    agy: readPkgVer(".antigravity-plugin/plugin.json"),
+    codex: readPkgVer("codex/.codex-plugin/plugin.json"),
+    workbuddy: readPkgVer("workbuddy/.codebuddy-plugin/plugin.json"),
+    dsh: readPkgVer("package.json"),
+  };
+
+  for (const docRel of ["README.md", "README.en.md"]) {
+    const abs = path.join(rootDir, docRel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, "utf8");
+
+    const verChecks = [
+      [/outline-sidebar-antigravity-v(\d+\.\d+\.\d+)\.zip/g, versions.agy, "agy"],
+      [/outline-sidebar-codex-v(\d+\.\d+\.\d+)\.zip/g, versions.codex, "codex"],
+      [/outline-sidebar-workbuddy-v(\d+\.\d+\.\d+)\.zip/g, versions.workbuddy, "workbuddy"],
+      [/dsh-plugin-outline-sidebar-(\d+\.\d+\.\d+)\.tgz/g, versions.dsh, "dsh"],
+      [/releases\/tag\/v(\d+\.\d+\.\d+)/g, versions.agy, "release-tag"],
+    ];
+    for (const [re, expected, label] of verChecks) {
+      if (!expected) continue;
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(src))) {
+        if (m[1] !== expected) {
+          errs.push(`${docRel}: [docs-version-drift] ${label} link has v${m[1]}, expected v${expected}`);
+        }
+      }
+    }
+
+    const assetRe = /src="(docs\/[^"]+)"|\]\((docs\/[^)#\s]+)\)/g;
+    let am;
+    while ((am = assetRe.exec(src))) {
+      const assetRel = am[1] || am[2];
+      if (!fs.existsSync(path.join(rootDir, assetRel))) {
+        errs.push(`${docRel}: [docs-missing-asset] referenced file does not exist: ${assetRel}`);
+      }
+    }
+
+    const anchorIds = new Set([...src.matchAll(/<a\s+id="([^"]+)"/g)].map((m) => m[1]));
+    const openRefRe = /\(#(open-[a-z0-9-]+)\)/g;
+    let rm;
+    while ((rm = openRefRe.exec(src))) {
+      if (!anchorIds.has(rm[1])) {
+        errs.push(`${docRel}: [docs-broken-anchor] broken internal anchor #${rm[1]}`);
+      }
+    }
+  }
+  return errs;
+}
+
 export function checkSidecarNoExternalUrls(rootDir = DEFAULT_ROOT) {
   const errs = [];
   for (const rel of [
     "sidecars/outline_pane/index.html",
     "sidecars/outline_pane/styles.css",
+    "sidecars/outline_pane/icons.js",
     "sidecars/outline_pane/ruler.js",
     "sidecars/outline_pane/board.js",
     "sidecars/outline_pane/app.js",
@@ -185,11 +314,17 @@ export function checkThreePlatformVersionSync(rootDir = DEFAULT_ROOT) {
   const wbVer = fs.existsSync(path.join(rootDir, "workbuddy/.codebuddy-plugin/plugin.json"))
     ? readJson(path.join(rootDir, "workbuddy/.codebuddy-plugin/plugin.json")).version
     : "";
-  checkGroup("workbuddy", [
+  const wbSyncPath = path.join(rootDir, "workbuddy/sync-workbuddy.mjs");
+  const wbEntries = [
     ["workbuddy/.codebuddy-plugin/plugin.json", wbVer],
     ["workbuddy/mcp-server.mjs", matchVersion(path.join(rootDir, "workbuddy/mcp-server.mjs"), /\bVERSION\s*=\s*['"]([^'"]+)['"]/)],
     ["workbuddy/mcp-app-shim.js", matchVersion(path.join(rootDir, "workbuddy/mcp-app-shim.js"), /appInfo\s*:\s*\{[^}]*version\s*:\s*['"]([^'"]+)['"]/)],
-  ]);
+  ];
+  const wbSyncLiteralVer = matchVersion(wbSyncPath, /category\s*:\s*['"]Productivity['"][\s\S]{0,60}\bversion\s*:\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]/);
+  if (wbSyncLiteralVer) {
+    wbEntries.push(["workbuddy/sync-workbuddy.mjs", wbSyncLiteralVer]);
+  }
+  checkGroup("workbuddy", wbEntries);
   return errs;
 }
 
@@ -397,25 +532,46 @@ function checkI18nPairPurity(errs, label, zhObj, enObj) {
   }
 }
 
+function extractFunctionBody(source, headerRe) {
+  const m = headerRe.exec(source);
+  if (!m) return null;
+  const openBraceIdx = source.indexOf("{", m.index);
+  if (openBraceIdx === -1) return null;
+  let depth = 1;
+  let inStr = null;
+  for (let i = openBraceIdx + 1; i < source.length && depth > 0; i += 1) {
+    const ch = source[i];
+    if (inStr) {
+      if (ch === "\\" && i + 1 < source.length) i += 1;
+      else if (ch === inStr) inStr = null;
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      inStr = ch;
+    } else if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(openBraceIdx + 1, i);
+    }
+  }
+  return null;
+}
+
 export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
   const errs = [];
   const coreAbs = path.join(rootDir, "lib/i18n-core.mjs");
+  let exported = null;
   if (fs.existsSync(coreAbs)) {
     const src = fs.readFileSync(coreAbs, "utf8");
-    if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src) || /^\s*export\s+[\s\S]*?\bfrom\s+['"]/m.test(src)) {
-      errs.push("lib/i18n-core.mjs: [i18n-zero-import] must remain zero-import for HTML global wrapping");
-    }
-    let exported = null;
     try {
       const stripped = src
         .replace(/^\s*import\s+[^;\n]+;?\s*$/gm, "")
         .replace(/^export\s+(?=(?:const|let|var|function)\b)/gm, "");
-      const script = `${stripped}\n;({ UI_MESSAGES, PHASE_LABELS, STEP_LABELS, BRANCH_ROLE_LABELS, STATUS_LABELS, STATUS_GROUP_LABELS });`;
+      const script = `${stripped}\n;({ UI_MESSAGES, PHASE_LABELS, STEP_LABELS, BRANCH_ROLE_LABELS, STATUS_LABELS, STATUS_GROUP_LABELS, createI18n: typeof createI18n === 'function' ? createI18n : null });`;
       exported = vm.runInNewContext(script, {}, { filename: "lib/i18n-core.mjs" });
     } catch (e) {
       errs.push(`lib/i18n-core.mjs: [i18n-eval] failed to evaluate: ${e.message}`);
     }
-      if (exported) {
+    if (exported) {
       for (const [name, tbl] of [
         ["UI_MESSAGES", exported.UI_MESSAGES],
         ["PHASE_LABELS", exported.PHASE_LABELS],
@@ -475,6 +631,83 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
       errs.push(`${rel}: [i18n-ssot] must consume window.__OUTLINE_I18N__ domain maps instead of duplicating PHASE/STEP_LABEL_ZH`);
     }
   }
+
+  if (exported && exported.UI_MESSAGES && exported.UI_MESSAGES.zh && typeof exported.createI18n === "function") {
+    const uiKeys = new Set(Object.keys(exported.UI_MESSAGES.zh));
+    const coreKeys = new Set(Object.keys(exported.createI18n("zh")));
+
+    const appAbs = path.join(rootDir, "sidecars/outline_pane/app.js");
+    if (fs.existsSync(appAbs)) {
+      const appSrc = fs.readFileSync(appAbs, "utf8");
+      const buildBlock = extractFunctionBody(appSrc, /\bfunction\s+buildAppI18n\s*\([^)]*\)\s*\{/);
+      if (buildBlock) {
+        for (const m of buildBlock.matchAll(/\bcore\.([a-zA-Z0-9_]+)\b/g)) {
+          if (!coreKeys.has(m[1])) {
+            errs.push(`sidecars/outline_pane/app.js: [i18n-ref] unknown core.${m[1]} in buildAppI18n`);
+          }
+        }
+        const appAliases = new Set([...buildBlock.matchAll(/^\s+([a-zA-Z0-9_]+)\s*:/gm)].map((m) => m[1]));
+        const validAppKeys = new Set([...coreKeys, ...appAliases]);
+        const reported = new Set();
+        for (const re of [/\bi18n\.([a-zA-Z0-9_]+)\b/g, /\bt\(\)\.([a-zA-Z0-9_]+)\b/g]) {
+          for (const m of appSrc.matchAll(re)) {
+            if (!validAppKeys.has(m[1]) && !reported.has(m[1])) {
+              reported.add(m[1]);
+              errs.push(`sidecars/outline_pane/app.js: [i18n-ref] unknown i18n key "${m[1]}"`);
+            }
+          }
+        }
+        const rulerAbs = path.join(rootDir, "sidecars/outline_pane/ruler.js");
+        if (fs.existsSync(rulerAbs)) {
+          const rulerSrc = fs.readFileSync(rulerAbs, "utf8");
+          const rReported = new Set();
+          for (const m of rulerSrc.matchAll(/\bi18n\.([a-zA-Z0-9_]+)\b/g)) {
+            if (!validAppKeys.has(m[1]) && !rReported.has(m[1])) {
+              rReported.add(m[1]);
+              errs.push(`sidecars/outline_pane/ruler.js: [i18n-ref] unknown i18n key "${m[1]}"`);
+            }
+          }
+        }
+      }
+    }
+
+    const boardAbs = path.join(rootDir, "sidecars/outline_pane/board.js");
+    if (fs.existsSync(boardAbs)) {
+      const boardSrc = fs.readFileSync(boardAbs, "utf8");
+      const labelsBlock = extractFunctionBody(boardSrc, /\bfunction\s+labels\s*\(\s*\)\s*\{/);
+      if (labelsBlock) {
+        const bReported = new Set();
+        for (const m of labelsBlock.matchAll(/\bd\.([a-zA-Z0-9_]+)\b/g)) {
+          if (!coreKeys.has(m[1]) && !bReported.has(m[1])) {
+            bReported.add(m[1]);
+            errs.push(`sidecars/outline_pane/board.js: [i18n-ref] unknown d.${m[1]} in labels()`);
+          }
+        }
+      }
+    }
+
+    const clientAbs = path.join(rootDir, "client.js");
+    if (fs.existsSync(clientAbs)) {
+      const clientSrc = fs.readFileSync(clientAbs, "utf8");
+      const copyBlock = extractFunctionBody(clientSrc, /\bfunction\s+buildCopy\s*\([^)]*\)\s*\{/);
+      if (copyBlock) {
+        for (const m of copyBlock.matchAll(/\bd\.([a-zA-Z0-9_]+)\b/g)) {
+          if (!uiKeys.has(m[1])) {
+            errs.push(`client.js: [i18n-ref] unknown d.${m[1]} in buildCopy`);
+          }
+        }
+        const copyAliases = new Set([...copyBlock.matchAll(/^\s+([a-zA-Z0-9_]+)\s*:/gm)].map((m) => m[1]));
+        const validCopyKeys = new Set([...uiKeys, ...copyAliases]);
+        const cReported = new Set();
+        for (const m of clientSrc.matchAll(/\bi18n\.([a-zA-Z0-9_]+)\b/g)) {
+          if (!validCopyKeys.has(m[1]) && !cReported.has(m[1])) {
+            cReported.add(m[1]);
+            errs.push(`client.js: [i18n-ref] unknown i18n key "${m[1]}"`);
+          }
+        }
+      }
+    }
+  }
   return errs;
 }
 
@@ -495,6 +728,9 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
     errs.push(...checkZeroRuntimeDeps(readJson(pkgPath)));
   }
   errs.push(...checkCoreLayerIsolation(rootDir));
+  errs.push(...checkZeroImportGlobals(rootDir));
+  errs.push(...checkSyncMapsCompleteness(rootDir));
+  errs.push(...checkDocsConsistency(rootDir));
   errs.push(...checkSidecarNoExternalUrls(rootDir));
   errs.push(...checkThreePlatformVersionSync(rootDir));
   errs.push(...checkNoPersonalPaths(rootDir, files));
@@ -513,5 +749,5 @@ if (isMain) {
     console.error(`FAIL lint-arch: ${res.errors.length} violation(s)`);
     process.exit(1);
   }
-  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/sidecar/version-sync/paths/subprocess/manifests/win-paths OK`);
+  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/sync-maps/docs/sidecar/version-sync/paths/subprocess/manifests/win-paths/i18n OK`);
 }
