@@ -4303,6 +4303,228 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(fs.existsSync(boardShot) && fs.statSync(boardShot).size > 0, 'thought-chain-board.webp exists and is non-empty');
   assert(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('docs/components/thought-chain-board.webp'), 'README.md embeds thought-chain-board.webp');
   assert(fs.readFileSync(path.join(ROOT, 'README.en.md'), 'utf8').includes('docs/components/thought-chain-board.webp'), 'README.en.md embeds thought-chain-board.webp');
+
+  // 12. Board hit-test & fullscreen detection
+  const sampleLay = boardLayout.computeBoardLayout(refinedVm, { mode: 'vertical', viewportW: 360 });
+  const blk0 = sampleLay.blocks[0];
+  const crd0 = sampleLay.cards[0];
+  assert.equal(boardLayout.isPointOnBoardContent(sampleLay, crd0.x + 10, crd0.y + 10), true, 'Point inside card is on board content');
+  assert.equal(boardLayout.isPointOnBoardContent(sampleLay, blk0.x + 4, blk0.y + 4), true, 'Point inside block padding is on board content');
+  assert.equal(boardLayout.isPointOnBoardContent(sampleLay, blk0.x - 12, blk0.y + 10), false, 'Point in left blank dot-grid is outside board content');
+  assert.equal(boardLayout.isPointOnBoardContent(sampleLay, blk0.x + blk0.w + 20, blk0.y + 10), false, 'Point in right blank dot-grid is outside board content');
+  assert.equal(boardLayout.isHostFullscreenLike({ outerWidth: 1512, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), true, 'Fullscreen window detected');
+  assert.equal(boardLayout.isHostFullscreenLike({ outerWidth: 1360, outerHeight: 840, screenAvailWidth: 1512, screenAvailHeight: 982 }), true, 'Near-fullscreen window detected');
+  assert.equal(boardLayout.isHostFullscreenLike({ outerWidth: 756, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'Split-screen window is not fullscreen');
+  assert.equal(boardLayout.isHostFullscreenLike({ outerWidth: 1512, outerHeight: 500, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'Short window height is not fullscreen');
+  assert.equal(boardLayout.isHostFullscreenLike({ fullscreenElement: true }), true, 'fullscreenElement forces fullscreen');
+
+  // 14. Streaming Refine parser & tracker (non-throwing, partial JSON, preview throttling)
+  const partial1 = '```json\n{"sessionTitle":"重构白板与\\"流式\\"","topics":[{"title":"阶段一","phase":"explore","blockSummary":"拆解","sourceTurns":[],"status":"","question":"","conclusion":"","openItems":[],"children":[{"title":"排查","sourceTurns":[1,2],"status":"DONE","question":"","conclusion":"结论","openItems":[],"stepKind":"finding","why":"","children":[]}]},{"title":"阶段二","children":[{"title":"进行中","sourceTurns":[3]';
+  const parsedP1 = refineCore.extractPartialRefineProgress(partial1);
+  assert.equal(parsedP1.sessionTitle, '重构白板与"流式"', 'extractPartialRefineProgress unescapes sessionTitle');
+  assert.equal(parsedP1.parsedTopicsCount, 1, 'extractPartialRefineProgress extracts 1 completed topic');
+  assert.equal(parsedP1.parsedTurnsCount, 3, 'extractPartialRefineProgress counts completed + in-progress closed sourceTurns');
+  assert.deepEqual(parsedP1.topicTitles, ['阶段一', '阶段二'], 'extractPartialRefineProgress includes streaming topic title');
+  assert.equal(parsedP1.hasFlowStarted, false, 'flow not started yet');
+  const parsedFlow = refineCore.extractPartialRefineProgress('{"sessionTitle":"T","topics":[{"title":"A","children":[]}],"flow":{"summary":"S"');
+  assert.equal(parsedFlow.hasFlowStarted, true, 'detects flow section started');
+  assert.equal(refineCore.extractPartialRefineProgress('{broken').parsedTopicsCount, 0, 'malformed partial JSON never throws');
+  assert.equal(refineCore.extractPartialRefineProgress('').sessionTitle, '', 'empty buffer never throws');
+
+  const trk = refineCore.createRefineProgressTracker();
+  trk.start('s1', { totalTurns: 4 });
+  assert.equal(trk.get('s1').stage, 'preparing');
+  let previewBuilds = 0;
+  trk.updateFromStream('s1', partial1, ({ sessionTitle, topics }) => {
+    previewBuilds += 1;
+    return outlineCore.buildTransientRefinePreview(refinedNodes, topics, sessionTitle);
+  });
+  assert.equal(trk.get('s1').stage, 'streaming');
+  assert.equal(previewBuilds, 1, 'builds transient preview on first completed topic');
+  assert(trk.get('s1').previewPayload && trk.get('s1').previewPayload.board.blocks.length === 1, 'transient preview carries board blocks');
+  trk.updateFromStream('s1', `${partial1},"why":""}`, () => {
+    previewBuilds += 1;
+    return null;
+  });
+  assert.equal(previewBuilds, 1, 'throttles preview rebuild until another topic closes');
+  trk.clear('s1');
+  assert.equal(trk.get('s1'), null, 'tracker clears cleanly');
+
+  // 15. Streaming NDJSON parsers & CLI speedup flags
+  const agyRefMod = await importRel('scripts/refine-llm.mjs');
+  assert.equal(agyRefMod.parseAgyStreamJsonChunk('{"event":"init"}').kind, 'init');
+  assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"{\\"a\\""}}'), { kind: 'delta', text: '{"a"' });
+  assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","state":"DONE","text_delta":"}"}}'), { kind: 'delta', text: '}', done: true });
+  assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","state":"DONE"}}'), { kind: 'delta', text: '', done: true });
+  assert.equal(agyRefMod.parseAgyStreamJsonChunk('{"event":"result","result":{"status":"SUCCESS","response":"{\\"topics\\":[]}"}}').kind, 'result');
+  const agyRefSrc = fs.readFileSync(path.join(ROOT, 'scripts/refine-llm.mjs'), 'utf8');
+  assert(agyRefSrc.includes("'stream-json'") && agyRefSrc.includes('os.tmpdir()') && agyRefSrc.includes('child.unref'), 'AGY refine uses stream-json, tmpdir cwd, and early-resolve unref');
+
+  const wbRefMod = await importRel('workbuddy/workbuddy-refine-llm.mjs');
+  assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"hi"}}}').kind, 'delta');
+  assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","structured_output":{"topics":[]}}').kind, 'result');
+  assert.deepEqual(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","is_error":true,"errors":["401 Authentication required"]}'), { kind: 'error', error: '401 Authentication required' });
+  const wbRefSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/workbuddy-refine-llm.mjs'), 'utf8');
+  assert(wbRefSrc.includes("'--no-session-persistence'") && wbRefSrc.includes("'--strict-mcp-config'") && wbRefSrc.includes("'stream-json'"), 'WorkBuddy refine disables persistence/MCP boot and streams');
+
+  const codexRefMod = await importRel('codex/codex-refine-llm.mjs');
+  assert.equal(codexRefMod.parseCodexExecJsonEvent('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}').kind, 'delta_full');
+  const codexRefSrc = fs.readFileSync(path.join(ROOT, 'codex/codex-refine-llm.mjs'), 'utf8');
+  assert(codexRefSrc.includes("'--ignore-rules'") && codexRefSrc.includes("'--json'") && codexRefSrc.includes('os.tmpdir()'), 'Codex refine skips rules, uses --json and tmpdir cwd');
+
+  // 17. Wave 2: Branch role/status fix (completed Eval Runner is NOT a red Blocker)
+  {
+    const branchNodes = [
+      { id: 'r1', parentId: null, isTopicGroup: true, title: '评测与收敛', phase: 'verify', turn: 0 },
+      { id: 't1', parentId: 'r1', title: '提出初始方案', status: 'DONE', effectiveStatus: 'DONE', turn: 1, stepKind: 'hypothesis', sourceTurns: [1] },
+      { id: 't2', parentId: 'r1', title: '修改工具函数 A', status: 'DONE', effectiveStatus: 'DONE', turn: 2, stepKind: 'action', touchedFiles: ['src/a.mjs'], sourceTurns: [2] },
+      { id: 't3', parentId: 'r1', title: '修改工具函数 B', status: 'DONE', effectiveStatus: 'DONE', turn: 3, stepKind: 'action', touchedFiles: ['src/b.mjs'], sourceTurns: [3] },
+      { id: 't4', parentId: 'r1', title: '转向原子写入', status: 'DONE', effectiveStatus: 'DONE', turn: 4, stepKind: 'pivot', why: '原方案易竞态', conclusion: '完成 PR #42 原子写入并验证', touchedFiles: ['src/a.mjs', 'src/core.mjs'], verifiedByCommand: true, artifacts: [{ kind: 'plan', label: '方案稿', path: 'docs/plan.md' }], openItems: ['补齐 Windows 测试'], sourceTurns: [4] },
+      { id: 'b-eval', parentId: 't4', kind: 'subagent', title: 'Eval Runner', status: 'DONE', effectiveStatus: 'DONE', turn: 0, branchMeta: { role: 'eval' } },
+      { id: 'b-err', parentId: 't1', kind: 'subagent', title: 'Review Bot', status: 'ERRORED', effectiveStatus: 'ERRORED', turn: 0, branchMeta: { role: 'review' } }
+    ];
+    const w2Flow = {
+      summary: '假设 -> 实现 -> 转向原子写入',
+      edges: [
+        { fromTurn: 1, toTurn: 4, type: 'pivots_to', label: '竞态风险' },
+        { fromNodeId: 't4', toNodeId: 'b-eval', type: 'branches_to', label: '' }
+      ],
+      pivots: [{ turn: 4, from: '直接写', to: '原子写', reason: '并发安全' }]
+    };
+    const w2Vm = boardCore.deriveBoardViewModel(branchNodes, w2Flow, { refined: true });
+    const evalCard = w2Vm.cards.find((c) => c.id === 'b-eval');
+    const errCard = w2Vm.cards.find((c) => c.id === 'b-err');
+    const t1Card = w2Vm.cards.find((c) => c.id === 't1');
+    const t2Card = w2Vm.cards.find((c) => c.id === 't2');
+    const t4Card = w2Vm.cards.find((c) => c.id === 't4');
+    assert.equal(evalCard.branchRoleKey, 'verify', 'Eval Runner classified as verify role');
+    assert.equal(evalCard.branchRoleZh, '评测', 'Eval Runner zh role label');
+    assert.equal(evalCard.stepKind, '', 'Completed Eval Runner must NOT be mislabeled as blocker or decision');
+    assert.equal(evalCard.stepColorKey, 'green', 'Completed branch card uses green status color');
+    assert.equal(errCard.branchRoleKey, 'review', 'Review Bot classified as review role');
+    assert.equal(errCard.stepKind, 'blocker', 'Errored branch card gets blocker stepKind');
+    assert.equal(errCard.stepColorKey, 'red', 'Errored branch card uses red status color');
+
+    // 18. Wave 2: isSuperseded & salience (including openItems kept on spine)
+    assert.equal(t1Card.isSuperseded, true, 'Source node of pivots_to edge is marked isSuperseded');
+    assert.equal(t1Card.supersededBy, 't4', 'isSuperseded records target nodeId');
+    assert.equal(t2Card.salience, 'routine', 'Middle DONE action card has routine salience');
+    assert.equal(t4Card.salience, 'spine', 'Pivot/verified card has spine salience');
+    assert.equal(w2Vm.spineStats.routineCount, 2, 'spineStats counts routine cards');
+    assert.equal(w2Vm.spineStats.branchCount, 2, 'spineStats counts branch cards');
+    const openOnlyNodes = [
+      { id: 'r1', parentId: null, isTopicGroup: true, title: 'T', turn: 0 },
+      { id: 'a1', parentId: 'r1', title: 'Start', status: 'DONE', turn: 1, stepKind: 'action' },
+      { id: 'a2', parentId: 'r1', title: 'Mid open', status: 'DONE', turn: 2, stepKind: 'action', openItems: ['Check edge case'] },
+      { id: 'a3', parentId: 'r1', title: 'End', status: 'DONE', turn: 3, stepKind: 'action' }
+    ];
+    const openOnlyVm = boardCore.deriveBoardViewModel(openOnlyNodes, null, { refined: true });
+    assert.equal(openOnlyVm.cards.find((c) => c.id === 'a2').salience, 'spine', 'Main card with openItems stays on spine');
+
+    // 19. Wave 2: Outcome / Deliverable Ledger summary (no URLs, PR #N extracted, files deduped)
+    assert(w2Vm.outcome, 'outcome summary is built');
+    assert(w2Vm.outcome.decisions.some((d) => d.nodeId === 't4'), 'outcome includes pivot/decision node');
+    assert.deepEqual(w2Vm.outcome.deliverableRefs, ['PR #42'], 'outcome extracts PR #42 reference');
+    assert.equal(w2Vm.outcome.totalFilesCount, 3, 'outcome deduplicates modified files');
+    assert.equal(w2Vm.outcome.artifacts.length, 1, 'outcome captures artifacts');
+    assert.equal(w2Vm.outcome.verifiedCount, 1, 'outcome counts verified cards');
+    assert.equal(w2Vm.outcome.openItems.length, 1, 'outcome collects open items');
+
+    // 20. Wave 2: Spine layout folding, branch clusters, expand, outcomeRect & zero-overlap
+    const spineLay = boardLayout.computeBoardLayout(w2Vm, { mode: 'vertical', viewportW: 360, detailMode: 'spine', includeOutcome: true });
+    assert(spineLay.foldPills.length === 1 && spineLay.foldPills[0].count === 2, 'spine mode folds consecutive routine cards into 1 pill');
+    const doneCluster = spineLay.branchClusters.find((cl) => cl.parentNodeId === 't4');
+    const errCluster = spineLay.branchClusters.find((cl) => cl.parentNodeId === 't1');
+    assert(spineLay.branchClusters.length === 2, 'spine mode builds 2 side-attached branch clusters');
+    assert(doneCluster && doneCluster.count === 1 && doneCluster.expanded === false && doneCluster.doneCount === 1, 'DONE-only branch cluster starts collapsed');
+    assert(errCluster && errCluster.count === 1 && errCluster.expanded === true && errCluster.errorCount === 1, 'errored branch cluster auto-expands with errorCount');
+    assert(spineLay.outcomeRect && spineLay.outcomeRect.h > 40, 'computeBoardLayout places outcomeRect');
+    assert.equal(boardLayout.isPointOnBoardContent(spineLay, spineLay.outcomeRect.x + 12, spineLay.outcomeRect.y + 12), true, 'isPointOnBoardContent covers outcomeRect');
+    assert.equal(boardLayout.isPointOnBoardContent(spineLay, doneCluster.x + 8, doneCluster.y + 8), true, 'isPointOnBoardContent covers branchClusters');
+    assert.equal(boardLayout.isPointOnBoardContent(spineLay, spineLay.foldPills[0].x + 8, spineLay.foldPills[0].y + 8), true, 'isPointOnBoardContent covers foldPills');
+
+    const forceExpandedLay = boardLayout.computeBoardLayout(w2Vm, { mode: 'vertical', viewportW: 360, detailMode: 'spine', forceExpandCardIds: new Set(['t2']), includeOutcome: true });
+    assert(forceExpandedLay.cards.some((c) => c.id === 't2'), 'forceExpandCardIds unfolds matching routine card in spine mode');
+
+    const clusterId = doneCluster.id;
+    const expandedLay = boardLayout.computeBoardLayout(w2Vm, { mode: 'vertical', viewportW: 360, detailMode: 'spine', expandedClusters: new Set([clusterId]), includeOutcome: true });
+    assert(expandedLay.cards.some((c) => c.id === 'b-eval' && c.isMiniBranch), 'expanding branch cluster renders mini branch cards');
+    assert(!expandedLay.edges.some((e) => e.fromNodeId === 't4' && e.toNodeId === 'b-eval'), 'docked branch suppresses redundant detour branches_to edge');
+    for (let i = 0; i < expandedLay.cards.length; i += 1) {
+      for (let j = i + 1; j < expandedLay.cards.length; j += 1) {
+        const a = expandedLay.cards[i];
+        const b = expandedLay.cards[j];
+        const hit = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        assert.equal(hit, false, `Expanded spine cards overlap (${a.id} vs ${b.id})`);
+      }
+    }
+
+    // 21. Wave 2: Stage handoff & Session outcome Markdown export
+    const blkId = spineLay.blocks[0].id;
+    const handoffMd = boardLayout.blockToHandoffMarkdown(w2Vm, blkId, 'zh');
+    assert(handoffMd.includes('评测与收敛') && handoffMd.includes('转向原子写入') && handoffMd.includes('原方案易竞态'), 'blockToHandoffMarkdown exports stage title, pivot and why');
+    const outcomeMd = boardLayout.sessionOutcomeToMarkdown(w2Vm, '测试会话', 'zh');
+    assert(outcomeMd.includes('测试会话') && outcomeMd.includes('PR #42') && outcomeMd.includes('补齐 Windows 测试'), 'sessionOutcomeToMarkdown exports title, PR refs, and open items');
+  }
+
+  // 23. Wave 2: Incremental Refine plan, prompt & merge
+  {
+    const incSession = {
+      title: '原会话标题',
+      refined: true,
+      hasUnrefinedTurns: true,
+      nodes: [
+        { id: 'r1', parentId: null, isTopicGroup: true, title: '方案设计', phase: 'build', turn: 0 },
+        { id: 'n1', parentId: 'r1', title: '初始讨论', status: 'DONE', turn: 1, sourceTurns: [1] },
+        { id: 'n2', parentId: 'r1', title: '初步实现', status: 'DONE', turn: 2, sourceTurns: [2] },
+        { id: 't3', parentId: null, source: 'transcript', title: '新增第 3 轮', turn: 3 }
+      ],
+      flow: {
+        summary: '设计 -> 实现',
+        edges: [{ fromNodeId: 'n1', toNodeId: 'n2', type: 'resolves', label: '落地' }],
+        pivots: [{ nodeId: 'n2', from: '草稿', to: '实现', reason: '收敛' }]
+      }
+    };
+    const allInputs = [
+      { id: 'i1', title: '轮1', userPreview: 'q1', conclusion: 'c1', turn: 1 },
+      { id: 'i2', title: '轮2', userPreview: 'q2', conclusion: 'c2', turn: 2 },
+      { id: 'i3', title: '轮3', userPreview: 'q3', conclusion: 'c3', turn: 3, reasoningPreview: 'tradeoff cue' }
+    ];
+    const plan = refineCore.extractIncrementalRefinePlan(incSession, allInputs);
+    assert.equal(plan.isIncremental, true, 'extractIncrementalRefinePlan activates when refined + hasUnrefinedTurns');
+    assert.equal(plan.maxRefinedTurn, 2, 'maxRefinedTurn derived from curated sourceTurns');
+    assert.equal(plan.newTurnsCount, 1, 'tail contains only new turn 3');
+    const incPrompt = refineCore.buildIncrementalRefinePrompt(plan);
+    assert(incPrompt.includes('INCREMENTAL MODE') && incPrompt.includes('turns 1..2'), 'incremental prompt freezes turns 1..2');
+
+    const mergedSame = outlineCore.mergeIncrementalRefineOutput(plan, {
+      sessionTitle: '',
+      topics: [{ title: '方案设计', phase: 'build', blockSummary: '继续实现', children: [{ title: '补充第 3 轮', sourceTurns: [3], status: 'DONE' }] }],
+      flow: { summary: '设计 -> 实现 -> 补充', edges: [{ fromTurn: 2, toTurn: 3, type: 'resolves', label: '补完' }], pivots: [] }
+    }, incSession.title);
+    assert.equal(mergedSame.topics.length, 1, 'matching last frozen root title appends children instead of duplicating root');
+    assert.equal(mergedSame.topics[0].children.length, 3, 'appended child to last frozen root');
+    assert.equal(mergedSame.flow.edges.length, 2, 'preserves prior flow edges and adds new edge');
+    assert.equal(mergedSame.sessionTitle, '原会话标题', 'falls back to existingTitle when delta omits sessionTitle');
+
+    const mergedNew = outlineCore.mergeIncrementalRefineOutput(plan, {
+      sessionTitle: '新标题',
+      topics: [{ title: '验收阶段', phase: 'verify', children: [{ title: '运行测试', sourceTurns: [3], status: 'DONE' }] }],
+      flow: null
+    }, incSession.title);
+    assert.equal(mergedNew.topics.length, 2, 'non-matching topic title appends a new root');
+    assert.equal(mergedNew.flow.edges.length, 1, 'preserves prior flow even when delta omits flow');
+    assert.throws(() => outlineCore.mergeIncrementalRefineOutput(plan, { topics: [] }, 'T'), /empty topics/, 'rejects empty incremental delta');
+
+    const notInc = refineCore.extractIncrementalRefinePlan({ ...incSession, hasUnrefinedTurns: false }, allInputs);
+    assert.equal(notInc.isIncremental, false, 'skips incremental mode when no unrefined turns');
+
+    // Schema parity check for forceFull option across Codex & WorkBuddy MCP servers
+    for (const rel of ['codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs']) {
+      const s = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert(s.includes('forceFull'), `${rel} exposes forceFull option for incremental/full Refine`);
+    }
+  }
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
 }
 

@@ -16,7 +16,10 @@ import {
   syncSessionFromTranscript,
   updateNodeFlags
 } from '../../scripts/store.mjs';
-import { refineSessionWithLightweightModel } from '../../scripts/refine-llm.mjs';
+import {
+  getRefineProgress,
+  refineSessionWithLightweightModel
+} from '../../scripts/refine-llm.mjs';
 
 export const VERSION = '1.5.0';
 export const updateChecker = createUpdateChecker({
@@ -105,6 +108,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
   const session = wantsSync ? syncSessionFromTranscript(convId) : loadSession(convId);
   const since = query && Number(query.since);
   const updateInfo = updateChecker.getUpdateInfo();
+  const refineProgress = getRefineProgress(convId);
   if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
     return {
       status: 200,
@@ -112,7 +116,8 @@ export function handleOutlineGet(query, fallbackConvId = '') {
         ok: true,
         unchanged: true,
         updatedAt: session.updatedAt,
-        ...(updateInfo ? { updateInfo } : {})
+        ...(updateInfo ? { updateInfo } : {}),
+        ...(refineProgress ? { refineProgress } : {})
       }
     };
   }
@@ -120,6 +125,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
     status: 200,
     body: {
       ok: true,
+      ...(refineProgress ? { refineProgress } : {}),
       value: {
         ...buildOutlinePayload(session, lens, { includeMarkdown: false }),
         updateInfo
@@ -183,7 +189,7 @@ export function handleOutlineAction(body, fallbackConvId = '') {
       return { status: 200, body: { ok: true, value: payload } };
     }
     if (action === 'refine') {
-      return refineSessionWithLightweightModel(convId)
+      return refineSessionWithLightweightModel(convId, { forceFull: Boolean(data.forceFull) })
         .then((payload) => ({ status: 200, body: { ok: true, value: payload } }))
         .catch((err) => ({
           status: 500,

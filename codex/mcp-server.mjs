@@ -12,7 +12,10 @@ import {
   startStdioRpcServer
 } from '../lib/mcp-transport.mjs';
 import { listRecentCodexThreads, readCodexHostLocale } from './codex-db.mjs';
-import { refineCodexSessionWithLightweightModel } from './codex-refine-llm.mjs';
+import {
+  getCodexRefineProgress,
+  refineCodexSessionWithLightweightModel
+} from './codex-refine-llm.mjs';
 import {
   backfillCodexOutline,
   buildCodexOutlinePayload,
@@ -127,6 +130,7 @@ export const TOOLS = [
         sessionTitle: { type: 'string' },
         topics: { type: 'array' },
         flow: { type: 'object' },
+        forceFull: { type: 'boolean' },
         version: { type: 'string' },
         url: { type: 'string' }
       },
@@ -419,6 +423,7 @@ export async function handleRpcRequest(msg) {
         const session = wantsSync ? syncCodexSession(tid) : loadCodexSession(tid);
         const since = Number(args.since);
         const updateInfo = updateChecker.getUpdateInfo();
+        const refineProgress = getCodexRefineProgress(tid);
         if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
           return {
             jsonrpc: '2.0',
@@ -427,7 +432,8 @@ export async function handleRpcRequest(msg) {
               ok: true,
               unchanged: true,
               updatedAt: session.updatedAt,
-              ...(updateInfo ? { updateInfo } : {})
+              ...(updateInfo ? { updateInfo } : {}),
+              ...(refineProgress ? { refineProgress } : {})
             })
           };
         }
@@ -435,7 +441,15 @@ export async function handleRpcRequest(msg) {
           ...buildCodexOutlinePayload(session, lens, { includeMarkdown: false }),
           updateInfo
         };
-        return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value }) };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: jsonToolResult({
+            ok: true,
+            ...(refineProgress ? { refineProgress } : {}),
+            value
+          })
+        };
       }
 
       if (toolName === 'outline_panel_action') {
@@ -501,7 +515,7 @@ export async function handleRpcRequest(msg) {
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: refineCodexOutline(tid, args.topics, opts) }) };
         }
         if (action === 'refine') {
-          const payload = await refineCodexSessionWithLightweightModel(tid);
+          const payload = await refineCodexSessionWithLightweightModel(tid, { forceFull: Boolean(args.forceFull) });
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
         }
         throw new Error(`Unknown action: ${action}`);

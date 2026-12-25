@@ -2,10 +2,17 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildNodesFromMessages } from '../lib/outline-core.mjs';
+import {
+  buildNodesFromMessages,
+  buildTransientRefinePreview,
+  mergeIncrementalRefineOutput
+} from '../lib/outline-core.mjs';
 import {
   REFINE_OUTPUT_JSON_SCHEMA,
+  buildIncrementalRefinePrompt,
   buildRefinePrompt,
+  createRefineProgressTracker,
+  extractIncrementalRefinePlan,
   parseRefinedPayloadJson,
   serializeSessionForRefine
 } from '../lib/refine-core.mjs';
@@ -18,6 +25,60 @@ import {
 
 const REFINE_TIMEOUT_MS = 90000;
 const inFlightRefines = new Set();
+const progressTracker = createRefineProgressTracker();
+
+export function getWorkBuddyRefineProgress(sessionId) {
+  return progressTracker.get(sessionId);
+}
+
+/**
+ * Parse a single NDJSON line emitted by `codebuddy --output-format stream-json --include-partial-messages`.
+ */
+export function parseWorkBuddyStreamJsonChunk(line) {
+  const trimmed = String(line || '').trim();
+  if (!trimmed || !trimmed.startsWith('{')) return { kind: 'ignored' };
+  let ev;
+  try {
+    ev = JSON.parse(trimmed);
+  } catch {
+    return { kind: 'ignored' };
+  }
+  if (!ev || typeof ev !== 'object') return { kind: 'ignored' };
+  if (ev.type === 'stream_event' && ev.event && typeof ev.event === 'object') {
+    const delta = ev.event.delta;
+    if (delta && delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text) {
+      return { kind: 'delta', text: delta.text };
+    }
+    return { kind: 'init' };
+  }
+  if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && typeof ev.delta.text === 'string') {
+    return { kind: 'delta', text: ev.delta.text };
+  }
+  if (ev.type === 'system') return { kind: 'init' };
+  if (ev.type === 'result' && ev.is_error) {
+    const msg = (Array.isArray(ev.errors) && ev.errors[0]) || ev.result || 'WorkBuddy CLI returned an error';
+    return { kind: 'error', error: String(msg).trim().slice(0, 240) };
+  }
+  if (ev.type === 'result' || ev.structured_output || (typeof ev.result === 'string' && ev.result.trim())) {
+    if (ev.structured_output && typeof ev.structured_output === 'object') {
+      return { kind: 'result', rawResult: JSON.stringify(ev.structured_output) };
+    }
+    if (typeof ev.result === 'string' && ev.result.trim()) {
+      return { kind: 'result', rawResult: ev.result.trim() };
+    }
+    if (ev.result && typeof ev.result === 'object') {
+      return { kind: 'result', rawResult: JSON.stringify(ev.result) };
+    }
+  }
+  if (ev.type === 'assistant' && ev.message && Array.isArray(ev.message.content)) {
+    const joined = ev.message.content
+      .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
+      .map((c) => c.text)
+      .join('');
+    if (joined) return { kind: 'delta_full', text: joined };
+  }
+  return { kind: 'ignored' };
+}
 
 export function resolveWorkBuddyCli() {
   const candidates = [
@@ -58,12 +119,15 @@ export function extractRefineOutputText(rawOutput) {
   return text;
 }
 
-function defaultWorkBuddyRefineRunner(prompt, model) {
+function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
   const bin = resolveWorkBuddyCli();
   const args = [
     '--print',
     '--output-format',
-    'json',
+    'stream-json',
+    '--include-partial-messages',
+    '--no-session-persistence',
+    '--strict-mcp-config',
     '--json-schema',
     JSON.stringify(REFINE_OUTPUT_JSON_SCHEMA),
     '--tools',
@@ -84,13 +148,43 @@ function defaultWorkBuddyRefineRunner(prompt, model) {
       env.PATH = [nodeDir, ...pathParts].filter(Boolean).join(path.delimiter);
     }
     const child = spawn(bin, args, {
+      cwd: os.tmpdir(),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       env
     });
-    let stdout = '';
+    let rawStdout = '';
+    let lineBuf = '';
+    let streamText = '';
+    let finalResult = '';
+    let finalError = '';
+    let sawStream = false;
     let stderr = '';
     let settled = false;
+
+    const handleLine = (line) => {
+      const parsed = parseWorkBuddyStreamJsonChunk(line);
+      if (parsed.kind === 'init') {
+        sawStream = true;
+        if (typeof hooks.onStage === 'function') hooks.onStage('analyzing');
+      } else if (parsed.kind === 'delta') {
+        sawStream = true;
+        streamText += parsed.text;
+        if (typeof hooks.onDelta === 'function') hooks.onDelta(streamText);
+      } else if (parsed.kind === 'delta_full') {
+        sawStream = true;
+        if (parsed.text.length >= streamText.length) {
+          streamText = parsed.text;
+          if (typeof hooks.onDelta === 'function') hooks.onDelta(streamText);
+        }
+      } else if (parsed.kind === 'error') {
+        sawStream = true;
+        if (parsed.error) finalError = parsed.error;
+      } else if (parsed.kind === 'result') {
+        sawStream = true;
+        if (parsed.rawResult) finalResult = parsed.rawResult;
+      }
+    };
 
     const timer = setTimeout(() => {
       if (settled) return;
@@ -104,7 +198,15 @@ function defaultWorkBuddyRefineRunner(prompt, model) {
     }, REFINE_TIMEOUT_MS);
 
     child.stdout.on('data', (chunk) => {
-      if (stdout.length < 2 * 1024 * 1024) stdout += chunk.toString('utf8');
+      const text = chunk.toString('utf8');
+      if (rawStdout.length < 2 * 1024 * 1024) rawStdout += text;
+      lineBuf += text;
+      let idx;
+      while ((idx = lineBuf.indexOf('\n')) !== -1) {
+        const line = lineBuf.slice(0, idx);
+        lineBuf = lineBuf.slice(idx + 1);
+        handleLine(line);
+      }
     });
     child.stderr.on('data', (chunk) => {
       if (stderr.length < 64 * 1024) stderr += chunk.toString('utf8');
@@ -119,11 +221,16 @@ function defaultWorkBuddyRefineRunner(prompt, model) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      const outputText = stdout.trim();
+      if (lineBuf.trim()) handleLine(lineBuf);
+      if (finalError && !finalResult) {
+        reject(new Error(String(finalError).slice(0, 240)));
+        return;
+      }
+      const outputText = sawStream ? (finalResult || streamText || rawStdout.trim()) : rawStdout.trim();
       if (code !== 0 && !outputText) {
         reject(
           new Error(
-            String(stderr || stdout || `codebuddy --print exited with ${code}`).trim().slice(0, 240)
+            String(stderr || rawStdout || `codebuddy --print exited with ${code}`).trim().slice(0, 240)
           )
         );
         return;
@@ -137,7 +244,7 @@ function defaultWorkBuddyRefineRunner(prompt, model) {
 
 export async function refineWorkBuddySessionWithModel(
   sessionId,
-  { runner = defaultWorkBuddyRefineRunner, model = (process.env.OUTLINE_WORKBUDDY_REFINE_MODEL || '').trim() } = {}
+  { runner = defaultWorkBuddyRefineRunner, model = (process.env.OUTLINE_WORKBUDDY_REFINE_MODEL || '').trim(), forceFull = false } = {}
 ) {
   if (inFlightRefines.has(sessionId)) {
     throw new Error('Refinement is already running for this session.');
@@ -152,16 +259,50 @@ export async function refineWorkBuddySessionWithModel(
     const bundle = readWorkBuddySessionBundle(sessionId, roots);
     const freshTurns = bundle.messages.length > 0 ? buildNodesFromMessages(bundle.messages, roots) : [];
     const inputSource = freshTurns.length > 0 ? freshTurns : session;
-    const serialized = serializeSessionForRefine(inputSource);
-    if (serialized === '[]') {
-      throw new Error('No conversation turns available to refine.');
+    const baseNodes = Array.isArray(inputSource) ? inputSource : inputSource.nodes || [];
+    const plan = !forceFull ? extractIncrementalRefinePlan(session, baseNodes) : { isIncremental: false };
+    const totalTurns = plan.isIncremental
+      ? plan.newTurnsCount
+      : baseNodes.filter((n) => n && !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length;
+    progressTracker.start(sessionId, {
+      totalTurns,
+      incremental: plan.isIncremental,
+      newTurnsCount: plan.isIncremental ? plan.newTurnsCount : 0
+    });
+
+    let prompt;
+    if (plan.isIncremental) {
+      prompt = buildIncrementalRefinePrompt(plan);
+    } else {
+      const serialized = serializeSessionForRefine(inputSource);
+      if (serialized === '[]') {
+        throw new Error('No conversation turns available to refine.');
+      }
+      prompt = buildRefinePrompt(serialized);
     }
-    const prompt = buildRefinePrompt(serialized);
-    const rawOutput = await runner(prompt, model);
+    progressTracker.setStage(sessionId, 'analyzing');
+    const buildPreview = ({ sessionTitle, topics }) => {
+      const previewTopics = plan.isIncremental
+        ? mergeIncrementalRefineOutput(plan, { topics, sessionTitle, flow: null }, session.title).topics
+        : topics;
+      return buildTransientRefinePreview(baseNodes, previewTopics, sessionTitle || session.title);
+    };
+    const rawOutput = await runner(prompt, model, {
+      onStage: (stage) => progressTracker.setStage(sessionId, stage),
+      onDelta: (accText) => progressTracker.updateFromStream(sessionId, accText, buildPreview)
+    });
+    progressTracker.setStage(sessionId, 'applying');
     const extracted = extractRefineOutputText(rawOutput);
-    const { topics, sessionTitle, flow } = parseRefinedPayloadJson(extracted);
-    return refineWorkBuddyOutline(sessionId, topics, { sessionTitle, flow });
+    const parsedDelta = parseRefinedPayloadJson(extracted);
+    const finalPayload = plan.isIncremental
+      ? mergeIncrementalRefineOutput(plan, parsedDelta, session.title)
+      : parsedDelta;
+    return refineWorkBuddyOutline(sessionId, finalPayload.topics, {
+      sessionTitle: finalPayload.sessionTitle,
+      flow: finalPayload.flow
+    });
   } finally {
+    progressTracker.clear(sessionId);
     inFlightRefines.delete(sessionId);
   }
 }
