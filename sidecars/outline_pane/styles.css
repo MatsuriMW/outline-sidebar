@@ -2695,6 +2695,7 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
       transition: opacity 0.15s ease;
     }
+    .board-edge-label.is-detour { transform: translate(0, -50%); max-width: 112px; }
     .board-edge-label.is-edge-pivots_to,
     .board-edge-label.is-edge-revises { border-color: var(--b-orange-border); color: var(--b-orange); }
     .board-edge-label.is-edge-blocks { border-color: var(--b-red-border); color: var(--b-red); }
