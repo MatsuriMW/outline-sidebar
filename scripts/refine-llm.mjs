@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildNodesFromMessages } from '../lib/outline-core.mjs';
+import { buildNodesFromMessages, readJsonSafe, writeJsonAtomic } from '../lib/outline-core.mjs';
 import {
   buildRefinePrompt,
   parseRefinedPayloadJson,
@@ -278,4 +278,102 @@ export async function refineSessionWithLightweightModel(
 
 export function buildEmptyOrCurrentPayload(conversationId, lens = 'all') {
   return buildOutlinePayload(loadSession(conversationId), lens);
+}
+
+/**
+ * Explicit user-triggered AI synthesis of cross-session relations (never called in background).
+ * Persists validated edges (`depends_on` / `parallel_explore`) to `<storeDir>/global-synthesis.json`.
+ */
+export async function synthesizeGlobalSessionsWithModel(
+  globalVm,
+  { storeDir = '', model = process.env.OUTLINE_SIDEBAR_REFINE_MODEL || DEFAULT_MODEL, execRunner = defaultExecRunner } = {}
+) {
+  const blocks = Array.isArray(globalVm && globalVm.blocks) ? globalVm.blocks : [];
+  if (blocks.length < 2) {
+    throw new Error('At least 2 parallel sessions are required to synthesize global links.');
+  }
+  const cards = Array.isArray(globalVm && globalVm.cards) ? globalVm.cards : [];
+  const cardById = new Map(cards.map((c) => [c.id, c]));
+  const summaryList = blocks.slice(0, 12).map((b) => {
+    const latestCard = (b.stepIds || []).map((id) => cardById.get(id)).filter(Boolean).pop();
+    const files = Array.from(
+      new Set((b.stepIds || []).flatMap((id) => (cardById.get(id) && cardById.get(id).touchedFiles) || []))
+    ).slice(0, 6);
+    return {
+      sessionId: b.sourceSessionId,
+      title: String(b.title || '').slice(0, 48),
+      bucket: b.bucket || 'settled',
+      latest: latestCard ? String(latestCard.conclusion || latestCard.title || '').slice(0, 120) : '',
+      files
+    };
+  });
+  const validIds = new Set(summaryList.map((s) => s.sessionId));
+  const prompt = [
+    'Analyze parallel coding sessions from the same host and output ONLY raw JSON:',
+    '{"summary":"1 concise sentence","edges":[{"fromSessionId":"id","toSessionId":"id","type":"depends_on|parallel_explore","label":"<=14c"}]}',
+    'Rules: use ONLY provided sessionId values; max 6 edges; no markdown fences; match conversation language.',
+    'Sessions:',
+    JSON.stringify(summaryList).slice(0, 7200)
+  ].join('\n');
+
+  const raw = await execRunner(prompt, model, {});
+  let candidate = String(raw || '').trim();
+  try {
+    const outer = JSON.parse(candidate);
+    if (outer && typeof outer === 'object' && typeof outer.response === 'string') {
+      candidate = outer.response.trim();
+    }
+  } catch {
+    // Keep raw candidate
+  }
+  candidate = candidate.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    const s = candidate.indexOf('{');
+    const e = candidate.lastIndexOf('}');
+    if (s !== -1 && e > s) parsed = JSON.parse(candidate.slice(s, e + 1));
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Global synthesis returned invalid JSON.');
+  }
+  const edges = [];
+  const seen = new Set();
+  for (const rawE of Array.isArray(parsed.edges) ? parsed.edges : []) {
+    if (!rawE || typeof rawE !== 'object') continue;
+    const fromSessionId = String(rawE.fromSessionId || '').trim();
+    const toSessionId = String(rawE.toSessionId || '').trim();
+    const type = rawE.type === 'depends_on' || rawE.type === 'parallel_explore' ? rawE.type : '';
+    if (!type || !validIds.has(fromSessionId) || !validIds.has(toSessionId) || fromSessionId === toSessionId) continue;
+    const key = `${fromSessionId}->${toSessionId}:${type}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    edges.push({
+      fromSessionId,
+      toSessionId,
+      type,
+      label: String(rawE.label || '').replace(/\s+/g, ' ').trim().slice(0, 24)
+    });
+    if (edges.length >= 6) break;
+  }
+  const result = {
+    summary: String(parsed.summary || '').replace(/\s+/g, ' ').trim().slice(0, 160),
+    edges,
+    synthesizedAt: Date.now()
+  };
+  if (storeDir) {
+    try {
+      writeJsonAtomic(path.join(storeDir, 'global-synthesis.json'), result);
+    } catch {
+      // Non-fatal
+    }
+  }
+  return result;
+}
+
+export function readCachedGlobalSynthesis(storeDir) {
+  if (!storeDir) return null;
+  const raw = readJsonSafe(path.join(storeDir, 'global-synthesis.json'), null);
+  return raw && typeof raw === 'object' ? raw : null;
 }

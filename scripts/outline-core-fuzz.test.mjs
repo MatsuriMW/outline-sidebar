@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GLOBAL_EDGE_TYPES, buildGlobalBoardViewModel, globalBoardToMarkdown } from "../lib/global-board-core.mjs";
 import {
   MAX_DEPTH,
   appendTurnNode,
@@ -611,5 +612,57 @@ test("fuzz: extraction-signals and anti-double-counting invariants", () => {
     const stats = buildOutlineStats(session.nodes);
     assert.equal(stats.totalTurns, 1, `${label}: duplicate sourceTurns inflated totalTurns`);
     assert.equal(stats.verifiedCount, 1, `${label}: duplicate sourceTurns inflated verifiedCount`);
+  }
+});
+
+test(`fuzz: global thought-chain board invariants (seed=${SEED}, iters=${Math.min(ITERS, 120)})`, () => {
+  const rng = makeRng(SEED ^ 0x55555555);
+  const files = ["lib/a.mjs", "lib/b.mjs", "src/core.js", "README.md"];
+  const now = 1_760_000_000_000;
+  for (let iter = 0; iter < Math.min(ITERS, 120); iter += 1) {
+    const label = ctx(iter);
+    const nSess = randInt(rng, 0, 10);
+    const sessions = Array.from({ length: nSess }, (_, i) => {
+      const nNodes = randInt(rng, 0, 6);
+      const repo = rng() < 0.7 ? "/repo/main" : "/repo/other";
+      return {
+        id: `gs-${i}`,
+        title: pick(rng, UNICODE_POOL),
+        repoRoot: repo,
+        parentSessionId: i > 0 && rng() < 0.2 ? `gs-${randInt(rng, 0, i - 1)}` : "",
+        updatedAt: now - randInt(rng, 0, 8 * 86400 * 1000),
+        turnCount: nNodes,
+        hasUnreadWakeup: rng() < 0.15,
+        nodes: Array.from({ length: nNodes }, (_, k) => ({
+          id: `n-${i}-${k}`,
+          turn: k + 1,
+          title: pick(rng, UNICODE_POOL),
+          status: pick(rng, STATUS_POOL),
+          conclusion: rng() < 0.5 ? pick(rng, UNICODE_POOL) : "",
+          touchedFiles: rng() < 0.5 ? [pick(rng, files)] : [],
+          openItems: rng() < 0.3 ? ["todo"] : [],
+        })),
+      };
+    });
+    const vm = buildGlobalBoardViewModel(sessions, {
+      currentSessionId: sessions[0]?.id || "",
+      currentWorkspaceRoot: "/repo/main",
+      scope: rng() < 0.5 ? "workspace" : "all",
+      timeWindow: rng() < 0.5 ? "today" : "7d",
+      filter: pick(rng, ["all", "attention", "conflicts"]),
+      nowMs: now,
+    });
+    assert.equal(vm.boardKind, "global", `${label}: boardKind must be global`);
+    for (const e of vm.edges) {
+      if (e.isSemantic) {
+        assert.ok(GLOBAL_EDGE_TYPES.includes(e.type), `${label}: unexpected global edge type ${e.type}`);
+      }
+    }
+    const md = globalBoardToMarkdown(vm, rng() < 0.5 ? "zh" : "en");
+    assert.equal(typeof md, "string");
+    if (vm.cards.length > 0) {
+      const lay = computeBoardLayout(vm, { mode: rng() < 0.5 ? "spatial" : "vertical", viewportW: 640 });
+      assert.ok(lay.width > 0 && lay.height > 0, `${label}: invalid global layout dims`);
+    }
   }
 });

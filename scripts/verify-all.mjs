@@ -2454,7 +2454,8 @@ assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected
 const cReplies = codexMcpRes.out;
 assert.equal(cReplies[0].result.serverInfo.version, '1.4.0');
 const codexTools = cReplies[1].result.tools;
-assert.equal(codexTools.length, 11, 'Codex MCP server exposes 11 tools');
+assert.equal(codexTools.length, 12, 'Codex MCP server exposes 12 tools');
+assert(codexTools.some((t) => t.name === 'outline_panel_global_get'), 'Codex MCP server exposes outline_panel_global_get');
 const panelTool = codexTools.find((t) => t.name === 'outline_panel');
 assert.deepEqual(panelTool._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
 assert.deepEqual(panelTool._meta.ui.visibility, ['app']);
@@ -5470,6 +5471,202 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(cpVm.cards[1].afterCompaction, true, 'Board marks card right after compaction');
   const cpLayout = boardLayout.computeBoardLayout(cpVm, { mode: 'vertical', viewportW: 360 });
   assert(Array.isArray(cpLayout.compactionDividers) && cpLayout.compactionDividers.length === 1, 'computeBoardLayout emits compactionDividers');
+}
+
+// ---------------------------------------------------------------------------
+// Part J: PR 3 — Global thought chain (single-host parallel swimlane board)
+// ---------------------------------------------------------------------------
+{
+  const boardCore = await importRel('lib/board-core.mjs');
+  const refCore = await importRel('lib/refine-core.mjs');
+  const boardLayout = await importRel('lib/board-layout.mjs');
+  const gCore = await importRel('lib/global-board-core.mjs');
+  const gDisc = await importRel('lib/global-discovery.mjs');
+
+  // 1. GLOBAL_EDGE_TYPES strictly isolated from single-session EDGE_TYPES & REFINE_OUTPUT_JSON_SCHEMA
+  for (const et of gCore.GLOBAL_EDGE_TYPES) {
+    assert(!boardCore.EDGE_TYPES.includes(et), `GLOBAL_EDGE_TYPE ${et} must not leak into single-session EDGE_TYPES`);
+  }
+  const refSchemaStr = JSON.stringify(refCore.REFINE_OUTPUT_JSON_SCHEMA || {});
+  assert(!refSchemaStr.includes('file_conflict'), 'REFINE_OUTPUT_JSON_SCHEMA must stay untouched by global edge types');
+
+  // 2. Git worktree root resolution & POSIX repo-relative normalization
+  const wtRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wt-test-'));
+  try {
+    const mainRepo = path.join(wtRoot, 'main-repo');
+    const gitCommon = path.join(mainRepo, '.git');
+    const wtMeta = path.join(gitCommon, 'worktrees', 'feat-a');
+    const wtDir = path.join(wtRoot, 'feat-a-wt');
+    fs.mkdirSync(wtMeta, { recursive: true });
+    fs.mkdirSync(wtDir, { recursive: true });
+    fs.writeFileSync(path.join(wtDir, '.git'), `gitdir: ${wtMeta}\n`, 'utf8');
+    fs.writeFileSync(path.join(wtMeta, 'commondir'), '../..\n', 'utf8');
+    assert.equal(
+      gDisc.resolveGitRepoRoot(wtDir),
+      mainRepo.replace(/\\/g, '/'),
+      'Worktree resolves to main repository root'
+    );
+    assert.equal(
+      gDisc.normalizeRepoRelPath(path.join(wtDir, 'lib', 'a.mjs'), wtDir, mainRepo),
+      'lib/a.mjs',
+      'normalizeRepoRelPath returns POSIX repo-relative path'
+    );
+  } finally {
+    fs.rmSync(wtRoot, { recursive: true, force: true });
+  }
+
+  // 3. Discovery statSig caching, budget cap & partialSync
+  const nowMs = Date.now();
+  let syncCalls = 0;
+  const manyIds = Array.from({ length: 10 }, (_, i) => `conv-b-${i}`);
+  const discoverBudget = gDisc.createGlobalSessionDiscovery({
+    listCandidates: () => manyIds.map((id) => ({ id, mtimeMs: nowMs, sig: `${id}:1` })),
+    readSessionSummary: (cand) => ({ id: cand.id, title: `S ${cand.id}`, workspace: '/tmp/ws', repoRoot: '/tmp/ws', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'T' }] }),
+    syncCandidate: (cand) => { syncCalls += 1; return { id: cand.id, title: `S ${cand.id}`, workspace: '/tmp/ws', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'T' }] }; },
+    maxSyncPerPoll: 3,
+    budgetMs: 5000
+  });
+  const d1 = discoverBudget();
+  assert.equal(d1.partialSync, true, 'Exceeding maxSyncPerPoll sets partialSync: true');
+  assert.equal(syncCalls, 3, 'Respects maxSyncPerPoll hard cap');
+  const d2 = discoverBudget();
+  assert.equal(syncCalls, 6, 'Reuses cached summaries for unchanged sigs and advances remaining candidates');
+  assert.equal(d2.partialSync, true, 'Still partial while remaining candidates wait');
+
+  // 4. AGY discovery filters out swarm child workers
+  const agyTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-agy-glob-'));
+  try {
+    const storeD = path.join(agyTmp, 'store');
+    const brainD = path.join(agyTmp, 'brain');
+    fs.mkdirSync(path.join(storeD, 'sessions'), { recursive: true });
+    for (const id of ['parent-1', 'worker-1']) {
+      fs.mkdirSync(path.join(brainD, id, '.system_generated', 'logs'), { recursive: true });
+      fs.writeFileSync(path.join(brainD, id, '.system_generated', 'logs', 'transcript.jsonl'), '{"type":"USER_INPUT","content":"hi"}\n', 'utf8');
+    }
+    const agyRes = gDisc.discoverAgyGlobalSessions({
+      storeDir: storeD,
+      brainDir: brainD,
+      loadSession: (id) => ({ conversationId: id, title: id, workspace: '/tmp/ws', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'Work' }] }),
+      syncSession: (id) => ({ conversationId: id, title: id, workspace: '/tmp/ws', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'Work' }] }),
+      readSwarmParent: (id) => (id === 'worker-1' ? { parentConversationId: 'parent-1' } : null)
+    });
+    assert(agyRes.sessions.some((s) => s.id === 'parent-1'), 'Keeps top-level AGY session');
+    assert(!agyRes.sessions.some((s) => s.id === 'worker-1'), 'Filters out swarm worker child session');
+  } finally {
+    fs.rmSync(agyTmp, { recursive: true, force: true });
+  }
+
+  // 5. Global ViewModel 4-bucket sort, hard-evidence edges, filtering & zero-overlap layout
+  const sessionsFixture = [
+    {
+      id: 'sess-settled',
+      title: 'Settled Work',
+      repoRoot: '/repo/alpha',
+      updatedAt: nowMs - 4 * 3600 * 1000,
+      turnCount: 3,
+      nodes: [
+        { id: 's1', turn: 1, title: 'Init', status: 'DONE', touchedFiles: ['lib/old.mjs'] },
+        { id: 's2', turn: 2, title: 'Ship PR #42', status: 'DONE', conclusion: 'Merged PR #42', touchedFiles: ['lib/old.mjs'] }
+      ]
+    },
+    {
+      id: 'sess-attn',
+      title: 'Broken Auth',
+      repoRoot: '/repo/alpha',
+      updatedAt: nowMs - 5 * 60 * 1000,
+      turnCount: 4,
+      nodes: [
+        { id: 'a1', turn: 1, title: 'Goal', status: 'DONE', conclusion: 'Fix auth' },
+        { id: 'a2', turn: 2, title: 'Edit core', status: 'ERRORED', touchedFiles: ['lib/shared.mjs'], openItems: ['Fix race'] }
+      ]
+    },
+    {
+      id: 'sess-active',
+      title: 'Active Refactor',
+      repoRoot: '/repo/alpha',
+      updatedAt: nowMs - 2 * 60 * 1000,
+      turnCount: 2,
+      nodes: [
+        { id: 'b1', turn: 1, title: 'Refactor', status: 'DOING', touchedFiles: ['lib/shared.mjs'], userPreview: 'Follow up PR #42' }
+      ]
+    },
+    {
+      id: 'sess-other-ws',
+      title: 'Other Repo',
+      repoRoot: '/repo/beta',
+      updatedAt: nowMs - 10 * 60 * 1000,
+      turnCount: 1,
+      nodes: [{ id: 'o1', turn: 1, title: 'Beta task', status: 'DONE' }]
+    },
+    {
+      id: 'sess-child',
+      title: 'Hidden Child',
+      parentSessionId: 'sess-active',
+      repoRoot: '/repo/alpha',
+      updatedAt: nowMs - 1 * 60 * 1000,
+      turnCount: 1,
+      nodes: [{ id: 'c1', turn: 1, title: 'Child step', status: 'DONE' }]
+    }
+  ];
+  const gVm = gCore.buildGlobalBoardViewModel(sessionsFixture, {
+    currentSessionId: 'sess-active',
+    currentWorkspaceRoot: '/repo/alpha',
+    scope: 'workspace',
+    timeWindow: 'today',
+    filter: 'all',
+    nowMs
+  });
+  assert.equal(gVm.boardKind, 'global');
+  assert.equal(gVm.blocks.length, 3, 'Workspace scope excludes other repo and deduplicates child session');
+  assert.equal(gVm.blocks[0].sourceSessionId, 'sess-attn', 'attention bucket sorts first');
+  assert.equal(gVm.blocks[1].sourceSessionId, 'sess-active', 'active bucket sorts second');
+  assert.equal(gVm.blocks[2].sourceSessionId, 'sess-settled', 'settled bucket sorts last');
+  assert(gVm.edges.some((e) => e.type === 'file_conflict'), 'Detects same-file conflict across open sessions');
+  assert(gVm.edges.some((e) => e.type === 'ref_handoff' && e.label === 'PR #42'), 'Detects PR #42 ref handoff');
+  assert.equal(gVm.globalStats.conflictCount, 2, 'Counts conflicting sessions');
+  const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
+  assert(gMd.includes('全局态势') && gMd.includes('Broken Auth') && gMd.includes('冲突'), 'Markdown export includes global status and conflict');
+
+  // Filter: conflicts only
+  const gConflicts = gCore.buildGlobalBoardViewModel(sessionsFixture, {
+    currentSessionId: 'sess-active',
+    currentWorkspaceRoot: '/repo/alpha',
+    scope: 'workspace',
+    timeWindow: 'today',
+    filter: 'conflicts',
+    nowMs
+  });
+  assert.equal(gConflicts.blocks.length, 2, 'conflicts filter keeps only conflicting sessions');
+
+  // Layout reuse produces non-overlapping cards
+  const gLay = boardLayout.computeBoardLayout(gVm, { mode: 'spatial', viewportW: 900, detailMode: 'full', includeOutcome: true });
+  assert(gLay.blocks.length === 3 && gLay.cards.length >= 4, 'computeBoardLayout renders global board directly');
+  for (let i = 0; i < gLay.cards.length; i += 1) {
+    for (let j = i + 1; j < gLay.cards.length; j += 1) {
+      const a = gLay.cards[i];
+      const b = gLay.cards[j];
+      const hit = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      assert.equal(hit, false, `Global board cards overlap (${a.id} vs ${b.id})`);
+    }
+  }
+
+  // 6. Host global endpoints & strict ADR-04 single-session rejection intact
+  const agyMainMod = await importRel('sidecars/outline_pane/main.mjs');
+  const gOutRes = agyMainMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: '7d', filter: 'all', lang: 'zh' });
+  assert.equal(gOutRes.status, 200, 'AGY /api/global-outline returns 200 without requiring conversationId');
+  assert.equal(gOutRes.body.value.board.boardKind, 'global');
+  assert.equal(agyMainMod.handleOutlineGet({}).status, 400, 'AGY single-session /api/outline still rejects missing ID with 400');
+
+  // 7. UI markup invariants (3-tab switcher, global filter bar, zero external URLs)
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
+  const sidecarBoardJs = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8');
+  const sidecarAppJs = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const dshClientJs = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+  assert(indexHtml.includes('id="viewGlobalBtn"') && indexHtml.includes('id="globalFilterBar"'), 'index.html exposes global tab & filter bar');
+  assert(sidecarBoardJs.includes('data-board-open-conv') && sidecarBoardJs.includes('file_handoff'), 'board.js supports cross-session jump and global edge dashes');
+  assert(sidecarAppJs.includes('/api/global-outline') && sidecarAppJs.includes('/api/global-action'), 'app.js wires AGY global outline and explicit synthesis');
+  assert(dshClientJs.includes('/global-outline') && dshClientJs.includes('dsh-ol-gbar'), 'client.js wires DSH global outline and filter bar');
+  assert(!sidecarAppJs.includes('https://') && !sidecarBoardJs.includes('https://'), 'Global UI contains zero external https:// URLs');
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

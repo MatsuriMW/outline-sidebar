@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
+import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../lib/global-board-core.mjs';
+import { discoverPersistedHostSessions, resolveGitRepoRoot } from '../lib/global-discovery.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
@@ -138,6 +140,24 @@ export const TOOLS = [
       type: 'object',
       properties: {
         limit: { type: 'integer' }
+      }
+    },
+    annotations: { readOnlyHint: true },
+    _meta: { ui: { visibility: ['app'] } }
+  },
+  {
+    name: 'outline_panel_global_get',
+    title: 'Outline Panel Global Get',
+    description: 'App-only: fetch the read-only global thought chain for Codex parallel threads.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        threadId: { type: 'string' },
+        workspace: { type: 'string' },
+        scope: { type: 'string', enum: ['workspace', 'all'] },
+        timeWindow: { type: 'string', enum: ['today', '7d'] },
+        filter: { type: 'string', enum: ['all', 'attention', 'conflicts'] },
+        lang: { type: 'string', enum: ['zh', 'en'] }
       }
     },
     annotations: { readOnlyHint: true },
@@ -391,6 +411,45 @@ export async function handleRpcRequest(msg) {
         return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, threads }) };
       }
 
+      if (toolName === 'outline_panel_global_get') {
+        const curTid = resolveOptionalThreadId(args, meta);
+        let ws = typeof args.workspace === 'string' ? args.workspace.trim() : '';
+        if (!ws && curTid) {
+          try {
+            ws = loadCodexSession(curTid).workspace || '';
+          } catch {}
+        }
+        const currentWorkspaceRoot = ws ? resolveGitRepoRoot(ws) : '';
+        const { sessions, partialSync } = discoverPersistedHostSessions({
+          storeDir: getCodexStoreDir(),
+          idField: 'conversationId'
+        });
+        const board = buildGlobalBoardViewModel(sessions, {
+          currentSessionId: curTid,
+          currentWorkspaceRoot,
+          scope: args.scope === 'all' ? 'all' : 'workspace',
+          timeWindow: args.timeWindow === '7d' ? '7d' : 'today',
+          filter: args.filter === 'attention' || args.filter === 'conflicts' ? args.filter : 'all',
+          partialSync
+        });
+        const lang = args.lang === 'en' ? 'en' : 'zh';
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: jsonToolResult({
+            ok: true,
+            value: {
+              host: 'codex',
+              board,
+              markdown: globalBoardToMarkdown(board, lang),
+              partialSync,
+              hasSynthesis: false,
+              updatedAt: Date.now()
+            }
+          })
+        };
+      }
+
       if (toolName === 'outline_panel_get') {
         const tid = resolveRequiredThreadId(args, meta);
         const lens = args.lens || 'all';
@@ -541,6 +600,20 @@ if (!isNoListen && isStandalone) {
     if (url.pathname === '/api/threads' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: true, value: listRecentCodexThreads(20) }));
+      return;
+    }
+    if (url.pathname === '/api/global-outline' && req.method === 'GET') {
+      const q = Object.fromEntries(url.searchParams.entries());
+      handleRpcRequest({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'outline_panel_global_get', arguments: { ...q, threadId: q.conversationId || q.threadId || '' } }
+      }).then((rpc) => {
+        const payload = (rpc && rpc.result && rpc.result.structuredContent) || { ok: false, error: 'Failed' };
+        res.writeHead(rpc && rpc.result && rpc.result.isError ? 400 : 200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(payload));
+      });
       return;
     }
     if (url.pathname === '/api/outline' && req.method === 'GET') {
