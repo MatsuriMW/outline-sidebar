@@ -398,7 +398,7 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
   const coreAbs = path.join(rootDir, "lib/i18n-core.mjs");
   if (fs.existsSync(coreAbs)) {
     const src = fs.readFileSync(coreAbs, "utf8");
-    if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src)) {
+    if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src) || /^\s*export\s+[\s\S]*?\bfrom\s+['"]/m.test(src)) {
       errs.push("lib/i18n-core.mjs: [i18n-zero-import] must remain zero-import for HTML global wrapping");
     }
     let exported = null;

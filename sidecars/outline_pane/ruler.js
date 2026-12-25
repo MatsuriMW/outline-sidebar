@@ -186,9 +186,14 @@ window.__OUTLINE_RULER__ = (function () {
       return Math.max(1, Math.min(3, Math.round(clamped * 2) + 1));
     }
 
+    const i18nCache = new Map();
     function getLocalI18n() {
       const core = window.__OUTLINE_I18N__;
-      if (core && typeof core.createI18n === 'function') return core.createI18n(currentLang);
+      if (core && typeof core.createI18n === 'function') {
+        const key = currentLang === 'en' ? 'en' : 'zh';
+        if (!i18nCache.has(key)) i18nCache.set(key, core.createI18n(key));
+        return i18nCache.get(key);
+      }
       return currentI18n || {};
     }
 

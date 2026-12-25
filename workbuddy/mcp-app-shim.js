@@ -275,6 +275,9 @@
           ? payload.outline.updateInfo
           : undefined;
     var hl = normalizeLocale(payload.hostLocale || (payload.outline && payload.outline.hostLocale));
+    var hasExplicit =
+      typeof payload.hostLocaleExplicit === 'boolean' ||
+      Boolean(payload.outline && typeof payload.outline.hostLocaleExplicit === 'boolean');
     var hlExp =
       typeof payload.hostLocaleExplicit === 'boolean'
         ? payload.hostLocaleExplicit
@@ -282,8 +285,12 @@
           ? payload.outline.hostLocaleExplicit
           : false;
     if (hl) {
+      if (hasExplicit) {
+        serverHostLocaleExplicit = hlExp;
+      } else if (hl !== serverHostLocale) {
+        serverHostLocaleExplicit = false;
+      }
       serverHostLocale = hl;
-      serverHostLocaleExplicit = hlExp;
     }
     var effectiveLocale = serverHostLocale || ctxLocale || '';
     var effectiveLocaleExplicit = serverHostLocale ? serverHostLocaleExplicit : false;
@@ -305,7 +312,11 @@
         updateInfo: updateInfo
       });
     } else if (hl || updateInfo !== undefined) {
-      emitHostBind({ locale: hl, localeExplicit: effectiveLocaleExplicit, updateInfo: updateInfo });
+      emitHostBind({
+        locale: hl,
+        localeExplicit: hl ? effectiveLocaleExplicit : hasExplicit ? hlExp : undefined,
+        updateInfo: updateInfo
+      });
     }
   }
 

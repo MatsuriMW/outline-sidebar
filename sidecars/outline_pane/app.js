@@ -104,9 +104,12 @@
         } catch (_) {}
       }
 
+      const appI18nCache = new Map();
       function buildAppI18n(lang) {
-        const core = createI18n(lang);
-        return {
+        const key = lang === 'en' ? 'en' : 'zh';
+        if (appI18nCache.has(key)) return appI18nCache.get(key);
+        const core = createI18n(key);
+        const built = {
           ...core,
           foldSub: core.fold,
           unfoldSub: core.unfold,
@@ -129,6 +132,8 @@
           pickThreadEmpty: core.pickThreadEmpty(HOST_LABEL),
           switchThreadTip: core.switchThreadTip(HOST_LABEL)
         };
+        appI18nCache.set(key, built);
+        return built;
       }
 
       const BRANCH_STATUS_MAP = {
@@ -236,6 +241,7 @@
         setAria('lensConcBtn', i18n.conc);
         setAria('lensOpenBtn', i18n.open);
         setAria('clearFileFilterBtn', i18n.clearFileFilter);
+        setAria('searchInput', i18n.search);
         setAria('rulerDensitySeg', i18n.densityLabel);
         setAria('rulerDensityIcon', i18n.densityTip);
         setAria('rulerDensityTrack', i18n.densityLabel);
@@ -1300,7 +1306,7 @@
           const flags = [];
           const isBranch = isBranchNode(node);
           if (node.kind === 'subagent') flags.push(`[${i18n.subBadge}]`);
-          if (node.kind === 'swarm') flags.push(`[${i18n.swarmBadge}]`);
+          if (node.kind === 'swarm') flags.push(`[${i18n.swarmBadge.toLowerCase()}]`);
           if (node.isStale) flags.push(`[${i18n.staleBadge}]`);
           else if (node.verifiedByCommand) flags.push('[✓]');
           const label = node.isTopicGroup

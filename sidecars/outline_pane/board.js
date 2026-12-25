@@ -69,7 +69,20 @@ window.__OUTLINE_BOARD__ = (function () {
 
     function labels() {
       const core = getI18nCore();
-      const d = core.createI18n(lastLang);
+      const d =
+        core && typeof core.createI18n === 'function'
+          ? core.createI18n(lastLang)
+          : {
+              isZh: lastLang !== 'en',
+              phaseLabel: (k) => String(k || ''),
+              stepLabel: (k) => String(k || ''),
+              branchRoleLabel: (k) => String(k || ''),
+              openCountLabel: (n) => String(n),
+              foldRoutine: (n) => `+${n}`,
+              branchClusterCollapsed: (n) => String(n),
+              branchClusterExpanded: (n) => String(n),
+              boardStageFallback: (n) => String(n)
+            };
       return {
         raw: d,
         zh: d.isZh,
@@ -542,9 +555,10 @@ window.__OUTLINE_BOARD__ = (function () {
 
       // Blocks
       dom.blocksLayer.innerHTML = lastLayout.blocks
-        .map((blk) => {
+        .map((blk, blkIdx) => {
           const phaseLbl = blk.phase ? l.phaseLabel(blk.phase) : '';
-          const blkTitle = blk.title || (blk.fallbackStageIndex > 0 ? l.stageFallback(blk.fallbackStageIndex) : l.stageDefault);
+          const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
+          const blkTitle = blk.title || l.stageFallback(stageNum);
           const blkCls = [
             'board-block',
             `is-c-${blk.colorKey || 'gray'}`,
