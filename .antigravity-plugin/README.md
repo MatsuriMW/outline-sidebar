@@ -1,8 +1,8 @@
 # Outline Sidebar
 
-在 Google Antigravity 右侧栏显示当前会话的结构大纲（最多 3 层），用于消解 vibe coding 中攒下的认知债务，以及减少多任务切换时的注意力耗损。
+在 Google Antigravity 右侧栏显示当前会话的结构大纲与只读思维链白板（最多 3 层）：一方面帮你**知道自己都干了些什么**（改动文件、敲定方案、验证状态与成果总账），另一方面把冗长对话里的**骨干与思维链提取出来**（探索、假设、转向、取舍理由与最终定论）。
 
-A right-sidebar outline for Google Antigravity (capped at 3 levels) for clearing vibe-coding cognitive debt and reducing task-switching overhead.
+A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity (capped at 3 levels): built both to **show what you actually did** (edited files, decisions, verification status, and outcome ledger) and to **extract the conversation's spine and thought chain** (exploration, hypotheses, pivots, trade-off `why` cues, and conclusions).
 
 ## 目录 / Contents
 
@@ -28,10 +28,10 @@ A right-sidebar outline for Google Antigravity (capped at 3 levels) for clearing
 - **推进时顾不上停下来细看**：为了保持连贯、尽快完成任务，通常先往前推进，事后再回头理解细节。
 - **事后翻聊天记录很耗精力**：任务做完后，在一长串线性对话里往上找改动、方案和待确认项非常累。
 
-Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录，并把两类场景分开处理：
+Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录与只读思维链白板，同时服务两件事：
 
-- **事后回溯**：点右上角 **Refine** 在后台重新梳理话题层级和任务状态（保留用户提问轮次不被合并或省略），切到 **问答** 分类集中查看问题与答案，再用右下角 **三档信息密度** 按需展开改动文件、命令记录和原始对话。
-- **开发与切换任务**：用底部 **注意力刻度尺** 跟踪进度、回看前面某一轮和切换任务（点击某一格只展开那一条）；顶部摘要栏固定显示当前话题、最新结论和待确认或报错项。
+- **知道自己都干了些什么（回溯与总账）**：点右上角 **Refine** 在后台重新梳理话题层级和任务状态（保留用户提问轮次），切到 **问答** 分类集中查看问题与答案，用右下角 **三档信息密度** 展开改动文件、命令记录和原始对话，在白板底部 **本场成果总账** 查看最终定论、去重文件、`PR #N` 与未尽事项。
+- **提取对话的骨干与思维链（脉络与切换）**：切到 **白板** 后，**骨干 | 全部** 折叠常规执行步，突出假设、转向、定论与阻塞节点，标出同语言 `why` 理由并弱化 **已转向** 旧节点；子代理侧挂收纳不打断主干，支持一键复制阶段交接卡与 Mermaid 流程图。配合底部 **注意力刻度尺** 和顶部摘要栏，切回会话不用往上翻。
 
 ### 主要功能
 
@@ -40,16 +40,16 @@ Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录，�
 - **文件改动过期提示**：记录每轮改动的文件和命令结果，不额外消耗模型额度；后续轮次改动了旧结论依赖的文件时标出 `待复验`，测试重跑通过后自动清除。
 - **三档信息密度**：密度 1（默认，仅展开进行中）/ 密度 2（摘要）/ 密度 3（完整细节，含文件改动、命令记录和原始对话）。
 - **8 种任务状态与行内操作栏**：点击行首图标切换状态（支持恢复「自动」），`Shift+Click` 快捷切换；点 `…` 或右键在当前行下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠），「引用」不会自动发送。
-- **只读思维链白板（`目录 | 白板` / `B`）**：Refine 前自动按压缩点/30 分钟/6 轮分块；Refine 后展示阶段块、语义连线与关键转向条，支持平移、指针中心缩放、`0`/`F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
+- **只读思维链白板（`目录 | 白板` / `B`）**：窗口全屏打开时默认直接进入白板，分屏保持目录。Refine 前自动按压缩点/30 分钟/6 轮分块；Refine 时顶栏常驻流式进度条并实时预览新阶段块（已精排新增轮次默认**增量 Refine**，`⇧点击`强制全量重排）；完成后展示阶段块、语义连线、同语言 `why` 因果理由（旧节点标 **已转向**）与关键转向条。支持 **`骨干 | 全部`** 分层折叠、子代理侧挂折叠簇（区分评测/审查/调研角色，避免误标红阻塞）、文末 **本场成果总账** 卡与一键复制阶段交接卡 / 总账。悬停在阶段块/卡片上滚动缩放，悬停空白处滚动平移，从任意处拖拽平移；支持 `0`/`F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
 - **子代理分支与底部注意力刻度尺**：子代理和并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动和悬停预览，点击某一格只逐层展开那一条。
 
 ### 下载与安装
 
-要求：**Node.js 18+** 与 `agy` 命令行工具。下载独立安装包 [`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0)）：
+要求：**Node.js 18+** 与 `agy` 命令行工具。下载独立安装包 [`outline-sidebar-antigravity-v1.6.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.6.0)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
-unzip -o outline-sidebar-antigravity-v1.5.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip
+unzip -o outline-sidebar-antigravity-v1.6.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -81,10 +81,10 @@ agy plugin list
 - **You rarely stop to read every detail while moving fast**: to keep momentum, you usually finish the task first and review the details afterward.
 - **Scrolling back through long chat history is tiring**: finding what changed, what was decided, and what still needs checking inside a linear chat stream takes effort.
 
-Outline Sidebar keeps a live outline capped at 3 levels in the right sidebar and separates those two workflows:
+Outline Sidebar keeps a live outline (capped at 3 levels) and read-only Thought-Chain Board in the right sidebar to serve both goals:
 
-- **Reviewing afterward**: click **Refine** in the top-right corner to reorganize topic hierarchy and task statuses in the background while keeping user question turns visible; switch to the **Q&A** tab to read questions alongside their answers, and use the **3 density levels** in the bottom-right corner to expand edited files, command logs, and raw conversation text when needed.
-- **Live coding and task switching**: use the bottom **Attention Ruler** to track progress, check earlier turns, and switch between tasks (clicking a bar expands only that item). The pinned summary bar at the top keeps the active topic, latest conclusion, and open or error alerts visible.
+- **Knowing what you did (review & outcome ledger)**: click **Refine** in the top-right corner to reorganize topic hierarchy and task statuses while keeping user question turns visible; switch to **Q&A** to read questions with their answers, use the **3 density levels** to expand files, command logs, and raw text, and inspect the bottom **Session Outcome** card for final decisions, deduplicated files, `PR #N` refs, and open items.
+- **Extracting the spine & thought chain (causal clarity & resume)**: in **Board** view, **`Spine | All`** folds routine steps to highlight hypotheses, pivots, decisions, and blockers with same-language `why` cues and **Revised** dimming for superseded nodes; subagents dock cleanly on the side, with one-click stage handoff cards and Mermaid export. The bottom **Attention Ruler** and pinned top summary bar help you resume without scrolling up.
 
 ### Key Features
 
@@ -93,16 +93,16 @@ Outline Sidebar keeps a live outline capped at 3 levels in the right sidebar and
 - **File-Change Staleness Notice**: Tracks edited files and command results without extra model tokens; later edits to files behind an earlier verified conclusion trigger a stale notice until re-verified.
 - **3 Density Levels**: Density 1 (default, active only) / Density 2 (summary) / Density 3 (full details including files, command logs, and raw conversation text).
 - **8 Task Statuses and Inline Action Bar**: Click the row status icon to pick a state (with **Auto** reset), or `Shift+Click` to cycle quickly; click `…` or right-click to expand the inline action bar (status / pin / importance `0–3` / quote / fold). **Quote** never auto-sends.
-- **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Auto-chunks flat sessions before Refine; displays phase blocks, semantic edges, and a collapsible pivot strip afterward, with pan/zoom, `0`/`F` fit view, Copy Mermaid, and a click inspector (double-click reveals in outline at Density 3).
+- **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Opens directly in Board view when the window is fullscreen (keeps Outline when split-screen). Auto-chunks flat sessions before Refine; shows a live streaming progress bar & block preview during Refine (defaults to **incremental Refine** for new tail turns; `Shift+Click` forces full rebuild); displays phase blocks, semantic edges, causal `why` cues (superseded nodes marked **Revised**), and a collapsible pivot strip afterward. Includes **`Spine | All`** folding, collapsible side-attached subagent clusters with role badges, a bottom **Session Outcome** ledger card, and one-click stage handoff / recap copy. Scroll on blocks/cards to zoom, scroll outside to pan, drag from anywhere to pan, `0`/`F` fit view, Copy Mermaid, and click inspector (double-click reveals in outline at Density 3).
 - **Subagent Branches and Bottom Attention Ruler**: Subagents and parallel branches fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
 ### Download and Install
 
-Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0):
+Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.6.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.6.0):
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
-unzip -o outline-sidebar-antigravity-v1.5.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip
+unzip -o outline-sidebar-antigravity-v1.6.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list

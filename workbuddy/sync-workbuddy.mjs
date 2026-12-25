@@ -83,7 +83,7 @@ function writeMarketplaceManifest(marketplaceRoot) {
         description: '3-level topic cognitive map right-hand panel for WorkBuddy.',
         source: './plugins/outline-sidebar',
         category: 'Productivity',
-        version: '1.1.0'
+        version: '1.2.0'
       }
     ]
   };
