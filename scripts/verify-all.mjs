@@ -4094,4 +4094,192 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
 }
 
 console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
+
+// PART I: Thought-Chain Board Core & Refine Expansion Verification
+{
+  const boardCore = await importRel('lib/board-core.mjs');
+  const boardLayout = await importRel('lib/board-layout.mjs');
+  const refineCore = await importRel('lib/refine-core.mjs');
+  const outlineCore = await importRel('lib/outline-core.mjs');
+  const mcpTransport = await importRel('lib/mcp-transport.mjs');
+  const { wrapZeroImportEsmAsGlobal } = await importRel('lib/fs-utils.mjs');
+  const { parseAntigravityTranscriptWithSignals } = await importRel('lib/parsers/agy-transcript.mjs');
+
+  // 1. extractThinkingCue windowing (first 600 + last 600) & early stop at 2 cues
+  const middleNoise = 'plain filler text without cues. '.repeat(60); // > 1800 chars
+  const thinkingSample =
+    'Actually the original cache key drops locale. ' +
+    middleNoise +
+    'However the hidden middle cue should not be scanned. ' +
+    middleNoise +
+    'Instead we switch to a composite key. ' +
+    'And later we decided to drop legacy fallback.';
+  const cue = boardCore.extractThinkingCue(thinkingSample, 260);
+  assert(cue.includes('Actually the original cache key drops locale.'), 'extractThinkingCue captures head cue');
+  assert(cue.includes('Instead we switch to a composite key.'), 'extractThinkingCue captures tail cue');
+  assert(!cue.includes('decided to drop legacy fallback'), 'extractThinkingCue early-stops at 2 cues');
+  assert(!cue.includes('hidden middle cue'), 'extractThinkingCue ignores middle outside 600+600 window');
+  assert(cue.split(' · ').length <= 2, 'extractThinkingCue stops after 2 cues');
+  assert(cue.length <= 260, 'extractThinkingCue respects maxChars cap');
+
+  // 2. AGY transcript parser captures reasoningPreview into built node
+  const agyJsonl = [
+    JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: '2026-12-25T00:00:00Z', content: 'Fix caching bug' }),
+    JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      created_at: '2026-12-25T00:00:05Z',
+      thinking: 'First thought is simple. However the root cause is stale mtime key; switching to inode+mtime+size.',
+      content: 'Fixed cache invalidation key.'
+    })
+  ].join('\n');
+  const parsedAgy = parseAntigravityTranscriptWithSignals(agyJsonl, []);
+  const agyBuilt = outlineCore.buildNodesFromMessages(parsedAgy.messages, []);
+  assert.equal(agyBuilt.length, 1);
+  assert(agyBuilt[0].reasoningPreview && agyBuilt[0].reasoningPreview.includes('root cause'), 'AGY parser captures reasoningPreview');
+
+  // 3. REFINE_MAX_CHARS & strict OpenAI/Codex JSON Schema
+  assert.equal(refineCore.REFINE_MAX_CHARS, 32000, 'REFINE_MAX_CHARS expanded to 32000');
+  function assertStrictOpenAiSchema(node, trail) {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'object') {
+      assert.equal(node.additionalProperties, false, `${trail} must set additionalProperties: false`);
+      const propKeys = Object.keys(node.properties || {});
+      assert(Array.isArray(node.required), `${trail} must declare required array`);
+      for (const k of propKeys) {
+        assert(node.required.includes(k), `${trail}.required missing "${k}"`);
+        assertStrictOpenAiSchema(node.properties[k], `${trail}.${k}`);
+      }
+    } else if (node.type === 'array' && node.items) {
+      assertStrictOpenAiSchema(node.items, `${trail}[]`);
+    }
+  }
+  assertStrictOpenAiSchema(refineCore.REFINE_OUTPUT_JSON_SCHEMA, 'REFINE_OUTPUT_JSON_SCHEMA');
+
+  // 4. Gemini MCP scalar schema guard (no array `type`, no `const`)
+  function assertGeminiScalarSchema(node, trail) {
+    if (!node || typeof node !== 'object') return;
+    assert(!Array.isArray(node.type), `${trail} must not use array type`);
+    assert(!Object.prototype.hasOwnProperty.call(node, 'const'), `${trail} must not use const`);
+    if (node.properties) {
+      for (const [k, v] of Object.entries(node.properties)) assertGeminiScalarSchema(v, `${trail}.${k}`);
+    }
+    if (node.items) assertGeminiScalarSchema(node.items, `${trail}[]`);
+  }
+  for (const tool of mcpTransport.buildCoreOutlineTools()) {
+    assertGeminiScalarSchema(tool.inputSchema, `mcp.${tool.name}`);
+  }
+
+  // 5. parseRefinedPayloadJson backward compatibility & flow extraction
+  const legacyParsed = refineCore.parseRefinedPayloadJson(JSON.stringify({ sessionTitle: 'Old', topics: [{ title: 'T1' }] }));
+  assert.equal(legacyParsed.flow, null, 'Legacy payload without flow parses cleanly with flow: null');
+  const flowParsed = refineCore.parseRefinedPayloadJson(JSON.stringify({
+    sessionTitle: 'New',
+    topics: [{ title: 'T1', phase: 'explore', blockSummary: 'Check issue', children: [] }],
+    flow: { summary: 'Shifted approach', edges: [{ fromTurn: 1, toTurn: 2, type: 'pivots_to', label: 'too slow' }], pivots: [] }
+  }));
+  assert(flowParsed.flow && flowParsed.flow.edges.length === 1, 'Payload with flow extracts flow object');
+
+  // 6. normalizeFlowGraph: self-loop on merged sourceTurns, dedup, cap 28 edges & 6 pivots
+  const mergedNodes = [
+    { id: 't1', turn: 0, isTopicGroup: true, parentId: null, title: 'G1', phase: 'explore' },
+    { id: 't2', turn: 2, parentId: 't1', kind: 'turn', title: 'Merged 2+3', sourceTurns: [2, 3], stepKind: 'pivot', why: 'avoid drift' },
+    ...Array.from({ length: 35 }, (_, i) => ({
+      id: `t${i + 3}`,
+      turn: i + 4,
+      parentId: 't1',
+      kind: 'turn',
+      title: `Step ${i + 4}`,
+      sourceTurns: [i + 4]
+    }))
+  ];
+  const rawEdges = [
+    { fromTurn: 2, toTurn: 3, type: 'pivots_to', label: 'self-loop must drop' },
+    { fromTurn: 2, toTurn: 999, type: 'blocks', label: 'dangling must drop' },
+    { fromTurn: 2, toTurn: 4, type: 'leads_to', label: 'weak' },
+    { fromTurn: 2, toTurn: 4, type: 'pivots_to', label: 'stronger' },
+    ...Array.from({ length: 32 }, (_, i) => ({ fromTurn: i + 4, toTurn: i + 5, type: 'revises', label: `r${i}` }))
+  ];
+  const rawPivots = Array.from({ length: 9 }, (_, i) => ({ turn: i + 4, from: `A${i}`, to: `B${i}`, reason: `why${i}` }));
+  const normFlow = boardCore.normalizeFlowGraph({ summary: 'S', edges: rawEdges, pivots: rawPivots }, mergedNodes);
+  assert.equal(normFlow.edges.length, 28, 'normalizeFlowGraph caps semantic edges at 28');
+  assert.equal(normFlow.pivots.length, 6, 'normalizeFlowGraph caps pivots at 6');
+  assert(!normFlow.edges.some((e) => e.fromNodeId === e.toNodeId), 'merged sourceTurns [2,3] produces no self-loop');
+  const pair24 = normFlow.edges.find((e) => e.fromNodeId === 't2' && e.toNodeId === 't3');
+  assert.equal(pair24 && pair24.type, 'pivots_to', 'dedup keeps higher priority edge type');
+
+  // 7. deriveBoardViewModel: flat unrefined chunking & refined semantic suppression
+  const flatNodes = Array.from({ length: 10 }, (_, i) => ({
+    id: `f${i + 1}`,
+    turn: i + 1,
+    parentId: null,
+    kind: 'turn',
+    title: `Turn ${i + 1}`,
+    conclusion: `Done ${i + 1}`,
+    createdAt: 1700000000000 + i * 60_000 + (i >= 4 ? 40 * 60_000 : 0)
+  }));
+  const flatVm = boardCore.deriveBoardViewModel(flatNodes, null, { refined: false, compactions: [{ afterTurn: 8 }] });
+  assert.equal(flatVm.isFallback, true, 'Unrefined board marks isFallback: true');
+  assert(flatVm.blocks.length >= 3, `Expected >=3 chunks for time gap + compaction, got ${flatVm.blocks.length}`);
+
+  const refinedNodes = outlineCore.buildNodesFromTopics([
+    {
+      title: 'Explore',
+      phase: 'explore',
+      blockSummary: 'Trace root cause',
+      children: [
+        { title: 'Read logs', sourceTurns: [1], stepKind: 'finding', conclusion: 'Found leak' },
+        { title: 'Pivot fix', sourceTurns: [2], stepKind: 'pivot', why: 'Too fragile', conclusion: 'Use atomic rename' }
+      ]
+    },
+    {
+      title: 'Verify',
+      phase: 'verify',
+      blockSummary: 'Confirm green',
+      children: [
+        { title: 'Run suite', sourceTurns: [3], stepKind: 'action', conclusion: 'Passed' }
+      ]
+    }
+  ]);
+  const refinedFlow = { summary: 'Trace -> Pivot -> Verify', edges: [{ fromTurn: 1, toTurn: 2, type: 'pivots_to', label: 'fragile' }], pivots: [{ turn: 2, from: 'patch', to: 'atomic', reason: 'safe' }] };
+  const refinedVm = boardCore.deriveBoardViewModel(refinedNodes, refinedFlow, { refined: true });
+  assert.equal(refinedVm.isFallback, false);
+  const edge12 = refinedVm.edges.filter((e) => e.fromNodeId === refinedVm.cards[0].id && e.toNodeId === refinedVm.cards[1].id);
+  assert.equal(edge12.length, 1, 'Explicit semantic edge suppresses duplicate default leads_to');
+  assert.equal(edge12[0].type, 'pivots_to');
+
+  // 7b. Regression: unrefined rebuild clears stale session.flow so old IDs never collide with flat nodes
+  const staleFlowSession = { nodes: [], nextSeq: 1, title: '', refined: false, flow: null };
+  outlineCore.applyGeneratedOutline(staleFlowSession, refinedNodes, true, { flow: refinedFlow });
+  assert(staleFlowSession.flow && staleFlowSession.flow.edges.length === 1, 'Refined apply stores normalized flow');
+  outlineCore.applyGeneratedOutline(staleFlowSession, flatNodes, false);
+  assert.equal(staleFlowSession.flow, null, 'Unrefined rebuild clears stale flow graph');
+
+  // 8. Layout zero-overlap + camera math + Mermaid + zero-import wrapper (single source in board-layout.mjs)
+  const layoutSrc = fs.readFileSync(path.join(ROOT, 'lib/board-layout.mjs'), 'utf8');
+  const wrappedLayout = wrapZeroImportEsmAsGlobal(layoutSrc, '__OUTLINE_BOARD_LAYOUT__');
+  assert(wrappedLayout.includes('window.__OUTLINE_BOARD_LAYOUT__'), 'board-layout wraps as zero-import global');
+  assert(wrappedLayout.includes('boardToMermaid'), 'wrapped board-layout exposes boardToMermaid');
+  for (const mode of ['vertical', 'spatial']) {
+    const lay = boardLayout.computeBoardLayout(refinedVm, { mode, viewportW: mode === 'spatial' ? 760 : 360 });
+    for (let i = 0; i < lay.cards.length; i += 1) {
+      for (let j = i + 1; j < lay.cards.length; j += 1) {
+        const a = lay.cards[i];
+        const b = lay.cards[j];
+        const hit = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        assert.equal(hit, false, `Cards overlap in ${mode} layout`);
+      }
+    }
+  }
+  assert.equal(boardCore.boardToMermaid, boardLayout.boardToMermaid, 'board-core re-exports boardLayout.boardToMermaid');
+  const mmd = boardCore.boardToMermaid(refinedVm);
+  assert(mmd.startsWith('flowchart TD') && mmd.includes('subgraph B1') && mmd.includes('fragile'), 'boardToMermaid outputs valid flowchart');
+
+  // 9. Boundary check: zero board_state / board_annotate write actions anywhere in active server files
+  for (const rel of ['sidecars/outline_pane/main.mjs', 'codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs', 'index.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert(!src.includes('board_state') && !src.includes('board_annotate'), `${rel} must not add board write endpoints`);
+  }
+  console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
+}
+
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

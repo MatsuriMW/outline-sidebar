@@ -10,6 +10,8 @@ const EXCLUDED_TOP_DIRS = new Set(["node_modules", ".git", "tests", "tools", "ho
 const CORE_FILES = [
   "lib/outline-core.mjs",
   "lib/refine-core.mjs",
+  "lib/board-core.mjs",
+  "lib/board-layout.mjs",
   "lib/fs-utils.mjs",
   "lib/evidence.mjs",
   "lib/status.mjs",
@@ -93,7 +95,12 @@ export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
 
 export function checkSidecarNoExternalUrls(rootDir = DEFAULT_ROOT) {
   const errs = [];
-  for (const rel of ["sidecars/outline_pane/index.html", "sidecars/outline_pane/styles.css", "sidecars/outline_pane/app.js"]) {
+  for (const rel of [
+    "sidecars/outline_pane/index.html",
+    "sidecars/outline_pane/styles.css",
+    "sidecars/outline_pane/ruler.js",
+    "sidecars/outline_pane/app.js",
+  ]) {
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
     const lines = fs.readFileSync(abs, "utf8").split("\n");

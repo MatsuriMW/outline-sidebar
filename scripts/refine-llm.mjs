@@ -27,7 +27,7 @@ export {
 };
 
 const DEFAULT_MODEL = 'Gemini Hydrogen (Low)';
-const REFINE_TIMEOUT_MS = 75000;
+const REFINE_TIMEOUT_MS = 90000;
 
 const inFlightRefines = new Set();
 
@@ -64,7 +64,7 @@ function defaultExecRunner(prompt, model) {
     '--output-format',
     'json',
     '--print-timeout',
-    '60s',
+    '75s',
     `-p=${prompt}`
   ];
   const isJsScript = /\.(?:mjs|js|cjs)$/i.test(bin);
@@ -112,8 +112,8 @@ export async function refineSessionWithLightweightModel(
     }
     const prompt = buildRefinePrompt(serialized);
     const rawOutput = await runner(prompt, model);
-    const { topics, sessionTitle } = parseRefinedPayloadJson(rawOutput);
-    return refineOutline(conversationId, topics, { sessionTitle });
+    const { topics, sessionTitle, flow } = parseRefinedPayloadJson(rawOutput);
+    return refineOutline(conversationId, topics, { sessionTitle, flow });
   } finally {
     inFlightRefines.delete(conversationId);
   }

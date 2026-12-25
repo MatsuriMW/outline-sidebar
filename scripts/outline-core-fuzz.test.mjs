@@ -22,6 +22,23 @@ import {
   parseRefinedTopicsJson,
   serializeSessionForRefine,
 } from "../lib/refine-core.mjs";
+import {
+  EDGE_TYPES,
+  MAX_PIVOTS,
+  MAX_SEMANTIC_EDGES,
+  boardToMermaid,
+  deriveBoardViewModel,
+  extractThinkingCue,
+  normalizeFlowGraph,
+} from "../lib/board-core.mjs";
+import {
+  ZOOM_MAX,
+  ZOOM_MIN,
+  computeBoardLayout,
+  fitWidth,
+  fitted,
+  zoomedAt,
+} from "../lib/board-layout.mjs";
 
 const DEFAULT_SEED = 20261225;
 const DEFAULT_ITERS = 200;
@@ -424,6 +441,101 @@ test(`fuzz: transcript parsers never crash on malformed inputs (seed=${SEED}, it
     const built = buildNodesFromMessages(rawMsgs, ["/tmp/ws"]);
     assertTreeInvariants(built, `${label} direct buildNodesFromMessages`);
     assertStatsConsistent(built, `${label} direct buildNodesFromMessages`);
+    assertPrototypeClean(label);
+  }
+});
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+test(`fuzz: thought-chain board flow normalization, view model & layout invariants (seed=${SEED}, iters=${ITERS})`, () => {
+  const rng = makeRng(SEED ^ 0x55555555);
+  for (let iter = 0; iter < ITERS; iter += 1) {
+    const label = ctx(iter);
+    const turnCount = rng() < 0.08 ? 0 : randInt(rng, 1, 20);
+    const nodes = [];
+    for (let t = 1; t <= turnCount; t += 1) {
+      nodes.push({
+        id: `t${t}`,
+        turn: t,
+        parentId: null,
+        kind: "turn",
+        title: pick(rng, UNICODE_POOL),
+        conclusion: rng() < 0.6 ? pick(rng, UNICODE_POOL) : "",
+        question: rng() < 0.3 ? pick(rng, UNICODE_POOL) : "",
+        status: pick(rng, STATUS_POOL),
+        sourceTurns: [t],
+        why: rng() < 0.3 ? pick(rng, UNICODE_POOL) : "",
+        reasoningPreview: rng() < 0.3 ? extractThinkingCue(pick(rng, UNICODE_POOL), 260) : "",
+        createdAt: 1700000000000 + t * randInt(rng, 60000, 3600000),
+      });
+    }
+
+    const rawEdges = Array.from({ length: randInt(rng, 0, 45) }, () => ({
+      fromTurn: pick(rng, [-1, 0, 1, randInt(rng, 1, Math.max(1, turnCount + 4)), null, "bad"]),
+      toTurn: pick(rng, [-1, 0, 1, randInt(rng, 1, Math.max(1, turnCount + 4)), null, "bad"]),
+      type: pick(rng, [...EDGE_TYPES, "bogus", "", null]),
+      label: pick(rng, UNICODE_POOL),
+    }));
+    const rawPivots = Array.from({ length: randInt(rng, 0, 12) }, () => ({
+      turn: pick(rng, [0, 1, randInt(rng, 1, Math.max(1, turnCount + 3)), "bad"]),
+      from: pick(rng, UNICODE_POOL),
+      to: pick(rng, UNICODE_POOL),
+      reason: pick(rng, UNICODE_POOL),
+    }));
+    const rawFlow = rng() < 0.15 ? pick(rng, [null, "bad", [], {}]) : {
+      summary: pick(rng, UNICODE_POOL),
+      edges: rawEdges,
+      pivots: rawPivots,
+    };
+
+    const normFlow = normalizeFlowGraph(rawFlow, nodes);
+    if (normFlow) {
+      assert.ok(normFlow.edges.length <= MAX_SEMANTIC_EDGES, `${label}: semantic edges exceeded cap`);
+      assert.ok(normFlow.pivots.length <= MAX_PIVOTS, `${label}: pivots exceeded cap`);
+      const validIds = new Set(nodes.map((n) => n.id));
+      for (const e of normFlow.edges) {
+        assert.notEqual(e.fromNodeId, e.toNodeId, `${label}: self-loop escaped normalizeFlowGraph`);
+        assert.ok(validIds.has(e.fromNodeId) && validIds.has(e.toNodeId), `${label}: dangling edge escaped normalizeFlowGraph`);
+        assert.ok(EDGE_TYPES.includes(e.type), `${label}: invalid edge type escaped`);
+      }
+    }
+
+    const vm = deriveBoardViewModel(nodes, rawFlow, {
+      refined: false,
+      compactions: turnCount > 3 ? [{ afterTurn: Math.floor(turnCount / 2) }] : [],
+    });
+    const vmIds = new Set(vm.cards.map((c) => c.id));
+    for (const e of vm.edges) {
+      assert.notEqual(e.fromNodeId, e.toNodeId, `${label}: vm self-loop`);
+      assert.ok(vmIds.has(e.fromNodeId) && vmIds.has(e.toNodeId), `${label}: vm dangling edge`);
+    }
+
+    for (const mode of ["vertical", "spatial"]) {
+      const layout = computeBoardLayout(vm, { mode, viewportW: mode === "spatial" ? 760 : 360 });
+      assert.ok(Number.isFinite(layout.width) && layout.width > 0, `${label}: invalid layout width`);
+      assert.ok(Number.isFinite(layout.height) && layout.height > 0, `${label}: invalid layout height`);
+      for (let i = 0; i < layout.blocks.length; i += 1) {
+        for (let j = i + 1; j < layout.blocks.length; j += 1) {
+          assert.equal(rectsOverlap(layout.blocks[i], layout.blocks[j]), false, `${label}: overlapping blocks in ${mode}`);
+        }
+      }
+      for (let i = 0; i < layout.cards.length; i += 1) {
+        for (let j = i + 1; j < layout.cards.length; j += 1) {
+          assert.equal(rectsOverlap(layout.cards[i], layout.cards[j]), false, `${label}: overlapping cards in ${mode}`);
+        }
+      }
+      const z1 = zoomedAt({ x: 0, y: 0, zoom: 1 }, 100, 100, pick(rng, [0.01, 0.5, 2, 100]));
+      assert.ok(z1.zoom >= ZOOM_MIN && z1.zoom <= ZOOM_MAX, `${label}: zoom out of bounds`);
+      const fc = fitted({ width: layout.width, height: layout.height }, 760, 600);
+      assert.ok(Number.isFinite(fc.x) && Number.isFinite(fc.y) && fc.zoom >= 0.45 && fc.zoom <= 1.0, `${label}: fitted camera invalid`);
+      const fw = fitWidth({ width: layout.width, height: layout.height }, 360);
+      assert.ok(Number.isFinite(fw.x) && Number.isFinite(fw.y) && fw.zoom >= 0.65 && fw.zoom <= 1.0, `${label}: fitWidth camera invalid`);
+    }
+
+    const mermaid = boardToMermaid(vm);
+    assert.ok(typeof mermaid === "string" && mermaid.startsWith("flowchart TD"), `${label}: invalid mermaid output`);
     assertPrototypeClean(label);
   }
 });

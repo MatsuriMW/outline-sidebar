@@ -108,6 +108,7 @@ export const TOOLS = [
         mappings: { type: 'array' },
         sessionTitle: { type: 'string' },
         topics: { type: 'array' },
+        flow: { type: 'object' },
         version: { type: 'string' },
         url: { type: 'string' }
       },
@@ -443,10 +444,13 @@ export async function handleRpcRequest(msg) {
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: clearWorkBuddyOutlineSession(sid) }) };
         }
         if (action === 'refine_apply') {
-          const opts =
-            typeof args.sessionTitle === 'string' && args.sessionTitle.trim()
-              ? { sessionTitle: args.sessionTitle.trim() }
-              : {};
+          const opts = {};
+          if (typeof args.sessionTitle === 'string' && args.sessionTitle.trim()) {
+            opts.sessionTitle = args.sessionTitle.trim();
+          }
+          if (Object.prototype.hasOwnProperty.call(args, 'flow')) {
+            opts.flow = args.flow;
+          }
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: refineWorkBuddyOutline(sid, args.topics, opts) }) };
         }
         if (action === 'refine') {
