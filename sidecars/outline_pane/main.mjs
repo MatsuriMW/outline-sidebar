@@ -17,7 +17,9 @@ import {
   updateNodeFlags
 } from '../../scripts/store.mjs';
 import {
+  disposeAgyRefineWorker,
   getRefineProgress,
+  prewarmAgyRefineWorker,
   refineSessionWithLightweightModel
 } from '../../scripts/refine-llm.mjs';
 
@@ -109,6 +111,24 @@ export function handleOutlineGet(query, fallbackConvId = '') {
   const since = query && Number(query.since);
   const updateInfo = updateChecker.getUpdateInfo();
   const refineProgress = getRefineProgress(convId);
+  if (
+    canPrewarmStandby &&
+    !prewarmScheduled &&
+    session &&
+    Array.isArray(session.nodes) &&
+    session.nodes.length >= 2 &&
+    (!session.refined || session.hasUnrefinedTurns)
+  ) {
+    prewarmScheduled = true;
+    const t = setTimeout(() => {
+      try {
+        prewarmAgyRefineWorker();
+      } catch {
+        // Best-effort zero-token standby warm-up
+      }
+    }, 1500);
+    if (typeof t.unref === 'function') t.unref();
+  }
   if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
     return {
       status: 200,
@@ -174,6 +194,7 @@ export function handleOutlineAction(body, fallbackConvId = '') {
       return { status: 200, body: { ok: true, value: payload } };
     }
     if (action === 'clear') {
+      disposeAgyRefineWorker(convId);
       const payload = clearOutlineSession(convId);
       return { status: 200, body: { ok: true, value: payload } };
     }
@@ -216,6 +237,7 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../scripts/session-io.mjs'),
     path.resolve(__dirname, '../../scripts/store.mjs'),
     path.resolve(__dirname, '../../scripts/branches.mjs'),
+    path.resolve(__dirname, '../../scripts/agy-worker-pool.mjs'),
     path.resolve(__dirname, '../../scripts/refine-llm.mjs'),
     path.resolve(__dirname, '../../lib/fs-utils.mjs'),
     path.resolve(__dirname, '../../lib/evidence.mjs'),
@@ -266,6 +288,9 @@ function startCodeChangeWatcher() {
 const isNoListen = process.env.OUTLINE_SIDECAR_NO_LISTEN === '1';
 const isSidecarRuntime = Boolean(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT);
 const isStandalone = process.argv.includes('--standalone');
+const canPrewarmStandby =
+  !isNoListen && (isSidecarRuntime || isStandalone) && process.env.OUTLINE_AGY_PREWARM !== '0';
+let prewarmScheduled = false;
 
 if (!isNoListen && isSidecarRuntime) {
   startCodeChangeWatcher();

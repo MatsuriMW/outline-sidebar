@@ -4382,19 +4382,28 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","state":"DONE"}}'), { kind: 'delta', text: '', done: true });
   assert.equal(agyRefMod.parseAgyStreamJsonChunk('{"event":"result","result":{"status":"SUCCESS","response":"{\\"topics\\":[]}"}}').kind, 'result');
   const agyRefSrc = fs.readFileSync(path.join(ROOT, 'scripts/refine-llm.mjs'), 'utf8');
-  assert(agyRefSrc.includes("'stream-json'") && agyRefSrc.includes('os.tmpdir()') && agyRefSrc.includes('child.unref'), 'AGY refine uses stream-json, tmpdir cwd, and early-resolve unref');
+  const refineRunnerSrc = fs.readFileSync(path.join(ROOT, 'lib/refine-runner.mjs'), 'utf8');
+  assert(agyRefSrc.includes("'stream-json'") && agyRefSrc.includes('os.tmpdir()') && agyRefSrc.includes('detachChildProcess') && agyRefSrc.includes('createRefineOrchestrator'), 'AGY refine uses stream-json, tmpdir cwd, shared orchestrator, and detachChildProcess');
+  assert(refineRunnerSrc.includes('child.unref') && refineRunnerSrc.includes('removeAllListeners'), 'refine-runner detaches stdio listeners and unrefs child processes');
 
   const wbRefMod = await importRel('workbuddy/workbuddy-refine-llm.mjs');
   assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"hi"}}}').kind, 'delta');
   assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","structured_output":{"topics":[]}}').kind, 'result');
   assert.deepEqual(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","is_error":true,"errors":["401 Authentication required"]}'), { kind: 'error', error: '401 Authentication required' });
   const wbRefSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/workbuddy-refine-llm.mjs'), 'utf8');
-  assert(wbRefSrc.includes("'--no-session-persistence'") && wbRefSrc.includes("'--strict-mcp-config'") && wbRefSrc.includes("'stream-json'"), 'WorkBuddy refine disables persistence/MCP boot and streams');
+  assert(wbRefSrc.includes("'--no-session-persistence'") && wbRefSrc.includes("'--strict-mcp-config'") && wbRefSrc.includes("'stream-json'") && wbRefSrc.includes('detachChildProcess') && wbRefSrc.includes('createRefineOrchestrator'), 'WorkBuddy refine disables persistence/MCP boot, streams, uses orchestrator, and early-resolves');
 
   const codexRefMod = await importRel('codex/codex-refine-llm.mjs');
-  assert.equal(codexRefMod.parseCodexExecJsonEvent('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}').kind, 'delta_full');
+  assert.deepEqual(codexRefMod.parseCodexExecJsonEvent('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}'), { kind: 'delta_full', text: '{}', done: true });
   const codexRefSrc = fs.readFileSync(path.join(ROOT, 'codex/codex-refine-llm.mjs'), 'utf8');
-  assert(codexRefSrc.includes("'--ignore-rules'") && codexRefSrc.includes("'--json'") && codexRefSrc.includes('os.tmpdir()'), 'Codex refine skips rules, uses --json and tmpdir cwd');
+  for (const flag of ["'--ignore-rules'", "'--json'", "'--effort'", "'--no-read-memories'", "'--no-subagents'", "'--web-search'", "'--reasoning-summary'", "'--verbosity'"]) {
+    assert(codexRefSrc.includes(flag), `Codex refine passes ${flag}`);
+  }
+  assert(codexRefSrc.includes('os.tmpdir()') && codexRefSrc.includes('detachChildProcess') && codexRefSrc.includes('createRefineOrchestrator'), 'Codex refine uses tmpdir cwd, shared orchestrator, and early-resolve detach');
+
+  const dshIndexSrc = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert(dshIndexSrc.includes('createRefineOrchestrator') && dshIndexSrc.includes('reduceThinkingControls') && dshIndexSrc.includes('compactSchema: true'), 'DSH index.js uses shared orchestrator, compactSchema, and thinking controls reducer');
+  assert(dshIndexSrc.includes('system: systemPrompt') && dshIndexSrc.includes('text: userBody'), 'DSH index.js separates systemPrompt and userBody without duplication');
 
   // 17. Wave 2: Branch role/status fix (completed Eval Runner is NOT a red Blocker)
   {
@@ -4630,6 +4639,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     }, '');
     assert.equal(mergedLeaf.topics.length, 1);
     assert.deepEqual(mergedLeaf.topics[0].sourceTurns, [], 'Promoted leaf root clears sourceTurns');
+    assert.equal(mergedLeaf.topics[0].status, '', 'Promoted leaf root clears status');
     assert.equal(mergedLeaf.topics[0].conclusion, '', 'Promoted leaf root clears conclusion');
     assert.equal(mergedLeaf.topics[0].children.length, 2, 'Promoted leaf turn preserved as child[0] alongside new child');
     assert.deepEqual(mergedLeaf.topics[0].children[0].sourceTurns, [1], 'Original leaf turn preserved');
@@ -4637,7 +4647,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     // 24c. Compact schema instructions, no duplicate system prompt in incremental userBody & slim routine input
     const fullInstr = refineCore.buildRefineSystemInstructions({ compactSchema: false });
     const compactInstr = refineCore.buildRefineSystemInstructions({ compactSchema: true });
-    assert(compactInstr.includes('COMPACT JSON') && compactInstr.includes('SPARSE CONCLUSION'), 'compact instructions enable compact+sparse output');
+    assert(compactInstr.includes('COMPACT JSON') && compactInstr.includes('SPARSE CONCLUSION') && compactInstr.includes('status:"DONE"'), 'compact instructions enable compact+sparse output while preserving status:DONE');
     assert(!fullInstr.includes('COMPACT JSON') && fullInstr.includes('SPARSE CONCLUSION'), 'strict schema instructions keep all keys while enabling sparse conclusion');
     const incUserBody = refineCore.buildIncrementalRefineUserBody({ maxRefinedTurn: 3, existingSummary: [], tailTurnsJson: '[{"turn":4}]' });
     assert(!incUserBody.includes('HIGH PRIORITY FOR USER QUESTIONS'), 'incremental user body excludes duplicate system instructions');
@@ -4687,6 +4697,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 
     const orch = refineRunner.createRefineOrchestrator();
     const seenModes = [];
+    let observedChunkProgress = null;
     const resChunked = await orch.run({
       sessionId: 'orch-long',
       session: { title: '', refined: false, hasUnrefinedTurns: false, nodes: longNodes },
@@ -4696,13 +4707,133 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
         seenModes.push(mode);
         const partial = JSON.stringify({ sessionTitle: '并行', topics: [{ title: `段 ${chunk.index + 1}`, children: [{ title: `T${chunk.turnStart}`, sourceTurns: [chunk.turnStart] }] }] });
         hooks.onDelta(partial);
+        const snap = orch.getProgress('orch-long');
+        if (snap && snap.topicTitles && snap.topicTitles.length > 0 && (!observedChunkProgress || snap.parsedTurnsCount > observedChunkProgress.parsedTurnsCount)) {
+          observedChunkProgress = { parsedTurnsCount: snap.parsedTurnsCount, topicTitles: [...snap.topicTitles] };
+        }
         return partial;
       }
     });
     assert(seenModes.length >= 2 && seenModes.every((m) => m === 'chunk'), 'Orchestrator fans out long session in parallel chunk mode');
+    assert(observedChunkProgress && observedChunkProgress.parsedTurnsCount >= seenModes.length && observedChunkProgress.topicTitles.includes('段 1'), 'syncChunkProgress forwards combined parsedTurnsCount and topicTitles');
     assert.equal(resChunked.topics.length, seenModes.length, 'Orchestrator merges chunk topics');
     assert.equal(orch.isRunning('orch-long'), false, 'Orchestrator clears inFlight after completion');
     assert.equal(orch.getProgress('orch-long'), null, 'Orchestrator clears progress after completion');
+
+    // 24f. AGY warm worker pool (zero-token standby, strict isolation, reuse, drain, LRU, dispose, error cleanup)
+    const { EventEmitter } = await import('node:events');
+    const { createAgyWorkerPool } = await importRel('scripts/agy-worker-pool.mjs');
+    const spawned = [];
+    const mockSpawn = (cmd, args) => {
+      const proc = new EventEmitter();
+      proc.stdout = new EventEmitter();
+      proc.stderr = new EventEmitter();
+      proc.writes = [];
+      proc.killed = false;
+      proc.unreffed = false;
+      proc.stdin = Object.assign(new EventEmitter(), {
+        destroyed: false,
+        write(data) { proc.writes.push(String(data)); },
+        end() { this.destroyed = true; }
+      });
+      proc.kill = () => { proc.killed = true; proc.emit('close', 0); };
+      proc.unref = () => { proc.unreffed = true; };
+      proc.emitLine = (obj) => proc.stdout.emit('data', `${JSON.stringify(obj)}\n`);
+      proc.cmd = cmd;
+      proc.args = args;
+      spawned.push(proc);
+      return proc;
+    };
+    const pool = createAgyWorkerPool({
+      resolveBin: () => 'agy',
+      parseChunk: agyRefMod.parseAgyStreamJsonChunk,
+      parsePayload: refineCore.parseRefinedPayloadJson,
+      spawnFn: mockSpawn,
+      maxBoundWorkers: 2,
+      maxTurnsPerWorker: 2,
+      idleTtlMs: 0
+    });
+    const validReply = (title) => JSON.stringify({ sessionTitle: title, topics: [{ title: '阶段', children: [{ title: '步骤', sourceTurns: [1] }] }] });
+
+    assert.equal(pool.prewarmStandby('Gemini Hydrogen (Low)'), true, 'Prewarms standby slot');
+    assert.equal(pool.prewarmStandby('Gemini Hydrogen (Low)'), false, 'Skips duplicate prewarm for same model');
+    assert.equal(spawned.length, 1);
+    assert.equal(spawned[0].writes.length, 0, 'Zero-token standby writes nothing to stdin before Refine');
+    assert.equal(pool.getStats().hasStandby, true);
+
+    // Claim standby for convA with early DONE resolve + trailing result drain
+    const pA1 = pool.runTurn('convA', 'prompt-A1', 'Gemini Hydrogen (Low)');
+    assert.equal(spawned.length, 1, 'convA claims prewarmed standby without spawning');
+    assert.equal(pool.getStats().hasStandby, false);
+    assert.equal(JSON.parse(spawned[0].writes[0]).event, 'user', 'Writes stream-json user event envelope');
+    spawned[0].emitLine({ event: 'init' });
+    spawned[0].emitLine({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', text_delta: validReply('A1') } });
+    assert.equal(JSON.parse(await pA1).sessionTitle, 'A1', 'Early-resolves on valid DONE delta');
+    spawned[0].emitLine({ event: 'result', result: { status: 'SUCCESS', response: validReply('A1') } });
+
+    // Turn 2 on convA reuses the exact same bound worker
+    const pA2 = pool.runTurn('convA', 'prompt-A2', 'Gemini Hydrogen (Low)');
+    assert.equal(spawned.length, 1, 'convA Turn 2 reuses bound warm worker');
+    spawned[0].emitLine({ event: 'result', result: { status: 'SUCCESS', response: validReply('A2') } });
+    assert.equal(JSON.parse(await pA2).sessionTitle, 'A2');
+    assert.equal(spawned[0].killed, true, 'Worker recycles after reaching maxTurnsPerWorker=2');
+    assert.equal(pool.getStats().boundCount, 0);
+
+    // Strict per-conversation isolation & LRU eviction (maxBoundWorkers=2)
+    const p1 = pool.runTurn('c1', 'p1', 'Gemini Hydrogen (Low)');
+    const w1 = spawned[1];
+    w1.emitLine({ event: 'result', result: { status: 'SUCCESS', response: validReply('C1') } });
+    await p1;
+
+    const p2 = pool.runTurn('c2', 'p2', 'Gemini Hydrogen (Low)');
+    const w2 = spawned[2];
+    assert.notEqual(w2, w1, 'c2 never reuses c1 bound worker');
+    w2.emitLine({ event: 'result', result: { status: 'SUCCESS', response: validReply('C2') } });
+    await p2;
+
+    const p3 = pool.runTurn('c3', 'p3', 'Gemini Hydrogen (Low)');
+    const w3 = spawned[3];
+    assert.equal(w1.killed, true, 'LRU evicts oldest bound worker c1 when exceeding maxBoundWorkers');
+    assert.deepEqual(pool.getStats().boundIds.sort(), ['c2', 'c3']);
+    w3.emitLine({ event: 'result', result: { status: 'SUCCESS', response: validReply('C3') } });
+    await p3;
+
+    // disposeWorker targets only the specified conversationId
+    assert.equal(pool.disposeWorker('c2'), true);
+    assert.equal(w2.killed, true);
+    assert.equal(w3.killed, false, 'disposeWorker(c2) leaves c3 untouched');
+    assert.equal(pool.disposeWorker('missing'), false);
+
+    // Crashed worker rejects cleanly and is removed from boundWorkers
+    const pErr = pool.runTurn('c3', 'p3-err', 'Gemini Hydrogen (Low)');
+    assert.doesNotThrow(() => w3.stdin.emit('error', new Error('EPIPE')), 'stdin error listener swallows EPIPE without crashing');
+    w3.stderr.emit('data', 'boom');
+    w3.emit('close', 1);
+    await assert.rejects(() => pErr, /boom/);
+    assert.equal(pool.getStats().boundCount, 0, 'Crashed worker removed from boundWorkers');
+    pool.disposeAll();
+
+    // Draining worker whose trailing result never arrives is killed & evicted after drainTimeoutMs
+    const drainSpawned = [];
+    const drainPool = createAgyWorkerPool({
+      resolveBin: () => 'agy',
+      parseChunk: agyRefMod.parseAgyStreamJsonChunk,
+      parsePayload: refineCore.parseRefinedPayloadJson,
+      spawnFn: (cmd, args) => {
+        const proc = mockSpawn(cmd, args);
+        drainSpawned.push(proc);
+        return proc;
+      },
+      drainTimeoutMs: 30,
+      idleTtlMs: 0
+    });
+    const pDrain = drainPool.runTurn('d1', 'pd1', 'Gemini Hydrogen (Low)');
+    drainSpawned[0].emitLine({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', text_delta: validReply('D1') } });
+    assert.equal(JSON.parse(await pDrain).sessionTitle, 'D1');
+    await new Promise((r) => setTimeout(r, 70));
+    assert.equal(drainSpawned[0].killed, true, 'Stalled drain worker killed after drainTimeoutMs');
+    assert.equal(drainPool.getStats().boundCount, 0, 'Stalled drain worker evicted from boundWorkers');
+    drainPool.disposeAll();
 
     // Concurrent in-flight rejection
     let release;

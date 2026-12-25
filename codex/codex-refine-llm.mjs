@@ -2,20 +2,18 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  buildNodesFromMessages,
-  buildTransientRefinePreview,
-  mergeIncrementalRefineOutput
-} from '../lib/outline-core.mjs';
+import { buildNodesFromMessages } from '../lib/outline-core.mjs';
 import {
   REFINE_OUTPUT_JSON_SCHEMA,
-  buildIncrementalRefinePrompt,
   buildRefinePrompt,
-  createRefineProgressTracker,
-  extractIncrementalRefinePlan,
   parseRefinedPayloadJson,
   serializeSessionForRefine
 } from '../lib/refine-core.mjs';
+import {
+  createNdjsonLineSplitter,
+  createRefineOrchestrator,
+  detachChildProcess
+} from '../lib/refine-runner.mjs';
 import { attachCodexBranchNodes } from './codex-branches.mjs';
 import { readCodexThreadMessages } from './codex-db.mjs';
 import {
@@ -27,11 +25,10 @@ import {
 const DEFAULT_MODEL = 'gpt-6-luna';
 const REFINE_TIMEOUT_MS = 90000;
 
-const inFlightRefines = new Set();
-const progressTracker = createRefineProgressTracker();
+const orchestrator = createRefineOrchestrator();
 
 export function getCodexRefineProgress(threadId) {
-  return progressTracker.get(threadId);
+  return orchestrator.getProgress(threadId);
 }
 
 /**
@@ -51,7 +48,7 @@ export function parseCodexExecJsonEvent(line) {
   if (ev.type === 'item.updated' || ev.type === 'item.completed') {
     const item = ev.item || {};
     if (item.type === 'agent_message' && typeof item.text === 'string' && item.text) {
-      return { kind: 'delta_full', text: item.text };
+      return { kind: 'delta_full', text: item.text, ...(ev.type === 'item.completed' ? { done: true } : {}) };
     }
   }
   if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string' && ev.delta) {
@@ -96,8 +93,16 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
     'read-only',
     '-m',
     model,
-    '-c',
-    'model_reasoning_effort="low"',
+    '--effort',
+    'low',
+    '--no-read-memories',
+    '--no-subagents',
+    '--web-search',
+    'disabled',
+    '--reasoning-summary',
+    'none',
+    '--verbosity',
+    'low',
     '--output-schema',
     schemaPath,
     '-o',
@@ -121,7 +126,6 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
       env: { ...process.env }
     });
     let stdout = '';
-    let lineBuf = '';
     let streamText = '';
     let stderr = '';
     let settled = false;
@@ -136,6 +140,18 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
       } else if (parsed.kind === 'delta_full' && parsed.text.length >= streamText.length) {
         streamText = parsed.text;
         if (typeof hooks.onDelta === 'function') hooks.onDelta(streamText);
+        if (parsed.done && !settled && streamText.trim()) {
+          try {
+            parseRefinedPayloadJson(streamText);
+            settled = true;
+            clearTimeout(timer);
+            detachChildProcess(child);
+            cleanup();
+            resolve(streamText);
+          } catch {
+            // Keep waiting for final output file / close
+          }
+        }
       }
     };
 
@@ -151,16 +167,11 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
       reject(new Error('Codex refine timed out.'));
     }, REFINE_TIMEOUT_MS);
 
+    const splitter = createNdjsonLineSplitter(handleLine);
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString('utf8');
       if (stdout.length < 2 * 1024 * 1024) stdout += text;
-      lineBuf += text;
-      let idx;
-      while ((idx = lineBuf.indexOf('\n')) !== -1) {
-        const line = lineBuf.slice(0, idx);
-        lineBuf = lineBuf.slice(idx + 1);
-        handleLine(line);
-      }
+      splitter.feed(text);
     });
     child.stderr.on('data', (chunk) => {
       if (stderr.length < 64 * 1024) stderr += chunk.toString('utf8');
@@ -176,7 +187,7 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (lineBuf.trim()) handleLine(lineBuf);
+      splitter.flush();
       let outputText = '';
       try {
         if (fs.existsSync(outPath)) outputText = fs.readFileSync(outPath, 'utf8').trim();
@@ -199,65 +210,31 @@ export async function refineCodexSessionWithLightweightModel(
   threadId,
   { runner = defaultCodexExecRunner, model = process.env.OUTLINE_CODEX_REFINE_MODEL || DEFAULT_MODEL, forceFull = false } = {}
 ) {
-  if (inFlightRefines.has(threadId)) {
-    throw new Error('Refinement is already running for this thread.');
+  let session = loadCodexSession(threadId);
+  if (!session.nodes || session.nodes.length === 0) {
+    session = syncCodexSession(threadId, { force: true });
   }
-  inFlightRefines.add(threadId);
-  try {
-    let session = loadCodexSession(threadId);
-    if (!session.nodes || session.nodes.length === 0) {
-      session = syncCodexSession(threadId, { force: true });
-    }
-    const roots = session.workspace ? [session.workspace] : [];
-    const rawMsgs = readCodexThreadMessages(threadId, roots);
-    const freshTurns = rawMsgs.length > 0 ? buildNodesFromMessages(rawMsgs, roots) : [];
-    const inputSource =
-      freshTurns.length > 0 ? attachCodexBranchNodes(freshTurns, threadId) : session;
-    const baseNodes = Array.isArray(inputSource) ? inputSource : inputSource.nodes || [];
-    const plan = !forceFull ? extractIncrementalRefinePlan(session, baseNodes) : { isIncremental: false };
-    const totalTurns = plan.isIncremental
-      ? plan.newTurnsCount
-      : baseNodes.filter((n) => n && !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length;
-    progressTracker.start(threadId, {
-      totalTurns,
-      incremental: plan.isIncremental,
-      newTurnsCount: plan.isIncremental ? plan.newTurnsCount : 0
-    });
+  const roots = session.workspace ? [session.workspace] : [];
+  const rawMsgs = readCodexThreadMessages(threadId, roots);
+  const freshTurns = rawMsgs.length > 0 ? buildNodesFromMessages(rawMsgs, roots) : [];
+  const inputSource =
+    freshTurns.length > 0 ? attachCodexBranchNodes(freshTurns, threadId) : session;
+  const baseNodes = Array.isArray(inputSource) ? inputSource : inputSource.nodes || [];
 
-    let prompt;
-    if (plan.isIncremental) {
-      prompt = buildIncrementalRefinePrompt(plan);
-    } else {
-      const serialized = serializeSessionForRefine(inputSource);
-      if (serialized === '[]') {
-        throw new Error('No conversation turns available to refine.');
-      }
-      prompt = buildRefinePrompt(serialized);
-    }
-    progressTracker.setStage(threadId, 'analyzing');
-    const buildPreview = ({ sessionTitle, topics }) => {
-      const previewTopics = plan.isIncremental
-        ? mergeIncrementalRefineOutput(plan, { topics, sessionTitle, flow: null }, session.title).topics
-        : topics;
-      return buildTransientRefinePreview(baseNodes, previewTopics, sessionTitle || session.title);
-    };
-    const rawOutput = await runner(prompt, model, {
-      onStage: (stage) => progressTracker.setStage(threadId, stage),
-      onDelta: (accText) => progressTracker.updateFromStream(threadId, accText, buildPreview)
-    });
-    progressTracker.setStage(threadId, 'applying');
-    const parsedDelta = parseRefinedPayloadJson(rawOutput);
-    const finalPayload = plan.isIncremental
-      ? mergeIncrementalRefineOutput(plan, parsedDelta, session.title)
-      : parsedDelta;
-    return refineCodexOutline(threadId, finalPayload.topics, {
-      sessionTitle: finalPayload.sessionTitle,
-      flow: finalPayload.flow
-    });
-  } finally {
-    progressTracker.clear(threadId);
-    inFlightRefines.delete(threadId);
-  }
+  return orchestrator.run({
+    sessionId: threadId,
+    session,
+    baseNodes,
+    compactions: session.compactions || [],
+    forceFull,
+    compactSchema: false,
+    executePrompt: ({ prompt, hooks }) => runner(prompt, model, hooks),
+    applyResult: (finalPayload) =>
+      refineCodexOutline(threadId, finalPayload.topics, {
+        sessionTitle: finalPayload.sessionTitle,
+        flow: finalPayload.flow
+      })
+  });
 }
 
 export { REFINE_OUTPUT_JSON_SCHEMA, serializeSessionForRefine, buildRefinePrompt, parseRefinedPayloadJson };

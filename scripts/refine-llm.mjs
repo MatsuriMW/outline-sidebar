@@ -2,20 +2,19 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { buildNodesFromMessages } from '../lib/outline-core.mjs';
 import {
-  buildNodesFromMessages,
-  buildTransientRefinePreview,
-  mergeIncrementalRefineOutput
-} from '../lib/outline-core.mjs';
-import {
-  buildIncrementalRefinePrompt,
   buildRefinePrompt,
-  createRefineProgressTracker,
-  extractIncrementalRefinePlan,
   parseRefinedPayloadJson,
   parseRefinedTopicsJson,
   serializeSessionForRefine
 } from '../lib/refine-core.mjs';
+import {
+  createNdjsonLineSplitter,
+  createRefineOrchestrator,
+  detachChildProcess
+} from '../lib/refine-runner.mjs';
+import { createAgyWorkerPool } from './agy-worker-pool.mjs';
 import { attachBranchNodes } from './branches.mjs';
 import {
   buildOutlinePayload,
@@ -36,11 +35,25 @@ export {
 const DEFAULT_MODEL = 'Gemini Hydrogen (Low)';
 const REFINE_TIMEOUT_MS = 90000;
 
-const inFlightRefines = new Set();
-const progressTracker = createRefineProgressTracker();
+const orchestrator = createRefineOrchestrator();
+const workerPool = createAgyWorkerPool({
+  resolveBin: resolveAgyBinary,
+  parseChunk: parseAgyStreamJsonChunk,
+  parsePayload: parseRefinedPayloadJson,
+  timeoutMs: REFINE_TIMEOUT_MS
+});
 
 export function getRefineProgress(conversationId) {
-  return progressTracker.get(conversationId);
+  return orchestrator.getProgress(conversationId);
+}
+
+export function prewarmAgyRefineWorker(model = process.env.OUTLINE_SIDEBAR_REFINE_MODEL || DEFAULT_MODEL) {
+  if (process.env.OUTLINE_AGY_PREWARM === '0') return false;
+  return workerPool.prewarmStandby(model);
+}
+
+export function disposeAgyRefineWorker(conversationId) {
+  return workerPool.disposeWorker(conversationId);
 }
 
 /**
@@ -133,7 +146,6 @@ function defaultExecRunner(prompt, model, hooks = {}) {
       env: { ...process.env },
       windowsHide: true
     });
-    let lineBuf = '';
     let rawStdout = '';
     let stderr = '';
     let streamText = '';
@@ -170,7 +182,7 @@ function defaultExecRunner(prompt, model, hooks = {}) {
             parseRefinedPayloadJson(streamText);
             settled = true;
             clearTimeout(timer);
-            if (typeof child.unref === 'function') child.unref();
+            detachChildProcess(child);
             resolve(streamText);
           } catch {
             // Incomplete or wrapped payload — keep waiting for result/close
@@ -184,16 +196,11 @@ function defaultExecRunner(prompt, model, hooks = {}) {
       }
     };
 
+    const splitter = createNdjsonLineSplitter(handleLine);
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString('utf8');
       if (rawStdout.length < 4 * 1024 * 1024) rawStdout += text;
-      lineBuf += text;
-      let idx;
-      while ((idx = lineBuf.indexOf('\n')) !== -1) {
-        const line = lineBuf.slice(0, idx);
-        lineBuf = lineBuf.slice(idx + 1);
-        handleLine(line);
-      }
+      splitter.feed(text);
     });
     child.stderr.on('data', (chunk) => {
       if (stderr.length < 64 * 1024) stderr += chunk.toString('utf8');
@@ -208,7 +215,7 @@ function defaultExecRunner(prompt, model, hooks = {}) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (lineBuf.trim()) handleLine(lineBuf);
+      splitter.flush();
       if (sawNdjson) {
         if (finalStatus && finalStatus !== 'SUCCESS' && !finalResult) {
           reject(new Error(String(finalError || `Refine model status: ${finalStatus}`).slice(0, 240)));
@@ -230,67 +237,43 @@ export async function refineSessionWithLightweightModel(
   conversationId,
   { runner = defaultExecRunner, model = process.env.OUTLINE_SIDEBAR_REFINE_MODEL || DEFAULT_MODEL, forceFull = false } = {}
 ) {
-  if (inFlightRefines.has(conversationId)) {
-    throw new Error('Refinement is already running for this conversation.');
+  let session = loadSession(conversationId);
+  if (!session.nodes || session.nodes.length === 0) {
+    session = syncSessionFromTranscript(conversationId, { force: true });
   }
-  inFlightRefines.add(conversationId);
-  try {
-    let session = loadSession(conversationId);
-    if (!session.nodes || session.nodes.length === 0) {
-      session = syncSessionFromTranscript(conversationId, { force: true });
-    }
-    const roots = session.workspace ? [session.workspace] : [];
-    const rawMsgs = readAntigravityTranscriptMessages(conversationId, roots);
-    const freshTurns = rawMsgs.length > 0 ? buildNodesFromMessages(rawMsgs, roots) : [];
-    const inputSource =
-      freshTurns.length > 0
-        ? attachBranchNodes(freshTurns, { conversationId, brainDir: getBrainDir() })
-        : session;
-    const baseNodes = Array.isArray(inputSource) ? inputSource : inputSource.nodes || [];
-    const plan = !forceFull ? extractIncrementalRefinePlan(session, baseNodes) : { isIncremental: false };
-    const totalTurns = plan.isIncremental
-      ? plan.newTurnsCount
-      : baseNodes.filter((n) => n && !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm').length;
-    progressTracker.start(conversationId, {
-      totalTurns,
-      incremental: plan.isIncremental,
-      newTurnsCount: plan.isIncremental ? plan.newTurnsCount : 0
-    });
+  const roots = session.workspace ? [session.workspace] : [];
+  const rawMsgs = readAntigravityTranscriptMessages(conversationId, roots);
+  const freshTurns = rawMsgs.length > 0 ? buildNodesFromMessages(rawMsgs, roots) : [];
+  const inputSource =
+    freshTurns.length > 0
+      ? attachBranchNodes(freshTurns, { conversationId, brainDir: getBrainDir() })
+      : session;
+  const baseNodes = Array.isArray(inputSource) ? inputSource : inputSource.nodes || [];
+  const useWarmPool = runner === defaultExecRunner;
 
-    let prompt;
-    if (plan.isIncremental) {
-      prompt = buildIncrementalRefinePrompt(plan);
-    } else {
-      const serialized = serializeSessionForRefine(inputSource);
-      if (serialized === '[]') {
-        throw new Error('No conversation turns available to refine.');
+  return orchestrator.run({
+    sessionId: conversationId,
+    session,
+    baseNodes,
+    compactions: session.compactions || [],
+    forceFull,
+    compactSchema: true,
+    executePrompt: async ({ mode, prompt, hooks }) => {
+      if (useWarmPool && mode !== 'chunk') {
+        try {
+          return await workerPool.runTurn(conversationId, prompt, model, hooks);
+        } catch {
+          // Transparent fallback to one-shot runner on warm worker error
+        }
       }
-      prompt = buildRefinePrompt(serialized);
-    }
-    progressTracker.setStage(conversationId, 'analyzing');
-    const buildPreview = ({ sessionTitle, topics }) => {
-      const previewTopics = plan.isIncremental
-        ? mergeIncrementalRefineOutput(plan, { topics, sessionTitle, flow: null }, session.title).topics
-        : topics;
-      return buildTransientRefinePreview(baseNodes, previewTopics, sessionTitle || session.title);
-    };
-    const rawOutput = await runner(prompt, model, {
-      onStage: (stage) => progressTracker.setStage(conversationId, stage),
-      onDelta: (accText) => progressTracker.updateFromStream(conversationId, accText, buildPreview)
-    });
-    progressTracker.setStage(conversationId, 'applying');
-    const parsedDelta = parseRefinedPayloadJson(rawOutput);
-    const finalPayload = plan.isIncremental
-      ? mergeIncrementalRefineOutput(plan, parsedDelta, session.title)
-      : parsedDelta;
-    return refineOutline(conversationId, finalPayload.topics, {
-      sessionTitle: finalPayload.sessionTitle,
-      flow: finalPayload.flow
-    });
-  } finally {
-    progressTracker.clear(conversationId);
-    inFlightRefines.delete(conversationId);
-  }
+      return runner(prompt, model, hooks);
+    },
+    applyResult: (finalPayload) =>
+      refineOutline(conversationId, finalPayload.topics, {
+        sessionTitle: finalPayload.sessionTitle,
+        flow: finalPayload.flow
+      })
+  });
 }
 
 export function buildEmptyOrCurrentPayload(conversationId, lens = 'all') {
