@@ -12,6 +12,7 @@ const CORE_FILES = [
   "lib/outline-core.mjs",
   "lib/refine-core.mjs",
   "lib/refine-runner.mjs",
+  "lib/panel-assembler.mjs",
   "lib/board-core.mjs",
   "lib/board-layout.mjs",
   "lib/i18n-core.mjs",

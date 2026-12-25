@@ -282,6 +282,12 @@
         : payload.outline && payload.outline.updateInfo !== undefined
           ? payload.outline.updateInfo
           : undefined;
+    var dismissedUpdate =
+      payload.dismissedUpdate !== undefined
+        ? payload.dismissedUpdate
+        : payload.outline && payload.outline.dismissedUpdate !== undefined
+          ? payload.outline.dismissedUpdate
+          : undefined;
     var hl = normalizeLocale(payload.hostLocale || (payload.outline && payload.outline.hostLocale));
     var hasExplicit =
       typeof payload.hostLocaleExplicit === 'boolean' ||
@@ -313,7 +319,8 @@
         threads: threads,
         locale: effectiveLocale,
         localeExplicit: effectiveLocaleExplicit,
-        updateInfo: updateInfo
+        updateInfo: updateInfo,
+        dismissedUpdate: dismissedUpdate
       });
     } else if (threads && !currentConvId) {
       emitHostBind({
@@ -321,13 +328,15 @@
         threads: threads,
         locale: effectiveLocale,
         localeExplicit: effectiveLocaleExplicit,
-        updateInfo: updateInfo
+        updateInfo: updateInfo,
+        dismissedUpdate: dismissedUpdate
       });
-    } else if (hl || updateInfo !== undefined) {
+    } else if (hl || updateInfo !== undefined || dismissedUpdate !== undefined) {
       emitHostBind({
         locale: hl,
         localeExplicit: hl ? effectiveLocaleExplicit : hasExplicit ? hlExp : undefined,
-        updateInfo: updateInfo
+        updateInfo: updateInfo,
+        dismissedUpdate: dismissedUpdate
       });
     }
   }
@@ -469,7 +478,7 @@
         var args = Object.assign({}, body);
         if (actionTid) {
           args.threadId = actionTid;
-        } else if (body.action !== 'dismiss_update' && body.action !== 'open_release') {
+        } else if (body.action !== 'dismiss_update' && body.action !== 'open_release' && body.action !== 'check_update') {
           args.threadId = '';
         }
         return callServerTool('outline_panel_action', args, timeoutMs).then(function (res) {
@@ -550,12 +559,18 @@
       },
       openRelease: function (url) {
         var target = String(url || '').trim();
-        if (!target) return Promise.resolve();
         if (!isEmbedded) {
           return window.fetch('/api/action', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'open_release', url: target, threadId: currentConvId || '' })
+          }).catch(function () {});
+        }
+        if (!target) {
+          return callServerTool('outline_panel_action', {
+            action: 'open_release',
+            url: '',
+            threadId: currentConvId || ''
           }).catch(function () {});
         }
         return sendRpc('ui/open-link', { url: target })

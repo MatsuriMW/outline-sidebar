@@ -3177,6 +3177,21 @@ for (const rel of [
 // PART E: Shared Update Notifier & Release Archive Integrity
 // ============================================================================
 {
+  // Shared panel-assembler module: asset manifest, cache hit, shim replacement, zero-import global wrapping
+  const assemblerMod = await importRel('lib/panel-assembler.mjs');
+  assert(Array.isArray(assemblerMod.PANEL_CORE_ASSETS) && assemblerMod.PANEL_CORE_ASSETS.includes('sidecars/outline_pane/index.html'));
+  const agyAsmFn = assemblerMod.createPanelHtmlAssembler({ repoRoot: ROOT });
+  const agyAsm1 = agyAsmFn();
+  const agyAsm2 = agyAsmFn();
+  assert.equal(agyAsm1, agyAsm2, 'createPanelHtmlAssembler returns cached HTML when asset signatures match');
+  assert(agyAsm1.includes('<script src="/preload.js"></script>'), 'AGY assembly keeps preload.js script tag');
+  assert(agyAsm1.includes('window.__OUTLINE_I18N__') && agyAsm1.includes('window.__OUTLINE_DENSITY__') && agyAsm1.includes('window.__OUTLINE_BOARD_LAYOUT__'));
+  const codexAsm = assemblerMod.createPanelHtmlAssembler({
+    repoRoot: ROOT,
+    shimPath: path.join(ROOT, 'codex/mcp-app-shim.js')
+  })();
+  assert(!codexAsm.includes('<script src="/preload.js"></script>') && codexAsm.includes('isCodexHost'), 'Codex assembly inlines shim replacing preload.js');
+
   const uc = await importRel('lib/update-checker.mjs');
   assert.equal(uc.compareSemver('1.4.2', '1.4.1'), 1);
   assert.equal(uc.compareSemver('v1.4.1', '1.4.1'), 0);
@@ -3193,6 +3208,13 @@ for (const rel of [
     tag_name: 'v1.4.2',
     html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
     published_at: '2026-12-22T06:00:00Z',
+    body: [
+      '## Highlights',
+      '- **Faster sync** across [all hosts](https://example.com/docs) with zero overhead https://example.com/raw',
+      '- Fixed rare race when switching threads quickly and verifying stale marks with a very long sentence that definitely exceeds eighty characters total',
+      '- Added `check_update` action button',
+      '- Fourth bullet should be dropped'
+    ].join('\n'),
     assets: [
       { name: 'outline-sidebar-antigravity-v1.4.2.zip' },
       { name: 'outline-sidebar-codex-v1.1.2.zip' },
@@ -3200,6 +3222,10 @@ for (const rel of [
     ]
   });
   assert.deepEqual(multiParsed.versions, { agy: '1.4.2', codex: '1.1.2', workbuddy: '', dsh: '1.8.2' });
+  assert.equal(multiParsed.releaseHighlights.length, 3, 'parseReleaseVersions caps releaseHighlights at 3 items');
+  assert(!multiParsed.releaseHighlights[0].includes('https://') && !multiParsed.releaseHighlights[0].includes('**'), 'releaseHighlights strips URLs and Markdown');
+  assert(multiParsed.releaseHighlights.every((h) => h.length <= 80), 'Every releaseHighlight is <= 80 chars');
+  assert(multiParsed.releaseHighlights[2].includes('check_update'), 'releaseHighlights keeps readable inline code text');
 
   const agyOnlyParsed = uc.parseReleaseVersions({
     tag_name: 'v1.4.3',
@@ -3321,30 +3347,140 @@ for (const rel of [
   mockResponder = async () => { throw new Error('offline'); };
   const errRes = await fresh304.refreshNow();
   assert.equal(errRes.latestVersion, '1.1.3', 'Offline failure preserves last good update info');
+  assert.equal(JSON.parse(fs.readFileSync(cacheFile, 'utf8')).schemaVersion, 2, 'Writes schemaVersion: 2 cache');
+
+  // Legacy v1 cache skips If-None-Match so full 200 JSON backfills releaseHighlights
+  const legacyCache = {
+    checkedAt: Date.now() - 5000,
+    lastErrorAt: 0,
+    etag: '"legacy-etag"',
+    releaseTag: 'v1.4.3',
+    releaseUrl: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3',
+    versions: { codex: '1.1.3' }
+  };
+  fs.writeFileSync(cacheFile, JSON.stringify(legacyCache));
+  let legacyReqCount = 0;
+  let legacyIfNoneMatch = 'unset';
+  let legacyMode = 'available';
+  const manualChecker = uc.createUpdateChecker({
+    platform: 'codex',
+    currentVersion: '1.1.1',
+    getStoreDir: () => tmpUcDir,
+    ttlMs: 1000,
+    errorTtlMs: 1000,
+    manualCooldownMs: 10_000,
+    forceEnable: true,
+    fetchFn: async (_url, opts) => {
+      legacyReqCount += 1;
+      legacyIfNoneMatch = (opts && opts.headers && opts.headers['If-None-Match']) || '';
+      if (legacyMode === 'error') throw new Error('boom');
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => '"v2-etag"' },
+        json: async () =>
+          legacyMode === 'up_to_date'
+            ? { tag_name: 'v1.1.1', assets: [{ name: 'outline-sidebar-codex-v1.1.1.zip' }] }
+            : {
+                tag_name: 'v1.4.4',
+                body: '- Added explicit update button\n- Unified panel assembler',
+                assets: [{ name: 'outline-sidebar-codex-v1.1.4.zip' }]
+              }
+      };
+    }
+  });
+  await manualChecker.refreshNow();
+  assert.equal(legacyIfNoneMatch, '', 'Legacy cache without schemaVersion 2 skips If-None-Match');
+  assert.equal(manualChecker.getUpdateInfo().releaseHighlights.length, 2, 'Backfills releaseHighlights on v2 upgrade');
+
+  // checkNow ignores ETag, respects 10s manual cooldown, returns dismissed update when requested
+  assert.equal(manualChecker.dismissVersion('1.1.4'), true);
+  assert.equal(manualChecker.getUpdateInfo(), null, 'getUpdateInfo stays null for dismissed version');
+  assert.equal(manualChecker.getUpdateInfo({ includeDismissed: true }).dismissed, true, 'includeDismissed returns dismissed update');
+  const check1 = await manualChecker.checkNow({ ignoreDismissed: true });
+  assert.equal(check1.status, 'available');
+  assert.equal(check1.currentVersion, '1.1.1');
+  assert(check1.checkedAt > 0);
+  assert.equal(check1.updateInfo.latestVersion, '1.1.4');
+  assert.equal(check1.updateInfo.dismissed, true);
+  assert.equal(legacyIfNoneMatch, '', 'checkNow(force:true) skips If-None-Match');
+  const countAfterCheck1 = legacyReqCount;
+  const checkCooldown = await manualChecker.checkNow({ ignoreDismissed: true });
+  assert.equal(checkCooldown.status, 'available');
+  assert.equal(legacyReqCount, countAfterCheck1, '10s manual cooldown avoids duplicate GitHub requests');
+
+  // Verify disabled / up_to_date / error envelopes from checkNow
+  const disCheck = await disabledChecker.checkNow({ ignoreDismissed: true });
+  assert.equal(disCheck.status, 'disabled');
+  const upToDateChecker = uc.createUpdateChecker({
+    platform: 'codex',
+    currentVersion: '1.1.1',
+    getStoreDir: () => tmpUcDir,
+    manualCooldownMs: 0,
+    forceEnable: true,
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => '"v3"' },
+      json: async () => ({ tag_name: 'v1.1.1', assets: [{ name: 'outline-sidebar-codex-v1.1.1.zip' }] })
+    })
+  });
+  const utdRes = await upToDateChecker.checkNow({ ignoreDismissed: true });
+  assert.equal(utdRes.status, 'up_to_date');
+  assert.equal(utdRes.updateInfo, null);
+  const errChecker = uc.createUpdateChecker({
+    platform: 'codex',
+    currentVersion: '1.1.1',
+    getStoreDir: () => tmpUcDir,
+    manualCooldownMs: 0,
+    forceEnable: true,
+    fetchFn: async () => { throw new Error('network down'); }
+  });
+  const errCheckRes = await errChecker.checkNow({ ignoreDismissed: true });
+  assert.equal(errCheckRes.status, 'error');
+  assert.equal(uc.handleUpdateAction(manualChecker, 'mark', {}), null, 'handleUpdateAction ignores non-update actions');
   fs.rmSync(tmpUcDir, { recursive: true, force: true });
 
-  // Verify SYNC_MAP includes LICENSE, NOTICE, and lib/update-checker.mjs
+  // Verify SYNC_MAP includes LICENSE, NOTICE, lib/panel-assembler.mjs, and lib/update-checker.mjs
   const syncAgySrc = fs.readFileSync(path.join(ROOT, 'scripts/sync-agy.mjs'), 'utf8');
   const syncCodexSrc = fs.readFileSync(path.join(ROOT, 'codex/sync-codex.mjs'), 'utf8');
-  for (const [name, src] of [['sync-agy.mjs', syncAgySrc], ['sync-codex.mjs', syncCodexSrc]]) {
+  const syncWbSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/sync-workbuddy.mjs'), 'utf8');
+  for (const [name, src] of [['sync-agy.mjs', syncAgySrc], ['sync-codex.mjs', syncCodexSrc], ['sync-workbuddy.mjs', syncWbSrc]]) {
     assert(src.includes("['LICENSE', 'LICENSE']"), `${name} syncs LICENSE`);
     assert(src.includes("['NOTICE', 'NOTICE']"), `${name} syncs NOTICE`);
+    assert(src.includes("['lib/panel-assembler.mjs', 'lib/panel-assembler.mjs']"), `${name} syncs lib/panel-assembler.mjs`);
     assert(src.includes("['lib/update-checker.mjs', 'lib/update-checker.mjs']"), `${name} syncs lib/update-checker.mjs`);
   }
 
-  // Verify UI markup & platform dismiss/open endpoints
+  // Verify UI markup, shims, action schemas & platform stateless update endpoints
   const sidecarHtmlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
   const sidecarAppSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
   const dshClientSrc = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
-  assert(sidecarHtmlSrc.includes('id="updateBar"'), 'AGY/Codex index.html includes updateBar');
-  assert(sidecarAppSrc.includes('data-update-copy') && sidecarAppSrc.includes('data-update-open') && sidecarAppSrc.includes('data-update-dismiss'), 'AGY/Codex app.js wires updateBar actions');
-  assert(dshClientSrc.includes('dsh-ol-updatebar') && dshClientSrc.includes('dismiss_update') && dshClientSrc.includes('open_release'), 'DSH client.js wires updateBar actions');
+  const codexShimSrc = fs.readFileSync(path.join(ROOT, 'codex/mcp-app-shim.js'), 'utf8');
+  const wbShimSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/mcp-app-shim.js'), 'utf8');
+  assert(sidecarHtmlSrc.includes('id="updateBar"') && sidecarHtmlSrc.includes('id="updateCheckBtn"') && sidecarHtmlSrc.includes('id="updatePopover"'), 'AGY/Codex index.html includes updateBar, updateCheckBtn, and updatePopover');
+  assert(sidecarAppSrc.includes('data-update-copy') && sidecarAppSrc.includes('data-update-open') && sidecarAppSrc.includes('data-update-dismiss') && sidecarAppSrc.includes('data-update-recheck'), 'AGY/Codex app.js wires update bar and popover actions');
+  assert(dshClientSrc.includes('dsh-ol-updatebar') && dshClientSrc.includes('dsh-ol-updatepop') && dshClientSrc.includes('check_update') && dshClientSrc.includes('dismiss_update') && dshClientSrc.includes('open_release'), 'DSH client.js wires updateBar and popover actions');
   assert(!sidecarHtmlSrc.includes('https://') && !sidecarAppSrc.includes('https://') && !dshClientSrc.includes('https://'), 'Update bar UI keeps zero external URLs');
+  assert(codexShimSrc.includes("'check_update'") && wbShimSrc.includes("'check_update'"), 'Codex & WorkBuddy shims exempt check_update from thread/session ID requirement');
+
+  // AGY: stateless update actions work without conversationId; stateful actions still return 400
   const agyDismiss = sidecarMod.handleOutlineAction({ action: 'dismiss_update', conversationId: 'conv-agy-b', version: '9.9.9' });
   assert.equal(agyDismiss.status, 200);
   assert.equal(agyDismiss.body.value.dismissed, true);
-  assert.equal(sidecarMod.handleOutlineAction({ action: 'dismiss_update' }).status, 400, 'AGY action still requires conversationId');
+  assert.equal(sidecarMod.handleOutlineAction({ action: 'dismiss_update', version: '9.9.9' }).status, 200, 'AGY dismiss_update works without conversationId');
+  assert.equal(sidecarMod.handleOutlineAction({ action: 'open_release', url: uc.RELEASES_LATEST_URL }).status, 200, 'AGY open_release works without conversationId');
+  const agyCheck = await sidecarMod.handleOutlineAction({ action: 'check_update', force: true });
+  assert.equal(agyCheck.status, 200, 'AGY check_update works without conversationId');
+  assert.equal(agyCheck.body.value.status, 'disabled');
+  for (const statefulAction of ['backfill', 'mark', 'regroup', 'clear', 'refine', 'refine_apply']) {
+    assert.equal(sidecarMod.handleOutlineAction({ action: statefulAction }).status, 400, `AGY stateful action ${statefulAction} still requires conversationId`);
+  }
+
+  // Codex: schema includes `force`, stateless update actions work unbound, stateful actions still error
   const codexMain = await importRel('codex/mcp-server.mjs');
+  const codexActionTool = codexMain.TOOLS.find((t) => t.name === 'outline_panel_action');
+  assert(codexActionTool && codexActionTool.inputSchema.properties.force, 'Codex outline_panel_action schema includes force');
   const codexDismiss = await codexMain.handleRpcRequest({
     jsonrpc: '2.0',
     id: 99,
@@ -3353,11 +3489,61 @@ for (const rel of [
   });
   assert.equal(codexDismiss.result.isError, false, 'Codex dismiss_update works even when unbound');
   assert.equal(codexDismiss.result.structuredContent.value.dismissed, true);
+  const codexCheck = await codexMain.handleRpcRequest({
+    jsonrpc: '2.0',
+    id: 100,
+    method: 'tools/call',
+    params: { name: 'outline_panel_action', arguments: { action: 'check_update', force: true } }
+  });
+  assert.equal(codexCheck.result.isError, false, 'Codex check_update works even when unbound');
+  assert.equal(codexCheck.result.structuredContent.value.status, 'disabled');
+  const codexMarkUnbound = await codexMain.handleRpcRequest({
+    jsonrpc: '2.0',
+    id: 101,
+    method: 'tools/call',
+    params: { name: 'outline_panel_action', arguments: { action: 'mark', id: 't1' } }
+  });
+  assert.equal(codexMarkUnbound.result.isError, true, 'Codex stateful action still rejects missing threadId');
+
+  // WorkBuddy: schema includes `force`, stateless update actions work unbound, stateful actions still error
+  const prevWbNoListenForUc = process.env.OUTLINE_WORKBUDDY_NO_LISTEN;
+  process.env.OUTLINE_WORKBUDDY_NO_LISTEN = '1';
+  const wbMain = await importRel('workbuddy/mcp-server.mjs');
+  if (prevWbNoListenForUc === undefined) delete process.env.OUTLINE_WORKBUDDY_NO_LISTEN;
+  else process.env.OUTLINE_WORKBUDDY_NO_LISTEN = prevWbNoListenForUc;
+  const wbActionTool = wbMain.TOOLS.find((t) => t.name === 'outline_panel_action');
+  assert(wbActionTool && wbActionTool.inputSchema.properties.force, 'WorkBuddy outline_panel_action schema includes force');
+  const wbCheck = await wbMain.handleRpcRequest({
+    jsonrpc: '2.0',
+    id: 102,
+    method: 'tools/call',
+    params: { name: 'outline_panel_action', arguments: { action: 'check_update', force: true } }
+  });
+  assert.equal(wbCheck.result.isError, false, 'WorkBuddy check_update works even when unbound');
+  assert.equal(wbCheck.result.structuredContent.value.status, 'disabled');
+  const wbMarkUnbound = await wbMain.handleRpcRequest({
+    jsonrpc: '2.0',
+    id: 103,
+    method: 'tools/call',
+    params: { name: 'outline_panel_action', arguments: { action: 'mark', id: 't1' } }
+  });
+  assert.equal(wbMarkUnbound.result.isError, true, 'WorkBuddy stateful action still rejects missing sessionId');
+
+  // DSH: stateless update actions work without sessionId; stateful actions still return 400
   const dshDismissNoId = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'dismiss_update', version: '9.9.9' });
-  assert.equal(dshDismissNoId.status, 400, 'DSH action still requires sessionId');
+  assert.equal(dshDismissNoId.status, 200, 'DSH dismiss_update works without sessionId');
+  const dshOpenNoId = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'open_release', url: uc.RELEASES_LATEST_URL });
+  assert.equal(dshOpenNoId.status, 200, 'DSH open_release works without sessionId');
+  const dshCheckNoId = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'check_update', force: true });
+  assert.equal(dshCheckNoId.status, 200, 'DSH check_update works without sessionId');
+  assert.equal(dshCheckNoId.json.value.status, 'disabled');
   const dshDismissOk = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'dismiss_update', sessionId: 'sess-dsh-team', version: '9.9.9' });
   assert.equal(dshDismissOk.status, 200);
   assert.equal(dshDismissOk.json.value.dismissed, true);
+  for (const statefulAction of ['backfill', 'mark', 'regroup', 'clear', 'refine', 'refine_apply']) {
+    const r = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: statefulAction });
+    assert.equal(r.status, 400, `DSH stateful action ${statefulAction} still requires sessionId`);
+  }
 
   // ============================================================================
   // PART F: Live Client State Alignment (B1–B5) + README Refine Asset Check

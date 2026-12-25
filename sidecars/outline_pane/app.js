@@ -7,6 +7,7 @@
         CHEVRON_RIGHT,
         OPEN_RING_SVG,
         ICON_REFRESH,
+        ICON_UPDATE,
         ICON_DENSITY_1,
         ICON_DENSITY_2,
         ICON_DENSITY_3,
@@ -397,7 +398,12 @@
         loadingThreads: false,
         showThreadPicker: false,
         updateInfo: null,
-        dismissedUpdateVersion: ''
+        dismissedUpdateInfo: null,
+        dismissedUpdateVersion: '',
+        updatePopoverOpen: false,
+        updateChecking: false,
+        updateCheckStatus: '',
+        updateCheckedAt: 0
       };
 
       function getLatestCompactionTurn() {
@@ -579,12 +585,8 @@
         if (Array.isArray(detail.threads)) {
           state.availableThreads = detail.threads;
         }
-        if (Object.prototype.hasOwnProperty.call(detail, 'updateInfo')) {
-          const nextUp = detail.updateInfo || null;
-          state.updateInfo =
-            nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
-              ? nextUp
-              : null;
+        if (Object.prototype.hasOwnProperty.call(detail, 'updateInfo') || Object.prototype.hasOwnProperty.call(detail, 'dismissedUpdate')) {
+          syncUpdateStateFromResponse(detail);
         }
         const nextId = typeof detail.conversationId === 'string' ? detail.conversationId.trim() : '';
         if (nextId && (nextId !== state.conversationId || (detail.initialPayload && Array.isArray(detail.initialPayload.nodes)))) {
@@ -874,17 +876,8 @@
         }
         if (json.unchanged) {
           idlePollStreak += 1;
-          if (Object.prototype.hasOwnProperty.call(json, 'updateInfo')) {
-            const nextUp = json.updateInfo || null;
-            const prevVer = (state.updateInfo && state.updateInfo.latestVersion) || '';
-            const nextVer =
-              nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
-                ? nextUp.latestVersion
-                : '';
-            if (prevVer !== nextVer) {
-              state.updateInfo = nextVer ? nextUp : null;
-              render();
-            }
+          if (syncUpdateStateFromResponse(json)) {
+            render();
           }
           return null;
         }
@@ -1351,25 +1344,119 @@
         showToast(i18n.toastQuoted);
       }
 
+      function syncUpdateStateFromResponse(obj) {
+        if (!obj || typeof obj !== 'object') return false;
+        let changed = false;
+        if (Object.prototype.hasOwnProperty.call(obj, 'updateInfo')) {
+          const nextUp = obj.updateInfo || null;
+          const prevVer = (state.updateInfo && state.updateInfo.latestVersion) || '';
+          const nextVer =
+            nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
+              ? nextUp.latestVersion
+              : '';
+          if (prevVer !== nextVer || (nextVer && JSON.stringify(state.updateInfo.releaseHighlights || []) !== JSON.stringify(nextUp.releaseHighlights || []))) {
+            state.updateInfo = nextVer ? nextUp : null;
+            changed = true;
+          }
+          if (nextVer && state.dismissedUpdateInfo && state.dismissedUpdateInfo.latestVersion === nextVer) {
+            state.dismissedUpdateInfo = null;
+            changed = true;
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(obj, 'dismissedUpdate')) {
+          const nextDis = obj.dismissedUpdate || null;
+          const prevDisVer = (state.dismissedUpdateInfo && state.dismissedUpdateInfo.latestVersion) || '';
+          const nextDisVer = nextDis && nextDis.latestVersion ? nextDis.latestVersion : '';
+          if (prevDisVer !== nextDisVer) {
+            state.dismissedUpdateInfo = nextDisVer ? nextDis : null;
+            changed = true;
+          }
+        }
+        return changed;
+      }
+
+      function getActiveOrDismissedUpdate() {
+        if (state.updateInfo && state.updateInfo.latestVersion && state.updateInfo.latestVersion !== state.dismissedUpdateVersion) {
+          return state.updateInfo;
+        }
+        if (state.dismissedUpdateInfo && state.dismissedUpdateInfo.latestVersion) {
+          return state.dismissedUpdateInfo;
+        }
+        return null;
+      }
+
+      function insertUpgradePrompt(up) {
+        if (!up) return;
+        const i18n = t();
+        const promptText = state.lang === 'zh'
+          ? (up.upgradePromptZh || up.upgradePromptEn || '')
+          : (up.upgradePromptEn || up.upgradePromptZh || '');
+        if (!promptText) return;
+        const canInsert = Boolean(window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.addArtifactComment === 'function');
+        quoteTextToComposer(promptText, 'upgrade', i18n.updateAvailable(up.latestVersion || ''));
+        showToast(canInsert ? i18n.updatePromptInserted : i18n.updatePromptCopied);
+      }
+
+      async function handleCheckUpdate() {
+        if (state.updateChecking) return;
+        const i18n = t();
+        state.updateChecking = true;
+        state.updateCheckStatus = '';
+        render();
+        try {
+          const res = await apiFetch('/api/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'check_update',
+              conversationId: state.conversationId || '',
+              force: true,
+              ignoreDismissed: true
+            })
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.ok || !json.value) {
+            state.updateCheckStatus = 'error';
+            showToast(i18n.updateCheckFailed);
+            return;
+          }
+          const result = json.value;
+          state.updateCheckStatus = result.status || 'up_to_date';
+          state.updateCheckedAt = Number(result.checkedAt) || Date.now();
+          if (result.status === 'available' && result.updateInfo && result.updateInfo.latestVersion) {
+            if (result.updateInfo.dismissed || result.updateInfo.latestVersion === state.dismissedUpdateVersion) {
+              state.dismissedUpdateInfo = { ...result.updateInfo, dismissed: true };
+              state.updateInfo = null;
+            } else {
+              state.updateInfo = result.updateInfo;
+              state.dismissedUpdateInfo = null;
+            }
+            showToast(i18n.updateAvailable(result.updateInfo.latestVersion));
+          } else if (result.status === 'up_to_date') {
+            state.updateInfo = null;
+            state.dismissedUpdateInfo = null;
+            showToast(i18n.updateUpToDate(result.currentVersion || CLIENT_BUILD));
+          } else if (result.status === 'disabled') {
+            showToast(i18n.updateCheckDisabled);
+          } else if (result.status === 'error') {
+            showToast(i18n.updateCheckFailed);
+          }
+        } catch (_) {
+          state.updateCheckStatus = 'error';
+          showToast(i18n.updateCheckFailed);
+        } finally {
+          state.updateChecking = false;
+          render();
+        }
+      }
+
       function ingestPayload(payload) {
         if (!payload || typeof payload !== 'object') return;
         if (payload.conversationId && state.conversationId && payload.conversationId !== state.conversationId) {
           return;
         }
         const localeChanged = applyHostLocale(payload.hostLocale, payload.hostLocaleExplicit);
-        let updateChanged = false;
-        if (Object.prototype.hasOwnProperty.call(payload, 'updateInfo')) {
-          const nextUp = payload.updateInfo || null;
-          const prevVer = (state.updateInfo && state.updateInfo.latestVersion) || '';
-          const nextVer =
-            nextUp && nextUp.latestVersion && nextUp.latestVersion !== state.dismissedUpdateVersion
-              ? nextUp.latestVersion
-              : '';
-          if (prevVer !== nextVer) {
-            state.updateInfo = nextVer ? nextUp : null;
-            updateChanged = true;
-          }
-        }
+        const updateChanged = syncUpdateStateFromResponse(payload);
         if (Array.isArray(payload.nodes)) {
           const prevStatusMap = new Map(state.nodes.map((n) => [n.id, getEffectiveStatus(n)]));
           const prevSparkCount = getRulerNodes({ ruler: state.ruler, nodes: state.nodes }).length;
@@ -1744,14 +1831,73 @@
         document.getElementById('cntConc').textContent = String(concCount);
         document.getElementById('cntOpen').textContent = String(openOrStaleCount);
 
+        const upBtnEl = document.getElementById('updateCheckBtn');
+        const activeUp =
+          state.updateInfo && state.updateInfo.latestVersion && state.updateInfo.latestVersion !== state.dismissedUpdateVersion
+            ? state.updateInfo
+            : null;
+        const dismissedUp = !activeUp && state.dismissedUpdateInfo && state.dismissedUpdateInfo.latestVersion
+          ? state.dismissedUpdateInfo
+          : null;
+        if (upBtnEl) {
+          upBtnEl.innerHTML = ICON_UPDATE;
+          upBtnEl.classList.toggle('has-update', Boolean(activeUp));
+          upBtnEl.classList.toggle('has-dismissed-update', Boolean(dismissedUp));
+          upBtnEl.classList.toggle('is-checking', state.updateChecking);
+          upBtnEl.setAttribute('aria-expanded', state.updatePopoverOpen ? 'true' : 'false');
+          const upBtnTip = activeUp
+            ? i18n.updateBtnNewTip(activeUp.latestVersion)
+            : dismissedUp
+              ? i18n.updateBtnDismissedTip(dismissedUp.latestVersion)
+              : i18n.updateBtnTip(CLIENT_BUILD);
+          upBtnEl.title = upBtnTip;
+          upBtnEl.setAttribute('aria-label', upBtnTip);
+        }
+
+        const upPopEl = document.getElementById('updatePopover');
+        if (upPopEl) {
+          if (state.updatePopoverOpen) {
+            const candidate = activeUp || dismissedUp;
+            let titleText = i18n.updateUpToDate(CLIENT_BUILD);
+            let titleCls = '';
+            let subText = '';
+            if (state.updateChecking) {
+              titleText = i18n.updateChecking;
+            } else if (candidate) {
+              titleText = i18n.updateAvailable(candidate.latestVersion);
+              titleCls = 'is-available';
+              subText = i18n.updateVersionDiff(candidate.currentVersion || CLIENT_BUILD, candidate.latestVersion);
+            } else if (state.updateCheckStatus === 'error') {
+              titleText = i18n.updateCheckFailed;
+              titleCls = 'is-error';
+            } else if (state.updateCheckStatus === 'disabled') {
+              titleText = i18n.updateCheckDisabled;
+            }
+            const hlItems = candidate && Array.isArray(candidate.releaseHighlights) ? candidate.releaseHighlights.slice(0, 3) : [];
+            const hlHtml = hlItems.length > 0
+              ? `<div class="update-pop-highlights"><div class="update-pop-hl-title">${escapeHtml(i18n.updateHighlightsTitle)}</div><ul class="update-pop-hl-list">${hlItems.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul></div>`
+              : '';
+            const recheckLabel = state.updateChecking
+              ? i18n.updateChecking
+              : (candidate || state.updateCheckStatus ? i18n.updateRecheckBtn : i18n.updateCheckBtn);
+            const actionsHtml = candidate
+              ? `<button type="button" class="update-pop-btn is-primary" data-update-copy="1">${escapeHtml(i18n.updateInsertPrompt)}</button><button type="button" class="update-pop-btn" data-update-open="1">${escapeHtml(i18n.updateNotesLabel)}</button><button type="button" class="update-pop-btn" data-update-recheck="1"${state.updateChecking ? ' disabled' : ''}>${escapeHtml(recheckLabel)}</button>${activeUp ? `<button type="button" class="update-pop-btn is-quiet" data-update-dismiss="1">${escapeHtml(i18n.updateDismiss)}</button>` : ''}`
+              : `<button type="button" class="update-pop-btn" data-update-recheck="1"${state.updateChecking ? ' disabled' : ''}>${escapeHtml(recheckLabel)}</button><button type="button" class="update-pop-btn" data-update-open="1">${escapeHtml(i18n.updateNotesLabel)}</button>`;
+            upPopEl.style.display = 'flex';
+            upPopEl.innerHTML = `<div class="update-pop-head"><div class="update-pop-titles"><div class="update-pop-title ${titleCls}">${escapeHtml(titleText)}</div>${subText ? `<div class="update-pop-sub">${escapeHtml(subText)}</div>` : ''}</div><button type="button" class="update-pop-close" data-update-close="1" aria-label="${escapeHtml(i18n.close)}">×</button></div>${hlHtml}<div class="update-pop-actions">${actionsHtml}</div>`;
+          } else {
+            upPopEl.style.display = 'none';
+            upPopEl.innerHTML = '';
+          }
+        }
+
         const upBar = document.getElementById('updateBar');
         if (upBar) {
-          const up = state.updateInfo;
-          if (up && up.latestVersion && up.latestVersion !== state.dismissedUpdateVersion) {
-            const label = i18n.updateAvailable(up.latestVersion);
-            const tip = i18n.updateTip(up.currentVersion || CLIENT_BUILD, up.latestVersion);
+          if (activeUp) {
+            const label = i18n.updateAvailable(activeUp.latestVersion);
+            const tip = i18n.updateTip(activeUp.currentVersion || CLIENT_BUILD, activeUp.latestVersion);
             upBar.style.display = 'flex';
-            upBar.innerHTML = `<span class="update-bar-left" title="${escapeHtml(tip)}"><span class="update-bar-dot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></span><span class="update-bar-actions"><button type="button" class="update-bar-btn" data-update-copy="1" title="${escapeHtml(i18n.updateCopyPrompt)}">${escapeHtml(i18n.updateCopyPrompt)}</button><button type="button" class="update-bar-btn" data-update-open="1" title="${escapeHtml(i18n.updateNotes)}">${escapeHtml(i18n.updateNotes)}</button><button type="button" class="update-bar-btn is-close" data-update-dismiss="1" title="${escapeHtml(i18n.updateDismiss)}" aria-label="${escapeHtml(i18n.updateDismiss)}">×</button></span>`;
+            upBar.innerHTML = `<span class="update-bar-left" title="${escapeHtml(tip)}"><span class="update-bar-dot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></span><span class="update-bar-actions"><button type="button" class="update-bar-btn" data-update-copy="1" title="${escapeHtml(i18n.updateInsertPrompt)}">${escapeHtml(i18n.updateCopyPrompt)}</button><button type="button" class="update-bar-btn" data-update-open="1" title="${escapeHtml(i18n.updateNotes)}">${escapeHtml(i18n.updateNotes)}</button><button type="button" class="update-bar-btn is-close" data-update-dismiss="1" title="${escapeHtml(i18n.updateDismiss)}" aria-label="${escapeHtml(i18n.updateDismiss)}">×</button></span>`;
           } else {
             upBar.style.display = 'none';
             upBar.innerHTML = '';
@@ -2360,7 +2506,12 @@
           }
           return;
         }
-        if (e.key === 'Escape' && (state.menuNodeId || state.statusPickerNodeId || state.fileFilter || (state.viewMode === 'board' && thoughtBoard && thoughtBoard.hasInspectorOpen()))) {
+        if (e.key === 'Escape' && (state.updatePopoverOpen || state.menuNodeId || state.statusPickerNodeId || state.fileFilter || (state.viewMode === 'board' && thoughtBoard && thoughtBoard.hasInspectorOpen()))) {
+          if (state.updatePopoverOpen) {
+            state.updatePopoverOpen = false;
+            render();
+            return;
+          }
           if (state.viewMode === 'board' && thoughtBoard && thoughtBoard.closeInspector()) {
             return;
           }
@@ -2423,8 +2574,12 @@
       });
 
       document.addEventListener('mousedown', (e) => {
-        if (!state.menuNodeId && !state.statusPickerNodeId) return;
+        if (!state.menuNodeId && !state.statusPickerNodeId && !state.updatePopoverOpen) return;
         let changed = false;
+        if (state.updatePopoverOpen && !(e.target && e.target.closest && e.target.closest('.update-popover, #updateCheckBtn'))) {
+          state.updatePopoverOpen = false;
+          changed = true;
+        }
         if (state.menuNodeId && !(e.target && e.target.closest && e.target.closest('.inline-actionbar, .more-btn'))) {
           state.menuNodeId = null;
           changed = true;
@@ -2469,33 +2624,36 @@
       }
 
       document.addEventListener('click', (e) => {
+        const upCloseEl = e.target.closest('[data-update-close]');
+        if (upCloseEl) {
+          state.updatePopoverOpen = false;
+          render();
+          return;
+        }
+        const upRecheckEl = e.target.closest('[data-update-recheck]');
+        if (upRecheckEl) {
+          void handleCheckUpdate();
+          return;
+        }
         const upCopyEl = e.target.closest('[data-update-copy]');
         if (upCopyEl) {
-          const up = state.updateInfo;
-          if (up) {
-            const promptText = state.lang === 'zh'
-              ? (up.upgradePromptZh || up.upgradePromptEn || '')
-              : (up.upgradePromptEn || up.upgradePromptZh || '');
-            if (promptText) copyFallback(promptText);
-            showToast(t().updatePromptCopied);
-          }
+          insertUpgradePrompt(getActiveOrDismissedUpdate());
           return;
         }
         const upOpenEl = e.target.closest('[data-update-open]');
         if (upOpenEl) {
-          const up = state.updateInfo;
-          if (up && up.releaseUrl) {
-            if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.openRelease === 'function') {
-              void window.sidecar.ui.openRelease(up.releaseUrl);
-            } else if (state.conversationId) {
-              void apiFetch('/api/action', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'open_release', conversationId: state.conversationId, url: up.releaseUrl })
-              }).catch(() => {});
-            }
-            showToast(t().updateOpened);
+          const up = getActiveOrDismissedUpdate();
+          const releaseUrl = (up && up.releaseUrl) || '';
+          if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.openRelease === 'function') {
+            void window.sidecar.ui.openRelease(releaseUrl);
+          } else {
+            void apiFetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'open_release', conversationId: state.conversationId || '', url: releaseUrl })
+            }).catch(() => {});
           }
+          showToast(t().updateOpened);
           return;
         }
         const upDismissEl = e.target.closest('[data-update-dismiss]');
@@ -2504,15 +2662,14 @@
           const ver = (up && up.latestVersion) || '';
           if (ver) {
             state.dismissedUpdateVersion = ver;
+            state.dismissedUpdateInfo = { ...up, dismissed: true };
             state.updateInfo = null;
             render();
-            if (state.conversationId || isCodexHostWithPicker()) {
-              void apiFetch('/api/action', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'dismiss_update', conversationId: state.conversationId || '', version: ver })
-              }).catch(() => {});
-            }
+            void apiFetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'dismiss_update', conversationId: state.conversationId || '', version: ver })
+            }).catch(() => {});
           }
           return;
         }
@@ -2784,6 +2941,14 @@
         }
         render();
       });
+
+      const updateCheckBtnEl = document.getElementById('updateCheckBtn');
+      if (updateCheckBtnEl) {
+        updateCheckBtnEl.addEventListener('click', () => {
+          state.updatePopoverOpen = !state.updatePopoverOpen;
+          render();
+        });
+      }
 
       document.getElementById('refreshBtn').addEventListener('click', () => { void handleRefreshClick(); });
       document.getElementById('refineBtn').addEventListener('click', (e) => { void handleRefineClick(Boolean(e && e.shiftKey)); });
