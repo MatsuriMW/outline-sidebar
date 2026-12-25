@@ -3,8 +3,8 @@ import {
   isRealUserMessage,
   normalizeRelPath,
   upsertCommandEvidence
-} from '../outline-core.mjs';
-import { extractCommandFailureHint, extractScoredThinkingCues } from '../extraction-signals.mjs';
+} from '../lib/outline-core.mjs';
+import { extractCommandFailureHint, extractScoredThinkingCues } from '../lib/extraction-signals.mjs';
 
 const FILE_EDIT_TOOL_RE = /^(write|edit|multi_edit|apply_patch|write_file|edit_file)$/i;
 const SHELL_TOOL_RE = /^(bash|shell|run_command|exec)$/i;

@@ -17,11 +17,11 @@ import {
   toMarkdown,
   updateNodeFlags,
   visibleSessionId
-} from './lib/store.js';
-import { createUpdateChecker, handleUpdateAction } from './lib/update-checker.mjs';
-import { buildGlobalBoardViewModel, globalBoardToMarkdown } from './lib/global-board-core.mjs';
-import { discoverPersistedHostSessions, resolveGitRepoRoot } from './lib/global-discovery.mjs';
-import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
+} from './dsh-store.mjs';
+import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
+import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../lib/global-board-core.mjs';
+import { discoverPersistedHostSessions, resolveGitRepoRoot } from '../lib/global-discovery.mjs';
+import { MODEL_STATUSES, buildNodesFromMessages } from '../lib/outline-core.mjs';
 import {
   BRANCH_ROLE_LABELS,
   PHASE_LABELS,
@@ -29,17 +29,17 @@ import {
   STATUS_LABELS,
   STEP_LABELS,
   UI_MESSAGES
-} from './lib/i18n-core.mjs';
+} from '../lib/browser/i18n-core.mjs';
 import {
   attachDshBranches,
   computeDshSyncSig,
   parseDshMessages
-} from './lib/dsh-sync.mjs';
-import { createRefineOrchestrator } from './lib/refine-runner.mjs';
+} from './dsh-sync.mjs';
+import { createRefineOrchestrator } from '../lib/refine-runner.mjs';
 
 export const name = 'dsh-plugin-outline-sidebar';
 
-const PKG = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const updateChecker = createUpdateChecker({
   platform: 'dsh',
   currentVersion: PKG.version,
@@ -56,8 +56,8 @@ function loadLocaleJson(relPath) {
 }
 
 const LOCALES = {
-  zh: loadLocaleJson('./locale/zh.json'),
-  en: loadLocaleJson('./locale/en.json')
+  zh: loadLocaleJson('../locale/zh.json'),
+  en: loadLocaleJson('../locale/en.json')
 };
 
 // 工具落库/读取的会话解析：显式参数 > 侧栏上报的可见聊天会话 > toolCtx 的 agent 会话。

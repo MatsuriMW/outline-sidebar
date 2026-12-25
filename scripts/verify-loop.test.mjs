@@ -57,26 +57,30 @@ test("extractTopErrors strips ANSI, skips npm wrappers, and prioritizes high-sig
 });
 
 test("planVerification routes all surfaces accurately in fast and full modes", () => {
-  const libPlan = planVerification({ changedFiles: ["lib/outline-core.mjs"], mode: "fast" });
+  const libPlan = planVerification({ changedFiles: ["lib/browser/i18n-core.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(libPlan), ["lint-arch", "test-lint-arch", "fuzz-core", "verify-all"]);
   assert.equal(libPlan.flags.agySyncRecommended, true);
   assert.equal(libPlan.flags.codexSyncRecommended, true);
   assert.equal(libPlan.flags.workbuddySyncRecommended, true);
   assert.equal(libPlan.flags.dshPackRecommended, true);
 
-  const dshOnlyLibPlan = planVerification({ changedFiles: ["lib/dsh-sync.mjs"], mode: "fast" });
-  assert.equal(dshOnlyLibPlan.flags.dshPackRecommended, true);
-  assert.equal(dshOnlyLibPlan.flags.agySyncRecommended, false);
-  assert.equal(dshOnlyLibPlan.flags.codexSyncRecommended, false);
-  assert.equal(dshOnlyLibPlan.flags.workbuddySyncRecommended, false);
+  const dshOnlyPlan = planVerification({ changedFiles: ["dsh/dsh-sync.mjs"], mode: "fast" });
+  assert.deepEqual(stepIds(dshOnlyPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
+  assert.equal(dshOnlyPlan.flags.dshPackRecommended, true);
+  assert.equal(dshOnlyPlan.flags.agySyncRecommended, false);
+  assert.equal(dshOnlyPlan.flags.codexSyncRecommended, false);
+  assert.equal(dshOnlyPlan.flags.workbuddySyncRecommended, false);
 
-  const agyScriptPlan = planVerification({ changedFiles: ["scripts/store.mjs"], mode: "fast" });
-  assert.deepEqual(stepIds(agyScriptPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
-  assert.equal(agyScriptPlan.flags.fallbackUsed, false);
-  assert.equal(agyScriptPlan.flags.agySyncRecommended, true);
+  const agyPlan = planVerification({ changedFiles: ["agy/agy-store.mjs"], mode: "fast" });
+  assert.deepEqual(stepIds(agyPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
+  assert.equal(agyPlan.flags.fallbackUsed, false);
+  assert.equal(agyPlan.flags.agySyncRecommended, true);
 
   const toolingPlan = planVerification({ changedFiles: ["scripts/verify-loop.mjs", "scripts/lint-arch.test.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(toolingPlan), ["lint-arch", "test-lint-arch", "test-verify-loop"]);
+
+  const verifyAllPlan = planVerification({ changedFiles: ["scripts/verify-all.mjs"], mode: "fast" });
+  assert.deepEqual(stepIds(verifyAllPlan), ["lint-arch", "test-lint-arch", "test-verify-loop", "verify-all"]);
 
   const sidecarPlan = planVerification({ changedFiles: ["sidecars/outline_pane/app.js"], mode: "fast" });
   assert.deepEqual(stepIds(sidecarPlan), ["lint-arch", "test-lint-arch", "verify-all"]);

@@ -13,7 +13,7 @@ import {
   regroupOutlineNodes,
   requireConversationId,
   toMarkdown
-} from './store.mjs';
+} from './agy-store.mjs';
 
 const CONV_ID_DESC =
   'Exact Conversation ID from <user_information> (required to isolate per-conversation outlines).';

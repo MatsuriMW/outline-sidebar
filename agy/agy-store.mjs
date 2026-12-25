@@ -20,7 +20,7 @@ import {
   computeBranchSig,
   mergeBranchesIntoCuratedNodes,
   readSwarmParent
-} from './branches.mjs';
+} from './agy-branches.mjs';
 import {
   getSessionPath,
   getStoreDir,
@@ -28,7 +28,7 @@ import {
   recordHookEvent,
   requireConversationId,
   saveSession
-} from './session-io.mjs';
+} from './agy-session-io.mjs';
 
 export {
   MAX_DEPTH,

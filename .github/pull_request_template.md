@@ -5,8 +5,8 @@
 
 ## Host Impact
 
-- [ ] DeepSeek Harness (`index.js`, `client.js`, `lib/store.js`)
-- [ ] Google Antigravity (`sidecars/outline_pane/`, `scripts/mcp-server.mjs`)
+- [ ] DeepSeek Harness (`dsh/dsh-host.mjs`, `dsh/dsh-client.js`, `dsh/dsh-store.mjs`)
+- [ ] Google Antigravity (`sidecars/outline_pane/`, `agy/mcp-server.mjs`)
 - [ ] OpenAI Codex Desktop (`codex/`)
 - [ ] Shared core (`lib/`)
 

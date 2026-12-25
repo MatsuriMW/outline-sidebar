@@ -23,11 +23,11 @@ const SYNC_MAP = [
   ['lib/fs-utils.mjs', 'lib/fs-utils.mjs'],
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
   ['lib/status.mjs', 'lib/status.mjs'],
-  ['lib/i18n-core.mjs', 'lib/i18n-core.mjs'],
+  ['lib/browser/i18n-core.mjs', 'lib/browser/i18n-core.mjs'],
   ['lib/harness-signals.mjs', 'lib/harness-signals.mjs'],
-  ['lib/density-model.mjs', 'lib/density-model.mjs'],
+  ['lib/browser/density-model.mjs', 'lib/browser/density-model.mjs'],
   ['lib/board-core.mjs', 'lib/board-core.mjs'],
-  ['lib/board-layout.mjs', 'lib/board-layout.mjs'],
+  ['lib/browser/board-layout.mjs', 'lib/browser/board-layout.mjs'],
   ['lib/global-board-core.mjs', 'lib/global-board-core.mjs'],
   ['lib/global-discovery.mjs', 'lib/global-discovery.mjs'],
   ['lib/ruler.mjs', 'lib/ruler.mjs'],
@@ -45,13 +45,13 @@ const SYNC_MAP = [
   ['lib/extraction-signals.mjs', 'lib/extraction-signals.mjs'],
   ['lib/panel-assembler.mjs', 'lib/panel-assembler.mjs'],
   ['lib/update-checker.mjs', 'lib/update-checker.mjs'],
-  ['scripts/session-io.mjs', 'scripts/session-io.mjs'],
-  ['scripts/store.mjs', 'scripts/store.mjs'],
-  ['scripts/branches.mjs', 'scripts/branches.mjs'],
-  ['scripts/agy-worker-pool.mjs', 'scripts/agy-worker-pool.mjs'],
-  ['scripts/refine-llm.mjs', 'scripts/refine-llm.mjs'],
-  ['scripts/mcp-server.mjs', 'scripts/mcp-server.mjs'],
-  ['scripts/hook-handler.mjs', 'scripts/hook-handler.mjs'],
+  ['agy/agy-session-io.mjs', 'agy/agy-session-io.mjs'],
+  ['agy/agy-store.mjs', 'agy/agy-store.mjs'],
+  ['agy/agy-branches.mjs', 'agy/agy-branches.mjs'],
+  ['agy/agy-worker-pool.mjs', 'agy/agy-worker-pool.mjs'],
+  ['agy/agy-refine-llm.mjs', 'agy/agy-refine-llm.mjs'],
+  ['agy/mcp-server.mjs', 'agy/mcp-server.mjs'],
+  ['agy/hook-handler.mjs', 'agy/hook-handler.mjs'],
   ['sidecars/outline_pane/sidecar.json', 'sidecars/outline_pane/sidecar.json'],
   ['sidecars/outline_pane/main.mjs', 'sidecars/outline_pane/main.mjs'],
   ['sidecars/outline_pane/index.html', 'sidecars/outline_pane/index.html'],
@@ -63,8 +63,8 @@ const SYNC_MAP = [
 ];
 
 const EXECUTABLE_TARGETS = new Set([
-  'scripts/hook-handler.mjs',
-  'scripts/mcp-server.mjs'
+  'agy/hook-handler.mjs',
+  'agy/mcp-server.mjs'
 ]);
 
 const shouldRestart = process.argv.includes('--restart');

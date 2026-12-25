@@ -348,7 +348,7 @@ dsh web
 - The panel automatically binds the active session; click the top title to switch sessions manually.
 
 <p align="center">
-  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop entry points: the in-chat Outline card and the Outline checkbox under Artifacts in the right-panel New Tab page" width="580" />
+  <img src="docs/components/entry-workbuddy.webp" alt="WorkBuddy Desktop entry points: the in-chat Outline card and the Outline checkbox under Artifacts in the right-panel New Tab page" width="580" />
 </p>
 
 <a id="open-dsh"></a>

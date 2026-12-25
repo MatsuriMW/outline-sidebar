@@ -5,15 +5,15 @@ import {
   isRealUserMessage,
   normalizeRelPath,
   stripMarkdownNoise
-} from './outline-core.mjs';
+} from '../lib/outline-core.mjs';
 import {
   indexCuratedNodesBySourceTurn,
   insertNodeAfterSubtree,
   renumberWithInheritedBranchTurns
-} from './branch-utils.mjs';
-import { parseDshMessagesWithSignals } from './parsers/dsh-transcript.mjs';
+} from '../lib/branch-utils.mjs';
+import { parseDshMessagesWithSignals } from './dsh-transcript.mjs';
 
-export { parseDshMessages, parseDshMessagesWithSignals } from './parsers/dsh-transcript.mjs';
+export { parseDshMessages, parseDshMessagesWithSignals } from './dsh-transcript.mjs';
 
 function cleanSnippet(raw, maxLen = 220) {
   const s = stripMarkdownNoise(raw)

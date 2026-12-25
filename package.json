@@ -3,7 +3,7 @@
   "version": "1.11.2",
   "description": "Lightweight 3-level topic cognitive map sidebar for DeepSeek Harness (dsh), Google Antigravity, OpenAI Codex Desktop, and WorkBuddy Desktop. · 面向 DeepSeek Harness、Google Antigravity、OpenAI Codex Desktop 与 WorkBuddy Desktop 的三层话题认知目录侧边栏插件。",
   "type": "module",
-  "main": "./index.js",
+  "main": "./dsh/dsh-host.mjs",
   "license": "AGPL-3.0-only",
   "author": {
     "name": "MatsuriMW",
@@ -38,7 +38,7 @@
     "test:fuzz": "node --test ./scripts/outline-core-fuzz.test.mjs",
     "verify:fast": "node ./scripts/verify-loop.mjs --mode fast",
     "verify:full": "node ./scripts/verify-loop.mjs --mode full",
-    "sync:agy": "node ./scripts/sync-agy.mjs",
+    "sync:agy": "node ./agy/sync-agy.mjs",
     "sync:codex": "node ./codex/sync-codex.mjs",
     "sync:workbuddy": "node ./workbuddy/sync-workbuddy.mjs"
   },
@@ -55,16 +55,15 @@
     }
   },
   "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
+    ".": "./dsh/dsh-host.mjs",
+    "./client": "./dsh/dsh-client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "files": [
-    "index.js",
-    "client.js",
+    "dsh",
     "lib",
     "skills/outline",
     "cordis.patch.yml",
