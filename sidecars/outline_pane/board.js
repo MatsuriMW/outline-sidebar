@@ -468,8 +468,7 @@ window.__OUTLINE_BOARD__ = (function () {
       const blocks = (lastBoardVm && Array.isArray(lastBoardVm.blocks) && lastBoardVm.blocks) || [];
       if (blocks.length < 2) return;
       const activeId = lastBoardVm.activeBlockId || blocks[blocks.length - 1].id;
-      const renderedBlocks = (lastLayout && Array.isArray(lastLayout.blocks) && lastLayout.blocks) || blocks;
-      const hasExpandedOther = renderedBlocks.some((b) => b.id !== activeId && !b.isCollapsed);
+      const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
       if (hasExpandedOther) {
         collapsedBlockIds = new Set(blocks.filter((b) => b.id !== activeId).map((b) => b.id));
         collapsedBlockIds.delete(activeId);
@@ -593,7 +592,7 @@ window.__OUTLINE_BOARD__ = (function () {
       if (blocks.length >= 2) {
         const activeId = lastBoardVm.activeBlockId || blocks[blocks.length - 1].id;
         const blkLayMap = (lastLayout && lastLayout.blockMap) || {};
-        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !(blkLayMap[b.id] ? blkLayMap[b.id].isCollapsed : collapsedBlockIds.has(b.id)));
+        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
         const pillsHtml = blocks
           .map((blk, idx) => {
             const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : idx + 1;

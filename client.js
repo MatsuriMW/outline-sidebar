@@ -4782,6 +4782,7 @@
       const pendingFocusIdRef = useRef(null);
       const pendingFocusBlockIdRef = useRef(null);
       const pendingCurrentRef = useRef(false);
+      const prevLayoutModeRef = useRef('');
       const lastFocusedBlockIdRef = useRef(null);
       const attentionIdxRef = useRef(0);
       const pivotIdxRef = useRef(0);
@@ -4836,6 +4837,17 @@
 
       useEffect(() => {
         fittedOnceRef.current = false;
+        prevLayoutModeRef.current = '';
+        pendingFocusIdRef.current = null;
+        pendingFocusBlockIdRef.current = null;
+        pendingCurrentRef.current = false;
+        panDragRef.current = null;
+        setIsPanning(false);
+        stopCamAnim();
+        if (pulseTimerRef.current) {
+          clearTimeout(pulseTimerRef.current);
+          pulseTimerRef.current = null;
+        }
         setSelectedId(null);
         setModeOverride('');
         setDetailModeOverride('');
@@ -4846,7 +4858,7 @@
         attentionIdxRef.current = 0;
         pivotIdxRef.current = 0;
         setPulseTarget({ blockId: null, cardId: null });
-      }, [sessionId]);
+      }, [sessionId, stopCamAnim]);
 
       useEffect(() => {
         const el = vpRef.current;
@@ -4896,8 +4908,8 @@
         const target = lay || layoutRef.current;
         const el = vpRef.current;
         if (!target || !el) return;
-        const w = el.clientWidth || vpSize.w || 380;
-        const h = el.clientHeight || vpSize.h || 480;
+        const w = el.clientWidth || 0;
+        const h = el.clientHeight || 0;
         if (w < 40 || h < 40) return;
         let nextCam;
         if (target.mode === 'vertical') {
@@ -4925,14 +4937,28 @@
         }
         fittedOnceRef.current = true;
         applyCam(nextCam, { animate: false, clamp: true });
-      }, [vpSize.w, vpSize.h, applyCam]);
+      }, [applyCam]);
 
       useEffect(() => {
         if (!layout) return;
-        if (!fittedOnceRef.current) {
+        if (!fittedOnceRef.current || (prevLayoutModeRef.current && prevLayoutModeRef.current !== layout.mode)) {
+          prevLayoutModeRef.current = layout.mode;
           fitCamera(layout);
+          return;
         }
-      }, [layout, fitCamera]);
+        prevLayoutModeRef.current = layout.mode;
+        const el = vpRef.current;
+        const w = (el && el.clientWidth) || 0;
+        const h = (el && el.clientHeight) || 0;
+        if (w >= 40 && h >= 40) {
+          const cur = camRef.current;
+          const clamped = BOARD_LAYOUT_HELPERS.clampCamera(cur, { width: layout.width, height: layout.height }, w, h);
+          if (Math.abs(clamped.x - cur.x) > 0.5 || Math.abs(clamped.y - cur.y) > 0.5 || Math.abs(clamped.zoom - cur.zoom) > 0.0001) {
+            camRef.current = clamped;
+            setCam(clamped);
+          }
+        }
+      }, [layout, vpSize.w, vpSize.h, fitCamera]);
 
       useEffect(() => {
         if (fitTrigger > 0) fitCamera();
@@ -5095,17 +5121,55 @@
 
       useEffect(() => {
         if (!layout) return;
-        if (pendingFocusIdRef.current && layout.cardMap && layout.cardMap[pendingFocusIdRef.current]) {
+        if (pendingFocusIdRef.current) {
           const tid = pendingFocusIdRef.current;
-          pendingFocusIdRef.current = null;
-          centerAndSelectCard(layout, tid);
+          if (layout.cardMap && layout.cardMap[tid]) {
+            pendingFocusIdRef.current = null;
+            centerAndSelectCard(layout, tid);
+          } else {
+            const hitPill = (layout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(tid));
+            const hitCluster = !hitPill
+              ? (layout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === tid))
+              : null;
+            const hit = hitPill || hitCluster;
+            if (hit && hit.id) {
+              setExpandedClusters((cur) => {
+                if (cur.has(hit.id)) return cur;
+                const next = new Set(cur);
+                next.add(hit.id);
+                return next;
+              });
+            } else {
+              pendingFocusIdRef.current = null;
+            }
+          }
         }
-        if (pendingFocusBlockIdRef.current && layout.blockMap && layout.blockMap[pendingFocusBlockIdRef.current]) {
+        if (pendingFocusBlockIdRef.current) {
           const bid = pendingFocusBlockIdRef.current;
           pendingFocusBlockIdRef.current = null;
-          centerBlock(layout, bid);
+          if (layout.blockMap && layout.blockMap[bid]) {
+            centerBlock(layout, bid);
+          }
         }
         if (pendingCurrentRef.current) {
+          const curBoard = boardRef.current;
+          const targetCardId = (curBoard && curBoard.activeCardId) || layout.activeCardId;
+          if (targetCardId && layout.cardMap && !layout.cardMap[targetCardId]) {
+            const hitPill = (layout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(targetCardId));
+            const hitCluster = !hitPill
+              ? (layout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === targetCardId))
+              : null;
+            const hit = hitPill || hitCluster;
+            if (hit && hit.id) {
+              setExpandedClusters((cur) => {
+                if (cur.has(hit.id)) return cur;
+                const next = new Set(cur);
+                next.add(hit.id);
+                return next;
+              });
+              return;
+            }
+          }
           pendingCurrentRef.current = false;
           centerCurrent(layout);
         }
@@ -5115,12 +5179,14 @@
         const lay = layoutRef.current;
         const curBoard = boardRef.current;
         if (!lay || !lay.cardMap) return;
+        pendingFocusBlockIdRef.current = null;
+        pendingCurrentRef.current = false;
         if (!lay.cardMap[nodeId]) {
           const ownerBlk = (curBoard && Array.isArray(curBoard.blocks) ? curBoard.blocks : []).find((b) =>
             (b.stepIds || []).includes(nodeId)
           );
           let changed = false;
-          if (ownerBlk) {
+          if (ownerBlk && lay.blockMap && lay.blockMap[ownerBlk.id] && lay.blockMap[ownerBlk.id].isCollapsed) {
             setCollapsedBlockIds((cur) => {
               if (!cur.has(ownerBlk.id)) return cur;
               const next = new Set(cur);
@@ -5136,6 +5202,7 @@
           const hit = hitPill || hitCluster;
           if (hit && hit.id) {
             setExpandedClusters((cur) => {
+              if (cur.has(hit.id)) return cur;
               const next = new Set(cur);
               next.add(hit.id);
               return next;
@@ -5145,12 +5212,15 @@
           if (changed) pendingFocusIdRef.current = nodeId;
           return;
         }
+        pendingFocusIdRef.current = null;
         centerAndSelectCard(lay, nodeId);
       }, [centerAndSelectCard]);
 
       const focusBlock = useCallback((blockId) => {
         const lay = layoutRef.current;
         if (!blockId || !lay) return;
+        pendingFocusIdRef.current = null;
+        pendingCurrentRef.current = false;
         const blkRect = lay.blockMap && lay.blockMap[blockId];
         if (blkRect && blkRect.isCollapsed) {
           pendingFocusBlockIdRef.current = blockId;
@@ -5162,6 +5232,7 @@
           });
           return;
         }
+        pendingFocusBlockIdRef.current = null;
         centerBlock(lay, blockId);
       }, [centerBlock]);
 
@@ -5169,6 +5240,8 @@
         const curBoard = boardRef.current;
         const lay = layoutRef.current;
         if (!curBoard || !lay) return;
+        pendingFocusIdRef.current = null;
+        pendingFocusBlockIdRef.current = null;
         const targetBlkId = curBoard.activeBlockId || lay.activeBlockId;
         const targetCardId = curBoard.activeCardId || lay.activeCardId;
         let needWait = false;
@@ -5189,6 +5262,7 @@
           const hit = hitPill || hitCluster;
           if (hit && hit.id) {
             setExpandedClusters((cur) => {
+              if (cur.has(hit.id)) return cur;
               const next = new Set(cur);
               next.add(hit.id);
               return next;
@@ -5200,6 +5274,7 @@
           pendingCurrentRef.current = true;
           return;
         }
+        pendingCurrentRef.current = false;
         centerCurrent(lay);
       }, [centerCurrent]);
 
@@ -5236,8 +5311,7 @@
         const blocks = (board && Array.isArray(board.blocks) && board.blocks) || [];
         if (blocks.length < 2) return;
         const activeId = board.activeBlockId || blocks[blocks.length - 1].id;
-        const renderedBlocks = (layout && Array.isArray(layout.blocks) && layout.blocks) || blocks;
-        const hasExpandedOther = renderedBlocks.some((b) => b.id !== activeId && !b.isCollapsed);
+        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
         fittedOnceRef.current = false;
         if (hasExpandedOther) {
           const next = new Set(blocks.filter((b) => b.id !== activeId).map((b) => b.id));
@@ -5379,12 +5453,20 @@
                       h('button', {
                         type: 'button',
                         className: `dsh-ol-board-mbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`,
-                        onClick: () => { fittedOnceRef.current = false; setDetailModeOverride('spine'); }
+                        onClick: () => {
+                          if (effectiveDetailMode === 'spine') return;
+                          fittedOnceRef.current = false;
+                          setDetailModeOverride('spine');
+                        }
                       }, i18n.boardModeSpine),
                       h('button', {
                         type: 'button',
                         className: `dsh-ol-board-mbtn${effectiveDetailMode === 'full' ? ' active' : ''}`,
-                        onClick: () => { fittedOnceRef.current = false; setDetailModeOverride('full'); }
+                        onClick: () => {
+                          if (effectiveDetailMode === 'full') return;
+                          fittedOnceRef.current = false;
+                          setDetailModeOverride('full');
+                        }
                       }, i18n.boardModeFull)
                     )
                   : null
@@ -5392,7 +5474,7 @@
               blocksList.length >= 2
                 ? (() => {
                     const activeId = board.activeBlockId || blocksList[blocksList.length - 1].id;
-                    const hasExpandedOther = blocksList.some((b) => b.id !== activeId && !(blkLayMap[b.id] ? blkLayMap[b.id].isCollapsed : collapsedBlockIds.has(b.id)));
+                    const hasExpandedOther = blocksList.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
                     return h('div', { className: 'dsh-ol-board-stagerow' },
                       h('div', { className: 'dsh-ol-board-stagerail' },
                         blocksList.map((blk, idx) => {
@@ -5816,19 +5898,34 @@
                   type: 'button',
                   className: 'dsh-ol-board-cbtn',
                   title: i18n.boardZoomOut,
-                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 0.84))
+                  onClick: () => {
+                    stopCamAnim();
+                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
+                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
+                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 0.84));
+                  }
                 }, ICON_MINUS()),
                 h('button', {
                   type: 'button',
                   className: 'dsh-ol-board-cpct',
                   title: i18n.boardZoomReset,
-                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 1 / cur.zoom))
+                  onClick: () => {
+                    stopCamAnim();
+                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
+                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
+                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 1 / camRef.current.zoom));
+                  }
                 }, `${Math.round(cam.zoom * 100)}%`),
                 h('button', {
                   type: 'button',
                   className: 'dsh-ol-board-cbtn',
                   title: i18n.boardZoomIn,
-                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 1.19))
+                  onClick: () => {
+                    stopCamAnim();
+                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
+                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
+                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 1.19));
+                  }
                 }, ICON_PLUS()),
                 h('span', { className: 'dsh-ol-board-csep' }),
                 h('button', {
@@ -7674,18 +7771,17 @@
       useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         const onKey = (e) => {
-          if (e.isComposing) return;
+          if (e.isComposing || e.defaultPrevented) return;
           const activeEl = document.activeElement;
           const tag = activeEl && activeEl.tagName;
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) return;
+          if (!rootRef.current || rootRef.current.offsetParent === null || !rootRef.current.contains(activeEl)) return;
           if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (!rootRef.current || (!rootRef.current.contains(activeEl) && activeEl !== document.body)) return;
             e.preventDefault();
             const next = viewMode === 'board' ? 'tree' : 'board';
             setViewMode(next);
             if (next === 'board') setBoardFitTrigger((v) => v + 1);
           } else if (viewMode === 'board' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (!rootRef.current || (!rootRef.current.contains(activeEl) && activeEl !== document.body)) return;
             const api = boardApiRef.current;
             if (e.key === '0' || e.key === 'f' || e.key === 'F') {
               e.preventDefault();
