@@ -25,6 +25,7 @@ const SYNC_MAP = [
   ['lib/fs-utils.mjs', 'lib/fs-utils.mjs'],
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
   ['lib/status.mjs', 'lib/status.mjs'],
+  ['lib/i18n-core.mjs', 'lib/i18n-core.mjs'],
   ['lib/harness-signals.mjs', 'lib/harness-signals.mjs'],
   ['lib/density-model.mjs', 'lib/density-model.mjs'],
   ['lib/board-core.mjs', 'lib/board-core.mjs'],

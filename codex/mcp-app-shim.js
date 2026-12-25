@@ -22,6 +22,7 @@
   var receivedInitialBind = Boolean(currentConvId);
   var pendingThreadsCache = null;
   var serverHostLocale = '';
+  var serverHostLocaleExplicit = false;
   var ctxLocale = '';
   var fallbackPickerTimer = null;
 
@@ -282,8 +283,25 @@
           ? payload.outline.updateInfo
           : undefined;
     var hl = normalizeLocale(payload.hostLocale || (payload.outline && payload.outline.hostLocale));
-    if (hl) serverHostLocale = hl;
+    var hasExplicit =
+      typeof payload.hostLocaleExplicit === 'boolean' ||
+      Boolean(payload.outline && typeof payload.outline.hostLocaleExplicit === 'boolean');
+    var hlExp =
+      typeof payload.hostLocaleExplicit === 'boolean'
+        ? payload.hostLocaleExplicit
+        : payload.outline && typeof payload.outline.hostLocaleExplicit === 'boolean'
+          ? payload.outline.hostLocaleExplicit
+          : false;
+    if (hl) {
+      if (hasExplicit) {
+        serverHostLocaleExplicit = hlExp;
+      } else if (hl !== serverHostLocale) {
+        serverHostLocaleExplicit = false;
+      }
+      serverHostLocale = hl;
+    }
     var effectiveLocale = serverHostLocale || ctxLocale || '';
+    var effectiveLocaleExplicit = serverHostLocale ? serverHostLocaleExplicit : false;
     if (threads) pendingThreadsCache = threads;
     if (tid) {
       receivedInitialBind = true;
@@ -294,12 +312,23 @@
         initialPayload: initialOutline,
         threads: threads,
         locale: effectiveLocale,
+        localeExplicit: effectiveLocaleExplicit,
         updateInfo: updateInfo
       });
     } else if (threads && !currentConvId) {
-      emitHostBind({ conversationId: '', threads: threads, locale: effectiveLocale, updateInfo: updateInfo });
+      emitHostBind({
+        conversationId: '',
+        threads: threads,
+        locale: effectiveLocale,
+        localeExplicit: effectiveLocaleExplicit,
+        updateInfo: updateInfo
+      });
     } else if (hl || updateInfo !== undefined) {
-      emitHostBind({ locale: hl, updateInfo: updateInfo });
+      emitHostBind({
+        locale: hl,
+        localeExplicit: hl ? effectiveLocaleExplicit : hasExplicit ? hlExp : undefined,
+        updateInfo: updateInfo
+      });
     }
   }
 

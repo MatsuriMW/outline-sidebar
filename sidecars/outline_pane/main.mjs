@@ -35,6 +35,7 @@ const INDEX_HTML_PATH = path.join(__dirname, 'index.html');
 const ASSET_PATHS = {
   html: INDEX_HTML_PATH,
   styles: path.join(__dirname, 'styles.css'),
+  i18n: path.resolve(__dirname, '../../lib/i18n-core.mjs'),
   icons: path.join(__dirname, 'icons.js'),
   density: path.resolve(__dirname, '../../lib/density-model.mjs'),
   boardLayout: path.resolve(__dirname, '../../lib/board-layout.mjs'),
@@ -60,6 +61,10 @@ export function readIndexHtml() {
   }
   const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
   const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
+  const i18n = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.i18n, 'utf8'),
+    '__OUTLINE_I18N__'
+  );
   const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
   const density = wrapZeroImportEsmAsGlobal(
     fs.readFileSync(ASSET_PATHS.density, 'utf8'),
@@ -74,6 +79,7 @@ export function readIndexHtml() {
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const assembled = tpl
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
+    .replace('/* __OUTLINE_I18N__ */', () => i18n)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
     .replace('/* __OUTLINE_DENSITY__ */', () => density)
     .replace('/* __OUTLINE_BOARD_LAYOUT__ */', () => boardLayout)
@@ -242,6 +248,7 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/fs-utils.mjs'),
     path.resolve(__dirname, '../../lib/evidence.mjs'),
     path.resolve(__dirname, '../../lib/status.mjs'),
+    path.resolve(__dirname, '../../lib/i18n-core.mjs'),
     path.resolve(__dirname, '../../lib/harness-signals.mjs'),
     path.resolve(__dirname, '../../lib/density-model.mjs'),
     path.resolve(__dirname, '../../lib/board-core.mjs'),

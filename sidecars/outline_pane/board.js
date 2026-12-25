@@ -1,46 +1,12 @@
 window.__OUTLINE_BOARD__ = (function () {
   const EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises']);
 
-  const PHASE_LABEL_ZH = {
-    explore: '探索',
-    hypothesize: '假设',
-    pivot: '转向',
-    build: '实现',
-    verify: '验证',
-    decide: '定论'
-  };
-  const PHASE_LABEL_EN = {
-    explore: 'Explore',
-    hypothesize: 'Hypothesize',
-    pivot: 'Pivot',
-    build: 'Build',
-    verify: 'Verify',
-    decide: 'Decide'
-  };
-
-  const STEP_LABEL_ZH = {
-    goal: '目标',
-    question: '提问',
-    hypothesis: '假设',
-    finding: '发现',
-    pivot: '转向',
-    decision: '定论',
-    action: '行动',
-    blocker: '阻塞'
-  };
-  const STEP_LABEL_EN = {
-    goal: 'Goal',
-    question: 'Question',
-    hypothesis: 'Hypothesis',
-    finding: 'Finding',
-    pivot: 'Pivot',
-    decision: 'Decision',
-    action: 'Action',
-    blocker: 'Blocker'
-  };
-
   function getLayoutEngine() {
     return window.__OUTLINE_BOARD_LAYOUT__ || null;
+  }
+
+  function getI18nCore() {
+    return window.__OUTLINE_I18N__ || null;
   }
 
   function createThoughtBoard(opts) {
@@ -102,56 +68,70 @@ window.__OUTLINE_BOARD__ = (function () {
     let dom = null;
 
     function labels() {
-      const zh = lastLang === 'zh';
+      const core = getI18nCore();
+      const d =
+        core && typeof core.createI18n === 'function'
+          ? core.createI18n(lastLang)
+          : {
+              isZh: lastLang !== 'en',
+              phaseLabel: (k) => String(k || ''),
+              stepLabel: (k) => String(k || ''),
+              branchRoleLabel: (k) => String(k || ''),
+              openCountLabel: (n) => String(n),
+              foldRoutine: (n) => `+${n}`,
+              branchClusterCollapsed: (n) => String(n),
+              branchClusterExpanded: (n) => String(n),
+              boardStageFallback: (n) => String(n)
+            };
       return {
-        zh,
-        emptyUnbound: zh ? '当前面板未绑定具体会话。' : 'No conversation bound to this pane.',
-        emptyWait: zh ? '会话尚无轮次，发送消息并刷新后将自动生成思维链白板。' : 'No turns yet. Send a message and refresh to see the thought-chain board.',
-        draftBadge: zh ? '启发式草图 · 点「精细化」生成语义连线与转折' : 'Draft graph · click Refine for semantic links & pivots',
-        draftRefiningBadge: zh ? '正在流式整理思维链与语义连线…' : 'Streaming thought-chain blocks & semantic links…',
-        pivotsTitle: zh ? '关键转向' : 'Pivots',
-        collapse: zh ? '收起' : 'Hide',
-        expand: zh ? '展开' : 'Show',
-        zoomOut: zh ? '缩小' : 'Zoom out',
-        zoomIn: zh ? '放大' : 'Zoom in',
-        zoomReset: zh ? '重置缩放' : 'Reset zoom',
-        fit: zh ? '适应画布 (F)' : 'Fit view (F)',
-        toHorizontal: zh ? '切换横向网格' : 'Switch to spatial grid',
-        toVertical: zh ? '切换纵向流' : 'Switch to vertical flow',
-        copyMermaid: zh ? '复制 Mermaid' : 'Copy Mermaid',
-        whyLabel: zh ? '转向理由' : 'Why',
-        thinkingLabel: zh ? '推理线索' : 'Thinking cue',
-        concLabel: zh ? '结论' : 'Conclusion',
-        quote: zh ? '引用' : 'Quote',
-        reveal: zh ? '看目录原文' : 'Reveal in outline',
-        openFile: zh ? '打开文件' : 'Open file',
-        openChat: zh ? '打开子会话 ↗' : 'Open chat ↗',
-        close: zh ? '关闭' : 'Close',
-        openItems: (n) => (zh ? `${n} 待定` : `${n} open`),
-        tailTag: zh ? '未精排' : 'New',
-        subBadge: zh ? '子会话' : 'subagent',
-        swarmBadge: 'Swarm',
-        verifiedTip: zh ? '已通过命令验证' : 'Verified',
-        staleBadge: zh ? '待复验' : 'stale',
-        modeSpine: zh ? '骨干' : 'Spine',
-        modeFull: zh ? '全部' : 'All',
-        outcomeJump: zh ? '成果' : 'Outcome',
-        outcomeTitle: zh ? '本场成果总账' : 'Session Outcome',
-        outcomeDecisions: zh ? '最终定论' : 'Decisions',
-        outcomeDeliverables: zh ? '实质产出' : 'Deliverables',
-        outcomeOpen: zh ? '未尽事项' : 'Open Items',
-        copyStage: zh ? '复制阶段交接卡' : 'Copy stage handoff',
-        copyOutcome: zh ? '复制总账' : 'Copy recap',
-        supersededTag: zh ? '已转向' : 'Revised',
-        foldRoutine: (n) => (zh ? `+${n} 执行步` : `+${n} routine`),
-        branchClusterCollapsed: (n, ok, err, run) => {
-          const parts = [zh ? `${n} 子任务` : `${n} subagents`];
-          if (run > 0) parts.push(`${run}▶`);
-          if (err > 0) parts.push(`${err}!`);
-          if (ok > 0) parts.push(`${ok}✓`);
-          return parts.join(' · ');
-        },
-        branchClusterExpanded: (n) => (zh ? `收起 ${n} 子任务` : `Hide ${n} subagents`)
+        raw: d,
+        zh: d.isZh,
+        emptyUnbound: d.boardEmptyUnbound,
+        emptyWait: d.boardEmptyWait,
+        draftBadge: d.boardDraftHint,
+        draftRefiningBadge: d.boardDraftRefiningHint,
+        pivotsTitle: d.boardPivotsTitle,
+        collapse: d.boardCollapse,
+        expand: d.boardExpand,
+        zoomOut: d.boardZoomOut,
+        zoomIn: d.boardZoomIn,
+        zoomReset: d.boardZoomReset,
+        fit: d.boardFit,
+        toHorizontal: d.boardToHorizontal,
+        toVertical: d.boardToVertical,
+        copyMermaid: d.boardCopyMermaid,
+        whyLabel: d.boardWhyLabel,
+        thinkingLabel: d.boardThinkingLabel,
+        concLabel: d.boardConcLabel,
+        quote: d.quote,
+        reveal: d.boardReveal,
+        openFile: d.boardOpenFile,
+        openChat: d.boardOpenChat,
+        close: d.close,
+        openItems: d.openCountLabel,
+        tailTag: d.boardTailTag,
+        subBadge: d.sub,
+        swarmBadge: d.swarm,
+        verifiedTip: d.verifiedTip,
+        staleBadge: d.stale,
+        modeSpine: d.boardModeSpine,
+        modeFull: d.boardModeFull,
+        outcomeJump: d.boardOutcomeJump,
+        outcomeTitle: d.boardOutcomeTitle,
+        outcomeDecisions: d.boardOutcomeDecisions,
+        outcomeDeliverables: d.boardOutcomeDeliverables,
+        outcomeOpen: d.boardOutcomeOpen,
+        copyStage: d.boardCopyStage,
+        copyOutcome: d.boardCopyOutcome,
+        supersededTag: d.boardSupersededTag,
+        foldRoutine: d.foldRoutine,
+        branchClusterCollapsed: d.branchClusterCollapsed,
+        branchClusterExpanded: d.branchClusterExpanded,
+        phaseLabel: d.phaseLabel,
+        stepLabel: d.stepLabel,
+        branchRoleLabel: d.branchRoleLabel,
+        stageFallback: d.boardStageFallback,
+        stageDefault: d.boardStageDefault
       };
     }
 
@@ -435,8 +415,7 @@ window.__OUTLINE_BOARD__ = (function () {
       const card = lastLayout.cardMap[selectedCardId];
       const l = labels();
       const stMeta = getStatusMeta(card.effectiveStatus);
-      const stepLabels = l.zh ? STEP_LABEL_ZH : STEP_LABEL_EN;
-      const stepLabel = card.stepKind ? (stepLabels[card.stepKind] || '') : '';
+      const stepLabel = card.stepKind ? l.stepLabel(card.stepKind) : '';
       const turnText = card.isBranch ? '↳' : card.turn > 0 ? formatTurn(card.turn) : '';
       const files = Array.isArray(card.touchedFiles) ? card.touchedFiles : [];
       const firstFile = files[0] || '';
@@ -450,8 +429,7 @@ window.__OUTLINE_BOARD__ = (function () {
       }
       if (card.why) {
         metaRows.push(`<div class="board-insp-line is-why"><span class="board-insp-key">${escapeHtml(l.whyLabel)}</span><span class="board-insp-val">${escapeHtml(card.why)}</span></div>`);
-      }
-      if (card.reasoningPreview) {
+      } else if (card.reasoningPreview) {
         metaRows.push(`<div class="board-insp-line is-thinking"><span class="board-insp-key">${escapeHtml(l.thinkingLabel)}</span><span class="board-insp-val">${escapeHtml(card.reasoningPreview)}</span></div>`);
       }
 
@@ -576,10 +554,11 @@ window.__OUTLINE_BOARD__ = (function () {
         .join('');
 
       // Blocks
-      const phaseLabels = l.zh ? PHASE_LABEL_ZH : PHASE_LABEL_EN;
       dom.blocksLayer.innerHTML = lastLayout.blocks
-        .map((blk) => {
-          const phaseLbl = blk.phase ? (phaseLabels[blk.phase] || '') : '';
+        .map((blk, blkIdx) => {
+          const phaseLbl = blk.phase ? l.phaseLabel(blk.phase) : '';
+          const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
+          const blkTitle = blk.title || l.stageFallback(stageNum);
           const blkCls = [
             'board-block',
             `is-c-${blk.colorKey || 'gray'}`,
@@ -596,7 +575,7 @@ window.__OUTLINE_BOARD__ = (function () {
             `<div class="${blkCls}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
             `  <div class="board-block-head">`,
             phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
-            `    <span class="board-block-title" title="${escapeHtml(blk.title)}">${escapeHtml(blk.title)}</span>`,
+            `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
             `    ${rangeHtml}`,
             `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>`,
             `  </div>`,
@@ -607,12 +586,15 @@ window.__OUTLINE_BOARD__ = (function () {
         .join('');
 
       // Step cards + routine fold pills + branch cluster pills + outcome ledger card
-      const stepLabels = l.zh ? STEP_LABEL_ZH : STEP_LABEL_EN;
       const cardsHtml = lastLayout.cards
         .map((c) => {
           const stMeta = getStatusMeta(c.effectiveStatus);
-          const roleLabel = c.isBranch ? (l.zh ? c.branchRoleZh : c.branchRoleEn) : '';
-          const stepLbl = c.stepKind ? (stepLabels[c.stepKind] || '') : roleLabel;
+          const roleLabel = c.isBranch
+            ? (c.branchRoleKey
+                ? l.branchRoleLabel(c.kind === 'swarm' && c.branchRoleKey === 'worker' ? 'swarm' : c.branchRoleKey)
+                : (l.zh ? c.branchRoleZh : c.branchRoleEn))
+            : '';
+          const stepLbl = c.stepKind ? l.stepLabel(c.stepKind) : roleLabel;
           const isMatch = !lastFilterActive || matchSet.has(c.id);
           const cls = [
             'board-card',
@@ -927,7 +909,7 @@ window.__OUTLINE_BOARD__ = (function () {
             renderCanvas({ forceFit: true });
           } else if (cmd === 'copy-mermaid') {
             if (lastBoardVm && onCopyMermaid && engine && typeof engine.boardToMermaid === 'function') {
-              onCopyMermaid(engine.boardToMermaid(lastBoardVm));
+              onCopyMermaid(engine.boardToMermaid(lastBoardVm, lastLang));
             }
           }
           return;

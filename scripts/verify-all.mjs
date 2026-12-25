@@ -172,11 +172,12 @@ assert(
   'sidecar reclaims horizontal space while keeping leaf-bullet, fixed turn-num width, and Density-3 compacted-note'
 );
 assert(sidecarApp.includes('fold-toggle-btn') && sidecarApp.includes('leaf-bullet') && sidecarStyles.includes('.fold-toggle-btn') && sidecarStyles.includes('.leaf-bullet'), 'sidecar renders outliner chevrons and leaf bullets');
-assert(sidecarApp.includes('同改此文件'), 'sidecar uses 同改此文件 conflict label');
+const sidecarI18nSrc = fs.readFileSync(path.join(ROOT, 'lib/i18n-core.mjs'), 'utf8');
+assert(sidecarI18nSrc.includes("conflictLabel: '同改此文件：'") && sidecarApp.includes('i18n.conflictLabel'), 'sidecar uses 同改此文件 conflict label from i18n-core');
 assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStatusSvg'), 'sidecar icons.js exports 8-status icons');
 assert(sidecarIcons.includes('ICON_PIN') && sidecarIcons.includes('ICON_PIN_FILLED') && sidecarIcons.includes('M9.3 2.5L13.5 6.7'), 'sidecar icons.js exports standard pushpin outline and filled icons');
 assert(!sidecarApp.includes('◉'), 'sidecar app.js replaces legacy ◉ pin glyph with pushpin SVG');
-assert(sidecarApp.includes("pin: '置顶'") && sidecarApp.includes("unpin: '取消置顶'") && sidecarApp.includes('pinnedAnchors'), 'sidecar app.js uses 置顶 copy and renders pinnedAnchors in resume banner');
+assert(sidecarI18nSrc.includes("pin: '置顶'") && sidecarI18nSrc.includes("unpin: '取消置顶'") && sidecarApp.includes('i18n.unpin : i18n.pin') && sidecarApp.includes('pinnedAnchors'), 'sidecar uses 置顶 copy from i18n-core and renders pinnedAnchors in resume banner');
 assert(sidecarRuler.includes('spark-pin-mark') && sidecarRuler.includes('is-pinned') && sidecarStyles.includes('.spark-pin-mark') && sidecarStyles.includes('.spark-cell.is-pinned'), 'AGY/Codex Attention Ruler renders visible pushpin crown for pinned items');
 const sidecarStatusMetaBlock = (sidecarIcons.match(/const STATUS_META = \{[\s\S]*?\n\s*\};/) || [''])[0];
 assert(sidecarStatusMetaBlock.length > 0, 'sidecar icons.js defines STATUS_META block');
@@ -1018,8 +1019,10 @@ assert.equal(refOk.status, 200, 'Silent refine succeeds');
 assert.equal(refOk.body.value.refined, true);
 assert.equal(refOk.body.value.title, 'Swarm 审查会话', 'Silent refine updates sessionTitle');
 assert(refOk.body.value.nodes.some((n) => n.kind === 'swarm' && n.title === 'reviewer'), 'Silent refine preserves Swarm branches');
-const swMd = toMarkdown(refOk.body.value, 'all');
-assert(swMd.includes('[swarm]'), 'toMarkdown includes [swarm] tag');
+const swMdZh = toMarkdown(refOk.body.value, 'all', 'zh');
+const swMdEn = toMarkdown(refOk.body.value, 'all', 'en');
+assert(swMdZh.includes('[协作]') && !swMdZh.includes('(Outline)'), 'toMarkdown zh uses pure Chinese [协作] tag without bilingual header');
+assert(swMdEn.includes('[swarm]') && !swMdEn.includes('会话目录'), 'toMarkdown en uses pure English [swarm] tag without Chinese header');
 // Re-refine must not nest previous topic header as a turn
 const refTwice = await sidecarMod.handleOutlineAction({ action: 'refine', conversationId: swarmCoordId });
 assert.equal(refTwice.status, 200);
@@ -3666,7 +3669,8 @@ for (const rel of [
 
       // 5. Markdown export, stats, and MCP schema support `qa` lens
       const qaMd = toMarkdown(qaSession, 'qa');
-      assert(qaMd.includes('为什么这里要用 SQLite') && qaMd.includes('- A: '), 'qa Markdown exports questions with A: answers');
+      assert(qaMd.includes('为什么这里要用 SQLite') && qaMd.includes('- 答: '), 'qa Markdown exports Chinese questions with pure Chinese 答: answers');
+      assert(toMarkdown(qaSession, 'qa', 'en').includes('- A: '), 'qa Markdown exports A: answers in English mode');
       assert(qaMd.includes('它和 rollout JSONL 有什么区别？'), 'qa Markdown includes restored question');
       assert(!qaMd.includes('修改 README'), 'qa Markdown excludes pure execution turns');
       assert.equal(buildOutlineStats(qaSession.nodes).questionsCount, 2, 'Stats counts questions accurately');
@@ -4853,6 +4857,43 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     );
     release();
     await pendingRun;
+    // 24g. Layered i18n SSOT (lib/i18n-core.mjs) & host assembly verification
+    const i18nCore = await importRel('lib/i18n-core.mjs');
+    assert.equal(i18nCore.detectContentLocale([{ title: '修复白板滚轮缩放', question: '为什么会抖动？' }], '会话认知目录'), 'zh', 'detectContentLocale detects Chinese even with placeholder title');
+    assert.equal(i18nCore.detectContentLocale([{ title: 'Refactor cache invalidation', userPreview: 'Please update the worker pool timeout and add unit tests' }], 'Session Outline'), 'en', 'detectContentLocale detects English');
+    assert.equal(i18nCore.detectContentLocale([{ title: 'src/lib/i18n-core.mjs' }], 'Outline'), '', 'detectContentLocale ignores bare file path');
+    assert.equal(i18nCore.resolveUiLocale({ pref: 'en', hostLocale: 'zh', hostExplicit: true, contentLocale: 'zh', systemLocale: 'zh' }), 'en', 'Manual pref beats explicit host & content');
+    assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'zh', hostExplicit: true, contentLocale: 'en', systemLocale: 'en' }), 'zh', 'Explicit Chinese host beats English content');
+    assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'en', hostExplicit: false, contentLocale: 'zh', systemLocale: 'en' }), 'zh', 'Chinese conversation content beats implicit en-US system locale');
+    assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'en', hostExplicit: false, contentLocale: 'en', systemLocale: 'en' }), 'en', 'English conversation renders pure English');
+    // 3-step nextLangPref cycle for both auto->zh and auto->en
+    assert.equal(i18nCore.nextLangPref('auto', 'zh', 'zh'), 'en');
+    assert.equal(i18nCore.nextLangPref('en', 'en', 'zh'), 'zh');
+    assert.equal(i18nCore.nextLangPref('zh', 'zh', 'zh'), 'auto');
+    assert.equal(i18nCore.nextLangPref('auto', 'en', 'en'), 'zh');
+    assert.equal(i18nCore.nextLangPref('zh', 'zh', 'en'), 'en');
+    assert.equal(i18nCore.nextLangPref('en', 'en', 'en'), 'auto');
+
+    // boardToMermaid & block fallback stage titles follow lang
+    assert(boardLayout.boardToMermaid(null, 'zh').includes('暂无思维链节点'));
+    assert(boardLayout.boardToMermaid(null, 'en').includes('No thought-chain nodes yet'));
+    const fallbackStageVm = { blocks: [{ id: 'b1', title: '', fallbackStageIndex: 2, phase: 'build', stepIds: ['c1'] }], cards: [{ id: 'c1', turn: 1, title: 'Step 1', isBranch: false, touchedFiles: [], openItems: [] }], edges: [], pivots: [], outcome: null };
+    assert(boardLayout.boardToMermaid(fallbackStageVm, 'zh').includes('阶段 2'));
+    assert(boardLayout.boardToMermaid(fallbackStageVm, 'en').includes('Stage 2'));
+    assert(boardLayout.blockToHandoffMarkdown(fallbackStageVm, 'b1', 'en').includes('Stage 2'));
+    assert(boardLayout.blockToHandoffMarkdown(fallbackStageVm, 'b1', 'zh').includes('阶段 2'));
+
+    // HTML assembly inlines __OUTLINE_I18N__ across AGY, Codex, WorkBuddy
+    assert(sidecarMod.readIndexHtml().includes('window.__OUTLINE_I18N__'), 'AGY sidecar HTML inlines __OUTLINE_I18N__');
+    const codexMcpMod = await importRel('codex/mcp-server.mjs');
+    const wbMcpMod = await importRel('workbuddy/mcp-server.mjs');
+    assert(codexMcpMod.readAssembledPanelHtml().includes('window.__OUTLINE_I18N__'), 'Codex panel HTML inlines __OUTLINE_I18N__');
+    assert(wbMcpMod.readAssembledPanelHtml().includes('window.__OUTLINE_I18N__'), 'WorkBuddy panel HTML inlines __OUTLINE_I18N__');
+    // Inspector suppresses raw English reasoningPreview when curated why exists
+    assert(boardUiSrc.includes('else if (card.reasoningPreview)'), 'board.js hides raw reasoningPreview when curated why is present');
+    // Sidecar index.html no longer hardcodes Chinese labels or static English aria-labels
+    const idxHtmlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
+    assert(!idxHtmlSrc.includes('会话认知目录') && !idxHtmlSrc.includes('aria-label="Refresh"') && idxHtmlSrc.includes('id="langToggleBtn"'), 'index.html delegates labels to i18n runtime and mounts langToggleBtn');
   }
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
 }

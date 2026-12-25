@@ -77,254 +77,64 @@
         (window.sidecar && typeof window.sidecar.hostLabel === 'string' && window.sidecar.hostLabel.trim()) ||
         'Codex';
 
-      const I18N = {
-        zh: {
-          defaultTitle: '会话认知目录',
-          foldSub: '收起',
-          unfoldSub: '展开',
-          refresh: '刷新',
-          refine: '精细化',
-          refining: '整理中…',
-          all: '全览',
-          qa: '问答',
-          qaTip: '用户提问与答案（梳理知识债务）',
-          qaTag: '问',
-          qaAnsTag: '答',
-          qaEmpty: '当前会话暂无用户提问记录',
-          qaNoAnswer: '暂无整理好的回答（双击查看原文）',
-          conc: '结论',
-          open: '待定',
-          search: '筛选目录… ( / )',
-          topicTag: '话题',
-          concTag: '定论',
-          openTag: '待决',
-          staleTag: '复验',
-          gateTag: '阻塞',
-          subBadge: '子会话',
-          swarmBadge: 'Swarm',
-          staleBadge: '待复验',
-          verifiedTip: '已通过命令验证',
-          openConv: '打开 ↗',
-          openConvFull: '打开会话 ↗',
-          backToCoordinator: '返回主会话 ↗',
-          drawerPrompt: '提问 / Brief',
-          drawerReply: '结论 / 回复',
-          copiedConvId: '已复制子会话 ID',
-          quote: '引用',
-          concKind: '结论',
-          openKind: '待定',
-          anchorPrefix: '目录',
-          pin: '置顶',
-          unpin: '取消置顶',
-          pinnedTag: '置顶',
-          importance: '重要度',
-          impNone: '无',
-          imp1: '1 · 低',
-          imp2: '2 · 中',
-          imp3: '3 · 高',
-          moreMenu: '更多（置顶 / 重要度 / 引用 / 折叠）',
-          toastQuoted: '已引用至对话上下文并复制锚点',
-          toastZipperQuoted: '已汇总引用拉链前锚点（未自动发送）',
-          toastZipperEmpty: '拉链前暂无可引用的 Pin 或结论',
-          toastMdCopied: '已复制当前视图 Markdown',
-          detail1: '密度 1 · 仅展开进行中',
-          detail2: '密度 2 · 中景摘要',
-          detail3: '密度 3 · 近景全细节',
-          synced: (n) => n > 0 ? `已同步 · ${n} 轮` : '暂无可同步对话记录',
-          openedFile: (name) => `已在侧栏打开 ${name}`,
-          copiedFile: '已复制文件路径',
-          viewTree: '目录',
-          viewBoard: '白板',
-          viewBoardTip: '思维链白板 (B)',
-          viewTreeTip: '认知目录 (B)',
-          refineDone: '目录与白板已静默整理完成',
-          refineDoneBoardAction: '看白板',
-          toastMermaidCopied: '已复制 Mermaid 流程图代码',
-          toastStageCopied: '已复制该阶段思维交接卡',
-          toastOutcomeCopied: '已复制本场成果总账',
-          refineIncrementalTip: '增量整理新增轮次（⇧点击强制全量重排）',
-          refineSent: '正在静默整理为 3 层目录…',
-          refineCopied: '整理失败，已保留原目录',
-          refineStagePreparing: '正在读取对话与推理线索…',
-          refineStageAnalyzing: '模型正在分析话题结构…',
-          refineStageStreaming: '正在生成阶段与卡片…',
-          refineStageLinking: '正在梳理语义连线与转折…',
-          refineStageApplying: '正在合并标记与证据…',
-          unbound: '当前面板未绑定具体会话，请在单个对话右侧栏打开 Outline。',
-          emptyWait: '发送首条消息后会自动同步本会话目录；也可点「刷新」立即读取。',
-          emptyFilter: '当前过滤条件下无匹配目录项',
-          expandMore: (n) => `··· 展开更早 ${n} 轮同话题记录`,
-          collapseMore: '− 收起早期记录',
-          footerMeta: (t, r) => `${t} 话题 / ${r} 轮`,
-          titleRowTip: '单击折展（1↔2）· 双击切至密度 3',
-          branchRowTip: '单击折展 · 双击打开子会话',
-          statusTip: (label) => `${label} · 点击切换状态 · ⇧点击快捷流转`,
-          statusAuto: '自动',
-          statusPickerTitle: '切换状态',
-          foldedCountTip: (n) => `已折叠 ${n} 项，点击展开`,
-          drawerCopied: '已展开原文并复制定位片段（对话区 ⌘F 粘贴定位）',
-          drawerOpened: '已展开至密度 3',
-          noOriginalText: '该条目暂无原文片段',
-          openCountLabel: (n) => `${n} 待定`,
-          cmdFailLabel: (n) => `${n} 失败`,
-          detailsMoreBtn: '细节 ▾',
-          rawOpenBtn: '查看原始对话 ▾',
-          rawCloseBtn: '收起原始对话 ▴',
-          longExpandBtn: '＋ 展开全文',
-          longCollapseBtn: '− 收起全文',
-          compactedBadgeTip: '位于上次上下文压缩前',
-          compactedNote: '已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」',
-          wakeupLabel: '新回报',
-          wakeupTip: '后台分支刚异步回报，点击查看后清除',
-          planLabel: '方案',
-          artifactLabel: '产物',
-          openBtn: '打开',
-          conflictLabel: '同改此文件：',
-          worktreeTip: (ws) => `隔离工作区：${ws}（尚未并回主目录）`,
-          elapsedTip: '已运行时长',
-          staleCauseTip: (turn, f) => `因 #${turn} 修改 ${f} 过期，点击跳转溯源`,
-          staleCausePill: (turn) => `← #${turn} 改动`,
-          filterFilePrefix: '筛选文件：',
-          filterFileBtnTip: (cnt) => `点击筛选所有触碰此文件的 ${cnt} 轮`,
-          turnsCount: (cnt) => `${cnt}轮`,
-          pickThreadTitle: `选择当前 ${HOST_LABEL} 会话`,
-          pickThreadHint: '点击下方会话绑定到本右侧面板（严格单会话隔离，绝不串台）',
-          pickThreadEmpty: `暂无最近 ${HOST_LABEL} 会话，发送消息后点刷新。`,
-          switchThreadTip: `切换绑定的 ${HOST_LABEL} 会话`,
-          loadingThreads: '正在读取会话列表…',
-          updateAvailable: (v) => `有新版本 v${v}`,
-          updateTip: (cur, next) => `当前 v${cur} → 最新 v${next}`,
-          updateCopyPrompt: '升级指令',
-          updateNotes: '详情 ↗',
-          updateDismiss: '忽略此版本',
-          updatePromptCopied: '已复制升级指令，粘贴给对话即可升级',
-          updateOpened: '已打开更新发布页',
-          failed: '操作失败，请重试'
-        },
-        en: {
-          defaultTitle: 'Session Outline',
-          foldSub: 'Collapse',
-          unfoldSub: 'Expand',
-          refresh: 'Refresh',
-          refine: 'Refine',
-          refining: 'Refining…',
-          all: 'All',
-          qa: 'Q&A',
-          qaTip: 'User questions & answers (clear knowledge debt)',
-          qaTag: 'Q',
-          qaAnsTag: 'A',
-          qaEmpty: 'No user questions recorded in this session yet',
-          qaNoAnswer: 'No summarized answer yet (double-click for raw reply)',
-          conc: 'Decisions',
-          open: 'Open',
-          search: 'Filter… ( / )',
-          topicTag: 'TOPIC',
-          concTag: 'DECIDED',
-          openTag: 'OPEN',
-          staleTag: 'STALE',
-          gateTag: 'GATE',
-          subBadge: 'subagent',
-          swarmBadge: 'Swarm',
-          staleBadge: 'stale',
-          verifiedTip: 'Verified by command',
-          openConv: 'Open ↗',
-          openConvFull: 'Open chat ↗',
-          backToCoordinator: 'Coordinator ↗',
-          drawerPrompt: 'Prompt / Brief',
-          drawerReply: 'Conclusion / Reply',
-          copiedConvId: 'Copied conversation ID',
-          quote: 'Quote',
-          concKind: 'Decision',
-          openKind: 'Open',
-          anchorPrefix: 'Outline',
-          pin: 'Pin',
-          unpin: 'Unpin',
-          pinnedTag: 'PINNED',
-          importance: 'Importance',
-          impNone: 'None',
-          imp1: '1 · Low',
-          imp2: '2 · Medium',
-          imp3: '3 · High',
-          moreMenu: 'More: pin / importance / quote / fold',
-          toastQuoted: 'Attached to model context & copied anchor',
-          toastZipperQuoted: 'Quoted pre-compaction anchors (not sent)',
-          toastZipperEmpty: 'No pinned anchors or conclusions before compaction',
-          toastMdCopied: 'Copied current view Markdown',
-          detail1: 'Density 1 · Active only',
-          detail2: 'Density 2 · Summary',
-          detail3: 'Density 3 · Full detail',
-          synced: (n) => n > 0 ? `Synced · ${n} turns` : 'No transcript turns found yet',
-          openedFile: (name) => `Opened ${name} in side pane`,
-          copiedFile: 'Copied file path',
-          viewTree: 'Outline',
-          viewBoard: 'Board',
-          viewBoardTip: 'Thought-chain board (B)',
-          viewTreeTip: 'Outline directory (B)',
-          refineDone: 'Outline & board refined',
-          refineDoneBoardAction: 'View board',
-          toastMermaidCopied: 'Copied Mermaid flowchart',
-          toastStageCopied: 'Copied stage handoff card',
-          toastOutcomeCopied: 'Copied session outcome recap',
-          refineIncrementalTip: 'Incrementally organize new turns (Shift+Click for full rebuild)',
-          refineSent: 'Refining silently into 3 levels…',
-          refineCopied: 'Refinement failed; existing outline preserved',
-          refineStagePreparing: 'Preparing turns & reasoning cues…',
-          refineStageAnalyzing: 'Model analyzing topic structure…',
-          refineStageStreaming: 'Streaming stages & cards…',
-          refineStageLinking: 'Mapping semantic links & pivots…',
-          refineStageApplying: 'Applying flags & evidence…',
-          unbound: 'No conversation bound to this pane. Open Outline inside a specific conversation.',
-          emptyWait: 'Outline syncs automatically once this session has turns, or click Refresh.',
-          emptyFilter: 'No matching outline entries',
-          expandMore: (n) => `··· Show ${n} earlier sibling turns`,
-          collapseMore: '− Hide earlier turns',
-          footerMeta: (t, r) => `${t} topics / ${r} turns`,
-          titleRowTip: 'Click: toggle (1↔2) · Double-click: density 3',
-          branchRowTip: 'Click: toggle · Double-click: open conversation',
-          statusTip: (label) => `${label} · Click to set status · Shift+Click to cycle`,
-          statusAuto: 'Auto',
-          statusPickerTitle: 'Set status',
-          foldedCountTip: (n) => `${n} collapsed — click to expand`,
-          drawerCopied: 'Opened detail & copied snippet (Cmd/Ctrl+F in chat)',
-          drawerOpened: 'Expanded to density 3',
-          noOriginalText: 'No original text snippet available',
-          openCountLabel: (n) => `${n} open`,
-          cmdFailLabel: (n) => `${n} failed`,
-          detailsMoreBtn: 'Details ▾',
-          rawOpenBtn: 'Raw transcript ▾',
-          rawCloseBtn: 'Hide transcript ▴',
-          longExpandBtn: '+ Show more',
-          longCollapseBtn: '− Show less',
-          compactedBadgeTip: 'Prior to last context compaction',
-          compactedNote: 'Compacted · Before last compaction; click Quote to re-reference',
-          wakeupLabel: 'New reply',
-          wakeupTip: 'Background branch reported back; click to mark read',
-          planLabel: 'Plan',
-          artifactLabel: 'Artifact',
-          openBtn: 'Open',
-          conflictLabel: 'Concurrent edit: ',
-          worktreeTip: (ws) => `Isolated worktree: ${ws}`,
-          elapsedTip: 'Elapsed time',
-          staleCauseTip: (turn, f) => `Invalidated by #${turn} modifying ${f}`,
-          staleCausePill: (turn) => `← #${turn} edit`,
-          filterFilePrefix: 'File: ',
-          filterFileBtnTip: (cnt) => `Filter all ${cnt} turns touching this file`,
-          turnsCount: (cnt) => `${cnt}t`,
-          pickThreadTitle: `Bind ${HOST_LABEL} Thread`,
-          pickThreadHint: 'Click a thread below to bind this panel (strict single-thread isolation).',
-          pickThreadEmpty: `No recent ${HOST_LABEL} threads found yet.`,
-          switchThreadTip: `Switch bound ${HOST_LABEL} thread`,
-          loadingThreads: 'Loading threads…',
-          updateAvailable: (v) => `Update v${v}`,
-          updateTip: (cur, next) => `Current v${cur} → Latest v${next}`,
-          updateCopyPrompt: 'Upgrade',
-          updateNotes: 'Notes ↗',
-          updateDismiss: 'Dismiss',
-          updatePromptCopied: 'Copied AI upgrade prompt — paste into chat',
-          updateOpened: 'Opened release page',
-          failed: 'Action failed, retry'
-        }
-      };
+      const {
+        LANG_STORAGE_KEY,
+        normalizeLocale,
+        normalizeLangPref,
+        detectContentLocale,
+        resolveUiLocale,
+        nextLangPref,
+        createI18n
+      } = window.__OUTLINE_I18N__ || {};
+
+      function loadLangPref() {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            return normalizeLangPref(localStorage.getItem(LANG_STORAGE_KEY) || 'auto');
+          }
+        } catch (_) {}
+        return 'auto';
+      }
+
+      function saveLangPref(pref) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(LANG_STORAGE_KEY, normalizeLangPref(pref));
+          }
+        } catch (_) {}
+      }
+
+      const appI18nCache = new Map();
+      function buildAppI18n(lang) {
+        const key = lang === 'en' ? 'en' : 'zh';
+        if (appI18nCache.has(key)) return appI18nCache.get(key);
+        const core = createI18n(key);
+        const built = {
+          ...core,
+          foldSub: core.fold,
+          unfoldSub: core.unfold,
+          topicTag: core.topic,
+          concTag: core.decided,
+          openTag: core.pending,
+          subBadge: core.sub,
+          swarmBadge: core.swarm,
+          staleBadge: core.stale,
+          backToCoordinator: core.backToParent,
+          anchorPrefix: core.prefix,
+          toastMdCopied: core.copiedMd,
+          refineCopied: core.refineFail,
+          emptyWait: core.empty,
+          emptyFilter: core.noMatch,
+          collapseMore: core.less,
+          footerMeta: core.footer,
+          titleRowTip: core.titleRowTipDensity3,
+          pickThreadTitle: core.pickThreadTitle(HOST_LABEL),
+          pickThreadEmpty: core.pickThreadEmpty(HOST_LABEL),
+          switchThreadTip: core.switchThreadTip(HOST_LABEL)
+        };
+        appI18nCache.set(key, built);
+        return built;
+      }
 
       const BRANCH_STATUS_MAP = {
         running: 'DOING',
@@ -367,17 +177,88 @@
         );
       }
 
-      const initialLocale =
-        (window.sidecar && typeof window.sidecar.locale === 'string' && window.sidecar.locale) ||
-        (typeof navigator !== 'undefined' ? navigator.language || '' : '');
-      const defaultLang = /^zh/i.test(initialLocale) ? 'zh' : 'en';
+      const initialHostLocale = normalizeLocale(
+        (window.sidecar && typeof window.sidecar.locale === 'string' && window.sidecar.locale) || ''
+      );
+      const systemLocale = normalizeLocale(
+        typeof navigator !== 'undefined' ? navigator.language || '' : ''
+      );
+      const initialLangPref = loadLangPref();
+      const defaultLang = resolveUiLocale({
+        pref: initialLangPref,
+        hostLocale: initialHostLocale,
+        hostExplicit: false,
+        contentLocale: '',
+        systemLocale
+      });
 
-      function applyHostLocale(raw) {
-        if (typeof raw !== 'string' || !raw.trim()) return false;
-        const next = /^zh/i.test(raw.trim()) ? 'zh' : 'en';
+      function recomputeUiLang() {
+        const contentLocale = detectContentLocale(state.nodes, state.title);
+        const next = resolveUiLocale({
+          pref: state.langPref,
+          hostLocale: state.hostLocale,
+          hostExplicit: state.hostLocaleExplicit,
+          contentLocale,
+          systemLocale
+        });
         if (next === state.lang) return false;
         state.lang = next;
         return true;
+      }
+
+      function applyHostLocale(raw, explicit = undefined) {
+        let changed = false;
+        if (typeof raw === 'string' && raw.trim()) {
+          const norm = normalizeLocale(raw);
+          if (norm && norm !== state.hostLocale) {
+            state.hostLocale = norm;
+            changed = true;
+          }
+        }
+        if (typeof explicit === 'boolean' && explicit !== state.hostLocaleExplicit) {
+          state.hostLocaleExplicit = explicit;
+          changed = true;
+        }
+        const langChanged = recomputeUiLang();
+        return langChanged || changed;
+      }
+
+      function applyStaticI18n(i18n) {
+        if (typeof document === 'undefined') return;
+        document.documentElement.lang = i18n.isZh ? 'zh-CN' : 'en';
+        document.title = i18n.title;
+        const setAria = (id, label) => {
+          const el = document.getElementById(id);
+          if (el && label) el.setAttribute('aria-label', label);
+        };
+        setAria('viewToggle', i18n.viewModeLabel);
+        setAria('refreshBtn', i18n.refresh);
+        setAria('refineBtn', state.refining ? i18n.refining : i18n.refine);
+        setAria('copyMdQuickBtn', i18n.copyMd);
+        setAria('foldAllBtn', state.foldAllChildren ? i18n.unfoldSub : i18n.foldSub);
+        setAria('lensAllBtn', i18n.all);
+        setAria('lensQaBtn', i18n.qa);
+        setAria('lensConcBtn', i18n.conc);
+        setAria('lensOpenBtn', i18n.open);
+        setAria('clearFileFilterBtn', i18n.clearFileFilter);
+        setAria('searchInput', i18n.search);
+        setAria('rulerDensitySeg', i18n.densityLabel);
+        setAria('rulerDensityIcon', i18n.densityTip);
+        setAria('rulerDensityTrack', i18n.densityLabel);
+        document.querySelectorAll('[data-set-density]').forEach((btn) => {
+          const lvl = btn.getAttribute('data-set-density');
+          if (lvl === '1') btn.setAttribute('aria-label', i18n.densityStop1);
+          else if (lvl === '2') btn.setAttribute('aria-label', i18n.densityStop2);
+          else if (lvl === '3') btn.setAttribute('aria-label', i18n.densityStop3);
+        });
+        const langBtn = document.getElementById('langToggleBtn');
+        if (langBtn) {
+          const tip = i18n.langSwitchTip(state.langPref);
+          langBtn.textContent = i18n.langBtnLabel;
+          langBtn.title = tip;
+          langBtn.setAttribute('aria-label', tip);
+          langBtn.classList.toggle('is-locked', state.langPref !== 'auto');
+        }
       }
 
       const readWakeupMemory = new Map();
@@ -462,6 +343,9 @@
 
       let state = {
         lang: defaultLang,
+        langPref: initialLangPref,
+        hostLocale: initialHostLocale,
+        hostLocaleExplicit: false,
         title: '',
         workspace: '',
         hostWorkspaceRoot: '',
@@ -542,16 +426,7 @@
       }
 
       function formatRelTime(tsMs, lang) {
-        const ms = Number(tsMs) || 0;
-        if (ms <= 0) return '';
-        const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-        if (diffSec < 60) return lang === 'zh' ? '刚刚' : 'just now';
-        const diffMin = Math.floor(diffSec / 60);
-        if (diffMin < 60) return lang === 'zh' ? `${diffMin}分钟前` : `${diffMin}m`;
-        const diffHr = Math.floor(diffMin / 60);
-        if (diffHr < 24) return lang === 'zh' ? `${diffHr}小时前` : `${diffHr}h`;
-        const diffDay = Math.floor(diffHr / 24);
-        return lang === 'zh' ? `${diffDay}天前` : `${diffDay}d`;
+        return createI18n(lang || state.lang).formatRelTime(tsMs);
       }
 
       function formatDurationShort(startMs) {
@@ -566,13 +441,7 @@
       }
 
       function formatTimeGap(prevMs, curMs) {
-        if (!prevMs || !curMs || curMs - prevMs < TIME_GAP_MS) return '';
-        const mins = Math.round((curMs - prevMs) / 60000);
-        if (mins < 60) return state.lang === 'zh' ? `${mins} 分钟后` : `+${mins}m`;
-        const hrs = Math.floor(mins / 60);
-        if (hrs < 24) return state.lang === 'zh' ? `${hrs} 小时后` : `+${hrs}h`;
-        const days = Math.floor(hrs / 24);
-        return state.lang === 'zh' ? `${days} 天后` : `+${days}d`;
+        return createI18n(state.lang).formatTimeGap(prevMs, curMs);
       }
 
       function getNodeTimeRange(node, indexes) {
@@ -702,8 +571,10 @@
 
       window.addEventListener('outline-host-bind', (e) => {
         const detail = (e && e.detail) || {};
-        applyHostLocale(detail.locale);
-        applyHostLocale(detail.initialPayload && detail.initialPayload.hostLocale);
+        applyHostLocale(detail.locale, detail.localeExplicit);
+        if (detail.initialPayload) {
+          applyHostLocale(detail.initialPayload.hostLocale, detail.initialPayload.hostLocaleExplicit);
+        }
         if (Array.isArray(detail.threads)) {
           state.availableThreads = detail.threads;
         }
@@ -791,7 +662,7 @@
               const node = state.nodes.find((n) => n.id === nodeId);
               if (!node) return;
               const i18n = t();
-              const detailLabel = node.why ? (state.lang === 'zh' ? '理由' : 'Why') : '';
+              const detailLabel = node.why ? t().boardWhyShort : '';
               quoteToComposer(node, detailLabel, node.why || '');
               showToast(i18n.toastQuoted);
             },
@@ -883,7 +754,7 @@
       });
       attentionRuler.bindEvents();
 
-      function t() { return I18N[state.lang] || I18N.zh; }
+      function t() { return buildAppI18n(state.lang); }
       function formatTurn(n) { return `#${n}`; }
       function stickyNode(node) { return Boolean(node && (node.pinned || (node.importance || 0) > 0)); }
       function isQuestionNode(node) { return Boolean(node && !node.isTopicGroup && String(node.question || '').trim()); }
@@ -1217,13 +1088,9 @@
         const parsedTurns = Number(prog.parsedTurnsCount) || 0;
         const parsedTopics = Number(prog.parsedTopicsCount) || 0;
         if (prog.stage === 'streaming' && parsedTopics > 0) {
-          stageText = state.lang === 'zh'
-            ? `${prog.incremental ? '增量 ' : ''}已整理 ${parsedTopics} 个阶段${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} 轮` : ''}`
-            : `${prog.incremental ? 'Incremental · ' : ''}Built ${parsedTopics} stages${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} turns` : ''}`;
+          stageText = i18n.refineStreamTopics(parsedTopics, parsedTurns, total, Boolean(prog.incremental));
         } else if (prog.incremental && (prog.stage === 'preparing' || prog.stage === 'analyzing')) {
-          stageText = state.lang === 'zh'
-            ? `正在增量整理新增 ${prog.newTurnsCount || total} 轮…`
-            : `Incrementally refining ${prog.newTurnsCount || total} new turns…`;
+          stageText = i18n.refineStreamIncStart(prog.newTurnsCount || total);
         }
         const pct = prog.stage === 'applying'
           ? 96
@@ -1439,7 +1306,7 @@
           const flags = [];
           const isBranch = isBranchNode(node);
           if (node.kind === 'subagent') flags.push(`[${i18n.subBadge}]`);
-          if (node.kind === 'swarm') flags.push(`[${i18n.swarmBadge}]`);
+          if (node.kind === 'swarm') flags.push(`[${i18n.swarmBadge.toLowerCase()}]`);
           if (node.isStale) flags.push(`[${i18n.staleBadge}]`);
           else if (node.verifiedByCommand) flags.push('[✓]');
           const label = node.isTopicGroup
@@ -1450,9 +1317,9 @@
           lines.push(`${ind}- **${label}** ${flags.join(' ')}`.trimEnd());
           if (state.lens === 'qa') {
             const answerText = node.conclusion || node.replyPreview || '';
-            if (isQuestionNode(node) && answerText) lines.push(`${ind}  - A: ${answerText}`);
+            if (isQuestionNode(node) && answerText) lines.push(`${ind}  - ${i18n.qaAnsTag}: ${answerText}`);
           } else {
-            if (node.question) lines.push(`${ind}  - Q: ${node.question}`);
+            if (node.question) lines.push(`${ind}  - ${i18n.qaTag}: ${node.question}`);
             if (node.conclusion) lines.push(`${ind}  - ${i18n.concKind}: ${node.conclusion}`);
             for (const item of node.openItems || []) {
               lines.push(`${ind}  - ${i18n.openKind}: ${item}`);
@@ -1487,7 +1354,7 @@
         if (payload.conversationId && state.conversationId && payload.conversationId !== state.conversationId) {
           return;
         }
-        const localeChanged = applyHostLocale(payload.hostLocale);
+        const localeChanged = applyHostLocale(payload.hostLocale, payload.hostLocaleExplicit);
         let updateChanged = false;
         if (Object.prototype.hasOwnProperty.call(payload, 'updateInfo')) {
           const nextUp = payload.updateInfo || null;
@@ -1522,6 +1389,7 @@
           state.swarmParent = payload.swarmParent || null;
           state.resumeBanner = payload.resumeBanner || null;
           state.stats = payload.stats || state.stats;
+          recomputeUiLang();
 
           const indexes = computeDerivedIndexes(state.nodes);
           if (!state.hasAppliedAdaptiveInit && state.nodes.length > 0) {
@@ -1763,6 +1631,7 @@
 
       function render() {
         const i18n = t();
+        applyStaticI18n(i18n);
         const isBound = Boolean(state.conversationId);
         const isBoard = state.viewMode === 'board';
         const shellEl = document.querySelector('.app-shell');
@@ -1802,7 +1671,7 @@
         }
         const mdEl = document.getElementById('copyMdQuickBtn');
         mdEl.innerHTML = ICON_MD;
-        mdEl.title = state.lang === 'zh' ? '复制 Markdown' : 'Copy Markdown';
+        mdEl.title = i18n.copyMd;
         const foldEl = document.getElementById('foldAllBtn');
         foldEl.innerHTML = state.foldAllChildren ? ICON_UNFOLD_ALL : ICON_FOLD_ALL;
         foldEl.title = state.foldAllChildren ? i18n.unfoldSub : i18n.foldSub;
@@ -1890,7 +1759,7 @@
         const spBar = document.getElementById('swarmParentBar');
         if (state.swarmParent && state.swarmParent.coordinatorId) {
           spBar.style.display = 'flex';
-          spBar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${ICON_SWARM}<span>${escapeHtml(state.swarmParent.memberName || 'worker')}</span></span><button class="open-conv-btn" style="opacity:1;" data-open-conv="${escapeHtml(state.swarmParent.coordinatorId)}" title="${escapeHtml(i18n.backToCoordinator)}" aria-label="${escapeHtml(i18n.backToCoordinator)}">${ICON_EXTERNAL}</button>`;
+          spBar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${ICON_SWARM}<span>${escapeHtml(state.swarmParent.memberName || i18n.workerFallback)}</span></span><button class="open-conv-btn" style="opacity:1;" data-open-conv="${escapeHtml(state.swarmParent.coordinatorId)}" title="${escapeHtml(i18n.backToCoordinator)}" aria-label="${escapeHtml(i18n.backToCoordinator)}">${ICON_EXTERNAL}</button>`;
         } else {
           spBar.style.display = 'none';
         }
@@ -2103,7 +1972,7 @@
             const openCnt = allKids.length - doneCnt;
             const hasSticky = allKids.some(isSurfacedNode);
             if (isCollapsed && hiddenKidsCount > 0) {
-              const extra = openCnt ? (state.lang === 'zh' ? ` · ${openCnt}待` : ` · ${openCnt}`) : (hasSticky ? ' · ★' : '');
+              const extra = openCnt ? ` · ${i18n.openShort(openCnt)}` : (hasSticky ? ' · ★' : '');
               badges.push(
                 `<button class="mark-folded-count" data-fold-id="${escapeHtml(node.id)}" title="${escapeHtml(i18n.foldedCountTip(hiddenKidsCount))}">+${hiddenKidsCount}${extra}</button>`
               );
@@ -2351,7 +2220,7 @@
                   .map((stKey) => {
                     const meta = getStatusMeta(stKey);
                     const lbl = state.lang === 'zh' ? meta.zhLabel : meta.label;
-                    return `<button class="status-chip${nodeStatus === stKey ? ' on' : ''}" data-status-set="${stKey}" data-status-node="${escapeHtml(node.id)}" title="${escapeHtml(meta.label)}"><span style="color:${meta.color};display:inline-flex">${renderStatusSvg(stKey, false, 12)}</span><span>${escapeHtml(lbl)}</span></button>`;
+                    return `<button class="status-chip${nodeStatus === stKey ? ' on' : ''}" data-status-set="${stKey}" data-status-node="${escapeHtml(node.id)}" title="${escapeHtml(lbl)}"><span style="color:${meta.color};display:inline-flex">${renderStatusSvg(stKey, false, 12)}</span><span>${escapeHtml(lbl)}</span></button>`;
                   })
                   .join('');
                 return `${gLabel ? `<div class="status-group-label">${escapeHtml(gLabel)}</div>` : ''}<div class="status-picker-row">${chips}</div>`;
@@ -2364,7 +2233,7 @@
               <div class="status-picker">
                 <div class="status-picker-head">
                   <span class="status-picker-title">${escapeHtml(i18n.statusPickerTitle)} · ${escapeHtml(stLabel)}</span>
-                  <span style="display:inline-flex;gap:4px">${autoBtn}<button class="chip icon-chip" data-status-close="1" aria-label="Close">×</button></span>
+                  <span style="display:inline-flex;gap:4px">${autoBtn}<button class="chip icon-chip" data-status-close="1" aria-label="${escapeHtml(i18n.close)}">×</button></span>
                 </div>
                 ${groupsHtml}
               </div>
@@ -2859,6 +2728,20 @@
           state.query = val;
           render();
         }, 100);
+      });
+
+      document.getElementById('langToggleBtn').addEventListener('click', () => {
+        const autoLang = resolveUiLocale({
+          pref: 'auto',
+          hostLocale: state.hostLocale,
+          hostExplicit: state.hostLocaleExplicit,
+          contentLocale: detectContentLocale(state.nodes, state.title),
+          systemLocale
+        });
+        state.langPref = nextLangPref(state.langPref, state.lang, autoLang);
+        saveLangPref(state.langPref);
+        recomputeUiLang();
+        render();
       });
 
       document.getElementById('copyMdQuickBtn').addEventListener('click', () => {

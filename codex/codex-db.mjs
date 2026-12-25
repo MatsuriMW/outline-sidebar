@@ -131,20 +131,22 @@ function statSqliteSig(dbPath) {
   return wal ? `${main}|w:${wal}` : main;
 }
 
-export function readCodexHostLocale() {
+export function readCodexHostLocaleInfo() {
   const cfgPath = path.join(getCodexHome(), 'config.toml');
   const sig = statFileSig(cfgPath);
   const envKey = `${process.env.LC_ALL || ''}|${process.env.LANG || ''}`;
   const cacheKey = `${cfgPath}|${sig}|${envKey}`;
-  if (localeCache.key === cacheKey) return localeCache.value;
+  if (localeCache.key === cacheKey && localeCache.info) return localeCache.info;
 
   let raw = '';
+  let explicit = false;
   if (sig) {
     try {
       const text = fs.readFileSync(cfgPath, 'utf8');
       const m = text.match(/^\s*localeOverride\s*=\s*["']([^"']+)["']/m);
       if (m && m[1] && !/^(system|auto)$/i.test(m[1].trim())) {
         raw = m[1].trim();
+        explicit = true;
       }
     } catch {
       // Non-fatal
@@ -157,10 +159,16 @@ export function readCodexHostLocale() {
       (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().locale : '') ||
       '';
   }
-  const value = /^zh/i.test(String(raw).trim()) ? 'zh' : 'en';
+  const locale = /^zh/i.test(String(raw).trim()) ? 'zh' : 'en';
+  const info = { locale, explicit };
   localeCache.key = cacheKey;
-  localeCache.value = value;
-  return value;
+  localeCache.value = locale;
+  localeCache.info = info;
+  return info;
+}
+
+export function readCodexHostLocale() {
+  return readCodexHostLocaleInfo().locale;
 }
 
 async function loadDatabaseSync() {

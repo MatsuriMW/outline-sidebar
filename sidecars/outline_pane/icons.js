@@ -38,16 +38,21 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   const ICON_PLUS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ZIPPER_RULER_SVG = '<svg class="zipper-svg" width="14" height="46" viewBox="0 0 14 46" fill="none" aria-hidden="true"><rect x="4" y="1.5" width="6" height="5.5" rx="1.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.25"/><rect x="5.2" y="7" width="3.6" height="5.2" rx="1.2" fill="var(--bg)" stroke="currentColor" stroke-width="1.15"/><circle cx="7" cy="10.2" r="0.7" fill="currentColor"/><line x1="7" y1="13" x2="7" y2="45" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.28"/><rect x="3.5" y="14.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="17" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="19.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="22" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="24.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="27" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="29.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="32" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="34.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="37" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="3.5" y="39.5" width="3.5" height="1.7" rx="0.55" fill="currentColor"/><rect x="7" y="42" width="3.5" height="1.7" rx="0.55" fill="currentColor"/></svg>';
 
+  const I18N_CORE = window.__OUTLINE_I18N__ || null;
+  const ST_ZH = (I18N_CORE && I18N_CORE.STATUS_LABELS && I18N_CORE.STATUS_LABELS.zh) || {};
+  const ST_EN = (I18N_CORE && I18N_CORE.STATUS_LABELS && I18N_CORE.STATUS_LABELS.en) || {};
+  const SG_ZH = (I18N_CORE && I18N_CORE.STATUS_GROUP_LABELS && I18N_CORE.STATUS_GROUP_LABELS.zh) || {};
+  const SG_EN = (I18N_CORE && I18N_CORE.STATUS_GROUP_LABELS && I18N_CORE.STATUS_GROUP_LABELS.en) || {};
   const FIRE_MS = 2500;
   const STATUS_META = {
-    TODO: { label: 'Todo', zhLabel: '待办', color: '#5c86b4', group: 'inactive', icon: 'todo' },
-    DOING: { label: 'Doing', zhLabel: '进行中', color: '#c8635f', group: 'active', icon: 'doing' },
-    PAUSED: { label: 'Paused', zhLabel: '暂停', color: '#b39a3e', group: 'inactive', icon: 'paused' },
-    TOREVIEW: { label: 'ToReview', zhLabel: '待验收', color: '#b39a3e', group: 'inactive', icon: 'review', isForMe: true },
-    NEEDOK: { label: 'NeedOK?', zhLabel: '等批准', color: '#bf7a45', group: 'inactive', icon: 'needok', isForMe: true },
-    ERRORED: { label: 'Errored', zhLabel: '出错', color: '#93606b', group: 'inactive', icon: 'errored', isForMe: true },
-    DONE: { label: 'Done', zhLabel: '已完成', color: '#629c7f', group: 'completed', icon: 'done' },
-    CANCELLED: { label: 'Cancelled', zhLabel: '已取消', color: '#a4a8ac', group: 'completed', icon: 'cancelled' }
+    TODO: { label: ST_EN.TODO || 'Todo', zhLabel: ST_ZH.TODO || '待办', color: '#5c86b4', group: 'inactive', icon: 'todo' },
+    DOING: { label: ST_EN.DOING || 'Doing', zhLabel: ST_ZH.DOING || '进行中', color: '#c8635f', group: 'active', icon: 'doing' },
+    PAUSED: { label: ST_EN.PAUSED || 'Paused', zhLabel: ST_ZH.PAUSED || '暂停', color: '#b39a3e', group: 'inactive', icon: 'paused' },
+    TOREVIEW: { label: ST_EN.TOREVIEW || 'To Review', zhLabel: ST_ZH.TOREVIEW || '待验收', color: '#b39a3e', group: 'inactive', icon: 'review', isForMe: true },
+    NEEDOK: { label: ST_EN.NEEDOK || 'Needs OK', zhLabel: ST_ZH.NEEDOK || '等批准', color: '#bf7a45', group: 'inactive', icon: 'needok', isForMe: true },
+    ERRORED: { label: ST_EN.ERRORED || 'Errored', zhLabel: ST_ZH.ERRORED || '出错', color: '#93606b', group: 'inactive', icon: 'errored', isForMe: true },
+    DONE: { label: ST_EN.DONE || 'Done', zhLabel: ST_ZH.DONE || '已完成', color: '#629c7f', group: 'completed', icon: 'done' },
+    CANCELLED: { label: ST_EN.CANCELLED || 'Cancelled', zhLabel: ST_ZH.CANCELLED || '已取消', color: '#a4a8ac', group: 'completed', icon: 'cancelled' }
   };
 
   const LEGACY_STATUS_ALIASES = {
@@ -92,9 +97,9 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   ];
 
   const STATUS_GROUP_META = [
-    { zh: '执行中', en: 'Active', keys: STATUS_GROUPS[0] },
-    { zh: '待我处理', en: 'Needs attention', keys: STATUS_GROUPS[1] },
-    { zh: '已了结', en: 'Completed', keys: STATUS_GROUPS[2] }
+    { zh: SG_ZH.active || '执行中', en: SG_EN.active || 'Active', keys: STATUS_GROUPS[0] },
+    { zh: SG_ZH.attention || '待我处理', en: SG_EN.attention || 'Needs attention', keys: STATUS_GROUPS[1] },
+    { zh: SG_ZH.done || '已了结', en: SG_EN.done || 'Completed', keys: STATUS_GROUPS[2] }
   ];
 
   const P = (d, cls) => `<path${cls ? ` class="${cls}"` : ''} d="${d}"${cls && cls.includes('draw') ? ' pathLength="1"' : ''}/>`;

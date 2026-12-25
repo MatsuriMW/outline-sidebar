@@ -18,7 +18,7 @@ import {
 import {
   getPrimaryWorkBuddyHome,
   probeWorkBuddySessionSync,
-  readWorkBuddyHostLocale,
+  readWorkBuddyHostLocaleInfo,
   readWorkBuddySessionBundle
 } from './workbuddy-db.mjs';
 
@@ -158,8 +158,10 @@ const syncedStore = createSyncedOutlineStore({
     return nodes;
   },
   getPayloadExtras() {
+    const loc = readWorkBuddyHostLocaleInfo();
     return {
-      hostLocale: readWorkBuddyHostLocale(),
+      hostLocale: loc.locale,
+      hostLocaleExplicit: loc.explicit,
       swarmParent: null
     };
   }
