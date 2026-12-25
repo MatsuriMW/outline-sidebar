@@ -172,7 +172,7 @@ assert(
   'sidecar reclaims horizontal space while keeping leaf-bullet, fixed turn-num width, and Density-3 compacted-note'
 );
 assert(sidecarApp.includes('fold-toggle-btn') && sidecarApp.includes('leaf-bullet') && sidecarStyles.includes('.fold-toggle-btn') && sidecarStyles.includes('.leaf-bullet'), 'sidecar renders outliner chevrons and leaf bullets');
-const sidecarI18nSrc = fs.readFileSync(path.join(ROOT, 'lib/i18n-core.mjs'), 'utf8');
+const sidecarI18nSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/i18n-core.mjs'), 'utf8');
 assert(sidecarI18nSrc.includes("conflictLabel: '同改此文件：'") && sidecarApp.includes('i18n.conflictLabel'), 'sidecar uses 同改此文件 conflict label from i18n-core');
 assert(sidecarIcons.includes('STATUS_META') && sidecarIcons.includes('renderStatusSvg'), 'sidecar icons.js exports 8-status icons');
 assert(sidecarIcons.includes('ICON_PIN') && sidecarIcons.includes('ICON_PIN_FILLED') && sidecarIcons.includes('M9.3 2.5L13.5 6.7'), 'sidecar icons.js exports standard pushpin outline and filled icons');
@@ -267,7 +267,7 @@ const agyEnv = {
 };
 
 function runAgyHook(payload) {
-  const res = spawnSync('node', ['./scripts/hook-handler.mjs'], {
+  const res = spawnSync('node', ['./agy/hook-handler.mjs'], {
     cwd: ROOT,
     env: agyEnv,
     input: JSON.stringify(payload),
@@ -412,7 +412,7 @@ assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'conv-agy-b' }).body.
 
 // MCP Server checks (strict conversationId required, zero duplicate aux_pane UI)
 const mcpReplies = await new Promise((resolve, reject) => {
-  const proc = spawn('node', ['./scripts/mcp-server.mjs'], { cwd: ROOT, env: agyEnv });
+  const proc = spawn('node', ['./agy/mcp-server.mjs'], { cwd: ROOT, env: agyEnv });
   const out = [];
   let buf = '';
   proc.stdout.on('data', (chunk) => {
@@ -736,7 +736,7 @@ const workerView = sidecarMod.handleOutlineGet({ conversationId: swarmWorkerId }
 assert.equal(workerView.body.value.swarmParent?.coordinatorId, swarmCoordId);
 
 // Race guard: recordTurnNode upgrades in-place transcript node instead of duplicating
-const raceMod = await importRel('scripts/store.mjs');
+const raceMod = await importRel('agy/agy-store.mjs');
 const raceConv = 'conv-agy-race';
 writeBrainTranscript(raceConv, [
   { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-12-21T10:00:00Z', content: 'Refactor cache' }
@@ -773,7 +773,7 @@ assert.deepEqual(fastSkipNodes[0].touchedFiles, ['src/mixed.js'], 'Fast-skip kee
 assert.equal(fastSkipNodes[0].verifiedByCommand, true, 'Fast-skip keeps run_command result aligned');
 
 // Hook no-op guard & session LRU cache external invalidation
-const agyIoMod = await importRel('scripts/session-io.mjs');
+const agyIoMod = await importRel('agy/agy-session-io.mjs');
 const hookBefore = agyIoMod.loadSession('conv-agy-1');
 runAgyHook({
   hookEventName: 'SessionStart',
@@ -1046,7 +1046,7 @@ runAgyHook({
   error: ''
 });
 
-const agyStoreMod = await importRel('scripts/store.mjs');
+const agyStoreMod = await importRel('agy/agy-store.mjs');
 process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 assert.equal(agyStoreMod.loadSession('conv-agy-1').nodes[0].isStale, true);
 
@@ -1104,7 +1104,7 @@ assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
 process.env.DSH_OUTLINE_DATA_DIR = tmpDshStore;
 
-const hostMod = await importRel('index.js');
+const hostMod = await importRel('dsh/dsh-host.mjs');
 assert.deepEqual(hostMod.inject, ['tools']);
 
 const listeners = new Map();
@@ -1693,7 +1693,7 @@ assert.equal(dshAfterClearSync.json.value.nodes.length, 0, 'Explicit clear suppr
 }
 
 // Host performance guards: read-only tools skip disk write, duplicate active/visible marks skip rewrite, LRU invalidates on external edit
-const dshStoreMod = await importRel('lib/store.js');
+const dshStoreMod = await importRel('dsh/dsh-store.mjs');
 const noopSid = 'sess-dsh-noop-io';
 const noopPath = path.join(tmpDshStore, 'sessions', `${noopSid}.json`);
 mockCtx.emit(
@@ -1742,7 +1742,7 @@ assert.equal(teamBranches2.length, 1);
 assert.equal(teamBranches2[0].status, 'DONE', 'Completed Agent Team task transitions to DONE');
 
 // Browser ModuleLoader test
-const clientCode = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+const clientCode = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
 assert(!clientCode.includes('http://') && !clientCode.includes('https://'), 'Zero external URLs in client.js');
 assert(clientCode.includes("CLIENT_BUILD = '1.11.2'"), 'client.js version updated to 1.11.2');
 assert(!clientCode.includes('v${CLIENT_BUILD}'), 'client.js must not display version number in UI');
@@ -1896,9 +1896,9 @@ assert.deepEqual(dshLocaleResp.json.value.en, locEn, 'GET /locale en matches loc
 assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.zh)), locZh, 'client.js COPY_STRINGS.zh matches locale/zh.json verbatim');
 assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locEn, 'client.js COPY_STRINGS.en matches locale/en.json verbatim');
 
-// Behavioral parity check: client.js DENSITY_HELPERS matches lib/density-model.mjs
+// Behavioral parity check: client.js DENSITY_HELPERS matches lib/browser/density-model.mjs
 {
-  const dm = await importRel('lib/density-model.mjs');
+  const dm = await importRel('lib/browser/density-model.mjs');
   const dshDm = clientExports.DENSITY_HELPERS;
   assert(dshDm && typeof dshDm.createDensityState === 'function', 'client.js exports DENSITY_HELPERS');
   const pNodes = [
@@ -2734,13 +2734,13 @@ for (const rel of [
 // ============================================================================
 {
   const hsMod = await importRel('lib/harness-signals.mjs');
-  const dmMod = await importRel('lib/density-model.mjs');
+  const dmMod = await importRel('lib/browser/density-model.mjs');
   const rulerMod = await importRel('lib/ruler.mjs');
   const statusMod = await importRel('lib/status.mjs');
 
-  // 1) Zero imports invariant on lib/density-model.mjs (for zero-build browser wrapping in PR 2)
-  const dmSource = fs.readFileSync(path.join(ROOT, 'lib/density-model.mjs'), 'utf8');
-  assert(!/^\s*import\s+/m.test(dmSource), 'lib/density-model.mjs has zero import statements');
+  // 1) Zero imports invariant on lib/browser/density-model.mjs (for zero-build browser wrapping in PR 2)
+  const dmSource = fs.readFileSync(path.join(ROOT, 'lib/browser/density-model.mjs'), 'utf8');
+  assert(!/^\s*import\s+/m.test(dmSource), 'lib/browser/density-model.mjs has zero import statements');
 
   // 2) Unified BRANCH_STATUS_MAP & resolveEffectiveStatus
   assert.equal(statusMod.resolveEffectiveStatus({ status: 'DONE', branchMeta: { status: 'needok' } }), 'NEEDOK');
@@ -2915,7 +2915,7 @@ for (const rel of [
   assert.equal(agyPostTurns[1].status, 'ERRORED');
   assert.equal(agyPostTurns[1].gateReason, 'Boom error');
 
-  const branchesMod = await importRel('scripts/branches.mjs');
+  const branchesMod = await importRel('agy/agy-branches.mjs');
   const tmpAgySig = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-agy-sig-'));
   try {
     const coord = '11111111-1111-1111-1111-111111111111';
@@ -2985,7 +2985,7 @@ for (const rel of [
   assert.equal(cxRollRes.contextUsage.maxTokens, 200000);
 
   // 7) DSH native collector (compaction/summary, request/context+usage, approval/*, deliverables/todo, child cwd isolation)
-  const dshSyncMod = await importRel('lib/dsh-sync.mjs');
+  const dshSyncMod = await importRel('dsh/dsh-sync.mjs');
   const dshMsgs = [
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Build' }] },
     { id: 'a1', role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Done 1' }] },
@@ -3050,7 +3050,7 @@ for (const rel of [
   // 8) PR 2: wrapZeroImportEsmAsGlobal parity + AGY/Codex HTML assembly + ruler compaction quote
   const { wrapZeroImportEsmAsGlobal } = await importRel('lib/fs-utils.mjs');
   assert.throws(() => wrapZeroImportEsmAsGlobal("import fs from 'node:fs';\nexport const x = 1;", '__BAD__'));
-  const densitySrc = fs.readFileSync(path.join(ROOT, 'lib/density-model.mjs'), 'utf8');
+  const densitySrc = fs.readFileSync(path.join(ROOT, 'lib/browser/density-model.mjs'), 'utf8');
   const wrappedDensity = wrapZeroImportEsmAsGlobal(densitySrc, '__OUTLINE_DENSITY__');
   const sandbox = { window: {} };
   vm.runInNewContext(wrappedDensity, sandbox);
@@ -3125,7 +3125,7 @@ for (const rel of [
   ]);
   assert(!cleanedTurnNodes[0].title.includes('&#x20;') && !cleanedTurnNodes[0].title.includes('/Users/example/spec.md'), 'buildNodesFromMessages cleans HTML entity and markdown URL from turn title');
   assert(!cleanedTurnNodes[1].title.startsWith('# '), 'buildNodesFromMessages strips leading ATX heading marker from turn title');
-  const dshClientSrc = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+  const dshClientSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   assert(dshClientSrc.includes('if (style.textContent !== STYLE_CSS)'), 'DSH ensureStylesMounted refreshes stale style element on reload');
   assert(dshClientSrc.includes('.dsh-ol-artbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'), 'DSH artifact button truncates cleanly on single line');
   const agyCssSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
@@ -3443,7 +3443,7 @@ for (const rel of [
   fs.rmSync(tmpUcDir, { recursive: true, force: true });
 
   // Verify SYNC_MAP includes LICENSE, NOTICE, lib/panel-assembler.mjs, and lib/update-checker.mjs
-  const syncAgySrc = fs.readFileSync(path.join(ROOT, 'scripts/sync-agy.mjs'), 'utf8');
+  const syncAgySrc = fs.readFileSync(path.join(ROOT, 'agy/sync-agy.mjs'), 'utf8');
   const syncCodexSrc = fs.readFileSync(path.join(ROOT, 'codex/sync-codex.mjs'), 'utf8');
   const syncWbSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/sync-workbuddy.mjs'), 'utf8');
   for (const [name, src] of [['sync-agy.mjs', syncAgySrc], ['sync-codex.mjs', syncCodexSrc], ['sync-workbuddy.mjs', syncWbSrc]]) {
@@ -3456,7 +3456,7 @@ for (const rel of [
   // Verify UI markup, shims, action schemas & platform stateless update endpoints
   const sidecarHtmlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
   const sidecarAppSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
-  const dshClientSrc = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+  const dshClientSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   const codexShimSrc = fs.readFileSync(path.join(ROOT, 'codex/mcp-app-shim.js'), 'utf8');
   const wbShimSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/mcp-app-shim.js'), 'utf8');
   assert(sidecarHtmlSrc.includes('id="updateBar"') && sidecarHtmlSrc.includes('id="updateCheckBtn"') && sidecarHtmlSrc.includes('id="updatePopover"'), 'AGY/Codex index.html includes updateBar, updateCheckBtn, and updatePopover');
@@ -3552,9 +3552,9 @@ for (const rel of [
   {
     const agyParserF = await importRel('lib/parsers/agy-transcript.mjs');
     const codexParserF = await importRel('lib/parsers/codex-transcript.mjs');
-    const dshSyncF = await importRel('lib/dsh-sync.mjs');
+    const dshSyncF = await importRel('dsh/dsh-sync.mjs');
     const tbF = await importRel('lib/turn-builder.mjs');
-    const ioF = await importRel('scripts/session-io.mjs');
+    const ioF = await importRel('agy/agy-session-io.mjs');
 
     // B1: AGY interim text + pending tool_call resolves to DOING; transient ERROR_MESSAGE clears on recovery
     const agyRunningText = [
@@ -3656,7 +3656,7 @@ for (const rel of [
           JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Implement fix', created_at: '2026-12-22T02:00:00Z' }),
           JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Working', tool_calls: [{ name: 'run_command', args: { CommandLine: '"ls"' } }], created_at: '2026-12-22T02:00:01Z' })
         ].join('\n'));
-        const agyStoreF = await importRel('scripts/store.mjs');
+        const agyStoreF = await importRel('agy/agy-store.mjs');
         ioF.recordHookEvent({ hookEventName: 'Stop', conversationId: cid, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, lastUserInput: 'Implement fix' });
         agyStoreF.refineOutline(cid, [{ title: 'Fix', children: [{ title: 'Implement fix', sourceTurns: [1], status: 'DONE', conclusion: 'Done' }] }]);
         const afterSync = agyStoreF.syncSessionFromTranscript(cid);
@@ -3773,7 +3773,7 @@ for (const rel of [
     {
       const sidecarIconsF = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
       const sidecarAppF = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
-      const clientF = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+      const clientF = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
       assert(sidecarIconsF.includes('normalizeClientStatus,'), 'sidecars/outline_pane/icons.js exports normalizeClientStatus');
       assert(sidecarAppF.includes('<button type="button" class="resume-row" data-jump='), 'AGY/Codex single pinned anchor uses native button');
       assert(clientF.includes("h('button', { key: 'pins', type: 'button', className: 'dsh-ol-rrow'"), 'DSH single pinned anchor uses native button');
@@ -3870,7 +3870,7 @@ for (const rel of [
       const sidecarHtmlQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
       const sidecarIconsQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
       const sidecarAppQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
-      const clientQa = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+      const clientQa = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
       assert(sidecarHtmlQa.includes('data-lens="qa"') && sidecarHtmlQa.includes('id="lensQaBtn"'), 'Sidecar HTML renders Q&A lens button');
       assert(sidecarIconsQa.includes('ICON_QA'), 'Sidecar icons.js exports ICON_QA');
       assert(sidecarAppQa.includes('isQuestionNode') && sidecarAppQa.includes('isSurfacedNode') && sidecarAppQa.includes("state.lens === 'qa'"), 'Sidecar app.js surfaces questions and renders Q&A lens');
@@ -4250,7 +4250,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const tmpAgySync = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-agy-pack-'));
     const tmpCodexSync = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-codex-pack-'));
     try {
-      const agySyncProc = spawnSync(process.execPath, [path.join(ROOT, 'scripts/sync-agy.mjs')], {
+      const agySyncProc = spawnSync(process.execPath, [path.join(ROOT, 'agy/sync-agy.mjs')], {
         encoding: 'utf8',
         env: { ...process.env, OUTLINE_AGY_DEST: tmpAgySync }
       });
@@ -4272,14 +4272,14 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
 
     // 8. README WorkBuddy showcase assets & install guide links
     const wbShotOverview = path.join(ROOT, 'docs/components/workbuddy-panel-overview.webp');
-    const wbShotEntry = path.join(ROOT, 'docs/components/workbuddy-entry-points.webp');
+    const wbShotEntry = path.join(ROOT, 'docs/components/entry-workbuddy.webp');
     assert(fs.existsSync(wbShotOverview) && fs.statSync(wbShotOverview).size > 0, 'workbuddy-panel-overview.webp exists and is non-empty');
-    assert(fs.existsSync(wbShotEntry) && fs.statSync(wbShotEntry).size > 0, 'workbuddy-entry-points.webp exists and is non-empty');
+    assert(fs.existsSync(wbShotEntry) && fs.statSync(wbShotEntry).size > 0, 'entry-workbuddy.webp exists and is non-empty');
     const readmeZh = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     const readmeEn = fs.readFileSync(path.join(ROOT, 'README.en.md'), 'utf8');
     for (const [label, text] of [['README.md', readmeZh], ['README.en.md', readmeEn]]) {
       assert(text.includes('docs/components/workbuddy-panel-overview.webp'), `${label} embeds workbuddy-panel-overview.webp`);
-      assert(text.includes('docs/components/workbuddy-entry-points.webp'), `${label} embeds workbuddy-entry-points.webp`);
+      assert(text.includes('docs/components/entry-workbuddy.webp'), `${label} embeds entry-workbuddy.webp`);
       assert(text.includes('npm run sync:workbuddy'), `${label} documents npm run sync:workbuddy`);
     }
   } finally {
@@ -4298,7 +4298,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 // PART I: Thought-Chain Board Core & Refine Expansion Verification
 {
   const boardCore = await importRel('lib/board-core.mjs');
-  const boardLayout = await importRel('lib/board-layout.mjs');
+  const boardLayout = await importRel('lib/browser/board-layout.mjs');
   const refineCore = await importRel('lib/refine-core.mjs');
   const outlineCore = await importRel('lib/outline-core.mjs');
   const mcpTransport = await importRel('lib/mcp-transport.mjs');
@@ -4454,7 +4454,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(staleFlowSession.flow, null, 'Unrefined rebuild clears stale flow graph');
 
   // 8. Layout zero-overlap + camera math + Mermaid + zero-import wrapper (single source in board-layout.mjs)
-  const layoutSrc = fs.readFileSync(path.join(ROOT, 'lib/board-layout.mjs'), 'utf8');
+  const layoutSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/board-layout.mjs'), 'utf8');
   const wrappedLayout = wrapZeroImportEsmAsGlobal(layoutSrc, '__OUTLINE_BOARD_LAYOUT__');
   assert(wrappedLayout.includes('window.__OUTLINE_BOARD_LAYOUT__'), 'board-layout wraps as zero-import global');
   assert(wrappedLayout.includes('boardToMermaid'), 'wrapped board-layout exposes boardToMermaid');
@@ -4474,7 +4474,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(mmd.startsWith('flowchart TD') && mmd.includes('subgraph B1') && mmd.includes('fragile'), 'boardToMermaid outputs valid flowchart');
 
   // 9. Boundary check: zero board_state / board_annotate write actions anywhere in active server files
-  for (const rel of ['sidecars/outline_pane/main.mjs', 'codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs', 'index.js']) {
+  for (const rel of ['sidecars/outline_pane/main.mjs', 'codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs', 'dsh/dsh-host.mjs']) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert(!src.includes('board_state') && !src.includes('board_annotate'), `${rel} must not add board write endpoints`);
   }
@@ -4565,13 +4565,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(trk.get('s1'), null, 'tracker clears cleanly');
 
   // 15. Streaming NDJSON parsers & CLI speedup flags
-  const agyRefMod = await importRel('scripts/refine-llm.mjs');
+  const agyRefMod = await importRel('agy/agy-refine-llm.mjs');
   assert.equal(agyRefMod.parseAgyStreamJsonChunk('{"event":"init"}').kind, 'init');
   assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"{\\"a\\""}}'), { kind: 'delta', text: '{"a"' });
   assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","state":"DONE","text_delta":"}"}}'), { kind: 'delta', text: '}', done: true });
   assert.deepEqual(agyRefMod.parseAgyStreamJsonChunk('{"event":"step_update","step_update":{"step_type":"agent_response","state":"DONE"}}'), { kind: 'delta', text: '', done: true });
   assert.equal(agyRefMod.parseAgyStreamJsonChunk('{"event":"result","result":{"status":"SUCCESS","response":"{\\"topics\\":[]}"}}').kind, 'result');
-  const agyRefSrc = fs.readFileSync(path.join(ROOT, 'scripts/refine-llm.mjs'), 'utf8');
+  const agyRefSrc = fs.readFileSync(path.join(ROOT, 'agy/agy-refine-llm.mjs'), 'utf8');
   const refineRunnerSrc = fs.readFileSync(path.join(ROOT, 'lib/refine-runner.mjs'), 'utf8');
   assert(agyRefSrc.includes("'stream-json'") && agyRefSrc.includes('os.tmpdir()') && agyRefSrc.includes('detachChildProcess') && agyRefSrc.includes('createRefineOrchestrator'), 'AGY refine uses stream-json, tmpdir cwd, shared orchestrator, and detachChildProcess');
   assert(refineRunnerSrc.includes('child.unref') && refineRunnerSrc.includes('removeAllListeners'), 'refine-runner detaches stdio listeners and unrefs child processes');
@@ -4591,7 +4591,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   }
   assert(codexRefSrc.includes('os.tmpdir()') && codexRefSrc.includes('detachChildProcess') && codexRefSrc.includes('createRefineOrchestrator'), 'Codex refine uses tmpdir cwd, shared orchestrator, and early-resolve detach');
 
-  const dshIndexSrc = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  const dshIndexSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-host.mjs'), 'utf8');
   assert(dshIndexSrc.includes('createRefineOrchestrator') && dshIndexSrc.includes('reduceThinkingControls') && dshIndexSrc.includes('compactSchema: true'), 'DSH index.js uses shared orchestrator, compactSchema, and thinking controls reducer');
   assert(dshIndexSrc.includes('system: systemPrompt') && dshIndexSrc.includes('text: userBody'), 'DSH index.js separates systemPrompt and userBody without duplication');
 
@@ -4901,8 +4901,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(dshBl.isPointOnBoardContent(sampleLay, blk0.x - 12, blk0.y + 10), false, 'DSH BOARD_LAYOUT_HELPERS outside hit-test matches');
     assert.equal(dshBl.isHostFullscreenLike({ outerWidth: 1512, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), true, 'DSH isHostFullscreenLike fullscreen matches');
     assert.equal(dshBl.isHostFullscreenLike({ outerWidth: 756, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'DSH isHostFullscreenLike split-screen matches');
-    assert.equal(dshBl.boardToMermaid(refinedVm), boardLayout.boardToMermaid(refinedVm), 'DSH boardToMermaid matches lib/board-layout.mjs');
-    assert.equal(dshBl.boardToMermaid(refinedVm, 'en'), boardLayout.boardToMermaid(refinedVm, 'en'), 'DSH boardToMermaid en matches lib/board-layout.mjs');
+    assert.equal(dshBl.boardToMermaid(refinedVm), boardLayout.boardToMermaid(refinedVm), 'DSH boardToMermaid matches lib/browser/board-layout.mjs');
+    assert.equal(dshBl.boardToMermaid(refinedVm, 'en'), boardLayout.boardToMermaid(refinedVm, 'en'), 'DSH boardToMermaid en matches lib/browser/board-layout.mjs');
     const emptyBlkVm = { blocks: [{ id: 'be', title: '', fallbackStageIndex: 2, phase: 'build', stepIds: ['ce'] }], cards: [{ id: 'ce', turn: 1, title: 'Step', isBranch: false, touchedFiles: [], openItems: [] }], edges: [], pivots: [], outcome: null };
     assert(dshBl.boardToMermaid(emptyBlkVm, 'en').includes('Stage 2') && dshBl.blockToHandoffMarkdown(emptyBlkVm, 'be', 'zh').includes('阶段 2'), 'DSH BOARD_LAYOUT_HELPERS handles empty blk.title via fallbackStageIndex');
     const dshW2Nodes = [
@@ -4920,8 +4920,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(dshSpine.branchClusters.length, coreSpine.branchClusters.length, 'DSH spine layout branchClusters parity');
     assert.equal(dshSpine.outcomeRect && dshSpine.outcomeRect.h, coreSpine.outcomeRect && coreSpine.outcomeRect.h, 'DSH spine layout outcomeRect parity');
     const bid = coreSpine.blocks[0].id;
-    assert.equal(dshBl.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), boardLayout.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), 'DSH blockToHandoffMarkdown matches lib/board-layout.mjs');
-    assert.equal(dshBl.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), boardLayout.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), 'DSH sessionOutcomeToMarkdown matches lib/board-layout.mjs');
+    assert.equal(dshBl.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), boardLayout.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), 'DSH blockToHandoffMarkdown matches lib/browser/board-layout.mjs');
+    assert.equal(dshBl.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), boardLayout.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), 'DSH sessionOutcomeToMarkdown matches lib/browser/board-layout.mjs');
   }
 
   // 24. Sparse Refine, compact schema, leaf-root merge, chunked Map-Reduce & shared refine-runner
@@ -5048,7 +5048,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 
     // 24f. AGY warm worker pool (zero-token standby, strict isolation, reuse, drain, LRU, dispose, error cleanup)
     const { EventEmitter } = await import('node:events');
-    const { createAgyWorkerPool } = await importRel('scripts/agy-worker-pool.mjs');
+    const { createAgyWorkerPool } = await importRel('agy/agy-worker-pool.mjs');
     const spawned = [];
     const mockSpawn = (cmd, args) => {
       const proc = new EventEmitter();
@@ -5175,11 +5175,11 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     );
     release();
     await pendingRun;
-    // 24g. Layered i18n SSOT (lib/i18n-core.mjs) & host assembly verification
-    const i18nCore = await importRel('lib/i18n-core.mjs');
+    // 24g. Layered i18n SSOT (lib/browser/i18n-core.mjs) & host assembly verification
+    const i18nCore = await importRel('lib/browser/i18n-core.mjs');
     assert.equal(i18nCore.detectContentLocale([{ title: '修复白板滚轮缩放', question: '为什么会抖动？' }], '会话认知目录'), 'zh', 'detectContentLocale detects Chinese even with placeholder title');
     assert.equal(i18nCore.detectContentLocale([{ title: 'Refactor cache invalidation', userPreview: 'Please update the worker pool timeout and add unit tests' }], 'Session Outline'), 'en', 'detectContentLocale detects English');
-    assert.equal(i18nCore.detectContentLocale([{ title: 'src/lib/i18n-core.mjs' }], 'Outline'), '', 'detectContentLocale ignores bare file path');
+    assert.equal(i18nCore.detectContentLocale([{ title: 'src/lib/browser/i18n-core.mjs' }], 'Outline'), '', 'detectContentLocale ignores bare file path');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'en', hostLocale: 'zh', hostExplicit: true, contentLocale: 'zh', systemLocale: 'zh' }), 'en', 'Manual pref beats explicit host & content');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'zh', hostExplicit: true, contentLocale: 'en', systemLocale: 'en' }), 'zh', 'Explicit Chinese host beats English content');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'en', hostExplicit: false, contentLocale: 'zh', systemLocale: 'en' }), 'zh', 'Chinese conversation content beats implicit en-US system locale');
@@ -5226,10 +5226,10 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const tbMod = await importRel('lib/turn-builder.mjs');
   const refCore = await importRel('lib/refine-core.mjs');
   const boardCore = await importRel('lib/board-core.mjs');
-  const boardLayout = await importRel('lib/board-layout.mjs');
+  const boardLayout = await importRel('lib/browser/board-layout.mjs');
   const agyParser = await importRel('lib/parsers/agy-transcript.mjs');
   const codexParser = await importRel('lib/parsers/codex-transcript.mjs');
-  const dshParser = await importRel('lib/parsers/dsh-transcript.mjs');
+  const dshParser = await importRel('dsh/dsh-transcript.mjs');
   const wbParser = await importRel('lib/parsers/workbuddy-transcript.mjs');
 
   // 1. High-entropy cipher blob skip + 3-window scored thinking cues (strong > weak, tie favors later)
@@ -5479,7 +5479,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 {
   const boardCore = await importRel('lib/board-core.mjs');
   const refCore = await importRel('lib/refine-core.mjs');
-  const boardLayout = await importRel('lib/board-layout.mjs');
+  const boardLayout = await importRel('lib/browser/board-layout.mjs');
   const gCore = await importRel('lib/global-board-core.mjs');
   const gDisc = await importRel('lib/global-discovery.mjs');
 
@@ -5661,7 +5661,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
   const sidecarBoardJs = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8');
   const sidecarAppJs = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
-  const dshClientJs = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8');
+  const dshClientJs = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   assert(indexHtml.includes('id="viewGlobalBtn"') && indexHtml.includes('id="globalFilterBar"'), 'index.html exposes global tab & filter bar');
   assert(sidecarBoardJs.includes('data-board-open-conv') && sidecarBoardJs.includes('file_handoff'), 'board.js supports cross-session jump and global edge dashes');
   assert(sidecarAppJs.includes('/api/global-outline') && sidecarAppJs.includes('/api/global-action'), 'app.js wires AGY global outline and explicit synthesis');

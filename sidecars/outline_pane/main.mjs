@@ -17,9 +17,9 @@ import {
   requireConversationId,
   syncSessionFromTranscript,
   updateNodeFlags
-} from '../../scripts/store.mjs';
-import { getBrainDir } from '../../scripts/store.mjs';
-import { readSwarmParent } from '../../scripts/branches.mjs';
+} from '../../agy/agy-store.mjs';
+import { getBrainDir } from '../../agy/agy-store.mjs';
+import { readSwarmParent } from '../../agy/agy-branches.mjs';
 import {
   disposeAgyRefineWorker,
   getRefineProgress,
@@ -27,7 +27,7 @@ import {
   readCachedGlobalSynthesis,
   refineSessionWithLightweightModel,
   synthesizeGlobalSessionsWithModel
-} from '../../scripts/refine-llm.mjs';
+} from '../../agy/agy-refine-llm.mjs';
 
 export const VERSION = '1.8.2';
 export const updateChecker = createUpdateChecker({
@@ -282,11 +282,11 @@ function startCodeChangeWatcher() {
     new Set([
       ...PANEL_CORE_ASSETS.map((rel) => path.join(REPO_ROOT, rel)),
       path.join(__dirname, 'main.mjs'),
-      path.join(REPO_ROOT, 'scripts/session-io.mjs'),
-      path.join(REPO_ROOT, 'scripts/store.mjs'),
-      path.join(REPO_ROOT, 'scripts/branches.mjs'),
-      path.join(REPO_ROOT, 'scripts/agy-worker-pool.mjs'),
-      path.join(REPO_ROOT, 'scripts/refine-llm.mjs'),
+      path.join(REPO_ROOT, 'agy/agy-session-io.mjs'),
+      path.join(REPO_ROOT, 'agy/agy-store.mjs'),
+      path.join(REPO_ROOT, 'agy/agy-branches.mjs'),
+      path.join(REPO_ROOT, 'agy/agy-worker-pool.mjs'),
+      path.join(REPO_ROOT, 'agy/agy-refine-llm.mjs'),
       path.join(REPO_ROOT, 'lib/fs-utils.mjs'),
       path.join(REPO_ROOT, 'lib/evidence.mjs'),
       path.join(REPO_ROOT, 'lib/status.mjs'),

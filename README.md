@@ -348,7 +348,7 @@ dsh web
 - 面板打开后自动绑定当前会话，点击顶部标题可手动切换。
 
 <p align="center">
-  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop 中打开 Outline 的入口：对话内卡片与右侧面板新标签页产物列表中的 Outline 勾选框" width="580" />
+  <img src="docs/components/entry-workbuddy.webp" alt="WorkBuddy Desktop 中打开 Outline 的入口：对话内卡片与右侧面板新标签页产物列表中的 Outline 勾选框" width="580" />
 </p>
 
 <a id="open-dsh"></a>

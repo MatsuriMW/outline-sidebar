@@ -48,29 +48,29 @@ test("checkCoreLayerIsolation blocks static and dynamic upward imports from shar
     fs.writeFileSync(path.join(tmp, "lib/outline-core.mjs"), "import { x } from './fs-utils.mjs';\nexport { x };\n");
     assert.deepEqual(checkCoreLayerIsolation(tmp), []);
     // Auto-discovery catches modules beyond the old manual list (e.g. lib/update-checker.mjs)
-    fs.writeFileSync(path.join(tmp, "lib/update-checker.mjs"), "import { x } from '../scripts/store.mjs';\nexport { x };\n");
+    fs.writeFileSync(path.join(tmp, "lib/update-checker.mjs"), "import { x } from '../agy/agy-store.mjs';\nexport { x };\n");
     assert.ok(discoverSharedCoreFiles(tmp).includes("lib/update-checker.mjs"));
     assert.equal(checkCoreLayerIsolation(tmp).length, 1);
-    // DSH-only adapters are excluded from shared core discovery
-    fs.writeFileSync(path.join(tmp, "lib/dsh-sync.mjs"), "import { x } from '../index.js';\nexport { x };\n");
-    assert.ok(!discoverSharedCoreFiles(tmp).includes("lib/dsh-sync.mjs"));
+    // Any .mjs in lib/ is now shared core (DSH adapters live in dsh/)
+    fs.writeFileSync(path.join(tmp, "lib/extra-shared.mjs"), "export const ok = true;\n");
+    assert.ok(discoverSharedCoreFiles(tmp).includes("lib/extra-shared.mjs"));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test("checkZeroImportGlobals catches imports in HTML-inlined modules", () => {
+test("checkZeroImportGlobals catches imports in any lib/browser/*.mjs module", () => {
   assert.deepEqual(checkZeroImportGlobals(ROOT_DIR), []);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-zi-"));
   try {
-    fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
-    fs.writeFileSync(path.join(tmp, "lib/density-model.mjs"), "import fs from 'node:fs';\nexport const x = 1;\n");
-    fs.writeFileSync(path.join(tmp, "lib/board-layout.mjs"), "export const y = () => import('./a.mjs');\n");
+    fs.mkdirSync(path.join(tmp, "lib/browser"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "lib/browser/density-model.mjs"), "import fs from 'node:fs';\nexport const x = 1;\n");
+    fs.writeFileSync(path.join(tmp, "lib/browser/new-browser-helper.mjs"), "export const y = () => import('./a.mjs');\n");
     const errs = checkZeroImportGlobals(tmp);
     assert.equal(errs.length, 2);
     assert.ok(errs.every((e) => e.includes("zero-import-global")));
-    fs.writeFileSync(path.join(tmp, "lib/density-model.mjs"), "export const x = 1;\n");
-    fs.writeFileSync(path.join(tmp, "lib/board-layout.mjs"), "export const y = 2;\n");
+    fs.writeFileSync(path.join(tmp, "lib/browser/density-model.mjs"), "export const x = 1;\n");
+    fs.writeFileSync(path.join(tmp, "lib/browser/new-browser-helper.mjs"), "export const y = 2;\n");
     assert.deepEqual(checkZeroImportGlobals(tmp), []);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -82,11 +82,11 @@ test("checkSyncMapsCompleteness passes on repo and catches missing shared lib or
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-sync-"));
   try {
     fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
-    fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "agy"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "lib/a.mjs"), "export const a = 1;\n");
     fs.writeFileSync(path.join(tmp, "lib/b.mjs"), "export const b = 2;\n");
     fs.writeFileSync(
-      path.join(tmp, "scripts/sync-agy.mjs"),
+      path.join(tmp, "agy/sync-agy.mjs"),
       "const SYNC_MAP = [\n  ['lib/a.mjs', 'lib/a.mjs'],\n  ['lib/ghost.mjs', 'lib/ghost.mjs'],\n];\n",
     );
     const errs = checkSyncMapsCompleteness(tmp);
@@ -152,14 +152,15 @@ test("checkThreePlatformVersionSync catches version drift", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-ver-"));
   try {
     fs.mkdirSync(path.join(tmp, ".antigravity-plugin"), { recursive: true });
-    fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "agy"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "codex/.codex-plugin"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "workbuddy/.codebuddy-plugin"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ version: "1.0.0" }));
-    fs.writeFileSync(path.join(tmp, "client.js"), "const CLIENT_BUILD = '1.0.1';");
+    fs.writeFileSync(path.join(tmp, "dsh/dsh-client.js"), "const CLIENT_BUILD = '1.0.1';");
     fs.writeFileSync(path.join(tmp, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "2.0.0" }));
-    fs.writeFileSync(path.join(tmp, "scripts/mcp-server.mjs"), "const x = { version: '2.0.0' };");
+    fs.writeFileSync(path.join(tmp, "agy/mcp-server.mjs"), "const x = { version: '2.0.0' };");
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "export const VERSION = '2.0.0';");
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/app.js"), "const CLIENT_BUILD = '2.0.0';");
     fs.writeFileSync(path.join(tmp, "codex/.codex-plugin/plugin.json"), JSON.stringify({ version: "3.0.0" }));
@@ -261,11 +262,12 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
   assert.deepEqual(checkI18nArchitecture(ROOT_DIR), []);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-i18n-"));
   try {
-    fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "lib/browser"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "locale"), { recursive: true });
     fs.writeFileSync(
-      path.join(tmp, "lib/i18n-core.mjs"),
+      path.join(tmp, "lib/browser/i18n-core.mjs"),
       [
         "import fs from 'node:fs';",
         "export const UI_MESSAGES = { zh: { a: '含英文 Outline', onlyZh: '多' }, en: { a: '注意力刻度尺' } };",
@@ -299,7 +301,7 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
       "const PHASE_LABEL_ZH = {};\nfunction labels() {\n  const d = createI18n('zh');\n  return { ok: d.a, bad: d.missingBoard };\n}\n",
     );
     fs.writeFileSync(
-      path.join(tmp, "client.js"),
+      path.join(tmp, "dsh/dsh-client.js"),
       [
         "function buildCopy(lang) {",
         "  const d = UI_MESSAGES[lang];",

@@ -1924,7 +1924,7 @@
       }
     }
 
-    // 1:1 parity adapter mirroring lib/density-model.mjs (zero external imports)
+    // 1:1 parity adapter mirroring lib/browser/density-model.mjs (zero external imports)
     const DENSITY_HELPERS = (() => {
       const COMPLETED_DENSITY1_STATUSES = ['DONE', 'CANCELLED'];
       const COMPLETED_DENSITY1_SET = new Set(COMPLETED_DENSITY1_STATUSES);
@@ -3066,7 +3066,7 @@
       return [{ kind: 'group', rootId: '__fallback__', items: groupItems, isCompactedGroup: false }];
     }
 
-    // 1:1 parity adapter mirroring lib/board-layout.mjs (zero external imports)
+    // 1:1 parity adapter mirroring lib/browser/board-layout.mjs (zero external imports)
     const BOARD_LAYOUT_HELPERS = (function () {
     // Zero-import pure layout & camera geometry engine (inlined into webviews as window.__OUTLINE_BOARD_LAYOUT__).
 

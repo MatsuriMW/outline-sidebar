@@ -15,7 +15,7 @@ import {
   detachChildProcess
 } from '../lib/refine-runner.mjs';
 import { createAgyWorkerPool } from './agy-worker-pool.mjs';
-import { attachBranchNodes } from './branches.mjs';
+import { attachBranchNodes } from './agy-branches.mjs';
 import {
   buildOutlinePayload,
   getBrainDir,
@@ -23,7 +23,7 @@ import {
   readAntigravityTranscriptMessages,
   refineOutline,
   syncSessionFromTranscript
-} from './store.mjs';
+} from './agy-store.mjs';
 
 export {
   buildRefinePrompt,

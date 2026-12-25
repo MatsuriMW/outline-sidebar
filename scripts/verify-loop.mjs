@@ -168,38 +168,16 @@ function isCoreSurfaceFile(rel) {
 }
 
 function isToolingScriptFile(rel) {
-  return (
-    rel === "scripts/verify-loop.mjs"
-    || rel === "scripts/verify-loop.test.mjs"
-    || rel === "scripts/lint-arch.mjs"
-    || rel === "scripts/lint-arch.test.mjs"
-  );
-}
-
-const NON_SHARED_DSH_LIB = new Set([
-  "lib/dsh-sync.mjs",
-  "lib/store.js",
-  "lib/parsers/dsh-transcript.mjs",
-]);
-
-function isAgyRuntimeScript(rel) {
-  return (
-    rel.startsWith("scripts/")
-    && CODE_EXT_RE.test(rel)
-    && !isToolingScriptFile(rel)
-    && rel !== "scripts/verify-all.mjs"
-    && rel !== "scripts/outline-core-fuzz.test.mjs"
-  );
+  return rel.startsWith("scripts/");
 }
 
 function isHostSurfaceFile(rel) {
   return (
-    rel.startsWith("sidecars/")
+    rel.startsWith("agy/")
+    || rel.startsWith("sidecars/")
+    || rel.startsWith("dsh/")
     || rel.startsWith("codex/")
     || rel.startsWith("workbuddy/")
-    || isAgyRuntimeScript(rel)
-    || rel === "index.js"
-    || rel === "client.js"
     || rel.startsWith("hooks/")
     || rel.startsWith("locale/")
     || isManifestFile(rel)
@@ -320,16 +298,14 @@ export function planVerification({
   const unmappedFiles = [];
 
   for (const rel of normalized) {
-    if (rel.startsWith("lib/") && !NON_SHARED_DSH_LIB.has(rel)) {
+    if (rel.startsWith("lib/")) {
       flags.agySyncRecommended = true;
       flags.codexSyncRecommended = true;
       flags.workbuddySyncRecommended = true;
       flags.dshPackRecommended = true;
-    } else if (NON_SHARED_DSH_LIB.has(rel)) {
-      flags.dshPackRecommended = true;
     }
     if (
-      isAgyRuntimeScript(rel)
+      rel.startsWith("agy/")
       || rel.startsWith("sidecars/")
       || rel.startsWith("hooks/")
       || rel.startsWith("rules/")
@@ -346,7 +322,7 @@ export function planVerification({
     if (rel.startsWith("workbuddy/") || rel.startsWith(".codebuddy-plugin/")) {
       flags.workbuddySyncRecommended = true;
     }
-    if (rel === "index.js" || rel === "client.js" || rel.startsWith("locale/") || rel === "package.json") {
+    if (rel.startsWith("dsh/") || rel.startsWith("locale/") || rel === "package.json" || rel === "cordis.patch.yml") {
       flags.dshPackRecommended = true;
     }
   }
@@ -372,6 +348,7 @@ export function planVerification({
       sawAnyMatched = true;
     } else if (isToolingScriptFile(rel)) {
       wanted.add("test-verify-loop");
+      if (rel === "scripts/verify-all.mjs") wanted.add("verify-all");
       sawAnyMatched = true;
     } else if (isHostSurfaceFile(rel)) {
       wanted.add("verify-all");

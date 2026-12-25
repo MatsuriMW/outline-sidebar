@@ -2,7 +2,7 @@ pre-commit:
   parallel: true
   commands:
     arch-lint:
-      glob: "{lib/**,scripts/**,codex/**,workbuddy/**,sidecars/**,.antigravity-plugin/**,locale/**,index.js,client.js,package.json,hooks.json,mcp_config.json,.gitattributes,README.md,README.en.md}"
+      glob: "{lib/**,agy/**,dsh/**,codex/**,workbuddy/**,sidecars/**,scripts/**,.antigravity-plugin/**,locale/**,package.json,hooks.json,mcp_config.json,.gitattributes,README.md,README.en.md}"
       run: npm run lint
     diff-whitespace:
       run: git diff --cached --check

@@ -46,7 +46,7 @@ import {
   focusRect,
   getZoomTier,
   zoomedAt,
-} from "../lib/board-layout.mjs";
+} from "../lib/browser/board-layout.mjs";
 
 const DEFAULT_SEED = 20261225;
 const DEFAULT_ITERS = 200;

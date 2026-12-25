@@ -4,7 +4,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "node ./scripts/hook-handler.mjs",
+        "command": "node ./agy/hook-handler.mjs",
         "timeout": 5
       }
     ],
@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./scripts/hook-handler.mjs",
+            "command": "node ./agy/hook-handler.mjs",
             "timeout": 5
           }
         ]
@@ -23,7 +23,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "node ./scripts/hook-handler.mjs",
+        "command": "node ./agy/hook-handler.mjs",
         "timeout": 5
       }
     ]

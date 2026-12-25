@@ -8,16 +8,6 @@ import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXCLUDED_TOP_DIRS = new Set(["node_modules", ".git", "tests", "tools", "hooks", "bin", "dist", "out"]);
-const NON_SHARED_LIB_FILES = new Set([
-  "lib/dsh-sync.mjs",
-  "lib/store.js",
-  "lib/parsers/dsh-transcript.mjs",
-]);
-const ZERO_IMPORT_GLOBALS = [
-  "lib/i18n-core.mjs",
-  "lib/density-model.mjs",
-  "lib/board-layout.mjs",
-];
 const SHARED_SIDECAR_ASSETS = [
   "sidecars/outline_pane/index.html",
   "sidecars/outline_pane/styles.css",
@@ -28,7 +18,7 @@ const SHARED_SIDECAR_ASSETS = [
 ];
 const SHARED_ROOT_FILES = ["LICENSE", "NOTICE", "assets/logo.svg"];
 const SYNC_SCRIPTS = [
-  "scripts/sync-agy.mjs",
+  "agy/sync-agy.mjs",
   "codex/sync-codex.mjs",
   "workbuddy/sync-workbuddy.mjs",
 ];
@@ -89,7 +79,7 @@ export function discoverSharedCoreFiles(rootDir = DEFAULT_ROOT) {
       if (ent.isDirectory()) {
         if (ent.name === "node_modules" || ent.name === ".git") continue;
         walk(abs);
-      } else if (ent.name.endsWith(".mjs") && !NON_SHARED_LIB_FILES.has(rel)) {
+      } else if (ent.name.endsWith(".mjs")) {
         results.push(rel);
       }
     }
@@ -114,6 +104,8 @@ export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
         if (
           target === "index.js" ||
           target === "client.js" ||
+          target.startsWith("dsh/") ||
+          target.startsWith("agy/") ||
           target.startsWith("scripts/") ||
           target.startsWith("sidecars/") ||
           target.startsWith("codex/") ||
@@ -128,13 +120,15 @@ export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
 }
 
 export function checkZeroImportGlobals(rootDir = DEFAULT_ROOT) {
+  const browserDir = path.join(rootDir, "lib/browser");
+  if (!fs.existsSync(browserDir)) return [];
   const errs = [];
-  for (const rel of ZERO_IMPORT_GLOBALS) {
-    const abs = path.join(rootDir, rel);
-    if (!fs.existsSync(abs)) continue;
-    const src = fs.readFileSync(abs, "utf8");
+  for (const ent of fs.readdirSync(browserDir, { withFileTypes: true })) {
+    if (!ent.isFile() || !ent.name.endsWith(".mjs")) continue;
+    const rel = `lib/browser/${ent.name}`;
+    const src = fs.readFileSync(path.join(browserDir, ent.name), "utf8");
     if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src) || /^\s*export\s+[\s\S]*?\bfrom\s+['"]/m.test(src)) {
-      const tag = rel === "lib/i18n-core.mjs" ? "i18n-zero-import" : "zero-import-global";
+      const tag = rel === "lib/browser/i18n-core.mjs" ? "i18n-zero-import" : "zero-import-global";
       errs.push(`${rel}: [${tag}] must remain zero-import for HTML global wrapping`);
     }
   }
@@ -289,7 +283,7 @@ export function checkThreePlatformVersionSync(rootDir = DEFAULT_ROOT) {
   const pkgVer = fs.existsSync(path.join(rootDir, "package.json")) ? readJson(path.join(rootDir, "package.json")).version : "";
   checkGroup("dsh", [
     ["package.json", pkgVer],
-    ["client.js", matchVersion(path.join(rootDir, "client.js"), /\bCLIENT_BUILD\s*=\s*['"]([^'"]+)['"]/)],
+    ["dsh/dsh-client.js", matchVersion(path.join(rootDir, "dsh/dsh-client.js"), /\bCLIENT_BUILD\s*=\s*['"]([^'"]+)['"]/)],
   ]);
 
   const agyVer = fs.existsSync(path.join(rootDir, ".antigravity-plugin/plugin.json"))
@@ -297,7 +291,7 @@ export function checkThreePlatformVersionSync(rootDir = DEFAULT_ROOT) {
     : "";
   checkGroup("agy", [
     [".antigravity-plugin/plugin.json", agyVer],
-    ["scripts/mcp-server.mjs", matchVersion(path.join(rootDir, "scripts/mcp-server.mjs"), /\bversion\s*:\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]/)],
+    ["agy/mcp-server.mjs", matchVersion(path.join(rootDir, "agy/mcp-server.mjs"), /\bversion\s*:\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]/)],
     ["sidecars/outline_pane/main.mjs", matchVersion(path.join(rootDir, "sidecars/outline_pane/main.mjs"), /\bVERSION\s*=\s*['"]([^'"]+)['"]/)],
     ["sidecars/outline_pane/app.js", matchVersion(path.join(rootDir, "sidecars/outline_pane/app.js"), /\bCLIENT_BUILD\s*=\s*['"]([^'"]+)['"]/)],
   ]);
@@ -370,7 +364,7 @@ function extractBalancedArgs(source, openParenIdx) {
 export function checkSubprocessSafety(rootDir = DEFAULT_ROOT, files = discoverActiveJsFiles(rootDir)) {
   const errs = [];
   for (const rel of files) {
-    if (!/^(lib|scripts|codex|workbuddy)\//.test(rel) || rel === "scripts/lint-arch.mjs") continue;
+    if (!/^(lib|agy|dsh|scripts|codex|workbuddy)\//.test(rel) || rel === "scripts/lint-arch.mjs") continue;
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
     const src = fs.readFileSync(abs, "utf8");
@@ -419,7 +413,7 @@ export function checkPluginManifests(rootDir = DEFAULT_ROOT) {
         if (/\/Users\//.test(s)) {
           errs.push(`mcp_config.json: [manifest-path] server "${srvName}" arg contains personal path: ${s}`);
         }
-        if (/scripts\//.test(s) && !s.includes("${PLUGIN_ROOT}")) {
+        if (/(?:scripts|agy)\//.test(s) && !s.includes("${PLUGIN_ROOT}")) {
           errs.push(`mcp_config.json: [manifest-path] server "${srvName}" script arg must use \${PLUGIN_ROOT}: ${s}`);
         }
       }
@@ -558,7 +552,7 @@ function extractFunctionBody(source, headerRe) {
 
 export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
   const errs = [];
-  const coreAbs = path.join(rootDir, "lib/i18n-core.mjs");
+  const coreAbs = path.join(rootDir, "lib/browser/i18n-core.mjs");
   let exported = null;
   if (fs.existsSync(coreAbs)) {
     const src = fs.readFileSync(coreAbs, "utf8");
@@ -567,9 +561,9 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
         .replace(/^\s*import\s+[^;\n]+;?\s*$/gm, "")
         .replace(/^export\s+(?=(?:const|let|var|function)\b)/gm, "");
       const script = `${stripped}\n;({ UI_MESSAGES, PHASE_LABELS, STEP_LABELS, BRANCH_ROLE_LABELS, STATUS_LABELS, STATUS_GROUP_LABELS, createI18n: typeof createI18n === 'function' ? createI18n : null });`;
-      exported = vm.runInNewContext(script, {}, { filename: "lib/i18n-core.mjs" });
+      exported = vm.runInNewContext(script, {}, { filename: "lib/browser/i18n-core.mjs" });
     } catch (e) {
-      errs.push(`lib/i18n-core.mjs: [i18n-eval] failed to evaluate: ${e.message}`);
+      errs.push(`lib/browser/i18n-core.mjs: [i18n-eval] failed to evaluate: ${e.message}`);
     }
     if (exported) {
       for (const [name, tbl] of [
@@ -580,7 +574,7 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
         ["STATUS_LABELS", exported.STATUS_LABELS],
         ["STATUS_GROUP_LABELS", exported.STATUS_GROUP_LABELS],
       ]) {
-        checkI18nPairPurity(errs, `lib/i18n-core.mjs:${name}`, tbl && tbl.zh, tbl && tbl.en);
+        checkI18nPairPurity(errs, `lib/browser/i18n-core.mjs:${name}`, tbl && tbl.zh, tbl && tbl.en);
       }
       const locZhPath = path.join(rootDir, "locale/zh.json");
       const locEnPath = path.join(rootDir, "locale/en.json");
@@ -600,12 +594,12 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
             const ssotEn = (exported.UI_MESSAGES && exported.UI_MESSAGES.en) || {};
             for (const k of new Set([...Object.keys(ssotZh), ...Object.keys(locZh)])) {
               if (locZh[k] !== ssotZh[k]) {
-                errs.push(`locale/zh.json:${k}: [i18n-locale-drift] differs from lib/i18n-core.mjs UI_MESSAGES.zh`);
+                errs.push(`locale/zh.json:${k}: [i18n-locale-drift] differs from lib/browser/i18n-core.mjs UI_MESSAGES.zh`);
               }
             }
             for (const k of new Set([...Object.keys(ssotEn), ...Object.keys(locEn)])) {
               if (locEn[k] !== ssotEn[k]) {
-                errs.push(`locale/en.json:${k}: [i18n-locale-drift] differs from lib/i18n-core.mjs UI_MESSAGES.en`);
+                errs.push(`locale/en.json:${k}: [i18n-locale-drift] differs from lib/browser/i18n-core.mjs UI_MESSAGES.en`);
               }
             }
           }
@@ -686,14 +680,14 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
       }
     }
 
-    const clientAbs = path.join(rootDir, "client.js");
+    const clientAbs = path.join(rootDir, "dsh/dsh-client.js");
     if (fs.existsSync(clientAbs)) {
       const clientSrc = fs.readFileSync(clientAbs, "utf8");
       const copyBlock = extractFunctionBody(clientSrc, /\bfunction\s+buildCopy\s*\([^)]*\)\s*\{/);
       if (copyBlock) {
         for (const m of copyBlock.matchAll(/\bd\.([a-zA-Z0-9_]+)\b/g)) {
           if (!uiKeys.has(m[1])) {
-            errs.push(`client.js: [i18n-ref] unknown d.${m[1]} in buildCopy`);
+            errs.push(`dsh/dsh-client.js: [i18n-ref] unknown d.${m[1]} in buildCopy`);
           }
         }
         const copyAliases = new Set([...copyBlock.matchAll(/^\s+([a-zA-Z0-9_]+)\s*:/gm)].map((m) => m[1]));
@@ -702,7 +696,7 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
         for (const m of clientSrc.matchAll(/\bi18n\.([a-zA-Z0-9_]+)\b/g)) {
           if (!validCopyKeys.has(m[1]) && !cReported.has(m[1])) {
             cReported.add(m[1]);
-            errs.push(`client.js: [i18n-ref] unknown i18n key "${m[1]}"`);
+            errs.push(`dsh/dsh-client.js: [i18n-ref] unknown i18n key "${m[1]}"`);
           }
         }
       }

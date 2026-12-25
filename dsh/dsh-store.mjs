@@ -29,7 +29,7 @@ import {
   updateNodeFlagsInSession,
   upsertCommandEvidence,
   writeJsonAtomic
-} from './outline-core.mjs';
+} from '../lib/outline-core.mjs';
 import {
   applySessionSignals,
   clearPendingEvidence,
@@ -37,12 +37,12 @@ import {
   snapshotStaleState,
   updateTailNodeInPlace,
   upgradeOrAppendTurnNode
-} from './session-store.mjs';
+} from '../lib/session-store.mjs';
 import {
   captureBranchFlags,
   computeBranchVisualSig,
   restoreBranchFlags
-} from './branch-utils.mjs';
+} from '../lib/branch-utils.mjs';
 import {
   attachDshBranches,
   computeDshSyncSig,

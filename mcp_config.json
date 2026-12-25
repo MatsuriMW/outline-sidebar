@@ -3,7 +3,7 @@
     "outline": {
       "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/scripts/mcp-server.mjs"
+        "${PLUGIN_ROOT}/agy/mcp-server.mjs"
       ]
     }
   }
