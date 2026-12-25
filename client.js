@@ -1170,7 +1170,7 @@
           }
           if (remote.domains && typeof remote.domains === 'object') {
             for (const [dk, dv] of Object.entries(remote.domains)) {
-              if (dv && typeof dv === 'object') {
+              if (dv && typeof dv === 'object' && JSON.stringify(domains[dk]) !== JSON.stringify(dv)) {
                 domains[dk] = dv;
                 changed = true;
               }
@@ -1309,6 +1309,7 @@
         turnsCount: (n) => formatTpl(d.turnsCount, { n }),
         filesCount: (n) => formatTpl(d.filesCount, { n }),
         zipperInfo: (index, turns) => formatTpl(d.zipperInfo, { index, turns }),
+        zipperAria: (index, turns) => formatTpl(d.zipperAria, { index, turns }),
         zipperHoverTitle: (index, turns) => formatTpl(d.zipperHoverTitle, { index, turns }),
         zipperQuotePins: (n) => formatTpl(d.zipperQuotePins, { n }),
         ctxTokensOnly: (used) => formatTpl(d.ctxTokensOnly, { used }),
@@ -4091,7 +4092,7 @@
           key: `zip-${cp.id}`,
           type: 'button',
           className: `dsh-ol-zipper${cpEntry.isLatest ? '' : ' older'}`,
-          'aria-label': i18n.zipperInfo(cp.index, cp.compactedTurns),
+          'aria-label': i18n.zipperAria(cp.index, cp.compactedTurns),
           onMouseEnter: () => { setHoveredSparkId(null); setHoveredZipperId(cp.id); },
           onClick: () => { setHoveredZipperId(null); setOpenZipperId((cur) => (cur === cp.id ? null : cp.id)); }
         }, ZIPPER_RULER_SVG());
@@ -4334,7 +4335,7 @@
                         type: 'button',
                         className: `dsh-ol-dstop${safeDetail === lvl ? ' on' : ''}`,
                         disabled: !isBound,
-                        'aria-label': `Density ${lvl}`,
+                        'aria-label': [i18n.densityStop1, i18n.densityStop2, i18n.densityStop3][lvl - 1],
                         onClick: () => { if (typeof onSetDensity === 'function') onSetDensity(lvl); }
                       }, String(lvl))
                     )
@@ -4854,7 +4855,7 @@
                 h('div', { className: 'dsh-ol-board-blocks' },
                   layout.blocks.map((blk, blkIdx) => {
                     const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
-                    const blkTitle = blk.title || i18n.boardStageFallback(stageNum);
+                    const blkTitle = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
                     return h('div', {
                       key: blk.id,
                       className: `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}`,
@@ -5334,7 +5335,10 @@
         const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
         const locSvc = readHostSvc(hostCtx, 'locale');
         if (!locSvc) return unsubDict;
-        const syncLang = () => setHostLangInfo(readHostLangInfo(hostCtx));
+        const syncLang = () => setHostLangInfo((cur) => {
+          const next = readHostLangInfo(hostCtx);
+          return cur.locale === next.locale && cur.explicit === next.explicit ? cur : next;
+        });
         syncLang();
         const unsubLoc = typeof locSvc.subscribe === 'function' ? locSvc.subscribe(syncLang) : undefined;
         return () => {
@@ -7251,6 +7255,7 @@
                 value: rawQuery,
                 placeholder: '/',
                 title: i18n.search,
+                'aria-label': i18n.search,
                 onChange: (e) => setRawQuery(e.target.value || '')
               })
             )
@@ -7258,7 +7263,7 @@
           fileFilter
             ? h('div', { className: 'dsh-ol-ffbar' },
                 h('span', null, `${i18n.filterFilePrefix}${fileFilter} (${(indexes.fileToNodes.get(fileFilter) || []).length})`),
-                h('button', { type: 'button', 'aria-label': i18n.close, onClick: () => setFileFilter('') }, '×')
+                h('button', { type: 'button', 'aria-label': i18n.clearFileFilter, onClick: () => setFileFilter('') }, '×')
               )
             : null
         ),
