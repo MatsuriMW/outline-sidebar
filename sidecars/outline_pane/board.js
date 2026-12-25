@@ -30,6 +30,7 @@ window.__OUTLINE_BOARD__ = (function () {
       ICON_COPY,
       ICON_MINUS,
       ICON_PLUS,
+      ICON_TARGET,
       ICON_CHEVRON_DOWN,
       ICON_CHEVRON_RIGHT,
       onQuoteNode,
@@ -55,8 +56,14 @@ window.__OUTLINE_BOARD__ = (function () {
     let layoutModeOverride = ''; // '' | 'vertical' | 'spatial'
     let detailModeOverride = ''; // '' | 'spine' | 'full'
     let expandedClusters = new Set();
+    let collapsedBlockIds = new Set();
     let selectedCardId = null;
-    let pivotCollapsed = false;
+    let lastFocusedBlockId = null;
+    let pivotsDrawerOpen = null; // null => auto (open when pivots.length > 0)
+    let attentionCycleIdx = 0;
+    let pivotCycleIdx = 0;
+    let camAnimTimer = null;
+    let pulseTimer = null;
     let lastConvKey = '';
     let panDrag = null;
     let suppressClickUntil = 0;
@@ -131,14 +138,30 @@ window.__OUTLINE_BOARD__ = (function () {
         stepLabel: d.stepLabel,
         branchRoleLabel: d.branchRoleLabel,
         stageFallback: d.boardStageFallback,
-        stageDefault: d.boardStageDefault
+        stageDefault: d.boardStageDefault,
+        locateCurrent: d.boardLocateCurrent || (d.isZh ? '当前任务' : 'Current'),
+        locateCurrentLive: d.boardLocateCurrentLive || (d.isZh ? '正在进行' : 'Active'),
+        locateCurrentTip: d.boardLocateCurrentTip || '',
+        locateAttention: d.boardLocateAttention || (d.isZh ? '待处理' : 'Attention'),
+        locateAttentionTip: d.boardLocateAttentionTip || '',
+        locateStageTip: d.boardLocateStageTip || '',
+        stageActiveBadge: d.boardStageActiveBadge || (d.isZh ? '进行中' : 'Active'),
+        stageCurrentBadge: d.boardStageCurrentBadge || (d.isZh ? '当前' : 'Current'),
+        collapseOthers: d.boardCollapseOthers || (d.isZh ? '聚焦当前' : 'Focus active'),
+        expandAllBlocks: d.boardExpandAllBlocks || (d.isZh ? '展开阶段' : 'Expand stages'),
+        collapseBlock: d.boardCollapseBlock || (d.isZh ? '收起此阶段' : 'Collapse section'),
+        expandBlock: d.boardExpandBlock || (d.isZh ? '展开此阶段' : 'Expand section'),
+        collapsedSummary:
+          typeof d.boardCollapsedSummary === 'function'
+            ? d.boardCollapsedSummary
+            : (steps) => `${steps}`
       };
     }
 
     function ensureDom() {
       if (dom || !stageEl) return dom;
       stageEl.innerHTML = [
-        '<div class="board-pivot-strip" data-board-pivot style="display:none;"></div>',
+        '<div class="board-nav-bar" data-board-pivot style="display:none;"></div>',
         '<div class="board-viewport" data-board-viewport>',
         '  <div class="board-world" data-board-world>',
         '    <svg class="board-edges-svg" data-board-svg></svg>',
@@ -183,13 +206,76 @@ window.__OUTLINE_BOARD__ = (function () {
       return dom;
     }
 
-    function applyTransform() {
+    function stopCamAnimation() {
+      if (camAnimTimer) {
+        clearTimeout(camAnimTimer);
+        camAnimTimer = null;
+      }
+      if (dom && dom.world) dom.world.classList.remove('is-cam-animating');
+    }
+
+    function applyZoomTierClass() {
+      if (!dom || !dom.viewport) return;
+      const engine = getLayoutEngine();
+      const tier = engine && typeof engine.getZoomTier === 'function' ? engine.getZoomTier(cam.zoom) : 'detail';
+      dom.viewport.classList.toggle('is-zoom-overview', tier === 'overview');
+      dom.viewport.classList.toggle('is-zoom-mid', tier === 'mid');
+      dom.viewport.classList.toggle('is-zoom-detail', tier === 'detail');
+    }
+
+    function applyTransform(optsTx = {}) {
       if (!dom) return;
+      const engine = getLayoutEngine();
+      if (optsTx.clamp !== false && engine && typeof engine.clampCamera === 'function' && lastLayout) {
+        const { w, h } = getViewportSize();
+        cam = engine.clampCamera(cam, { width: lastLayout.width, height: lastLayout.height }, w, h);
+      }
+      if (optsTx.animate) {
+        dom.world.classList.add('is-cam-animating');
+        if (camAnimTimer) clearTimeout(camAnimTimer);
+        camAnimTimer = setTimeout(() => {
+          camAnimTimer = null;
+          if (dom && dom.world) dom.world.classList.remove('is-cam-animating');
+        }, 240);
+      }
       dom.world.style.transform = `translate3d(${cam.x.toFixed(1)}px, ${cam.y.toFixed(1)}px, 0) scale(${cam.zoom.toFixed(4)})`;
       const gridStep = Math.max(10, Math.round(20 * cam.zoom));
       dom.viewport.style.backgroundSize = `${gridStep}px ${gridStep}px`;
       dom.viewport.style.backgroundPosition = `${Math.round(cam.x)}px ${Math.round(cam.y)}px`;
       if (dom.pctBtn) dom.pctBtn.textContent = `${Math.round(cam.zoom * 100)}%`;
+      applyZoomTierClass();
+    }
+
+    function triggerPulse(blockId, cardId) {
+      if (!dom) return;
+      if (pulseTimer) {
+        clearTimeout(pulseTimer);
+        pulseTimer = null;
+      }
+      dom.blocksLayer.querySelectorAll('.is-locate-pulse').forEach((el) => el.classList.remove('is-locate-pulse'));
+      dom.cardsLayer.querySelectorAll('.is-locate-pulse').forEach((el) => el.classList.remove('is-locate-pulse'));
+      if (blockId) {
+        const safeBid = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(blockId) : blockId;
+        const blkEl = dom.blocksLayer.querySelector(`[data-board-block="${safeBid}"]`);
+        if (blkEl) {
+          void blkEl.offsetWidth;
+          blkEl.classList.add('is-locate-pulse');
+        }
+      }
+      if (cardId) {
+        const safeCid = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(cardId) : cardId;
+        const cardEl = dom.cardsLayer.querySelector(`[data-board-card="${safeCid}"]`);
+        if (cardEl) {
+          void cardEl.offsetWidth;
+          cardEl.classList.add('is-locate-pulse');
+        }
+      }
+      pulseTimer = setTimeout(() => {
+        pulseTimer = null;
+        if (!dom) return;
+        dom.blocksLayer.querySelectorAll('.is-locate-pulse').forEach((el) => el.classList.remove('is-locate-pulse'));
+        dom.cardsLayer.querySelectorAll('.is-locate-pulse').forEach((el) => el.classList.remove('is-locate-pulse'));
+      }, 920);
     }
 
     function getViewportSize() {
@@ -234,10 +320,18 @@ window.__OUTLINE_BOARD__ = (function () {
       applyTransform();
     }
 
-    function focusCard(nodeId) {
+    function focusCard(nodeId, optsFocus = {}) {
       if (!lastLayout || !lastLayout.cardMap) return;
       let rect = lastLayout.cardMap[nodeId];
       if (!rect) {
+        const ownerBlk = (lastBoardVm && Array.isArray(lastBoardVm.blocks) ? lastBoardVm.blocks : []).find((b) =>
+          (b.stepIds || []).includes(nodeId)
+        );
+        let changed = false;
+        if (ownerBlk && collapsedBlockIds.has(ownerBlk.id)) {
+          collapsedBlockIds.delete(ownerBlk.id);
+          changed = true;
+        }
         const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(nodeId));
         const hitCluster = !hitPill
           ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === nodeId))
@@ -245,6 +339,9 @@ window.__OUTLINE_BOARD__ = (function () {
         const hit = hitPill || hitCluster;
         if (hit && hit.id) {
           expandedClusters.add(hit.id);
+          changed = true;
+        }
+        if (changed) {
           renderCanvas({ forceFit: false });
           rect = lastLayout && lastLayout.cardMap && lastLayout.cardMap[nodeId];
         }
@@ -261,9 +358,125 @@ window.__OUTLINE_BOARD__ = (function () {
         zoom: targetZoom
       };
       selectedCardId = nodeId;
-      applyTransform();
+      lastFocusedBlockId = rect.blockId || lastFocusedBlockId;
+      applyTransform({ animate: optsFocus.animate !== false });
       renderSelectionState();
       renderInspector();
+      if (optsFocus.pulse !== false) triggerPulse(null, nodeId);
+    }
+
+    function focusBlock(blockId, optsFocus = {}) {
+      if (!lastBoardVm || !blockId) return;
+      if (optsFocus.expand !== false && collapsedBlockIds.has(blockId)) {
+        collapsedBlockIds.delete(blockId);
+        renderCanvas({ forceFit: false });
+      }
+      const blkRect = (lastLayout && lastLayout.blockMap && lastLayout.blockMap[blockId]) || null;
+      if (!blkRect) return;
+      const engine = getLayoutEngine();
+      const { w, h } = getViewportSize();
+      if (w < 40 || h < 40 || !engine) return;
+      lastFocusedBlockId = blockId;
+      cam =
+        typeof engine.focusRect === 'function'
+          ? engine.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 })
+          : { x: w / 2 - (blkRect.x + blkRect.w / 2) * cam.zoom, y: h / 2 - (blkRect.y + blkRect.h / 2) * cam.zoom, zoom: cam.zoom };
+      applyTransform({ animate: optsFocus.animate !== false });
+      renderPivotStrip();
+      if (optsFocus.pulse !== false) triggerPulse(blockId, null);
+    }
+
+    function focusCurrent() {
+      if (!lastBoardVm) return;
+      const targetBlkId = lastBoardVm.activeBlockId || (lastLayout && lastLayout.activeBlockId);
+      const targetCardId = lastBoardVm.activeCardId || (lastLayout && lastLayout.activeCardId);
+      if (targetBlkId && collapsedBlockIds.has(targetBlkId)) {
+        collapsedBlockIds.delete(targetBlkId);
+        renderCanvas({ forceFit: false });
+      }
+      if (targetCardId && lastLayout && !lastLayout.cardMap[targetCardId]) {
+        const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(targetCardId));
+        const hitCluster = !hitPill
+          ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === targetCardId))
+          : null;
+        const hit = hitPill || hitCluster;
+        if (hit && hit.id) {
+          expandedClusters.add(hit.id);
+          renderCanvas({ forceFit: false });
+        }
+      }
+      const blkRect = targetBlkId && lastLayout && lastLayout.blockMap ? lastLayout.blockMap[targetBlkId] : null;
+      const cardRect = targetCardId && lastLayout && lastLayout.cardMap ? lastLayout.cardMap[targetCardId] : null;
+      const engine = getLayoutEngine();
+      const { w, h } = getViewportSize();
+      if (!engine || w < 40 || h < 40) return;
+      if (blkRect && blkRect.h <= h * 1.15 && typeof engine.focusRect === 'function') {
+        cam = engine.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.58, maxZoom: 1.0 });
+      } else if (cardRect && typeof engine.focusRect === 'function') {
+        cam = engine.focusRect(cardRect, w, h, { pad: 44, minZoom: 0.85, maxZoom: 1.0, preferZoom: 0.92 });
+      } else if (blkRect && typeof engine.focusRect === 'function') {
+        cam = engine.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 });
+      }
+      lastFocusedBlockId = targetBlkId || lastFocusedBlockId;
+      applyTransform({ animate: true });
+      renderPivotStrip();
+      triggerPulse(targetBlkId, targetCardId);
+    }
+
+    function focusNextAttention() {
+      const ids = (lastBoardVm && Array.isArray(lastBoardVm.attentionCardIds) && lastBoardVm.attentionCardIds) || [];
+      if (ids.length === 0) return;
+      const targetId = ids[attentionCycleIdx % ids.length];
+      attentionCycleIdx = (attentionCycleIdx + 1) % ids.length;
+      focusCard(targetId, { animate: true, pulse: true });
+      renderPivotStrip();
+    }
+
+    function focusNextPivot() {
+      const pivots = (lastBoardVm && Array.isArray(lastBoardVm.pivots) && lastBoardVm.pivots) || [];
+      if (pivots.length === 0) return;
+      pivotsDrawerOpen = true;
+      const target = pivots[pivotCycleIdx % pivots.length];
+      pivotCycleIdx = (pivotCycleIdx + 1) % pivots.length;
+      focusCard(target.nodeId, { animate: true, pulse: true });
+      renderPivotStrip();
+    }
+
+    function focusOutcome() {
+      if (!lastLayout || !lastLayout.outcomeRect) return;
+      const engine = getLayoutEngine();
+      const { w, h } = getViewportSize();
+      if (!engine || w < 40 || h < 40) return;
+      const r = lastLayout.outcomeRect;
+      cam =
+        typeof engine.focusRect === 'function'
+          ? engine.focusRect(r, w, h, { pad: 24, minZoom: 0.65, maxZoom: 1.0 })
+          : { x: w / 2 - (r.x + r.w / 2), y: h / 2 - (r.y + r.h / 2), zoom: 1.0 };
+      applyTransform({ animate: true });
+    }
+
+    function focusAdjacentBlock(delta) {
+      const blocks = (lastBoardVm && Array.isArray(lastBoardVm.blocks) && lastBoardVm.blocks) || [];
+      if (blocks.length === 0) return;
+      const curId = lastFocusedBlockId || lastBoardVm.activeBlockId || blocks[0].id;
+      const curIdx = Math.max(0, blocks.findIndex((b) => b.id === curId));
+      const nextIdx = (curIdx + delta + blocks.length) % blocks.length;
+      focusBlock(blocks[nextIdx].id, { expand: true, pulse: true });
+    }
+
+    function toggleCollapseOthers() {
+      const blocks = (lastBoardVm && Array.isArray(lastBoardVm.blocks) && lastBoardVm.blocks) || [];
+      if (blocks.length < 2) return;
+      const activeId = lastBoardVm.activeBlockId || blocks[blocks.length - 1].id;
+      const renderedBlocks = (lastLayout && Array.isArray(lastLayout.blocks) && lastLayout.blocks) || blocks;
+      const hasExpandedOther = renderedBlocks.some((b) => b.id !== activeId && !b.isCollapsed);
+      if (hasExpandedOther) {
+        collapsedBlockIds = new Set(blocks.filter((b) => b.id !== activeId).map((b) => b.id));
+        collapsedBlockIds.delete(activeId);
+      } else {
+        collapsedBlockIds.clear();
+      }
+      renderCanvas({ forceFit: true });
     }
 
     function getNeighborGraph() {
@@ -314,6 +527,8 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!dom || !lastBoardVm) return;
       const l = labels();
       const pivots = Array.isArray(lastBoardVm.pivots) ? lastBoardVm.pivots : [];
+      const blocks = Array.isArray(lastBoardVm.blocks) ? lastBoardVm.blocks : [];
+      const attentionIds = Array.isArray(lastBoardVm.attentionCardIds) ? lastBoardVm.attentionCardIds : [];
       const summary = String(lastBoardVm.summary || '').trim();
       const hasRealContent = Boolean(summary || pivots.length > 0);
       if (!lastIsBound || lastNodesLen === 0) {
@@ -321,20 +536,8 @@ window.__OUTLINE_BOARD__ = (function () {
         dom.pivotStrip.innerHTML = '';
         return;
       }
-      if (!hasRealContent && !lastBoardVm.isFallback) {
-        dom.pivotStrip.style.display = 'none';
-        dom.pivotStrip.innerHTML = '';
-        return;
-      }
       dom.pivotStrip.style.display = 'flex';
-      dom.pivotStrip.classList.toggle('is-collapsed', pivotCollapsed);
 
-      if (!hasRealContent && lastBoardVm.isFallback && !(lastBoardVm.spineStats && (lastBoardVm.spineStats.routineCount > 0 || lastBoardVm.spineStats.branchCount > 0)) && !lastBoardVm.outcome) {
-        dom.pivotStrip.innerHTML = `<div class="board-draft-hint">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`;
-        return;
-      }
-
-      const toggleIcon = pivotCollapsed ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN;
       const effectiveDetail = getEffectiveDetailMode();
       const canToggleDetail = Boolean(
         lastBoardVm &&
@@ -342,37 +545,90 @@ window.__OUTLINE_BOARD__ = (function () {
           (lastBoardVm.spineStats.routineCount > 0 || lastBoardVm.spineStats.branchCount > 0)
       );
       const hasOutcome = Boolean(lastBoardVm && lastBoardVm.outcome);
-      const rightToolsHtml = [
-        canToggleDetail
-          ? `<div class="board-mode-toggle" role="tablist">` +
-            `<button type="button" class="board-mode-btn${effectiveDetail === 'spine' ? ' is-active' : ''}" data-board-detail="spine">${escapeHtml(l.modeSpine)}</button>` +
-            `<button type="button" class="board-mode-btn${effectiveDetail === 'full' ? ' is-active' : ''}" data-board-detail="full">${escapeHtml(l.modeFull)}</button>` +
-            `</div>`
-          : '',
-        hasOutcome
-          ? `<button type="button" class="board-outcome-jump" data-board-cmd="focus-outcome">${escapeHtml(l.outcomeJump)}</button>`
-          : ''
-      ].filter(Boolean).join('');
+      const isDrawerOpen = pivotsDrawerOpen === null ? pivots.length > 0 : pivotsDrawerOpen;
+      const isLive = Boolean(lastBoardVm.hasRunningTask);
 
-      const chipsHtml = pivots
-        .map((p) => {
-          const arrowText = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
-          const isAct = selectedCardId === p.nodeId;
-          return `<button type="button" class="board-pivot-chip${isAct ? ' is-active' : ''}" data-pivot-node="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.reason || arrowText)}">${escapeHtml(arrowText)}</button>`;
-        })
-        .join('');
+      const locateBtns = [];
+      if (blocks.length > 0) {
+        locateBtns.push(
+          `<button type="button" class="board-loc-btn is-current${isLive ? ' is-live' : ''}" data-board-cmd="focus-current" title="${escapeHtml(l.locateCurrentTip)}">` +
+            (isLive ? '<span class="board-live-dot"></span>' : (ICON_TARGET || '')) +
+            `<span>${escapeHtml(isLive ? l.locateCurrentLive : l.locateCurrent)}</span>` +
+          `</button>`
+        );
+      }
+      if (attentionIds.length > 0) {
+        locateBtns.push(
+          `<button type="button" class="board-loc-btn is-attention" data-board-cmd="focus-attention" title="${escapeHtml(l.locateAttentionTip)}">` +
+            `<span>${escapeHtml(l.locateAttention)}</span>` +
+            `<span class="board-loc-cnt">${attentionIds.length}</span>` +
+          `</button>`
+        );
+      }
+      if (hasRealContent) {
+        locateBtns.push(
+          `<button type="button" class="board-loc-btn is-pivots${isDrawerOpen ? ' is-open' : ''}" data-pivot-toggle="1" title="${escapeHtml(isDrawerOpen ? l.collapse : l.expand)}">` +
+            `${isDrawerOpen ? ICON_CHEVRON_DOWN : ICON_CHEVRON_RIGHT}` +
+            `<span>${escapeHtml(l.pivotsTitle)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span>` +
+          `</button>`
+        );
+      }
+      if (hasOutcome) {
+        locateBtns.push(
+          `<button type="button" class="board-loc-btn is-outcome" data-board-cmd="focus-outcome">${escapeHtml(l.outcomeJump)}</button>`
+        );
+      }
 
-      dom.pivotStrip.innerHTML = [
-        hasRealContent
-          ? `<button type="button" class="board-pivot-toggle" data-pivot-toggle="1" title="${escapeHtml(pivotCollapsed ? l.expand : l.collapse)}">${toggleIcon}<span>${escapeHtml(l.pivotsTitle)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span></button>`
-          : `<div class="board-draft-hint" style="flex:1;min-width:0;">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`,
-        hasRealContent
-          ? (pivotCollapsed
-              ? (summary ? `<span class="board-pivot-summary is-single" style="flex:1;min-width:0;">${escapeHtml(summary)}</span>` : '<span style="flex:1;"></span>')
-              : `<div class="board-pivot-body">${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`)
-          : '',
-        rightToolsHtml ? `<div class="board-pivot-tools">${rightToolsHtml}</div>` : ''
-      ].join('');
+      const rightToolsHtml = canToggleDetail
+        ? `<div class="board-mode-toggle" role="tablist">` +
+          `<button type="button" class="board-mode-btn${effectiveDetail === 'spine' ? ' is-active' : ''}" data-board-detail="spine">${escapeHtml(l.modeSpine)}</button>` +
+          `<button type="button" class="board-mode-btn${effectiveDetail === 'full' ? ' is-active' : ''}" data-board-detail="full">${escapeHtml(l.modeFull)}</button>` +
+          `</div>`
+        : '';
+
+      const locateRowHtml =
+        `<div class="board-locate-row">${locateBtns.join('')}<span style="flex:1;min-width:4px;"></span>${rightToolsHtml}</div>`;
+
+      let stageRowHtml = '';
+      if (blocks.length >= 2) {
+        const activeId = lastBoardVm.activeBlockId || blocks[blocks.length - 1].id;
+        const blkLayMap = (lastLayout && lastLayout.blockMap) || {};
+        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !(blkLayMap[b.id] ? blkLayMap[b.id].isCollapsed : collapsedBlockIds.has(b.id)));
+        const pillsHtml = blocks
+          .map((blk, idx) => {
+            const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : idx + 1;
+            const title = blk.title || l.stageFallback(stageNum);
+            const isAct = blk.id === activeId;
+            const isCol = blkLayMap[blk.id] ? Boolean(blkLayMap[blk.id].isCollapsed) : collapsedBlockIds.has(blk.id);
+            return (
+              `<button type="button" class="board-stage-pill is-c-${escapeHtml(blk.colorKey || 'gray')}${isAct ? ' is-active' : ''}${isCol ? ' is-collapsed' : ''}" data-board-focus-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.locateStageTip + ' · ' + title)}">` +
+                `<span class="board-stage-dot"></span>` +
+                `<span class="board-stage-pill-txt">${idx + 1}. ${escapeHtml(title)}</span>` +
+              `</button>`
+            );
+          })
+          .join('');
+        const focusToggleHtml = blocks.length >= 3
+          ? `<button type="button" class="board-focus-toggle" data-board-cmd="collapse-others">${escapeHtml(hasExpandedOther ? l.collapseOthers : l.expandAllBlocks)}</button>`
+          : '';
+        stageRowHtml = `<div class="board-stage-row"><div class="board-stage-rail">${pillsHtml}</div>${focusToggleHtml}</div>`;
+      }
+
+      let drawerHtml = '';
+      if (!hasRealContent && lastBoardVm.isFallback) {
+        drawerHtml = `<div class="board-draft-hint">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`;
+      } else if (hasRealContent && isDrawerOpen) {
+        const chipsHtml = pivots
+          .map((p) => {
+            const arrowText = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+            const isAct = selectedCardId === p.nodeId;
+            return `<button type="button" class="board-pivot-chip${isAct ? ' is-active' : ''}" data-pivot-node="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.reason || arrowText)}">${escapeHtml(arrowText)}</button>`;
+          })
+          .join('');
+        drawerHtml = `<div class="board-pivot-drawer">${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`;
+      }
+
+      dom.pivotStrip.innerHTML = locateRowHtml + stageRowHtml + drawerHtml;
     }
 
     function getEffectiveDetailMode() {
@@ -501,6 +757,7 @@ window.__OUTLINE_BOARD__ = (function () {
             viewportW: effectiveViewportW,
             detailMode: activeDetailMode,
             expandedClusters,
+            collapsedBlockIds,
             forceExpandCardIds: lastFilterActive ? matchSet : null,
             includeOutcome: true
           })
@@ -553,30 +810,57 @@ window.__OUTLINE_BOARD__ = (function () {
         })
         .join('');
 
-      // Blocks
+      // Blocks (Heptabase first-class collapsible Sections)
       dom.blocksLayer.innerHTML = lastLayout.blocks
         .map((blk, blkIdx) => {
           const phaseLbl = blk.phase ? l.phaseLabel(blk.phase) : '';
           const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
+          const idxBadge = String(blkIdx + 1).padStart(2, '0');
           const blkTitle = blk.title || l.stageFallback(stageNum);
+          const isCol = Boolean(blk.isCollapsed);
           const blkCls = [
             'board-block',
             `is-c-${blk.colorKey || 'gray'}`,
             blk.isSynthetic ? 'is-synthetic' : '',
-            blk.isActive ? 'is-active' : ''
+            blk.isActive ? 'is-active' : '',
+            isCol ? 'is-collapsed' : ''
           ].filter(Boolean).join(' ');
           const rangeHtml = blk.turnRange
             ? `<span class="board-block-range">${escapeHtml(blk.turnRange)}</span>`
             : '';
+          const activePillHtml = blk.isActive
+            ? `<span class="board-block-active-pill">${escapeHtml(blk.hasDoing ? l.stageActiveBadge : l.stageCurrentBadge)}</span>`
+            : '';
+          const foldBtnHtml =
+            `<button type="button" class="board-block-fold-btn" data-board-fold-block="${escapeHtml(blk.id)}" title="${escapeHtml(isCol ? l.expandBlock : l.collapseBlock)}" aria-label="${escapeHtml(isCol ? l.expandBlock : l.collapseBlock)}">${isCol ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN}</button>`;
+          if (isCol) {
+            const metaText = l.collapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
+            return [
+              `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" data-board-focus-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
+              `  <div class="board-block-head">`,
+              `    <span class="board-block-idx">${idxBadge}</span>`,
+              phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
+              `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+              `    ${activePillHtml}`,
+              `    ${rangeHtml}`,
+              `    ${foldBtnHtml}`,
+              `  </div>`,
+              `  <div class="board-block-collapsed-meta">${escapeHtml(metaText)}${blk.summary ? ` · ${escapeHtml(blk.summary)}` : ''}</div>`,
+              `</div>`
+            ].join('');
+          }
           const sumHtml = blk.summary
             ? `<div class="board-block-summary" title="${escapeHtml(blk.summary)}">${escapeHtml(blk.summary)}</div>`
             : '';
           return [
-            `<div class="${blkCls}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
-            `  <div class="board-block-head">`,
+            `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
+            `  <div class="board-block-head" data-board-focus-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.locateStageTip)}">`,
+            `    <span class="board-block-idx">${idxBadge}</span>`,
             phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
             `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+            `    ${activePillHtml}`,
             `    ${rangeHtml}`,
+            `    ${foldBtnHtml}`,
             `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>`,
             `  </div>`,
             `  ${sumHtml}`,
@@ -619,8 +903,8 @@ window.__OUTLINE_BOARD__ = (function () {
             c.pinned ? `<span class="board-mini-pin">${ICON_PIN_FILLED}</span>` : '',
             c.isStale ? `<span class="board-mini-stale" title="${escapeHtml(l.staleBadge)}">${ICON_STALE}</span>` : ''
           ].filter(Boolean).join('');
-          const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || c.reasoningPreview || '') : '';
-          const cueCls = c.why ? 'is-why' : 'is-thinking';
+          const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || '') : '';
+          const cueCls = 'is-why';
           const footParts = [];
           if (!c.isCompact && !c.isMiniBranch) {
             if (c.isBranch) {
@@ -694,9 +978,9 @@ window.__OUTLINE_BOARD__ = (function () {
         const delivHtml = hasDeliv
           ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeDeliverables)}</div><div class="board-out-chips">` +
             (out.deliverableRefs || []).map((ref) => `<span class="board-out-ref">${escapeHtml(ref)}</span>`).join('') +
-            (out.artifacts || []).map((a) => `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(a.path || a.label)}">${escapeHtml(a.label)}</button>`).join('') +
-            (out.files || []).slice(0, 8).map((f) => `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(f)}">${escapeHtml(String(f).split(/[\\/]/).pop())}</button>`).join('') +
-            (out.totalFilesCount > 8 ? `<span class="board-out-more">+${out.totalFilesCount - 8}</span>` : '') +
+            (out.artifacts || []).map((a) => a.path ? `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(a.path)}">${escapeHtml(a.label)}</button>` : `<span class="board-out-tag">${escapeHtml(a.label)}</span>`).join('') +
+            (out.files || []).slice(0, 6).map((f) => `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(f)}">${escapeHtml(String(f).split(/[\\/]/).pop())}</button>`).join('') +
+            (out.totalFilesCount > 6 ? `<span class="board-out-more">+${out.totalFilesCount - 6}</span>` : '') +
             `</div></div>`
           : '';
         const openHtml = (out.openItems || []).length > 0
@@ -728,6 +1012,7 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.addEventListener('wheel', (e) => {
         const engine = getLayoutEngine();
         if (!engine || !lastLayout) return;
+        stopCamAnimation();
         e.preventDefault();
         const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;
         const dx = (Number(e.deltaX) || 0) * scale;
@@ -761,7 +1046,8 @@ window.__OUTLINE_BOARD__ = (function () {
 
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
-        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-block-copy-btn, .board-outcome-copy-btn')) return;
+        stopCamAnimation();
+        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-block-copy-btn, .board-block-fold-btn, .board-outcome-copy-btn')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
         );
@@ -839,6 +1125,19 @@ window.__OUTLINE_BOARD__ = (function () {
           }
           return;
         }
+        const foldBlockBtn = e.target.closest('[data-board-fold-block]');
+        if (foldBlockBtn) {
+          const bid = foldBlockBtn.getAttribute('data-board-fold-block');
+          if (collapsedBlockIds.has(bid)) collapsedBlockIds.delete(bid);
+          else collapsedBlockIds.add(bid);
+          renderCanvas({ forceFit: false });
+          return;
+        }
+        const focusBlockEl = e.target.closest('[data-board-focus-block]');
+        if (focusBlockEl) {
+          focusBlock(focusBlockEl.getAttribute('data-board-focus-block'), { expand: true, pulse: true });
+          return;
+        }
         const copyOutcomeBtn = e.target.closest('[data-board-copy-outcome]');
         if (copyOutcomeBtn) {
           const engine = getLayoutEngine();
@@ -863,13 +1162,15 @@ window.__OUTLINE_BOARD__ = (function () {
         }
         const pivotToggle = e.target.closest('[data-pivot-toggle]');
         if (pivotToggle) {
-          pivotCollapsed = !pivotCollapsed;
+          const pivots = (lastBoardVm && Array.isArray(lastBoardVm.pivots) && lastBoardVm.pivots) || [];
+          const curOpen = pivotsDrawerOpen === null ? pivots.length > 0 : pivotsDrawerOpen;
+          pivotsDrawerOpen = !curOpen;
           renderPivotStrip();
           return;
         }
         const pivotBtn = e.target.closest('[data-pivot-node]');
         if (pivotBtn) {
-          focusCard(pivotBtn.getAttribute('data-pivot-node'));
+          focusCard(pivotBtn.getAttribute('data-pivot-node'), { animate: true, pulse: true });
           renderPivotStrip();
           return;
         }
@@ -893,16 +1194,14 @@ window.__OUTLINE_BOARD__ = (function () {
             }
           } else if (cmd === 'fit') {
             fitCamera();
-          } else if (cmd === 'focus-outcome' && lastLayout && lastLayout.outcomeRect) {
-            const { w, h } = getViewportSize();
-            const r = lastLayout.outcomeRect;
-            const targetZoom = Math.max(0.75, Math.min(1.0, (w - 32) / Math.max(r.w, 1)));
-            cam = {
-              x: w / 2 - (r.x + r.w / 2) * targetZoom,
-              y: h / 2 - (r.y + r.h / 2) * targetZoom,
-              zoom: targetZoom
-            };
-            applyTransform();
+          } else if (cmd === 'focus-current') {
+            focusCurrent();
+          } else if (cmd === 'focus-attention') {
+            focusNextAttention();
+          } else if (cmd === 'collapse-others') {
+            toggleCollapseOthers();
+          } else if (cmd === 'focus-outcome') {
+            focusOutcome();
           } else if (cmd === 'toggle-mode') {
             const cur = (lastLayout && lastLayout.mode) || 'vertical';
             layoutModeOverride = cur === 'vertical' ? 'spatial' : 'vertical';
@@ -991,9 +1290,14 @@ window.__OUTLINE_BOARD__ = (function () {
           lastConvKey = convKey;
           hasFittedOnce = false;
           selectedCardId = null;
+          lastFocusedBlockId = null;
           layoutModeOverride = '';
           detailModeOverride = '';
           expandedClusters.clear();
+          collapsedBlockIds.clear();
+          pivotsDrawerOpen = null;
+          attentionCycleIdx = 0;
+          pivotCycleIdx = 0;
         }
         lastBoardVm = p.board || null;
         lastLang = p.lang || 'zh';
@@ -1024,8 +1328,14 @@ window.__OUTLINE_BOARD__ = (function () {
         return Boolean(selectedCardId);
       },
       focusNode(nodeId) {
-        focusCard(nodeId);
+        focusCard(nodeId, { animate: true, pulse: true });
       },
+      focusCurrent,
+      focusNextPivot,
+      focusNextAttention,
+      focusOutcome,
+      focusBlock,
+      focusAdjacentBlock,
       getLayoutSnapshot() {
         return lastLayout;
       },

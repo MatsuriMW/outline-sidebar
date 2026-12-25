@@ -34,9 +34,12 @@ import {
 import {
   ZOOM_MAX,
   ZOOM_MIN,
+  clampCamera,
   computeBoardLayout,
   fitWidth,
   fitted,
+  focusRect,
+  getZoomTier,
   zoomedAt,
 } from "../lib/board-layout.mjs";
 
@@ -532,6 +535,20 @@ test(`fuzz: thought-chain board flow normalization, view model & layout invarian
       assert.ok(Number.isFinite(fc.x) && Number.isFinite(fc.y) && fc.zoom >= 0.45 && fc.zoom <= 1.0, `${label}: fitted camera invalid`);
       const fw = fitWidth({ width: layout.width, height: layout.height }, 360);
       assert.ok(Number.isFinite(fw.x) && Number.isFinite(fw.y) && fw.zoom >= 0.65 && fw.zoom <= 1.0, `${label}: fitWidth camera invalid`);
+      const cc = clampCamera({ x: pick(rng, [-9999, 0, 9999]), y: pick(rng, [-9999, 0, 9999]), zoom: z1.zoom }, { width: layout.width, height: layout.height }, 360, 640);
+      assert.ok(Number.isFinite(cc.x) && Number.isFinite(cc.y) && cc.zoom >= ZOOM_MIN && cc.zoom <= ZOOM_MAX, `${label}: clampCamera invalid`);
+      const tier = getZoomTier(cc.zoom);
+      assert.ok(tier === "overview" || tier === "mid" || tier === "detail", `${label}: getZoomTier invalid`);
+      if (layout.blocks.length > 0) {
+        const fr = focusRect(layout.blocks[0], 360, 640);
+        assert.ok(Number.isFinite(fr.x) && Number.isFinite(fr.y) && fr.zoom >= ZOOM_MIN && fr.zoom <= ZOOM_MAX, `${label}: focusRect invalid`);
+      }
+    }
+
+    if (vm.blocks.length >= 2) {
+      const colLayout = computeBoardLayout(vm, { mode: "spatial", viewportW: 760, collapsedBlockIds: new Set([vm.blocks[0].id]) });
+      assert.equal(colLayout.blockMap[vm.blocks[0].id].isCollapsed, true, `${label}: collapsed section flag`);
+      assert.equal(colLayout.cards.some((c) => c.blockId === vm.blocks[0].id), false, `${label}: collapsed section hides cards`);
     }
 
     const mermaid = boardToMermaid(vm);

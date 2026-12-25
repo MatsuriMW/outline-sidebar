@@ -38,6 +38,7 @@
         ICON_COPY,
         ICON_MINUS,
         ICON_PLUS,
+        ICON_TARGET,
         ZIPPER_RULER_SVG,
         FIRE_MS,
         STATUS_GROUPS,
@@ -656,6 +657,7 @@
             ICON_COPY,
             ICON_MINUS,
             ICON_PLUS,
+            ICON_TARGET,
             ICON_CHEVRON_DOWN: CHEVRON_DOWN,
             ICON_CHEVRON_RIGHT: CHEVRON_RIGHT,
             onQuoteNode: (nodeId) => {
@@ -2347,8 +2349,9 @@
 
       document.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
-        const activeTag = document.activeElement && document.activeElement.tagName;
-        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+        const activeEl = document.activeElement;
+        const activeTag = activeEl && activeEl.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
           if (e.key === 'Escape') {
             state.query = '';
             document.getElementById('searchInput').value = '';
@@ -2378,9 +2381,29 @@
           return;
         }
         if (state.viewMode === 'board') {
-          if ((e.key === '0' || e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            e.preventDefault();
-            if (thoughtBoard) thoughtBoard.fitView();
+          if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+              e.preventDefault();
+              if (thoughtBoard) thoughtBoard.fitView();
+            } else if (e.key === 'g' || e.key === 'G' || e.key === 'c' || e.key === 'C') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.focusCurrent === 'function') thoughtBoard.focusCurrent();
+            } else if (e.key === 'p' || e.key === 'P') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.focusNextPivot === 'function') thoughtBoard.focusNextPivot();
+            } else if (e.key === 'a' || e.key === 'A' || e.key === '!') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.focusNextAttention === 'function') thoughtBoard.focusNextAttention();
+            } else if (e.key === 'o' || e.key === 'O') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.focusOutcome === 'function') thoughtBoard.focusOutcome();
+            } else if (e.key === '[') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.focusAdjacentBlock === 'function') thoughtBoard.focusAdjacentBlock(-1);
+            } else if (e.key === ']') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.focusAdjacentBlock === 'function') thoughtBoard.focusAdjacentBlock(1);
+            }
           }
           return;
         }

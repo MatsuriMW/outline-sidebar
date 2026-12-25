@@ -4502,6 +4502,123 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(handoffMd.includes('评测与收敛') && handoffMd.includes('转向原子写入') && handoffMd.includes('原方案易竞态'), 'blockToHandoffMarkdown exports stage title, pivot and why');
     const outcomeMd = boardLayout.sessionOutcomeToMarkdown(w2Vm, '测试会话', 'zh');
     assert(outcomeMd.includes('测试会话') && outcomeMd.includes('PR #42') && outcomeMd.includes('补齐 Windows 测试'), 'sessionOutcomeToMarkdown exports title, PR refs, and open items');
+
+    // 22. Heptabase-style constrained whiteboard, gutter skip-edges, collapsible sections & locate metadata
+    const hbNodes = [
+      { id: 'hb-r1', parentId: null, isTopicGroup: true, title: '规则沉淀', phase: 'decide', blockSummary: '解释规则并精简分级', turn: 0 },
+      { id: 'hb-16', parentId: 'hb-r1', title: 'PR 审查含义', stepKind: 'question', status: 'DONE', effectiveStatus: 'DONE', turn: 16, sourceTurns: [16], reasoningPreview: 'RAW_ENGLISH_SHOULD_NOT_GROW_CARD' },
+      { id: 'hb-17', parentId: 'hb-r1', title: '改动变化', stepKind: 'question', status: 'ERRORED', effectiveStatus: 'ERRORED', turn: 17, sourceTurns: [17], conclusion: '已启动子代理' },
+      { id: 'hb-18', parentId: 'hb-r1', title: '按复杂度分级', stepKind: 'question', status: 'DOING', effectiveStatus: 'DOING', turn: 18, sourceTurns: [18], why: '避免小改动干等云端', conclusion: '赞同分级' },
+      { id: 'hb-19', parentId: 'hb-r1', title: '精简全局规则', stepKind: 'action', status: 'DONE', effectiveStatus: 'DONE', turn: 19, sourceTurns: [19], artifacts: [{ kind: 'plan', label: '执行状态完全正常', path: '' }] },
+      { id: 'hb-r2', parentId: null, isTopicGroup: true, title: '收尾回归', phase: 'verify', blockSummary: '跑完四端验收', turn: 0 },
+      { id: 'hb-20', parentId: 'hb-r2', title: '跑完验收', stepKind: 'finding', status: 'DONE', effectiveStatus: 'DONE', turn: 20, sourceTurns: [20], verifiedByCommand: true, artifacts: [{ kind: 'artifact', label: '验收报告', path: 'docs/report.md' }] }
+    ];
+    const hbFlow = {
+      summary: '分级审查并收口',
+      edges: [
+        { fromTurn: 16, toTurn: 18, type: 'pivots_to', label: '改为按复杂度分级' },
+        { fromTurn: 18, toTurn: 19, type: 'resolves', label: '精简写入规则' },
+        { fromTurn: 19, toTurn: 20, type: 'leads_to', label: '进入回归' }
+      ],
+      pivots: [{ turn: 18, from: '全等云端', to: '按复杂度分级', reason: '减少空等' }]
+    };
+    const hbVm = boardCore.deriveBoardViewModel(hbNodes, hbFlow, { refined: true });
+    assert.equal(hbVm.hasRunningTask, true, 'deriveBoardViewModel flags hasRunningTask for DOING card');
+    assert.equal(hbVm.activeCardId, 'hb-18', 'deriveBoardViewModel locates DOING activeCardId');
+    assert.equal(hbVm.activeBlockId, 'blk-hb-r1', 'deriveBoardViewModel locates DOING activeBlockId');
+    assert.equal(hbVm.attentionCardIds[0], 'hb-17', 'attentionCardIds prioritizes ERRORED card first');
+    assert.equal(hbVm.blocks[0].cardCount, 4, 'block summary counts non-branch cards');
+    assert.equal(hbVm.blocks[0].pivotCount, 1, 'block summary counts pivots');
+    assert.equal(hbVm.blocks[0].attentionCount, 1, 'block summary counts attention cards');
+    assert.equal(hbVm.blocks[0].hasDoing, true, 'block summary marks hasDoing');
+    assert(hbVm.outcome.decisions.some((d) => d.nodeId === 'hb-18'), 'outcome decisions include pivot target with conclusion');
+    assert(hbVm.outcome.artifacts.every((a) => Boolean(a.path)), 'outcome drops no-path note artifacts when path artifacts exist');
+
+    // Card face height ignores raw reasoningPreview when why is empty
+    const hNoCue = boardLayout.estimateCardHeight({ title: 'T', conclusion: 'C' });
+    const hRawOnly = boardLayout.estimateCardHeight({ title: 'T', conclusion: 'C', reasoningPreview: 'RAW_ENGLISH_CUE' });
+    assert.equal(hRawOnly, hNoCue, 'estimateCardHeight ignores raw reasoningPreview without curated why');
+
+    // Spatial mode: same-block skip-edge routes to right gutter & adjacent labeled edge expands gap
+    const hbSpatial = boardLayout.computeBoardLayout(hbVm, { mode: 'spatial', viewportW: 760, includeOutcome: true });
+    const hbBlk1 = hbSpatial.blockMap['blk-hb-r1'];
+    const skipEdge = hbSpatial.edges.find((e) => e.fromNodeId === 'hb-16' && e.toNodeId === 'hb-18');
+    const c17 = hbSpatial.cardMap['hb-17'];
+    assert(skipEdge && skipEdge.labelPos.x > hbBlk1.x + hbBlk1.w, 'spatial same-block skip-edge routes label into right gutter');
+    assert(
+      skipEdge.labelPos.x > c17.x + c17.w || skipEdge.labelPos.y < c17.y || skipEdge.labelPos.y > c17.y + c17.h,
+      'skip-edge label does not overlap intermediate card #17'
+    );
+    const c18 = hbSpatial.cardMap['hb-18'];
+    const c19 = hbSpatial.cardMap['hb-19'];
+    assert(c19.y - (c18.y + c18.h) >= 28, 'adjacent labeled edge expands inter-card gap for pill clearance');
+
+    // Collapsible sections (Heptabase) + auto-expand on search forceExpandCardIds
+    const colLay = boardLayout.computeBoardLayout(hbVm, { mode: 'spatial', viewportW: 760, collapsedBlockIds: new Set(['blk-hb-r1']) });
+    assert.equal(colLay.blockMap['blk-hb-r1'].isCollapsed, true, 'collapsedBlockIds marks section collapsed');
+    assert(colLay.blockMap['blk-hb-r1'].h <= 90, 'collapsed section shrinks to compact summary height');
+    assert(!colLay.cards.some((c) => c.blockId === 'blk-hb-r1'), 'collapsed section omits inner cards from canvas');
+    assert(colLay.edges.some((e) => e.fromNodeId === 'blk-hb-r1' && e.toNodeId === 'hb-20'), 'cross-block edge redirects to collapsed section rect');
+
+    // Spatial column gap expands when left column has labeled skip-edges so pills never hit right column
+    const hbBlk2 = hbSpatial.blockMap['blk-hb-r2'];
+    assert(hbBlk2.x >= hbBlk1.x + hbBlk1.w + 110, 'spatial column gap expands to reserve right-gutter clearance for skip-edge labels');
+
+    // Vertical collapsed section keeps straight spine routing & semantic edge wins over backbone on dedup
+    const colVert = boardLayout.computeBoardLayout(hbVm, { mode: 'vertical', viewportW: 360, collapsedBlockIds: new Set(['blk-hb-r1']) });
+    const crossEdgeVert = colVert.edges.find((e) => e.fromNodeId === 'blk-hb-r1' && e.toNodeId === 'hb-20');
+    assert(crossEdgeVert && crossEdgeVert.lane === -1, 'collapsed section maintains vertical direct spine continuity');
+    const multiEdgeVm = boardCore.deriveBoardViewModel([
+      { id: 'mr1', parentId: null, isTopicGroup: true, title: 'S1', turn: 0 },
+      { id: 'm1', parentId: 'mr1', title: 'A', turn: 1, sourceTurns: [1] },
+      { id: 'm2', parentId: 'mr1', title: 'B', turn: 2, sourceTurns: [2] },
+      { id: 'mr2', parentId: null, isTopicGroup: true, title: 'S2', turn: 0 },
+      { id: 'm3', parentId: 'mr2', title: 'C', turn: 3, sourceTurns: [3] }
+    ], {
+      edges: [
+        { fromTurn: 2, toTurn: 3, type: 'leads_to', label: '' },
+        { fromTurn: 1, toTurn: 3, type: 'pivots_to', label: '关键转向' }
+      ],
+      pivots: []
+    }, { refined: true });
+    const multiCol = boardLayout.computeBoardLayout(multiEdgeVm, { mode: 'vertical', viewportW: 360, collapsedBlockIds: new Set(['blk-mr1']) });
+    const multiEdge = multiCol.edges.find((e) => e.fromNodeId === 'blk-mr1' && e.toNodeId === 'm3');
+    assert(multiEdge && multiEdge.isSemantic && multiEdge.label === '关键转向', 'collapsed section keeps semantic labeled edge over backbone edge');
+
+    const forceBlkLay = boardLayout.computeBoardLayout(hbVm, { mode: 'spatial', viewportW: 760, collapsedBlockIds: new Set(['blk-hb-r1']), forceExpandCardIds: new Set(['hb-18']) });
+    assert.equal(forceBlkLay.blockMap['blk-hb-r1'].isCollapsed, false, 'forceExpandCardIds auto-unfolds collapsed section');
+    assert(forceBlkLay.cards.some((c) => c.id === 'hb-18'), 'auto-unfolded section restores matched card');
+
+    // Bounded camera clamping, focusRect & semantic zoom tiers
+    const clampedHigh = boardLayout.clampCamera({ x: 9999, y: 9999, zoom: 1 }, { width: hbSpatial.width, height: hbSpatial.height }, 400, 700);
+    const clampedLow = boardLayout.clampCamera({ x: -9999, y: -9999, zoom: 1 }, { width: hbSpatial.width, height: hbSpatial.height }, 400, 700);
+    assert(clampedHigh.x < 400 && clampedHigh.y < 700, 'clampCamera keeps board inside viewport on extreme positive pan');
+    assert(clampedLow.x + hbSpatial.width > 0 && clampedLow.y + hbSpatial.height > 0, 'clampCamera keeps board inside viewport on extreme negative pan');
+    const fr = boardLayout.focusRect(hbBlk1, 400, 700, { pad: 24, minZoom: 0.55, maxZoom: 1.0 });
+    assert(fr.zoom >= 0.55 && fr.zoom <= 1.0 && Number.isFinite(fr.x) && Number.isFinite(fr.y), 'focusRect frames target within zoom bounds');
+    assert.equal(boardLayout.getZoomTier(0.45), 'overview');
+    assert.equal(boardLayout.getZoomTier(0.70), 'mid');
+    assert.equal(boardLayout.getZoomTier(1.0), 'detail');
+
+    // AGY exit_plan_mode filters status chatter
+    const agyParser = await importRel('lib/parsers/agy-transcript.mjs');
+    const chatterRes = agyParser.parseAntigravityTranscript([
+      { role: 'USER_EXPLICIT', text: '检查 PR 状态' },
+      {
+        role: 'MODEL',
+        toolCalls: [{ name: 'exit_plan_mode', args: { plan: '执行状态完全正常：第一波 PR 已合入' } }],
+        text: 'OK'
+      }
+    ]);
+    assert(
+      !chatterRes.some((t) => Array.isArray(t.evidence && t.evidence.artifacts) && t.evidence.artifacts.length > 0),
+      'AGY parser drops noisy exit_plan_mode status chatter'
+    );
+
+    // Sidecar board.js hides raw reasoningPreview on card face while keeping inspector fallback
+    assert(boardUiSrc.includes("const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || '') : '';"), 'board.js hides raw reasoningPreview on card face');
+    assert(boardUiSrc.includes('data-board-cmd="focus-current"') && boardUiSrc.includes('data-board-cmd="focus-attention"'), 'board.js renders quick-locate controls');
+    assert(boardUiSrc.includes('data-board-focus-block=') && boardUiSrc.includes('data-board-fold-block='), 'board.js renders Heptabase section focus and collapse controls');
   }
 
   // 23. Wave 2: Incremental Refine plan, prompt & merge
