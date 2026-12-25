@@ -43,6 +43,7 @@ const SYNC_MAP = [
   ['scripts/session-io.mjs', 'scripts/session-io.mjs'],
   ['scripts/store.mjs', 'scripts/store.mjs'],
   ['scripts/branches.mjs', 'scripts/branches.mjs'],
+  ['scripts/agy-worker-pool.mjs', 'scripts/agy-worker-pool.mjs'],
   ['scripts/refine-llm.mjs', 'scripts/refine-llm.mjs'],
   ['scripts/mcp-server.mjs', 'scripts/mcp-server.mjs'],
   ['scripts/hook-handler.mjs', 'scripts/hook-handler.mjs'],
