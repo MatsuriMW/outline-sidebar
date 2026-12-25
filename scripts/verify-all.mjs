@@ -4588,6 +4588,137 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(dshBl.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), boardLayout.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), 'DSH blockToHandoffMarkdown matches lib/board-layout.mjs');
     assert.equal(dshBl.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), boardLayout.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), 'DSH sessionOutcomeToMarkdown matches lib/board-layout.mjs');
   }
+
+  // 24. Sparse Refine, compact schema, leaf-root merge, chunked Map-Reduce & shared refine-runner
+  {
+    const refineRunner = await importRel('lib/refine-runner.mjs');
+
+    // 24a. Sparse conclusion inheritance for routine non-question child nodes
+    const sparseTranscript = [
+      { id: 'u1', turn: 1, title: '编辑 A', conclusion: '已调整 helper A 并通过语法检查', status: 'DONE' },
+      { id: 'u2', turn: 2, title: '运行中步骤', conclusion: '不应覆盖 DOING', status: 'DOING' }
+    ];
+    const sparseSession = { conversationId: 'sp1', title: '', nodes: [...sparseTranscript], nextSeq: 3, refined: false };
+    const sparseNodes = outlineCore.buildNodesFromTopics([
+      {
+        title: '常规改动',
+        children: [
+          { title: '修改 helper A', sourceTurns: [1], status: 'DONE', stepKind: 'action' },
+          { title: '推进第二步', sourceTurns: [2], status: 'DOING', stepKind: 'action' }
+        ]
+      }
+    ]);
+    outlineCore.applyGeneratedOutline(sparseSession, sparseNodes, true, { transcriptTurns: sparseTranscript });
+    const inheritedRoutine = sparseSession.nodes.find((n) => Array.isArray(n.sourceTurns) && n.sourceTurns.includes(1));
+    const doingRoutine = sparseSession.nodes.find((n) => Array.isArray(n.sourceTurns) && n.sourceTurns.includes(2));
+    assert.equal(inheritedRoutine.conclusion, '已调整 helper A 并通过语法检查', 'Routine child inherits conclusion when LLM omits it');
+    assert.equal(doingRoutine.conclusion || '', '', 'DOING child does not inherit stale conclusion');
+    const rootHeader = sparseSession.nodes.find((n) => n.isTopicGroup);
+    assert.equal(rootHeader.conclusion || '', '', 'Topic group header stays free of inherited conclusion');
+
+    // 24b. Leaf-root incremental merge wraps original turn into first child
+    const leafPlan = {
+      isIncremental: true,
+      maxRefinedTurn: 1,
+      frozenTopics: [{ title: '初始排查', sourceTurns: [1], status: 'DONE', question: '', conclusion: '定位到竞态', openItems: [], phase: 'explore', blockSummary: '排查', children: [] }],
+      existingFlowTurns: null
+    };
+    const mergedLeaf = outlineCore.mergeIncrementalRefineOutput(leafPlan, {
+      sessionTitle: '竞态修复',
+      topics: [{ title: '初始排查', phase: 'explore', children: [{ title: '验证修复', sourceTurns: [2], status: 'DONE' }] }],
+      flow: null
+    }, '');
+    assert.equal(mergedLeaf.topics.length, 1);
+    assert.deepEqual(mergedLeaf.topics[0].sourceTurns, [], 'Promoted leaf root clears sourceTurns');
+    assert.equal(mergedLeaf.topics[0].conclusion, '', 'Promoted leaf root clears conclusion');
+    assert.equal(mergedLeaf.topics[0].children.length, 2, 'Promoted leaf turn preserved as child[0] alongside new child');
+    assert.deepEqual(mergedLeaf.topics[0].children[0].sourceTurns, [1], 'Original leaf turn preserved');
+
+    // 24c. Compact schema instructions, no duplicate system prompt in incremental userBody & slim routine input
+    const fullInstr = refineCore.buildRefineSystemInstructions({ compactSchema: false });
+    const compactInstr = refineCore.buildRefineSystemInstructions({ compactSchema: true });
+    assert(compactInstr.includes('COMPACT JSON') && compactInstr.includes('SPARSE CONCLUSION'), 'compact instructions enable compact+sparse output');
+    assert(!fullInstr.includes('COMPACT JSON') && fullInstr.includes('SPARSE CONCLUSION'), 'strict schema instructions keep all keys while enabling sparse conclusion');
+    const incUserBody = refineCore.buildIncrementalRefineUserBody({ maxRefinedTurn: 3, existingSummary: [], tailTurnsJson: '[{"turn":4}]' });
+    assert(!incUserBody.includes('HIGH PRIORITY FOR USER QUESTIONS'), 'incremental user body excludes duplicate system instructions');
+    const slimArr = JSON.parse(refineCore.serializeSessionForRefine([
+      { id: 'r', turn: 1, title: 'Routine', userPreview: 'u'.repeat(300), conclusion: 'c'.repeat(260), status: 'DONE' },
+      { id: 'q', turn: 2, title: 'Why?', question: '为什么这么设计？', userPreview: 'q'.repeat(300), conclusion: 'a'.repeat(260), status: 'DONE' }
+    ]));
+    assert.equal(slimArr[0].user.length, 160, 'Routine turn userPreview slimmed to 160');
+    assert.equal(slimArr[0].conclusion.length, 140, 'Routine turn conclusion slimmed to 140');
+    assert.equal(slimArr[1].user.length, 300, 'Question turn keeps full userPreview budget');
+    assert.equal(slimArr[1].conclusion.length, 260, 'Question turn keeps full conclusion budget');
+    const compactParsed = refineCore.parseRefinedPayloadJson('{"sessionTitle":"T","topics":[{"title":"A","children":[{"title":"B","sourceTurns":[1]}]}]}');
+    assert.equal(compactParsed.topics[0].children[0].title, 'B', 'Compact JSON omitting empty fields parses cleanly');
+
+    // 24d. Parallel chunk split & merge
+    assert.equal(refineCore.splitTurnsForParallelRefine(Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, turn: i + 1, title: `t${i}` }))), null, 'Short sessions stay single-pass');
+    const longNodes = Array.from({ length: 22 }, (_, i) => ({
+      id: `l${i}`, turn: i + 1, title: `Step ${i + 1}`, conclusion: `Done ${i + 1}`, status: 'DONE',
+      createdAt: 1000000 + i * 60000 + (i >= 10 ? 3600000 : 0)
+    }));
+    const split = refineCore.splitTurnsForParallelRefine(longNodes);
+    assert(split && split.chunks.length >= 2 && split.chunks.length <= 3, 'Splits 22-turn session into 2-3 chunks');
+    assert.equal(split.chunks[0].turnStart, 1);
+    assert.equal(split.chunks[split.chunks.length - 1].turnEnd, 22);
+    const mergedChunks = outlineCore.mergeChunkedRefineOutputs([
+      { sessionTitle: '长会话', topics: [{ title: '阶段一', phase: 'build', children: [{ title: 'A', sourceTurns: [1] }] }], flow: { summary: '建骨架', edges: [{ fromTurn: 1, toTurn: 2, type: 'resolves', label: 'ok' }], pivots: [] } },
+      { sessionTitle: '', topics: [{ title: '阶段一', phase: 'build', children: [{ title: 'B', sourceTurns: [11] }] }, { title: '阶段二', phase: 'verify', children: [{ title: 'C', sourceTurns: [20] }] }], flow: { summary: '验收', edges: [{ fromTurn: 11, toTurn: 20, type: 'resolves', label: 'pass' }], pivots: [{ turn: 20, from: 'x', to: 'y', reason: 'z' }] } }
+    ]);
+    assert.equal(mergedChunks.topics.length, 2, 'Adjacent matching root across chunk boundary merged');
+    assert.equal(mergedChunks.topics[0].children.length, 2, 'Both chunk children preserved under merged root');
+    assert.equal(mergedChunks.flow.edges.length, 2, 'Chunk flow edges combined');
+    assert.throws(() => outlineCore.mergeChunkedRefineOutputs([{ topics: [] }]), /empty topics/, 'Chunk merge fails closed on empty');
+
+    // 24e. Shared createRefineOrchestrator + NDJSON splitter + detachChildProcess
+    const lines = [];
+    const splitter = refineRunner.createNdjsonLineSplitter((l) => lines.push(l));
+    splitter.feed('{"a":1}\n{"b":');
+    splitter.feed('2}\n{"c":3}');
+    assert.deepEqual(lines, ['{"a":1}', '{"b":2}']);
+    splitter.flush();
+    assert.deepEqual(lines, ['{"a":1}', '{"b":2}', '{"c":3}']);
+
+    let detached = 0;
+    const mockStream = { removeAllListeners() { detached++; }, resume() { detached++; }, unref() { detached++; } };
+    refineRunner.detachChildProcess({ stdout: mockStream, stderr: mockStream, unref() { detached++; } });
+    assert.equal(detached, 7, 'detachChildProcess cleans listeners, resumes, and unrefs streams & child');
+
+    const orch = refineRunner.createRefineOrchestrator();
+    const seenModes = [];
+    const resChunked = await orch.run({
+      sessionId: 'orch-long',
+      session: { title: '', refined: false, hasUnrefinedTurns: false, nodes: longNodes },
+      baseNodes: longNodes,
+      compactSchema: true,
+      executePrompt: async ({ mode, chunk, hooks }) => {
+        seenModes.push(mode);
+        const partial = JSON.stringify({ sessionTitle: '并行', topics: [{ title: `段 ${chunk.index + 1}`, children: [{ title: `T${chunk.turnStart}`, sourceTurns: [chunk.turnStart] }] }] });
+        hooks.onDelta(partial);
+        return partial;
+      }
+    });
+    assert(seenModes.length >= 2 && seenModes.every((m) => m === 'chunk'), 'Orchestrator fans out long session in parallel chunk mode');
+    assert.equal(resChunked.topics.length, seenModes.length, 'Orchestrator merges chunk topics');
+    assert.equal(orch.isRunning('orch-long'), false, 'Orchestrator clears inFlight after completion');
+    assert.equal(orch.getProgress('orch-long'), null, 'Orchestrator clears progress after completion');
+
+    // Concurrent in-flight rejection
+    let release;
+    const pendingRun = orch.run({
+      sessionId: 'orch-lock',
+      session: { title: 'S', refined: false, nodes: sparseTranscript },
+      baseNodes: sparseTranscript,
+      executePrompt: () => new Promise((r) => { release = () => r('{"sessionTitle":"S","topics":[{"title":"A","children":[{"title":"B","sourceTurns":[1]}]}]}'); })
+    });
+    await assert.rejects(
+      () => orch.run({ sessionId: 'orch-lock', session: { nodes: sparseTranscript }, baseNodes: sparseTranscript, executePrompt: async () => '' }),
+      /already running/
+    );
+    release();
+    await pendingRun;
+  }
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
 }
 

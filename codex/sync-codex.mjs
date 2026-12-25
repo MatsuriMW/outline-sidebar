@@ -37,6 +37,7 @@ const SYNC_MAP = [
   ['lib/transcript-parser.mjs', 'lib/transcript-parser.mjs'],
   ['lib/branch-utils.mjs', 'lib/branch-utils.mjs'],
   ['lib/refine-core.mjs', 'lib/refine-core.mjs'],
+  ['lib/refine-runner.mjs', 'lib/refine-runner.mjs'],
   ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
   ['lib/session-store.mjs', 'lib/session-store.mjs'],
   ['lib/mcp-transport.mjs', 'lib/mcp-transport.mjs'],

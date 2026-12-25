@@ -230,6 +230,7 @@ function startCodeChangeWatcher() {
     path.resolve(__dirname, '../../lib/transcript-parser.mjs'),
     path.resolve(__dirname, '../../lib/branch-utils.mjs'),
     path.resolve(__dirname, '../../lib/refine-core.mjs'),
+    path.resolve(__dirname, '../../lib/refine-runner.mjs'),
     path.resolve(__dirname, '../../lib/outline-core.mjs'),
     path.resolve(__dirname, '../../lib/session-store.mjs'),
     path.resolve(__dirname, '../../lib/update-checker.mjs')
