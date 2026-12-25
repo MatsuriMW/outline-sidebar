@@ -805,7 +805,7 @@ window.__OUTLINE_BOARD__ = (function () {
         .filter((e) => e.isSemantic && e.label)
         .map((e) => {
           const isDim = lastFilterActive && !matchSet.has(e.fromNodeId) && !matchSet.has(e.toNodeId);
-          return `<span class="board-edge-label is-edge-${escapeHtml(e.type)}${isDim ? ' is-board-dimmed' : ''}" data-board-edge-label="${escapeHtml(e.id)}" style="left:${e.labelPos.x}px;top:${e.labelPos.y}px;">${escapeHtml(e.label)}</span>`;
+          return `<span class="board-edge-label is-edge-${escapeHtml(e.type)}${e.lane >= 0 ? ' is-detour' : ''}${isDim ? ' is-board-dimmed' : ''}" data-board-edge-label="${escapeHtml(e.id)}" style="left:${e.labelPos.x}px;top:${e.labelPos.y}px;">${escapeHtml(e.label)}</span>`;
         })
         .join('');
 

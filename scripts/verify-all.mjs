@@ -4560,9 +4560,11 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!colLay.cards.some((c) => c.blockId === 'blk-hb-r1'), 'collapsed section omits inner cards from canvas');
     assert(colLay.edges.some((e) => e.fromNodeId === 'blk-hb-r1' && e.toNodeId === 'hb-20'), 'cross-block edge redirects to collapsed section rect');
 
-    // Spatial column gap expands when left column has labeled skip-edges so pills never hit right column
+    // Spatial column gap expands when left column has labeled skip-edges so left-aligned detour pills never hit either column
     const hbBlk2 = hbSpatial.blockMap['blk-hb-r2'];
-    assert(hbBlk2.x >= hbBlk1.x + hbBlk1.w + 110, 'spatial column gap expands to reserve right-gutter clearance for skip-edge labels');
+    assert(skipEdge.lane >= 0 && hbBlk2.x >= skipEdge.labelPos.x + 112, 'spatial column gap clears left-aligned detour pill without hitting adjacent column');
+    assert(boardUiSrc.includes("e.lane >= 0 ? ' is-detour' : ''"), 'board.js attaches is-detour class for left-aligned gutter labels');
+    assert(clientCode.includes("e.lane >= 0 ? ' detour' : ''"), 'client.js attaches detour class for left-aligned gutter labels');
 
     // Vertical collapsed section keeps straight spine routing & semantic edge wins over backbone on dedup
     const colVert = boardLayout.computeBoardLayout(hbVm, { mode: 'vertical', viewportW: 360, collapsedBlockIds: new Set(['blk-hb-r1']) });

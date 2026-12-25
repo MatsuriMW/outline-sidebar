@@ -569,6 +569,7 @@
       .dsh-ol-board-edge.dim { opacity: 0.16; }
       .dsh-ol-board-elabels { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
       .dsh-ol-board-elabel { position: absolute; transform: translate(-50%, -50%); max-width: 132px; padding: 1px 6px; border-radius: 999px; background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border-strong); color: var(--dsh-ol-sec); font-size: 9.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+      .dsh-ol-board-elabel.detour { transform: translate(0, -50%); max-width: 112px; }
       .dsh-ol-board-elabel.dim { opacity: 0.16; }
       .dsh-ol-board-elabel.active { opacity: 1; font-weight: 600; }
       .dsh-ol-board-blocks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
@@ -3371,7 +3372,7 @@
       return {
         path,
         arrowPath,
-        labelPos: { x: Math.round(laneX), y: Math.round((y1 + y2) / 2) },
+        labelPos: { x: Math.round(laneX + 6), y: Math.round((y1 + y2) / 2) },
         lane: laneIdx
       };
     }
@@ -3861,7 +3862,7 @@
         for (let col = 1; col < cols; col += 1) {
           const prevSkips = colSkipEdges[col - 1];
           const gap = prevSkips > 0
-            ? Math.max(BLOCK_GAP_X, (colSkipLabeled[col - 1] ? 116 : 56) + Math.min(prevSkips - 1, 3) * 16)
+            ? Math.max(BLOCK_GAP_X, (colSkipLabeled[col - 1] ? 148 : 56) + Math.min(prevSkips - 1, 3) * 16)
             : BLOCK_GAP_X;
           colX[col] = colX[col - 1] + BLOCK_W + gap;
         }
@@ -3966,6 +3967,10 @@
           }
         } else {
           routed = routeSpatialEdge(fromRect, toRect, spatialObstacles);
+        }
+
+        if (routed && routed.lane >= 0 && e.isSemantic && e.label) {
+          maxLaneX = Math.max(maxLaneX, routed.labelPos.x + 120);
         }
 
         layoutEdges.push({
@@ -5669,7 +5674,7 @@
                     const nDim = hasSel && !nAct;
                     return h('span', {
                       key: e.id,
-                      className: `dsh-ol-board-elabel${nAct ? ' active' : ''}${fDim || nDim ? ' dim' : ''}`,
+                      className: `dsh-ol-board-elabel${e.lane >= 0 ? ' detour' : ''}${nAct ? ' active' : ''}${fDim || nDim ? ' dim' : ''}`,
                       style: { left: `${e.labelPos.x}px`, top: `${e.labelPos.y}px` }
                     }, e.label);
                   })
