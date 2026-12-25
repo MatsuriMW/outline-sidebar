@@ -29,7 +29,7 @@ import {
   synthesizeGlobalSessionsWithModel
 } from '../../scripts/refine-llm.mjs';
 
-export const VERSION = '1.8.1';
+export const VERSION = '1.8.2';
 export const updateChecker = createUpdateChecker({
   platform: 'agy',
   currentVersion: VERSION,

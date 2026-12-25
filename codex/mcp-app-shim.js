@@ -612,7 +612,7 @@
       'ui/initialize',
       {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'outline-sidebar', version: '1.5.1' },
+        appInfo: { name: 'outline-sidebar', version: '1.5.2' },
         appCapabilities: {
           availableDisplayModes: ['fullscreen', 'inline']
         }

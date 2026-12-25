@@ -640,7 +640,7 @@
       'ui/initialize',
       {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'outline-sidebar', version: '1.4.1' },
+        appInfo: { name: 'outline-sidebar', version: '1.4.2' },
         appCapabilities: {
           availableDisplayModes: ['inline']
         }
