@@ -325,13 +325,21 @@ dsh web
 #### Google Antigravity
 
 - The first reply in a new conversation includes a link to open the right panel, and `/outline` opens it anytime.
-- Right-click the tab and choose **Pin Tab** to keep it visible while switching files.
+- You can also open it via **Extensions → Outline** in the right panel. Right-click the tab and choose **Pin Tab** to keep it visible while switching files.
+
+<p align="center">
+  <img src="docs/components/entry-antigravity.webp" alt="Google Antigravity entry points: Outline under Extensions in the right pane, and Pin Tab in the tab context menu" width="520" />
+</p>
 
 <a id="open-codex"></a>
 #### OpenAI Codex Desktop
 
-- Open the **Outline** tab in the right panel, or run `/outline`.
+- Click `+` in the right panel to open a new tab and select **Outline** under **Open**, or run `/outline` in chat.
 - If the panel is not yet linked to the current session, pick it from the popup list (pass `--install-hooks` during install to enable automatic session binding).
+
+<p align="center">
+  <img src="docs/components/entry-codex.webp" alt="OpenAI Codex Desktop entry points: Outline in the right-panel New Tab grid and the active Outline tab" width="580" />
+</p>
 
 <a id="open-workbuddy"></a>
 #### WorkBuddy Desktop
@@ -340,14 +348,18 @@ dsh web
 - The panel automatically binds the active session; click the top title to switch sessions manually.
 
 <p align="center">
-  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop entry points: the in-chat Outline card and the Outline checkbox under Artifacts in the right-panel New Tab page" width="820" />
+  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop entry points: the in-chat Outline card and the Outline checkbox under Artifacts in the right-panel New Tab page" width="580" />
 </p>
 
 <a id="open-dsh"></a>
 #### DeepSeek Harness
 
-- Open the **Outline** tab in the right sidebar, or run `/outline` (also outputs the outline as Markdown).
+- Click the Outline toggle button in the chat header, switch to the **Outline** tab in the right sidebar, or run `/outline` (also outputs the outline as Markdown).
 - Opening a session while the window is fullscreen auto-expands the right sidebar directly into Board view.
+
+<p align="center">
+  <img src="docs/components/entry-dsh.webp" alt="DeepSeek Harness entry points: the chat-header outline toggle icon and the right-sidebar Outline tab" width="580" />
+</p>
 
 ### Panel Controls Map
 
