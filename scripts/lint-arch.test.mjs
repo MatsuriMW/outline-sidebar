@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { normalizeRelPath } from "../lib/fs-utils.mjs";
 import {
   checkCoreLayerIsolation,
+  checkI18nArchitecture,
   checkNoPersonalPaths,
   checkPluginManifests,
   checkSidecarNoExternalUrls,
@@ -165,6 +166,38 @@ test("checkWindowsPathSafety catches raw import(path.join) and missing .gitattri
     fs.writeFileSync(path.join(tmp, "scripts/bad.mjs"), "const m = await import(pathToFileURL(path.join(ROOT, 'a.mjs')).href);\n");
     fs.writeFileSync(path.join(tmp, ".gitattributes"), "* text=auto\n*.mjs text eol=lf\n");
     assert.deepEqual(checkWindowsPathSafety(tmp, ["scripts/bad.mjs"]), []);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no duplicate sidecar tables", () => {
+  assert.deepEqual(checkI18nArchitecture(ROOT_DIR), []);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-i18n-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, "lib/i18n-core.mjs"),
+      [
+        "import fs from 'node:fs';",
+        "export const UI_MESSAGES = { zh: { a: '含英文 Outline', onlyZh: '多' }, en: { a: '注意力刻度尺' } };",
+        "export const PHASE_LABELS = { zh: { p: '探索' }, en: { p: 'Explore' } };",
+        "export const STEP_LABELS = { zh: { s: '目标' }, en: { s: 'Goal' } };",
+        "export const BRANCH_ROLE_LABELS = { zh: { r: '评测' }, en: { r: 'Verify' } };",
+        "export const STATUS_LABELS = { zh: { DONE: '已完成' }, en: { DONE: 'Done' } };",
+        "export const STATUS_GROUP_LABELS = { zh: { done: '已了结' }, en: { done: 'Completed' } };",
+      ].join("\n"),
+    );
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/app.js"), "const I18N = {};\n");
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/board.js"), "const PHASE_LABEL_ZH = {};\n");
+    const errs = checkI18nArchitecture(tmp);
+    assert.ok(errs.some((e) => e.includes("i18n-zero-import")));
+    assert.ok(errs.some((e) => e.includes("i18n-zh-leak")));
+    assert.ok(errs.some((e) => e.includes("i18n-en-leak")));
+    assert.ok(errs.some((e) => e.includes("i18n-keys")));
+    assert.ok(errs.some((e) => e.includes("app.js: [i18n-ssot]")));
+    assert.ok(errs.some((e) => e.includes("board.js: [i18n-ssot]")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

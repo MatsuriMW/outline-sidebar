@@ -43,16 +43,23 @@ export function getPrimaryWorkBuddyHome() {
   return getWorkBuddyHomes()[0];
 }
 
-export function readWorkBuddyHostLocale() {
+export function readWorkBuddyHostLocaleInfo() {
   for (const homeDir of getWorkBuddyHomes()) {
     const cfg = readJsonSafe(path.join(homeDir, 'app', 'app-config.json'), null);
     if (cfg && typeof cfg.locale === 'string' && cfg.locale.trim()) {
-      return /^zh/i.test(cfg.locale.trim()) ? 'zh' : 'en';
+      return {
+        locale: /^zh/i.test(cfg.locale.trim()) ? 'zh' : 'en',
+        explicit: true
+      };
     }
   }
   const envLoc = String(process.env.LC_ALL || process.env.LANG || '').trim();
-  if (envLoc) return /^zh/i.test(envLoc) ? 'zh' : 'en';
-  return 'zh';
+  if (envLoc) return { locale: /^zh/i.test(envLoc) ? 'zh' : 'en', explicit: false };
+  return { locale: 'zh', explicit: false };
+}
+
+export function readWorkBuddyHostLocale() {
+  return readWorkBuddyHostLocaleInfo().locale;
 }
 
 export function findWorkBuddyTranscriptFile(sessionId) {

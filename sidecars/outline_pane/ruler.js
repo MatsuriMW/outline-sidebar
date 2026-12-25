@@ -186,11 +186,17 @@ window.__OUTLINE_RULER__ = (function () {
       return Math.max(1, Math.min(3, Math.round(clamped * 2) + 1));
     }
 
+    function getLocalI18n() {
+      const core = window.__OUTLINE_I18N__;
+      if (core && typeof core.createI18n === 'function') return core.createI18n(currentLang);
+      return currentI18n || {};
+    }
+
     function getDensityMeta(lvl) {
-      const isZh = currentLang !== 'en';
-      if (lvl === 1) return { title: isZh ? '密度 1 · 仅展开进行中' : 'Density 1 · Active only', hint: isZh ? '拖动或点击切换' : 'Drag or click' };
-      if (lvl === 3) return { title: isZh ? '密度 3 · 近景全细节' : 'Density 3 · Full detail', hint: isZh ? '含证据与原始对话' : 'Evidence & raw log' };
-      return { title: isZh ? '密度 2 · 中景摘要' : 'Density 2 · Summary', hint: isZh ? '含结论与产物摘要' : 'Conclusion & files' };
+      const i18n = getLocalI18n();
+      if (lvl === 1) return { title: i18n.detail1, hint: i18n.density1Hint };
+      if (lvl === 3) return { title: i18n.detail3, hint: i18n.density3Hint };
+      return { title: i18n.detail2, hint: i18n.density2Hint };
     }
 
     function applyDensitySliderVisual(ratio) {
@@ -280,9 +286,8 @@ window.__OUTLINE_RULER__ = (function () {
       btn.type = 'button';
       btn.className = `spark-zipper${cpEntry.isLatest ? '' : ' is-older'}`;
       btn.setAttribute('data-zipper-id', cp.id);
-      const label = currentLang === 'zh'
-        ? `上下文压缩点 #${cp.index}，前 ${cp.compactedTurns} 轮已折叠`
-        : `Compaction #${cp.index}, ${cp.compactedTurns} turns folded`;
+      const i18n = getLocalI18n();
+      const label = i18n.zipperAria(cp.index, cp.compactedTurns);
       btn.setAttribute('aria-label', label);
       btn.innerHTML = ZIPPER_RULER_SVG || '';
       return btn;
@@ -296,7 +301,7 @@ window.__OUTLINE_RULER__ = (function () {
         densityIconEl.innerHTML = safeDetail === 1 ? (ICON_DENSITY_1 || '') : safeDetail === 2 ? (ICON_DENSITY_2 || '') : (ICON_DENSITY_3 || '');
         densityIconEl.disabled = !currentIsBound;
         const meta = getDensityMeta(safeDetail);
-        densityIconEl.title = `${meta.title} · ${currentLang === 'zh' ? '点击循环切换' : 'Click to cycle'}`;
+        densityIconEl.title = `${meta.title} · ${getLocalI18n().densityCycleTip}`;
       }
       if (!densitySegEl) return;
       densitySegEl.classList.toggle('is-disabled', !currentIsBound);
@@ -349,13 +354,11 @@ window.__OUTLINE_RULER__ = (function () {
         return;
       }
       const q = cp.quote || {};
-      const isZh = currentLang !== 'en';
-      const infoText = isZh
-        ? `压缩点 #${cp.index} · 前 ${cp.compactedTurns} 轮已折叠`
-        : `Compaction #${cp.index} · ${cp.compactedTurns} turns folded`;
+      const i18n = getLocalI18n();
+      const infoText = i18n.zipperInfo(cp.index, cp.compactedTurns);
       const btnText = q.kind === 'pins' && q.count > 0
-        ? (isZh ? `引用拉链前 ${q.count} 条 Pin 锚点` : `Quote ${q.count} pin${q.count > 1 ? 's' : ''}`)
-        : (isZh ? '引用拉链前最近结论' : 'Quote latest conclusion');
+        ? i18n.zipperQuotePins(q.count)
+        : i18n.zipperQuoteConc;
       zipperPopoverEl.innerHTML = `
         <div class="zipper-pop-info">
           <span style="display:inline-flex;color:var(--text-secondary)">${ICON_ZIPPER || ''}</span>
@@ -363,7 +366,7 @@ window.__OUTLINE_RULER__ = (function () {
         </div>
         <div class="zipper-pop-actions">
           <button type="button" class="chip" data-zipper-quote="${escapeHtml(cp.id)}">${ICON_QUOTE || ''} ${escapeHtml(btnText)}</button>
-          <button type="button" class="chip icon-chip" data-zipper-close="1" title="${isZh ? '关闭' : 'Close'}">×</button>
+          <button type="button" class="chip icon-chip" data-zipper-close="1" title="${escapeHtml(i18n.close)}" aria-label="${escapeHtml(i18n.close)}">×</button>
         </div>
       `;
       zipperPopoverEl.classList.add('visible');
@@ -622,10 +625,9 @@ window.__OUTLINE_RULER__ = (function () {
           trackEl.classList.add('is-zipper-hover');
           const cp = compactionsList.find((c) => c.id === zip.getAttribute('data-zipper-id'));
           if (cp) {
-            const title = currentLang === 'zh'
-              ? `上下文压缩点 #${cp.index} · 前 ${cp.compactedTurns} 轮已折叠进摘要`
-              : `Compaction #${cp.index} · ${cp.compactedTurns} turns summarized`;
-            const hint = currentLang === 'zh' ? '点击可汇总引用 Pin 锚点' : 'Click to quote pinned anchors';
+            const i18n = getLocalI18n();
+            const title = i18n.zipperHoverTitle(cp.index, cp.compactedTurns);
+            const hint = i18n.zipperHoverHint;
             scrubEl.innerHTML = `<span style="color:var(--text-secondary);display:inline-flex">${ICON_ZIPPER || ''}</span><span class="scrub-title">${escapeHtml(title)}</span><span class="scrub-meta">${escapeHtml(hint)}</span>`;
             scrubEl.classList.add('visible');
           }
@@ -645,15 +647,16 @@ window.__OUTLINE_RULER__ = (function () {
           const effSt = item.effectiveStatus || item.status || 'TODO';
           const stMeta = getStatusMeta ? getStatusMeta(effSt) : { color: '#8a8f98', zhLabel: effSt, label: effSt };
           const stColor = item.color || stMeta.color || '#8a8f98';
-          const stLabel = currentLang === 'zh' ? stMeta.zhLabel : stMeta.label;
+          const i18n = getLocalI18n();
+          const stLabel = i18n.statusLabel ? i18n.statusLabel(effSt) : (currentLang === 'zh' ? stMeta.zhLabel : stMeta.label);
           const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(item) : item.unreadWakeup;
           const cmdTotal = (item.cmdOk || 0) + (item.cmdBad || 0);
           const metaParts = [
-            item.pinned ? (currentLang === 'zh' ? '已置顶' : 'pinned') : '',
-            unread ? (currentLang === 'zh' ? '新回报' : 'new') : '',
-            item.compacted ? (currentLang === 'zh' ? '已压缩' : 'compacted') : '',
+            item.pinned ? i18n.pinnedShort : '',
+            unread ? i18n.wakeupLabel : '',
+            item.compacted ? i18n.compactedTag : '',
             stLabel,
-            item.filesCount > 0 ? (currentLang === 'zh' ? `${item.filesCount} 文件` : `${item.filesCount} files`) : '',
+            item.filesCount > 0 ? i18n.filesCount(item.filesCount) : '',
             cmdTotal > 0 ? `${item.cmdOk || 0}✓${item.cmdBad ? ` ${item.cmdBad}×` : ''}` : ''
           ].filter(Boolean).join(' · ');
           const prefix = item.isTopicGroup
@@ -676,28 +679,18 @@ window.__OUTLINE_RULER__ = (function () {
         ctxMeterEl.addEventListener('mouseenter', () => {
           if (openZipperId || !scrubEl || !currentContextUsage) return;
           const u = currentContextUsage;
-          const isZh = currentLang !== 'en';
+          const i18n = getLocalI18n();
           let title = '';
           let hint = '';
           if (u.mode === 'tokens-only' || u.pct === null) {
-            title = isZh
-              ? `上下文已累计 ${formatTokensK(u.usedTokens)} tokens`
-              : `Context used: ${formatTokensK(u.usedTokens)} tokens`;
-            hint = isZh ? '窗口上限未知 · 首次压缩后启用估算' : 'Window cap unknown';
+            title = i18n.ctxTokensOnly(formatTokensK(u.usedTokens));
+            hint = i18n.ctxUnknownCap;
           } else {
             const pct = Math.max(0, Math.min(100, Math.round(Number(u.pct) || 0)));
-            const modeLabel = u.mode === 'adaptive'
-              ? (isZh ? '，压缩阈值估算' : ', adaptive est.')
-              : '';
+            const modeLabel = u.mode === 'adaptive' ? i18n.ctxAdaptiveSuffix : '';
             const capStr = u.maxTokens > 0 ? ` / ${formatTokensK(u.maxTokens)}` : '';
-            title = isZh
-              ? `上下文窗口已用 ${pct}%（${formatTokensK(u.usedTokens)}${capStr}${modeLabel}）`
-              : `Context window ${pct}% (${formatTokensK(u.usedTokens)}${capStr}${modeLabel})`;
-            hint = pct >= 90
-              ? (isZh ? '90%+ 即将触发压缩拉链' : '90%+ compaction imminent')
-              : pct >= 85
-                ? (isZh ? '85%+ 接近自动压缩，可先 Pin 关键结论' : '85%+ consider pinning key decisions')
-                : (isZh ? '正常范围' : 'Normal');
+            title = i18n.ctxUsedExact(pct, formatTokensK(u.usedTokens), `${capStr}${modeLabel}`);
+            hint = pct >= 90 ? i18n.ctxHintHigh : pct >= 85 ? i18n.ctxHintWarm : i18n.ctxHintNormal;
           }
           scrubEl.innerHTML = `<span class="scrub-title">${escapeHtml(title)}</span><span class="scrub-meta">${escapeHtml(hint)}</span>`;
           scrubEl.classList.add('visible');

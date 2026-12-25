@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,6 +14,7 @@ const CORE_FILES = [
   "lib/refine-runner.mjs",
   "lib/board-core.mjs",
   "lib/board-layout.mjs",
+  "lib/i18n-core.mjs",
   "lib/fs-utils.mjs",
   "lib/evidence.mjs",
   "lib/status.mjs",
@@ -20,6 +22,7 @@ const CORE_FILES = [
   "lib/ruler.mjs",
   "lib/turn-builder.mjs",
 ];
+const ALLOWED_ZH_LATIN_TOKENS = new Set(["Markdown", "Mermaid", "ID", "PR", "v", "B", "F"]);
 const PERSONAL_PATH_RE = /\/Users\/([A-Za-z0-9._-]+)\//g;
 const ALLOWED_USERS = new Set(["example", "<user>"]);
 const IMPORT_FROM_RE = /\b(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g;
@@ -337,6 +340,109 @@ export function checkWindowsPathSafety(rootDir = DEFAULT_ROOT, files = discoverA
   return errs;
 }
 
+function checkI18nPairPurity(errs, label, zhObj, enObj) {
+  if (!zhObj || typeof zhObj !== "object" || !enObj || typeof enObj !== "object") {
+    errs.push(`${label}: [i18n-purity] missing zh or en dictionary`);
+    return;
+  }
+  const zhKeys = Object.keys(zhObj).sort();
+  const enKeys = Object.keys(enObj).sort();
+  const zhSet = new Set(zhKeys);
+  const enSet = new Set(enKeys);
+  for (const k of zhKeys) {
+    if (!enSet.has(k)) errs.push(`${label}: [i18n-keys] key "${k}" missing in en`);
+  }
+  for (const k of enKeys) {
+    if (!zhSet.has(k)) errs.push(`${label}: [i18n-keys] key "${k}" missing in zh`);
+  }
+  for (const k of zhKeys) {
+    const zv = zhObj[k];
+    if (typeof zv !== "string") {
+      errs.push(`${label}.zh.${k}: [i18n-purity] value must be string`);
+      continue;
+    }
+    if (k !== "" && zv.length === 0) {
+      errs.push(`${label}.zh.${k}: [i18n-purity] empty string`);
+    }
+    if (/[\u200B\uFEFF]/.test(zv)) {
+      errs.push(`${label}.zh.${k}: [i18n-purity] contains zero-width space or BOM`);
+    }
+    const stripped = zv.replace(/\{[a-zA-Z0-9_]+\}/g, "");
+    const latinTokens = stripped.match(/[A-Za-z]+/g) || [];
+    for (const tok of latinTokens) {
+      if (!ALLOWED_ZH_LATIN_TOKENS.has(tok)) {
+        errs.push(`${label}.zh.${k}: [i18n-zh-leak] unexpected English UI token "${tok}" in "${zv}"`);
+      }
+    }
+  }
+  for (const k of enKeys) {
+    const ev = enObj[k];
+    if (typeof ev !== "string") {
+      errs.push(`${label}.en.${k}: [i18n-purity] value must be string`);
+      continue;
+    }
+    if (k !== "" && ev.length === 0) {
+      errs.push(`${label}.en.${k}: [i18n-purity] empty string`);
+    }
+    if (/[\u200B\uFEFF]/.test(ev)) {
+      errs.push(`${label}.en.${k}: [i18n-purity] contains zero-width space or BOM`);
+    }
+    if (/[\u3400-\u9fff]/.test(ev)) {
+      errs.push(`${label}.en.${k}: [i18n-en-leak] unexpected CJK text in "${ev}"`);
+    }
+  }
+}
+
+export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const coreAbs = path.join(rootDir, "lib/i18n-core.mjs");
+  if (fs.existsSync(coreAbs)) {
+    const src = fs.readFileSync(coreAbs, "utf8");
+    if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src)) {
+      errs.push("lib/i18n-core.mjs: [i18n-zero-import] must remain zero-import for HTML global wrapping");
+    }
+    let exported = null;
+    try {
+      const stripped = src
+        .replace(/^\s*import\s+[^;\n]+;?\s*$/gm, "")
+        .replace(/^export\s+(?=(?:const|let|var|function)\b)/gm, "");
+      const script = `${stripped}\n;({ UI_MESSAGES, PHASE_LABELS, STEP_LABELS, BRANCH_ROLE_LABELS, STATUS_LABELS, STATUS_GROUP_LABELS });`;
+      exported = vm.runInNewContext(script, {}, { filename: "lib/i18n-core.mjs" });
+    } catch (e) {
+      errs.push(`lib/i18n-core.mjs: [i18n-eval] failed to evaluate: ${e.message}`);
+    }
+    if (exported) {
+      for (const [name, tbl] of [
+        ["UI_MESSAGES", exported.UI_MESSAGES],
+        ["PHASE_LABELS", exported.PHASE_LABELS],
+        ["STEP_LABELS", exported.STEP_LABELS],
+        ["BRANCH_ROLE_LABELS", exported.BRANCH_ROLE_LABELS],
+        ["STATUS_LABELS", exported.STATUS_LABELS],
+        ["STATUS_GROUP_LABELS", exported.STATUS_GROUP_LABELS],
+      ]) {
+        checkI18nPairPurity(errs, `lib/i18n-core.mjs:${name}`, tbl && tbl.zh, tbl && tbl.en);
+      }
+    }
+  }
+
+  for (const rel of [
+    "sidecars/outline_pane/app.js",
+    "sidecars/outline_pane/board.js",
+    "sidecars/outline_pane/ruler.js",
+  ]) {
+    const abs = path.join(rootDir, rel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, "utf8");
+    if (/\bconst\s+I18N\s*=/.test(src)) {
+      errs.push(`${rel}: [i18n-ssot] must consume window.__OUTLINE_I18N__ instead of declaring const I18N`);
+    }
+    if (/\b(?:PHASE_LABEL_ZH|STEP_LABEL_ZH)\b/.test(src)) {
+      errs.push(`${rel}: [i18n-ssot] must consume window.__OUTLINE_I18N__ domain maps instead of duplicating PHASE/STEP_LABEL_ZH`);
+    }
+  }
+  return errs;
+}
+
 export function runArchLint(rootDir = DEFAULT_ROOT) {
   const files = discoverActiveJsFiles(rootDir);
   const errs = [];
@@ -360,6 +466,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
   errs.push(...checkSubprocessSafety(rootDir, files));
   errs.push(...checkPluginManifests(rootDir));
   errs.push(...checkWindowsPathSafety(rootDir, files));
+  errs.push(...checkI18nArchitecture(rootDir));
   return { ok: errs.length === 0, fileCount: files.length, errors: errs };
 }
 

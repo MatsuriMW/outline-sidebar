@@ -13,16 +13,17 @@
   <div class="app-shell">
     <div class="top-zone">
       <div class="title-bar">
-        <div class="session-title" id="sessionTitle">会话认知目录</div>
-        <div class="view-toggle" id="viewToggle" role="tablist" aria-label="View mode">
-          <button type="button" class="view-toggle-btn active" data-view="tree" id="viewTreeBtn" role="tab" aria-selected="true">目录</button>
-          <button type="button" class="view-toggle-btn" data-view="board" id="viewBoardBtn" role="tab" aria-selected="false">白板</button>
+        <div class="session-title" id="sessionTitle"></div>
+        <div class="view-toggle" id="viewToggle" role="tablist">
+          <button type="button" class="view-toggle-btn active" data-view="tree" id="viewTreeBtn" role="tab" aria-selected="true"></button>
+          <button type="button" class="view-toggle-btn" data-view="board" id="viewBoardBtn" role="tab" aria-selected="false"></button>
         </div>
         <div class="header-actions">
-          <button class="icon-btn" id="refreshBtn" aria-label="Refresh"></button>
-          <button class="icon-btn" id="refineBtn" style="display:none;" aria-label="Refine"></button>
-          <button class="icon-btn" id="copyMdQuickBtn" aria-label="Copy Markdown"></button>
-          <button class="icon-btn" id="foldAllBtn" aria-label="Collapse or Expand"></button>
+          <button type="button" class="lang-btn" id="langToggleBtn"></button>
+          <button class="icon-btn" id="refreshBtn"></button>
+          <button class="icon-btn" id="refineBtn" style="display:none;"></button>
+          <button class="icon-btn" id="copyMdQuickBtn"></button>
+          <button class="icon-btn" id="foldAllBtn"></button>
         </div>
       </div>
 
@@ -33,10 +34,10 @@
 
       <div class="controls-row">
         <div class="lens-group" role="tablist">
-          <button class="lens-btn active" data-lens="all" id="lensAllBtn" aria-label="All"><span id="lblAll"></span><span class="lens-count" id="cntAll">0</span></button>
-          <button class="lens-btn" data-lens="qa" id="lensQaBtn" aria-label="Q&A"><span id="lblQa"></span><span class="lens-count" id="cntQa">0</span></button>
-          <button class="lens-btn" data-lens="conclusions" id="lensConcBtn" aria-label="Decisions"><span id="lblConc"></span><span class="lens-count" id="cntConc">0</span></button>
-          <button class="lens-btn" data-lens="open" id="lensOpenBtn" aria-label="Open"><span id="lblOpen"></span><span class="lens-count" id="cntOpen">0</span></button>
+          <button class="lens-btn active" data-lens="all" id="lensAllBtn"><span id="lblAll"></span><span class="lens-count" id="cntAll">0</span></button>
+          <button class="lens-btn" data-lens="qa" id="lensQaBtn"><span id="lblQa"></span><span class="lens-count" id="cntQa">0</span></button>
+          <button class="lens-btn" data-lens="conclusions" id="lensConcBtn"><span id="lblConc"></span><span class="lens-count" id="cntConc">0</span></button>
+          <button class="lens-btn" data-lens="open" id="lensOpenBtn"><span id="lblOpen"></span><span class="lens-count" id="cntOpen">0</span></button>
         </div>
         <div class="search-wrap">
           <span class="search-icon">
@@ -48,7 +49,7 @@
 
       <div class="file-filter-bar" id="fileFilterBar">
         <span id="fileFilterText"></span>
-        <button type="button" id="clearFileFilterBtn" aria-label="Clear file filter">×</button>
+        <button type="button" id="clearFileFilterBtn">×</button>
       </div>
     </div>
 
@@ -63,10 +64,10 @@
           <div class="spark-viewport-rail" id="viewportRail"></div>
         </div>
         <div class="ruler-side">
-          <div class="density-slider" id="rulerDensitySeg" role="group" aria-label="Display density">
-            <button type="button" class="density-slider-icon" id="rulerDensityIcon" aria-label="Cycle display density"></button>
+          <div class="density-slider" id="rulerDensitySeg" role="group">
+            <button type="button" class="density-slider-icon" id="rulerDensityIcon"></button>
             <div class="density-slider-body">
-              <div class="density-slider-track" id="rulerDensityTrack" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-label="Display density">
+              <div class="density-slider-track" id="rulerDensityTrack" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">
                 <div class="density-slider-rail" id="rulerDensityRail">
                   <span class="density-slider-fill" id="rulerDensityFill"></span>
                   <span class="density-slider-dot" style="left:0%"></span>
@@ -76,9 +77,9 @@
                 <span class="density-slider-thumb" id="rulerDensityThumb"></span>
               </div>
               <div class="density-slider-stops">
-                <button type="button" class="density-stop-btn" data-set-density="1" aria-label="Density 1">1</button>
-                <button type="button" class="density-stop-btn" data-set-density="2" aria-label="Density 2">2</button>
-                <button type="button" class="density-stop-btn" data-set-density="3" aria-label="Density 3">3</button>
+                <button type="button" class="density-stop-btn" data-set-density="1">1</button>
+                <button type="button" class="density-stop-btn" data-set-density="2">2</button>
+                <button type="button" class="density-stop-btn" data-set-density="3">3</button>
               </div>
             </div>
           </div>
@@ -95,6 +96,9 @@
 
   <div class="toast" id="toast"></div>
 
+  <script>
+/* __OUTLINE_I18N__ */
+  </script>
   <script>
 /* __OUTLINE_ICONS__ */
   </script>

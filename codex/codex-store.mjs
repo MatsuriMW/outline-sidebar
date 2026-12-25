@@ -23,7 +23,7 @@ import {
 import {
   getCodexThreadMeta,
   probeCodexThreadSync,
-  readCodexHostLocale,
+  readCodexHostLocaleInfo,
   readCodexParentThread,
   readCodexThreadBundle
 } from './codex-db.mjs';
@@ -155,8 +155,10 @@ const syncedStore = createSyncedOutlineStore({
     return mergeCodexBranchesIntoCuratedNodes(nodes, builtTurns, tid, { parentCwd: session.workspace || '' });
   },
   getPayloadExtras(session) {
+    const loc = readCodexHostLocaleInfo();
     return {
-      hostLocale: readCodexHostLocale(),
+      hostLocale: loc.locale,
+      hostLocaleExplicit: loc.explicit,
       swarmParent: readCodexParentThread(session.conversationId)
     };
   }

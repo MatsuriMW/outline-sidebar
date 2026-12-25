@@ -11,7 +11,7 @@ import {
   dispatchCoreOutlineTool,
   startStdioRpcServer
 } from '../lib/mcp-transport.mjs';
-import { listRecentWorkBuddySessions, readWorkBuddyHostLocale } from './workbuddy-db.mjs';
+import { listRecentWorkBuddySessions, readWorkBuddyHostLocaleInfo } from './workbuddy-db.mjs';
 import {
   buildWorkBuddyInChatRefineFallback,
   getWorkBuddyRefineProgress,
@@ -46,6 +46,7 @@ const SIDECAR_DIR = path.join(REPO_ROOT, 'sidecars', 'outline_pane');
 const ASSET_PATHS = {
   html: path.join(SIDECAR_DIR, 'index.html'),
   styles: path.join(SIDECAR_DIR, 'styles.css'),
+  i18n: path.join(REPO_ROOT, 'lib', 'i18n-core.mjs'),
   icons: path.join(SIDECAR_DIR, 'icons.js'),
   density: path.join(REPO_ROOT, 'lib', 'density-model.mjs'),
   boardLayout: path.join(REPO_ROOT, 'lib', 'board-layout.mjs'),
@@ -156,6 +157,10 @@ export function readAssembledPanelHtml() {
   }
   const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
   const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
+  const i18n = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.i18n, 'utf8'),
+    '__OUTLINE_I18N__'
+  );
   const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
   const density = wrapZeroImportEsmAsGlobal(
     fs.readFileSync(ASSET_PATHS.density, 'utf8'),
@@ -172,6 +177,7 @@ export function readAssembledPanelHtml() {
   const assembled = tpl
     .replace('<script src="/preload.js"></script>', () => `<script>\n${shim}\n</script>`)
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
+    .replace('/* __OUTLINE_I18N__ */', () => i18n)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
     .replace('/* __OUTLINE_DENSITY__ */', () => density)
     .replace('/* __OUTLINE_BOARD_LAYOUT__ */', () => boardLayout)
@@ -343,7 +349,9 @@ export async function handleRpcRequest(msg) {
     try {
       if (toolName === 'outline_open') {
         const sid = resolveOptionalSessionId(args, meta);
-        const hostLocale = readWorkBuddyHostLocale();
+        const locInfo = readWorkBuddyHostLocaleInfo();
+        const hostLocale = locInfo.locale;
+        const hostLocaleExplicit = locInfo.explicit;
         const updateInfo = updateChecker.getUpdateInfo();
         const artifactMeta = {
           'workbuddy.ai/artifact': {
@@ -361,7 +369,7 @@ export async function handleRpcRequest(msg) {
             jsonrpc: '2.0',
             id,
             result: jsonToolResult(
-              { ok: true, sessionId: sid, conversationId: sid, hostLocale, outline, sessions: [], updateInfo },
+              { ok: true, sessionId: sid, conversationId: sid, hostLocale, hostLocaleExplicit, outline, sessions: [], updateInfo },
               `Outline panel ready for session ${sid} (${outline.stats.totalTurns} turns).`,
               artifactMeta
             )
@@ -372,7 +380,7 @@ export async function handleRpcRequest(msg) {
           jsonrpc: '2.0',
           id,
           result: jsonToolResult(
-            { ok: true, sessionId: '', conversationId: '', hostLocale, outline: null, sessions, updateInfo },
+            { ok: true, sessionId: '', conversationId: '', hostLocale, hostLocaleExplicit, outline: null, sessions, updateInfo },
             'Outline panel opened.',
             artifactMeta
           )
