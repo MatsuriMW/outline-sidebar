@@ -4535,6 +4535,45 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       assert(s.includes('forceFull'), `${rel} exposes forceFull option for incremental/full Refine`);
     }
   }
+
+  // 16 & 22. DSH client.js Thought-Chain Board parity, fullscreen auto-open & zero external URLs
+  {
+    assert(clientCode.includes('BOARD_LAYOUT_HELPERS'), 'DSH client.js defines BOARD_LAYOUT_HELPERS');
+    assert(clientCode.includes('function ThoughtBoard('), 'DSH client.js mounts ThoughtBoard component');
+    assert(clientCode.includes('autoOpenedFullscreenSessions'), 'DSH client.js auto-opens sidebar in Board view on fullscreen');
+    assert(clientCode.includes('dsh-ol-refinebar'), 'DSH client.js renders streaming Refine progress bar');
+    assert(clientCode.includes('pivotCollapsed ? CHEVRON_RIGHT() : CHEVRON_DOWN()'), 'DSH ThoughtBoard invokes chevron icon functions');
+    assert(!clientCode.includes('📄'), 'DSH ThoughtBoard uses monochrome ICON_FILE instead of emoji');
+    assert(!/https?:\/\//.test(clientCode), 'DSH client.js contains zero external http/https URLs');
+    assert(clientCode.includes('dsh-ol-board-outcome') && clientCode.includes('dsh-ol-board-fpill') && clientCode.includes('dsh-ol-board-bcluster'), 'DSH client.js renders outcome card, fold pills, and branch clusters');
+    assert(clientCode.includes('forceFull'), 'DSH client.js supports Shift+Click forceFull refine');
+    assert(clientCode.includes('.dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip'), 'DSH client.js preserves selection when clicking pills/clusters/chips');
+    assert(clientCode.includes('sidRef.current !== reqSessionId'), 'DSH client.js guards stale refine completion on session switch');
+    const dshBl = clientExports.BOARD_LAYOUT_HELPERS;
+    assert(dshBl && typeof dshBl.computeBoardLayout === 'function', 'client.js exports BOARD_LAYOUT_HELPERS');
+    assert.equal(dshBl.isPointOnBoardContent(sampleLay, crd0.x + 10, crd0.y + 10), true, 'DSH BOARD_LAYOUT_HELPERS isPointOnBoardContent matches');
+    assert.equal(dshBl.isPointOnBoardContent(sampleLay, blk0.x - 12, blk0.y + 10), false, 'DSH BOARD_LAYOUT_HELPERS outside hit-test matches');
+    assert.equal(dshBl.isHostFullscreenLike({ outerWidth: 1512, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), true, 'DSH isHostFullscreenLike fullscreen matches');
+    assert.equal(dshBl.isHostFullscreenLike({ outerWidth: 756, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'DSH isHostFullscreenLike split-screen matches');
+    assert.equal(dshBl.boardToMermaid(refinedVm), boardLayout.boardToMermaid(refinedVm), 'DSH boardToMermaid matches lib/board-layout.mjs');
+    const dshW2Nodes = [
+      { id: 'r1', parentId: null, isTopicGroup: true, title: '评测与收敛', phase: 'verify', turn: 0 },
+      { id: 't1', parentId: 'r1', title: '提出方案', status: 'DONE', effectiveStatus: 'DONE', turn: 1, stepKind: 'hypothesis', sourceTurns: [1] },
+      { id: 't2', parentId: 'r1', title: '改动 A', status: 'DONE', effectiveStatus: 'DONE', turn: 2, stepKind: 'action', touchedFiles: ['a.mjs'], sourceTurns: [2] },
+      { id: 't3', parentId: 'r1', title: '改动 B', status: 'DONE', effectiveStatus: 'DONE', turn: 3, stepKind: 'action', touchedFiles: ['b.mjs'], sourceTurns: [3] },
+      { id: 't4', parentId: 'r1', title: '定论', status: 'DONE', effectiveStatus: 'DONE', turn: 4, stepKind: 'pivot', why: '避竞态', conclusion: 'PR #42 完成', touchedFiles: ['a.mjs'], verifiedByCommand: true, sourceTurns: [4] },
+      { id: 'b1', parentId: 't4', kind: 'subagent', title: 'Eval Runner', status: 'DONE', effectiveStatus: 'DONE', turn: 0 }
+    ];
+    const dshW2Vm = boardCore.deriveBoardViewModel(dshW2Nodes, { summary: 'S', edges: [{ fromTurn: 1, toTurn: 4, type: 'pivots_to', label: '竞态' }], pivots: [] }, { refined: true });
+    const coreSpine = boardLayout.computeBoardLayout(dshW2Vm, { mode: 'vertical', viewportW: 360, detailMode: 'spine', includeOutcome: true });
+    const dshSpine = dshBl.computeBoardLayout(dshW2Vm, { mode: 'vertical', viewportW: 360, detailMode: 'spine', includeOutcome: true });
+    assert.equal(dshSpine.foldPills.length, coreSpine.foldPills.length, 'DSH spine layout foldPills parity');
+    assert.equal(dshSpine.branchClusters.length, coreSpine.branchClusters.length, 'DSH spine layout branchClusters parity');
+    assert.equal(dshSpine.outcomeRect && dshSpine.outcomeRect.h, coreSpine.outcomeRect && coreSpine.outcomeRect.h, 'DSH spine layout outcomeRect parity');
+    const bid = coreSpine.blocks[0].id;
+    assert.equal(dshBl.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), boardLayout.blockToHandoffMarkdown(dshW2Vm, bid, 'zh'), 'DSH blockToHandoffMarkdown matches lib/board-layout.mjs');
+    assert.equal(dshBl.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), boardLayout.sessionOutcomeToMarkdown(dshW2Vm, '测试会话', 'zh'), 'DSH sessionOutcomeToMarkdown matches lib/board-layout.mjs');
+  }
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
 }
 

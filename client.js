@@ -437,6 +437,204 @@
       .dsh-ol-tabtitle { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding-right: 18px; white-space: nowrap; }
       .dsh-ol-tabbadge { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; line-height: 1; padding: 1px 4px; border-radius: 999px; background: rgba(128, 128, 128, 0.14); opacity: 0.85; }
       .dsh-ol-tabbadge.warn { color: #c5925b; background: rgba(197, 146, 91, 0.14); opacity: 1; font-weight: 600; }
+      .dsh-outline-root {
+        --dsh-ol-board-dot: rgba(24, 24, 23, 0.11);
+        --dsh-ol-board-surface: #f7f5f0;
+        --dsh-ol-b-ink: #343330; --dsh-ol-b-ink-tint: rgba(52, 51, 48, 0.055); --dsh-ol-b-ink-border: rgba(52, 51, 48, 0.20);
+        --dsh-ol-b-gray: #6f6e68; --dsh-ol-b-gray-tint: rgba(111, 110, 104, 0.06); --dsh-ol-b-gray-border: rgba(111, 110, 104, 0.22);
+        --dsh-ol-b-blue: #466e9b; --dsh-ol-b-blue-tint: rgba(70, 110, 155, 0.075); --dsh-ol-b-blue-border: rgba(70, 110, 155, 0.28);
+        --dsh-ol-b-green: #45775d; --dsh-ol-b-green-tint: rgba(69, 119, 93, 0.075); --dsh-ol-b-green-border: rgba(69, 119, 93, 0.28);
+        --dsh-ol-b-orange: #a56426; --dsh-ol-b-orange-tint: rgba(165, 100, 38, 0.085); --dsh-ol-b-orange-border: rgba(165, 100, 38, 0.34);
+        --dsh-ol-b-red: #b24c4a; --dsh-ol-b-red-tint: rgba(178, 76, 74, 0.075); --dsh-ol-b-red-border: rgba(178, 76, 74, 0.30);
+        --dsh-ol-b-violet: #6c5b93; --dsh-ol-b-violet-tint: rgba(108, 91, 147, 0.075); --dsh-ol-b-violet-border: rgba(108, 91, 147, 0.28);
+        --dsh-ol-b-yellow: #8c7023; --dsh-ol-b-yellow-tint: rgba(166, 134, 42, 0.085); --dsh-ol-b-yellow-border: rgba(166, 134, 42, 0.34);
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]):not(.light) .dsh-outline-root:not([data-force-theme="light"]) {
+          --dsh-ol-board-dot: rgba(230, 229, 224, 0.10);
+          --dsh-ol-board-surface: #141413;
+          --dsh-ol-b-ink: #cbc9c1; --dsh-ol-b-ink-tint: rgba(203, 201, 193, 0.07); --dsh-ol-b-ink-border: rgba(203, 201, 193, 0.22);
+          --dsh-ol-b-gray: #9a9992; --dsh-ol-b-gray-tint: rgba(154, 153, 146, 0.07); --dsh-ol-b-gray-border: rgba(154, 153, 146, 0.24);
+          --dsh-ol-b-blue: #80a9d8; --dsh-ol-b-blue-tint: rgba(128, 169, 216, 0.09); --dsh-ol-b-blue-border: rgba(128, 169, 216, 0.32);
+          --dsh-ol-b-green: #7eb598; --dsh-ol-b-green-tint: rgba(126, 181, 152, 0.09); --dsh-ol-b-green-border: rgba(126, 181, 152, 0.32);
+          --dsh-ol-b-orange: #d49658; --dsh-ol-b-orange-tint: rgba(212, 150, 88, 0.10); --dsh-ol-b-orange-border: rgba(212, 150, 88, 0.38);
+          --dsh-ol-b-red: #dc827e; --dsh-ol-b-red-tint: rgba(220, 130, 126, 0.10); --dsh-ol-b-red-border: rgba(220, 130, 126, 0.36);
+          --dsh-ol-b-violet: #a796ce; --dsh-ol-b-violet-tint: rgba(167, 150, 206, 0.09); --dsh-ol-b-violet-border: rgba(167, 150, 206, 0.32);
+          --dsh-ol-b-yellow: #cfb35f; --dsh-ol-b-yellow-tint: rgba(207, 179, 95, 0.10); --dsh-ol-b-yellow-border: rgba(207, 179, 95, 0.36);
+        }
+      }
+      html[data-theme="dark"] .dsh-outline-root:not([data-force-theme="light"]),
+      html.dark .dsh-outline-root:not([data-force-theme="light"]),
+      body[data-ds-dark-theme] .dsh-outline-root:not([data-force-theme="light"]),
+      .dsh-outline-root[data-force-theme="dark"] {
+        --dsh-ol-board-dot: rgba(230, 229, 224, 0.10);
+        --dsh-ol-board-surface: #141413;
+        --dsh-ol-b-ink: #cbc9c1; --dsh-ol-b-ink-tint: rgba(203, 201, 193, 0.07); --dsh-ol-b-ink-border: rgba(203, 201, 193, 0.22);
+        --dsh-ol-b-gray: #9a9992; --dsh-ol-b-gray-tint: rgba(154, 153, 146, 0.07); --dsh-ol-b-gray-border: rgba(154, 153, 146, 0.24);
+        --dsh-ol-b-blue: #80a9d8; --dsh-ol-b-blue-tint: rgba(128, 169, 216, 0.09); --dsh-ol-b-blue-border: rgba(128, 169, 216, 0.32);
+        --dsh-ol-b-green: #7eb598; --dsh-ol-b-green-tint: rgba(126, 181, 152, 0.09); --dsh-ol-b-green-border: rgba(126, 181, 152, 0.32);
+        --dsh-ol-b-orange: #d49658; --dsh-ol-b-orange-tint: rgba(212, 150, 88, 0.10); --dsh-ol-b-orange-border: rgba(212, 150, 88, 0.38);
+        --dsh-ol-b-red: #dc827e; --dsh-ol-b-red-tint: rgba(220, 130, 126, 0.10); --dsh-ol-b-red-border: rgba(220, 130, 126, 0.36);
+        --dsh-ol-b-violet: #a796ce; --dsh-ol-b-violet-tint: rgba(167, 150, 206, 0.09); --dsh-ol-b-violet-border: rgba(167, 150, 206, 0.32);
+        --dsh-ol-b-yellow: #cfb35f; --dsh-ol-b-yellow-tint: rgba(207, 179, 95, 0.10); --dsh-ol-b-yellow-border: rgba(207, 179, 95, 0.36);
+      }
+      .dsh-ol-viewtoggle { display: inline-flex; align-items: center; flex-shrink: 0; border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; padding: 1px; background: var(--dsh-ol-elevated); gap: 1px; }
+      .dsh-ol-viewbtn { border: none; background: transparent; color: var(--dsh-ol-sec); font-family: inherit; font-size: 10.5px; line-height: 1; height: 20px; padding: 0 7px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-viewbtn:hover { color: var(--dsh-ol-text); }
+      .dsh-ol-viewbtn.active { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+      .dsh-outline-root.is-board .dsh-ol-top { padding: 9px 12px 7px; }
+      .dsh-outline-root.is-board .dsh-ol-titlebar { margin-bottom: 6px; }
+      .dsh-outline-root.is-board .dsh-ol-toast { bottom: 56px; pointer-events: auto; }
+      .dsh-ol-toast-action { margin-left: 8px; border: 1px solid color-mix(in srgb, var(--dsh-ol-bg) 35%, transparent); background: color-mix(in srgb, var(--dsh-ol-bg) 16%, transparent); color: var(--dsh-ol-bg); font-family: inherit; font-size: 10.5px; font-weight: 600; border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+      .dsh-ol-toast.has-action { pointer-events: auto; }
+      .dsh-ol-refinebar { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px 7px; margin-bottom: 7px; border-radius: 6px; border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); font-size: 11px; line-height: 1.35; color: var(--dsh-ol-text); overflow: hidden; }
+      .dsh-ol-refinehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+      .dsh-ol-refinestage { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsh-ol-warn); font-weight: 550; }
+      .dsh-ol-refinedot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsh-ol-warn); flex-shrink: 0; animation: dsh-ol-pulse 1.1s ease-in-out infinite; }
+      .dsh-ol-refinetime { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--dsh-ol-muted); }
+      .dsh-ol-refinetrack { position: relative; height: 2px; width: 100%; border-radius: 999px; background: color-mix(in srgb, var(--dsh-ol-warn) 18%, transparent); overflow: hidden; }
+      .dsh-ol-refinefill { position: absolute; inset: 0 auto 0 0; height: 100%; border-radius: 999px; background: var(--dsh-ol-warn); transition: width 0.25s ease; }
+      .dsh-ol-refinefill.indeterminate { width: 34%; animation: dsh-ol-refine-sweep 1.25s ease-in-out infinite; }
+      @keyframes dsh-ol-refine-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
+      .dsh-ol-refinechips { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+      .dsh-ol-refinechips::-webkit-scrollbar { display: none; }
+      .dsh-ol-refinechip { flex-shrink: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); font-size: 10px; }
+      .dsh-ol-board-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--dsh-ol-board-surface); }
+      .dsh-ol-board-stage.is-refining .dsh-ol-board-vp { opacity: 0.88; transition: opacity 0.2s ease; }
+      .dsh-ol-board-pivots { flex-shrink: 0; display: flex; align-items: flex-start; gap: 6px; padding: 6px 10px 5px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); min-height: 28px; overflow: hidden; }
+      .dsh-ol-board-drafthint { font-size: 10.5px; color: var(--dsh-ol-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-board-ptoggle { flex-shrink: 0; border: none; background: transparent; color: var(--dsh-ol-sec); font-family: inherit; font-size: 10.5px; font-weight: 550; display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-ptoggle:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-pbody { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+      .dsh-ol-board-psum { font-size: 10.5px; color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-board-pchips { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-right: 14px; }
+      .dsh-ol-board-pchips::-webkit-scrollbar { display: none; }
+      .dsh-ol-board-pchip { flex-shrink: 0; border: 1px solid var(--dsh-ol-b-orange-border); background: var(--dsh-ol-b-orange-tint); color: var(--dsh-ol-b-orange); font-family: inherit; font-size: 10px; line-height: 1.3; padding: 2px 7px; border-radius: 999px; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dsh-ol-board-pchip:hover, .dsh-ol-board-pchip.active { background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-b-orange); color: var(--dsh-ol-text); }
+      .dsh-ol-board-vp { flex: 1; min-height: 0; position: relative; overflow: hidden; background-color: var(--dsh-ol-board-surface); background-image: radial-gradient(var(--dsh-ol-board-dot) 1.05px, transparent 1.05px); background-size: 20px 20px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+      .dsh-ol-board-vp.panning, .dsh-ol-board-vp.panning .dsh-ol-board-card { cursor: grabbing !important; }
+      .dsh-ol-board-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+      .dsh-ol-board-svg { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; overflow: visible; }
+      .dsh-ol-board-edge { color: var(--dsh-ol-faint); transition: opacity 0.15s ease; }
+      .dsh-ol-board-edge.backbone { color: var(--dsh-ol-border-strong); }
+      .dsh-ol-board-edge.e-pivots_to, .dsh-ol-board-edge.e-revises { color: var(--dsh-ol-b-orange); }
+      .dsh-ol-board-edge.e-branches_to { color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-edge.e-merges_into { color: var(--dsh-ol-b-violet); }
+      .dsh-ol-board-edge.e-blocks { color: var(--dsh-ol-b-red); }
+      .dsh-ol-board-edge.e-raises { color: var(--dsh-ol-b-yellow); }
+      .dsh-ol-board-edge.e-resolves { color: var(--dsh-ol-b-green); }
+      .dsh-ol-board-eline { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; }
+      .dsh-ol-board-edge.semantic .dsh-ol-board-eline { stroke-width: 1.75; }
+      .dsh-ol-board-earrow { fill: currentColor; }
+      .dsh-ol-board-edge.active .dsh-ol-board-eline { stroke-width: 2.35; }
+      .dsh-ol-board-edge.dim { opacity: 0.16; }
+      .dsh-ol-board-elabels { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+      .dsh-ol-board-elabel { position: absolute; transform: translate(-50%, -50%); max-width: 132px; padding: 1px 6px; border-radius: 999px; background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border-strong); color: var(--dsh-ol-sec); font-size: 9.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+      .dsh-ol-board-elabel.dim { opacity: 0.16; }
+      .dsh-ol-board-elabel.active { opacity: 1; font-weight: 600; }
+      .dsh-ol-board-blocks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+      .dsh-ol-board-blk { position: absolute; border-radius: 12px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); background: var(--blk-tint, var(--dsh-ol-b-gray-tint)); padding: 9px 12px 0; overflow: hidden; }
+      .dsh-ol-board-blk.synthetic { border-style: dashed; }
+      .dsh-ol-board-blk.active { box-shadow: 0 0 0 1px var(--blk-border, var(--dsh-ol-border-strong)); }
+      .dsh-ol-board-bhead { display: flex; align-items: center; gap: 6px; height: 20px; min-width: 0; }
+      .dsh-ol-board-btitle { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-board-brange { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); }
+      .dsh-ol-board-bsum { font-size: 10px; line-height: 1.35; color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+      .dsh-ol-b-pill { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9px; line-height: 1.25; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); color: var(--blk-fg, var(--dsh-ol-b-gray)); background: var(--dsh-ol-bg); white-space: nowrap; }
+      .dsh-ol-c-ink { --blk-fg: var(--dsh-ol-b-ink); --blk-tint: var(--dsh-ol-b-ink-tint); --blk-border: var(--dsh-ol-b-ink-border); }
+      .dsh-ol-c-gray { --blk-fg: var(--dsh-ol-b-gray); --blk-tint: var(--dsh-ol-b-gray-tint); --blk-border: var(--dsh-ol-b-gray-border); }
+      .dsh-ol-c-blue { --blk-fg: var(--dsh-ol-b-blue); --blk-tint: var(--dsh-ol-b-blue-tint); --blk-border: var(--dsh-ol-b-blue-border); }
+      .dsh-ol-c-green { --blk-fg: var(--dsh-ol-b-green); --blk-tint: var(--dsh-ol-b-green-tint); --blk-border: var(--dsh-ol-b-green-border); }
+      .dsh-ol-c-orange { --blk-fg: var(--dsh-ol-b-orange); --blk-tint: var(--dsh-ol-b-orange-tint); --blk-border: var(--dsh-ol-b-orange-border); }
+      .dsh-ol-c-red { --blk-fg: var(--dsh-ol-b-red); --blk-tint: var(--dsh-ol-b-red-tint); --blk-border: var(--dsh-ol-b-red-border); }
+      .dsh-ol-c-violet { --blk-fg: var(--dsh-ol-b-violet); --blk-tint: var(--dsh-ol-b-violet-tint); --blk-border: var(--dsh-ol-b-violet-border); }
+      .dsh-ol-c-yellow { --blk-fg: var(--dsh-ol-b-yellow); --blk-tint: var(--dsh-ol-b-yellow-tint); --blk-border: var(--dsh-ol-b-yellow-border); }
+      .dsh-ol-board-cards { position: absolute; inset: 0; z-index: 3; }
+      .dsh-ol-board-card { position: absolute; border-radius: 8px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); padding: 8px 10px 7px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.045); transition: opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
+      .dsh-ol-board-card:hover { border-color: var(--blk-border, var(--dsh-ol-muted)); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+      .dsh-ol-board-card.branch { border-style: dashed; border-color: var(--dsh-ol-b-blue-border); }
+      .dsh-ol-board-card.tail, .dsh-ol-board-card.stale { border-color: var(--dsh-ol-warn-border); }
+      .dsh-ol-board-card.tail { border-style: dashed; }
+      .dsh-ol-board-card.selected { border-color: var(--dsh-ol-warn); box-shadow: 0 0 0 1.5px var(--dsh-ol-warn), 0 4px 14px rgba(0,0,0,0.10); z-index: 6; }
+      .dsh-ol-board-card.neighbor { border-color: var(--blk-border, var(--dsh-ol-sec)); }
+      .dsh-ol-board-card.spotlit { box-shadow: 0 0 0 1.5px var(--dsh-ol-warn-border); }
+      .dsh-ol-board-card.dim { opacity: 0.28; }
+      .dsh-ol-board-card.spotlit.nbdim { opacity: 0.72; }
+      .dsh-ol-board-chead { display: flex; align-items: center; gap: 4px; height: 16px; flex-shrink: 0; }
+      .dsh-ol-board-cturn { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); flex-shrink: 0; display: inline-flex; align-items: center; }
+      .dsh-ol-board-ctitle { font-size: 11.5px; font-weight: 560; line-height: 1.4; color: var(--dsh-ol-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+      .dsh-ol-board-cconc { font-size: 10.5px; line-height: 1.38; color: var(--dsh-ol-sec); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+      .dsh-ol-board-ccue { font-size: 9.5px; line-height: 1.3; padding: 2px 5px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: auto; }
+      .dsh-ol-board-ccue.why { color: var(--dsh-ol-b-orange); background: var(--dsh-ol-b-orange-tint); }
+      .dsh-ol-board-ccue.thinking { color: var(--dsh-ol-muted); background: var(--dsh-ol-elevated); }
+      .dsh-ol-board-cfoot { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 2px; font-family: ui-monospace, Menlo, monospace; font-size: 9px; color: var(--dsh-ol-muted); }
+      .dsh-ol-board-tailtag { font-family: ui-monospace, Menlo, monospace; font-size: 8.5px; padding: 0 4px; border-radius: 3px; color: var(--dsh-ol-warn); border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); white-space: nowrap; }
+      .dsh-ol-board-ctrls { position: absolute; right: 10px; bottom: 10px; z-index: 10; display: inline-flex; align-items: center; gap: 1px; padding: 3px; border-radius: 8px; border: 1px solid var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 92%, transparent); box-shadow: 0 3px 12px rgba(0,0,0,0.10); backdrop-filter: blur(8px); }
+      .dsh-ol-board-cbtn { width: 24px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-sec); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+      .dsh-ol-board-cbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-cpct { min-width: 38px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 10px; border-radius: 5px; cursor: pointer; padding: 0 3px; }
+      .dsh-ol-board-cpct:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-csep { width: 1px; height: 14px; background: var(--dsh-ol-border); margin: 0 2px; }
+      .dsh-ol-board-insp { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 9px; border-top: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); max-height: 168px; overflow-y: auto; }
+      .dsh-ol-board-ihead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .dsh-ol-board-ititlewrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+      .dsh-ol-board-ititle { font-size: 12px; font-weight: 600; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-board-iclose { width: 20px; height: 20px; border: none; background: transparent; color: var(--dsh-ol-muted); border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; flex-shrink: 0; }
+      .dsh-ol-board-iclose:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-iline { display: flex; align-items: baseline; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--dsh-ol-sec); }
+      .dsh-ol-board-ikey { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); min-width: 48px; }
+      .dsh-ol-board-iline.why .dsh-ol-board-ikey { color: var(--dsh-ol-b-orange); }
+      .dsh-ol-board-ival { color: var(--dsh-ol-conc); word-break: break-word; }
+      .dsh-ol-board-iacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 2px; }
+      .dsh-ol-board-ibtn { height: 22px; padding: 0 8px; border: 1px solid var(--dsh-ol-border-strong); border-radius: 5px; background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+      .dsh-ol-board-ibtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--dsh-ol-muted); font-size: 12px; pointer-events: none; }
+      .dsh-ol-board-ptools { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
+      .dsh-ol-board-mtoggle { display: inline-flex; align-items: center; padding: 1px; border-radius: 5px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); gap: 1px; }
+      .dsh-ol-board-mbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: inherit; font-size: 9.5px; line-height: 1; height: 18px; padding: 0 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-mbtn:hover { color: var(--dsh-ol-text); }
+      .dsh-ol-board-mbtn.active { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+      .dsh-ol-board-ojump { border: 1px solid var(--dsh-ol-b-green-border); background: var(--dsh-ol-b-green-tint); color: var(--dsh-ol-b-green); font-family: inherit; font-size: 9.5px; line-height: 1; height: 20px; padding: 0 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-ojump:hover { border-color: var(--dsh-ol-b-green); background: var(--dsh-ol-elevated); }
+      .dsh-ol-board-bcopy { pointer-events: auto; flex-shrink: 0; width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsh-ol-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.55; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-board-bcopy:hover { opacity: 1; background: var(--dsh-ol-bg); color: var(--dsh-ol-text); }
+      .dsh-ol-board-brail { stroke: var(--dsh-ol-b-blue-border); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+      .dsh-ol-board-card.spine { box-shadow: inset 2px 0 0 var(--blk-border, var(--dsh-ol-border-strong)), 0 1px 2px rgba(0,0,0,0.045); }
+      .dsh-ol-board-card.compact { padding: 6px 9px 5px; background: color-mix(in srgb, var(--dsh-ol-bg) 92%, var(--dsh-ol-elevated)); border-color: var(--dsh-ol-border); }
+      .dsh-ol-board-card.compact .dsh-ol-board-ctitle { font-size: 11px; font-weight: 500; -webkit-line-clamp: 1; }
+      .dsh-ol-board-card.compact .dsh-ol-board-cconc { font-size: 10px; -webkit-line-clamp: 1; }
+      .dsh-ol-board-card.mini-branch { padding: 6px 8px 5px; border-style: dashed; border-color: var(--dsh-ol-b-blue-border); background: color-mix(in srgb, var(--dsh-ol-bg) 94%, var(--dsh-ol-b-blue-tint)); }
+      .dsh-ol-board-card.mini-branch .dsh-ol-board-ctitle { font-size: 10.5px; -webkit-line-clamp: 1; }
+      .dsh-ol-board-card.mini-branch .dsh-ol-board-cconc { font-size: 9.5px; -webkit-line-clamp: 1; }
+      .dsh-ol-board-card.superseded { background: color-mix(in srgb, var(--dsh-ol-elevated) 78%, var(--dsh-ol-bg)); border-style: dashed; border-color: var(--dsh-ol-border-strong); opacity: 0.78; }
+      .dsh-ol-board-card.superseded .dsh-ol-board-ctitle { color: var(--dsh-ol-sec); text-decoration: line-through; text-decoration-color: var(--dsh-ol-faint); }
+      .dsh-ol-board-suptag { font-family: ui-monospace, Menlo, monospace; font-size: 8.5px; padding: 0 4px; border-radius: 3px; color: var(--dsh-ol-muted); border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); white-space: nowrap; }
+      .dsh-ol-board-fpill { position: absolute; border: 1px dashed var(--dsh-ol-border-strong); border-radius: 999px; background: color-mix(in srgb, var(--dsh-ol-bg) 88%, var(--dsh-ol-elevated)); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; overflow: hidden; white-space: nowrap; }
+      .dsh-ol-board-fpill:hover { background: var(--dsh-ol-bg); border-color: var(--dsh-ol-muted); color: var(--dsh-ol-text); }
+      .dsh-ol-board-fpill-cnt { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; font-weight: 600; color: var(--dsh-ol-text); flex-shrink: 0; }
+      .dsh-ol-board-fpill-prev { color: var(--dsh-ol-muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .dsh-ol-board-bcluster { position: absolute; border: 1px dashed var(--dsh-ol-b-blue-border); border-radius: 6px; background: color-mix(in srgb, var(--dsh-ol-bg) 86%, var(--dsh-ol-b-blue-tint)); color: var(--dsh-ol-b-blue); font-family: inherit; font-size: 10px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; overflow: hidden; white-space: nowrap; }
+      .dsh-ol-board-bcluster.expanded { border-style: solid; font-size: 9.5px; color: var(--dsh-ol-sec); background: var(--dsh-ol-elevated); }
+      .dsh-ol-board-bcluster.warn { border-color: var(--dsh-ol-b-red-border); color: var(--dsh-ol-b-red); background: var(--dsh-ol-b-red-tint); }
+      .dsh-ol-board-outcome { position: absolute; border-radius: 12px; border: 1px solid var(--dsh-ol-b-green-border); background: color-mix(in srgb, var(--dsh-ol-bg) 94%, var(--dsh-ol-b-green-tint)); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+      .dsh-ol-board-ohead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .dsh-ol-board-otitle { font-size: 11.5px; font-weight: 650; color: var(--dsh-ol-text); white-space: nowrap; }
+      .dsh-ol-board-ook { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-ok); font-weight: 600; }
+      .dsh-ol-board-ostale { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-warn); }
+      .dsh-ol-board-ocopy { border: 1px solid var(--dsh-ol-border-strong); border-radius: 5px; background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); font-family: inherit; font-size: 9.5px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-ocopy:hover { color: var(--dsh-ol-text); border-color: var(--dsh-ol-muted); }
+      .dsh-ol-board-osec { display: flex; flex-direction: column; gap: 3px; }
+      .dsh-ol-board-osect { font-family: ui-monospace, Menlo, monospace; font-size: 9px; color: var(--dsh-ol-muted); letter-spacing: 0.02em; }
+      .dsh-ol-board-oitem { border: none; background: transparent; padding: 1px 4px; border-radius: 4px; text-align: left; font-family: inherit; font-size: 10.5px; line-height: 1.35; color: var(--dsh-ol-conc); display: flex; align-items: baseline; gap: 5px; cursor: pointer; }
+      .dsh-ol-board-oitem:hover { background: var(--dsh-ol-hover); }
+      .dsh-ol-board-oitem.open { color: var(--dsh-ol-warn); }
+      .dsh-ol-board-oturn { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); flex-shrink: 0; }
+      .dsh-ol-board-otext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+      .dsh-ol-board-ochips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+      .dsh-ol-board-oref { font-family: ui-monospace, Menlo, monospace; font-size: 9px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--dsh-ol-b-blue-border); background: var(--dsh-ol-b-blue-tint); color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-ochip { border: 1px solid var(--dsh-ol-border-strong); border-radius: 4px; background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 9px; padding: 1px 5px; cursor: pointer; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dsh-ol-board-ochip:hover { color: var(--dsh-ol-text); border-color: var(--dsh-ol-muted); }
+      .dsh-ol-board-omore { font-family: ui-monospace, Menlo, monospace; font-size: 9px; color: var(--dsh-ol-muted); }
     `;
 
     function ensureStylesMounted() {
@@ -496,9 +694,51 @@
         densityTip: '切换显示密度（概览 / 结论 / 全细节）',
         refine: '精细化',
         refining: '整理中…',
-        refineDone: '目录已整理为 3 层结构',
+        refineDone: '目录与白板已整理完成',
+        refineDoneBoardAction: '看白板',
         refineSent: '正在整理为 3 层目录…',
         refineFail: '整理失败，已保留原目录',
+        refineStagePreparing: '正在读取对话与推理线索…',
+        refineStageAnalyzing: '模型正在分析话题结构…',
+        refineStageStreaming: '正在生成阶段与卡片…',
+        refineStageLinking: '正在梳理语义连线与转折…',
+        refineStageApplying: '正在合并标记与证据…',
+        viewTree: '目录',
+        viewBoard: '白板',
+        viewBoardTip: '思维链白板 (B)',
+        viewTreeTip: '认知目录 (B)',
+        toastMermaidCopied: '已复制 Mermaid 流程图代码',
+        boardDraftHint: '启发式草图 · 点「精细化」生成语义连线与转折',
+        boardDraftRefiningHint: '正在流式整理思维链与语义连线…',
+        boardEmptyWait: '会话尚无轮次，发送消息并刷新后将自动生成思维链白板。',
+        boardPivotsTitle: '关键转向',
+        boardZoomOut: '缩小',
+        boardZoomIn: '放大',
+        boardZoomReset: '重置缩放',
+        boardFit: '适应画布 (F)',
+        boardToHorizontal: '切换横向网格',
+        boardToVertical: '切换纵向流',
+        boardCopyMermaid: '复制 Mermaid',
+        boardWhyLabel: '转向理由',
+        boardThinkingLabel: '推理线索',
+        boardConcLabel: '结论',
+        boardReveal: '看目录原文',
+        boardOpenFile: '打开文件',
+        boardOpenChat: '打开子会话 ↗',
+        boardTailTag: '未精排',
+        boardModeSpine: '骨干',
+        boardModeFull: '全部',
+        boardOutcomeJump: '成果',
+        boardOutcomeTitle: '本场成果总账',
+        boardOutcomeDecisions: '最终定论',
+        boardOutcomeDeliverables: '实质产出',
+        boardOutcomeOpen: '未尽事项',
+        boardCopyStage: '复制阶段交接卡',
+        boardCopyOutcome: '复制总账',
+        toastStageCopied: '已复制该阶段思维交接卡',
+        toastOutcomeCopied: '已复制本场成果总账',
+        boardSupersededTag: '已转向',
+        refineIncrementalTip: '增量整理新增轮次（⇧点击强制全量重排）',
         openConvFull: '打开会话 ↗',
         backToParent: '返回主会话 ↗',
         copiedConvId: '已复制子会话 ID',
@@ -627,9 +867,51 @@
         densityTip: 'Cycle display density (Brief / Decided / Full)',
         refine: 'Refine',
         refining: 'Refining…',
-        refineDone: 'Refined into 3-level outline',
+        refineDone: 'Outline & board refined',
+        refineDoneBoardAction: 'View board',
         refineSent: 'Refining into 3 levels…',
         refineFail: 'Refinement failed; existing outline preserved',
+        refineStagePreparing: 'Preparing turns & reasoning cues…',
+        refineStageAnalyzing: 'Model analyzing topic structure…',
+        refineStageStreaming: 'Streaming stages & cards…',
+        refineStageLinking: 'Mapping semantic links & pivots…',
+        refineStageApplying: 'Applying flags & evidence…',
+        viewTree: 'Outline',
+        viewBoard: 'Board',
+        viewBoardTip: 'Thought-chain board (B)',
+        viewTreeTip: 'Outline directory (B)',
+        toastMermaidCopied: 'Copied Mermaid flowchart',
+        boardDraftHint: 'Draft graph · click Refine for semantic links & pivots',
+        boardDraftRefiningHint: 'Streaming thought-chain blocks & semantic links…',
+        boardEmptyWait: 'No turns yet. Send a message and refresh to see the thought-chain board.',
+        boardPivotsTitle: 'Pivots',
+        boardZoomOut: 'Zoom out',
+        boardZoomIn: 'Zoom in',
+        boardZoomReset: 'Reset zoom',
+        boardFit: 'Fit view (F)',
+        boardToHorizontal: 'Switch to spatial grid',
+        boardToVertical: 'Switch to vertical flow',
+        boardCopyMermaid: 'Copy Mermaid',
+        boardWhyLabel: 'Why',
+        boardThinkingLabel: 'Thinking cue',
+        boardConcLabel: 'Conclusion',
+        boardReveal: 'Reveal in outline',
+        boardOpenFile: 'Open file',
+        boardOpenChat: 'Open chat ↗',
+        boardTailTag: 'New',
+        boardModeSpine: 'Spine',
+        boardModeFull: 'All',
+        boardOutcomeJump: 'Outcome',
+        boardOutcomeTitle: 'Session Outcome',
+        boardOutcomeDecisions: 'Decisions',
+        boardOutcomeDeliverables: 'Deliverables',
+        boardOutcomeOpen: 'Open Items',
+        boardCopyStage: 'Copy stage handoff',
+        boardCopyOutcome: 'Copy recap',
+        toastStageCopied: 'Copied stage handoff card',
+        toastOutcomeCopied: 'Copied session outcome recap',
+        boardSupersededTag: 'Revised',
+        refineIncrementalTip: 'Incrementally organize new turns (Shift+Click for full rebuild)',
         openConvFull: 'Open chat ↗',
         backToParent: 'Parent chat ↗',
         copiedConvId: 'Copied sub-session ID',
@@ -857,6 +1139,36 @@
     ]);
     const ICON_UNFOLD_ALL = () => svgIcon(14, '0 0 16 16', [
       h('path', { key: 'a', d: 'M4.5 6.8L8 3.5l3.5 3.3M4.5 9.2L8 12.5l3.5-3.3', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
+    const ICON_FIT_VIEW = () => svgIcon(13, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+      h('rect', { key: 'b', x: 5.5, y: 5.5, width: 5, height: 5, rx: 1, stroke: 'currentColor', strokeWidth: 1.2 })
+    ]);
+    const ICON_ORIENT_VERTICAL = () => svgIcon(13, '0 0 16 16', [
+      h('rect', { key: 'a', x: 4, y: 2, width: 8, height: 4.5, rx: 1, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('rect', { key: 'b', x: 4, y: 9.5, width: 8, height: 4.5, rx: 1, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'c', d: 'M8 6.5v3', stroke: 'currentColor', strokeWidth: 1.3 })
+    ]);
+    const ICON_ORIENT_HORIZONTAL = () => svgIcon(13, '0 0 16 16', [
+      h('rect', { key: 'a', x: 2, y: 4, width: 4.5, height: 8, rx: 1, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('rect', { key: 'b', x: 9.5, y: 4, width: 4.5, height: 8, rx: 1, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'c', d: 'M6.5 8h3', stroke: 'currentColor', strokeWidth: 1.3 })
+    ]);
+    const ICON_MERMAID = () => svgIcon(13, '0 0 16 16', [
+      h('circle', { key: 'a', cx: 3.5, cy: 4, r: 1.6, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('circle', { key: 'b', cx: 12.5, cy: 4, r: 1.6, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('circle', { key: 'c', cx: 8, cy: 12.2, r: 1.6, stroke: 'currentColor', strokeWidth: 1.3 }),
+      h('path', { key: 'd', d: 'M3.5 5.6c0 2.8 4.5 2.4 4.5 5M12.5 5.6c0 2.8-4.5 2.4-4.5 5', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round' })
+    ]);
+    const ICON_COPY = () => svgIcon(11, '0 0 16 16', [
+      h('rect', { key: 'a', x: 5.5, y: 5.5, width: 7.5, height: 7.5, rx: 1.4, stroke: 'currentColor', strokeWidth: 1.35 }),
+      h('path', { key: 'b', d: 'M3.8 10.2H3.4A1.4 1.4 0 0 1 2 8.8V3.4A1.4 1.4 0 0 1 3.4 2h5.4a1.4 1.4 0 0 1 1.4 1.4v.4', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+    ]);
+    const ICON_MINUS = () => svgIcon(12, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M3.5 8h9', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })
+    ]);
+    const ICON_PLUS = () => svgIcon(12, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M8 3.5v9M3.5 8h9', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })
     ]);
     const ICON_TOPIC = () => svgIcon(12, '0 0 16 16', [
       h('rect', { key: 'a', x: 2.5, y: 2.8, width: 4.4, height: 4.4, rx: 1, stroke: 'currentColor', strokeWidth: 1.4 }),
@@ -2269,6 +2581,988 @@
       return [{ kind: 'group', rootId: '__fallback__', items: groupItems, isCompactedGroup: false }];
     }
 
+    // 1:1 parity adapter mirroring lib/board-layout.mjs (zero external imports)
+    const BOARD_LAYOUT_HELPERS = (function () {
+    // Zero-import pure layout & camera geometry engine (inlined into webviews as window.__OUTLINE_BOARD_LAYOUT__).
+
+    const ZOOM_MIN = 0.25;
+    const ZOOM_MAX = 2.5;
+    const CARD_W = 248;
+    const BLOCK_W = 280;
+
+    const BLOCK_PAD_X = 16;
+    const BLOCK_PAD_TOP = 54;
+    const BLOCK_PAD_BOTTOM = 16;
+    const CARD_GAP_Y = 14;
+    const BLOCK_GAP_Y = 36;
+    const BLOCK_GAP_X = 56;
+    const SPATIAL_COLS = 3;
+    const LANE_OFFSET_BASE = 24;
+    const LANE_STEP = 28;
+    const OUTER_PAD = 24;
+    const SPATIAL_BREAKPOINT_W = 560;
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function boardPoint(cam, screenX, screenY) {
+      const zoom = clamp(Number(cam && cam.zoom) || 1, ZOOM_MIN, ZOOM_MAX);
+      const cx = Number(cam && cam.x) || 0;
+      const cy = Number(cam && cam.y) || 0;
+      return {
+        x: (screenX - cx) / zoom,
+        y: (screenY - cy) / zoom
+      };
+    }
+
+    function zoomedAt(cam, screenX, screenY, factor) {
+      const prevZoom = clamp(Number(cam && cam.zoom) || 1, ZOOM_MIN, ZOOM_MAX);
+      const scale = Number(factor);
+      if (!Number.isFinite(scale) || scale <= 0) {
+        return { x: Number(cam && cam.x) || 0, y: Number(cam && cam.y) || 0, zoom: prevZoom };
+      }
+      const nextZoom = clamp(prevZoom * scale, ZOOM_MIN, ZOOM_MAX);
+      const world = boardPoint({ x: Number(cam && cam.x) || 0, y: Number(cam && cam.y) || 0, zoom: prevZoom }, screenX, screenY);
+      return {
+        x: screenX - world.x * nextZoom,
+        y: screenY - world.y * nextZoom,
+        zoom: nextZoom
+      };
+    }
+
+    function panned(cam, dx, dy) {
+      return {
+        x: (Number(cam && cam.x) || 0) + (Number(dx) || 0),
+        y: (Number(cam && cam.y) || 0) + (Number(dy) || 0),
+        zoom: clamp(Number(cam && cam.zoom) || 1, ZOOM_MIN, ZOOM_MAX)
+      };
+    }
+
+    function fitted(bounds, viewportW, viewportH, opts = {}) {
+      const bw = Math.max(1, Number(bounds && bounds.width) || 1);
+      const bh = Math.max(1, Number(bounds && bounds.height) || 1);
+      const vw = Math.max(1, Number(viewportW) || 1);
+      const vh = Math.max(1, Number(viewportH) || 1);
+      const pad = Number.isFinite(Number(opts.pad)) ? Number(opts.pad) : 28;
+      const minZ = clamp(Number.isFinite(Number(opts.minZoom)) ? Number(opts.minZoom) : 0.45, ZOOM_MIN, ZOOM_MAX);
+      const maxZ = clamp(Number.isFinite(Number(opts.maxZoom)) ? Number(opts.maxZoom) : 1.0, minZ, ZOOM_MAX);
+
+      const availW = Math.max(1, vw - pad * 2);
+      const availH = Math.max(1, vh - pad * 2);
+      const zoom = clamp(Math.min(availW / bw, availH / bh), minZ, maxZ);
+      return {
+        x: (vw - bw * zoom) / 2,
+        y: (vh - bh * zoom) / 2,
+        zoom
+      };
+    }
+
+    function fitWidth(bounds, viewportW, opts = {}) {
+      const bw = Math.max(1, Number(bounds && bounds.width) || 1);
+      const vw = Math.max(1, Number(viewportW) || 1);
+      const pad = Number.isFinite(Number(opts.pad)) ? Number(opts.pad) : 16;
+      const minZ = clamp(Number.isFinite(Number(opts.minZoom)) ? Number(opts.minZoom) : 0.65, ZOOM_MIN, ZOOM_MAX);
+      const maxZ = clamp(Number.isFinite(Number(opts.maxZoom)) ? Number(opts.maxZoom) : 1.0, minZ, ZOOM_MAX);
+      const focusY = Number.isFinite(Number(opts.focusY)) ? Number(opts.focusY) : 0;
+
+      const availW = Math.max(1, vw - pad * 2);
+      const zoom = clamp(availW / bw, minZ, maxZ);
+      const x = (vw - bw * zoom) / 2;
+      const y = pad - focusY * zoom;
+      return { x, y, zoom };
+    }
+
+    /**
+     * Hit-test whether a world coordinate lies inside any phase block or step card
+     * (the "board" content surface vs. the blank dot-grid background outside it).
+     */
+    function isPointOnBoardContent(layout, worldX, worldY) {
+      if (!layout || !Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;
+      const blocks = Array.isArray(layout.blocks) ? layout.blocks : [];
+      for (let i = 0; i < blocks.length; i += 1) {
+        const b = blocks[i];
+        if (b && worldX >= b.x && worldX <= b.x + b.w && worldY >= b.y && worldY <= b.y + b.h) {
+          return true;
+        }
+      }
+      const cards = Array.isArray(layout.cards) ? layout.cards : [];
+      for (let i = 0; i < cards.length; i += 1) {
+        const c = cards[i];
+        if (c && worldX >= c.x && worldX <= c.x + c.w && worldY >= c.y && worldY <= c.y + c.h) {
+          return true;
+        }
+      }
+      const pills = Array.isArray(layout.foldPills) ? layout.foldPills : [];
+      for (let i = 0; i < pills.length; i += 1) {
+        const p = pills[i];
+        if (p && worldX >= p.x && worldX <= p.x + p.w && worldY >= p.y && worldY <= p.y + p.h) {
+          return true;
+        }
+      }
+      const clusters = Array.isArray(layout.branchClusters) ? layout.branchClusters : [];
+      for (let i = 0; i < clusters.length; i += 1) {
+        const cl = clusters[i];
+        if (cl && worldX >= cl.x && worldX <= cl.x + cl.w && worldY >= cl.y && worldY <= cl.y + cl.h) {
+          return true;
+        }
+      }
+      const out = layout.outcomeRect;
+      if (out && worldX >= out.x && worldX <= out.x + out.w && worldY >= out.y && worldY <= out.y + out.h) {
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * Detect whether the host window is fullscreen or near-fullscreen (vs. split-screen).
+     * Deliberately ignores MCP displayMode hints because some hosts report 'fullscreen'
+     * for a panel slot even when the desktop window itself is split-screen.
+     */
+    function isHostFullscreenLike(metrics) {
+      if (!metrics || typeof metrics !== 'object') return false;
+      if (metrics.fullscreenElement || metrics.mediaFullscreen) return true;
+      const screenW = Number(metrics.screenAvailWidth || metrics.screenWidth) || 0;
+      const screenH = Number(metrics.screenAvailHeight || metrics.screenHeight) || 0;
+      const winW = Number(metrics.outerWidth || metrics.innerWidth) || 0;
+      const winH = Number(metrics.outerHeight || metrics.innerHeight) || 0;
+      if (screenW < 800 || winW <= 0) return false;
+      if (winW / screenW < 0.85) return false;
+      if (screenH >= 500 && winH > 0 && winH / screenH < 0.8) return false;
+      return true;
+    }
+
+    function estimateVisualUnits(text) {
+      const s = String(text || '');
+      let units = 0;
+      for (let i = 0; i < s.length; i += 1) {
+        const code = s.charCodeAt(i);
+        units += code > 0x7f ? 1.85 : 1.0;
+      }
+      return units;
+    }
+
+    function estimateWrappedLines(text, maxUnitsPerLine, maxLines) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return 0;
+      const lines = Math.ceil(estimateVisualUnits(clean) / maxUnitsPerLine);
+      return Math.max(1, Math.min(maxLines, lines));
+    }
+
+    /**
+     * Deterministic fixed-width card height estimator so HTML cards and SVG edge anchors match pixel-for-pixel.
+     */
+    function estimateCardHeight(card, opts = {}) {
+      if (!card || typeof card !== 'object') return 62;
+      const compactRoutine = Boolean(
+        opts.compactRoutine &&
+          card.salience === 'routine' &&
+          !card.why &&
+          !card.isStale &&
+          !(Array.isArray(card.openItems) && card.openItems.length > 0)
+      );
+      if (compactRoutine) {
+        const hasConc = Boolean(card.conclusion);
+        return hasConc ? 60 : 44;
+      }
+      const isMiniBranch = Boolean(opts.miniBranch && card.isBranch);
+      if (isMiniBranch) {
+        const hasConc = Boolean(card.conclusion);
+        return hasConc ? 68 : 48;
+      }
+      const padV = 16;
+      const headH = 18;
+      const titleLines = Math.max(1, estimateWrappedLines(card.title, 28, 2));
+      const titleH = titleLines * 16;
+      const concLines = card.conclusion ? estimateWrappedLines(card.conclusion, 36, 2) : 0;
+      const concH = concLines > 0 ? 3 + concLines * 14.5 : 0;
+      const cueText = card.why || card.reasoningPreview || '';
+      const cueH = cueText ? 20 : 0;
+      const hasFooter =
+        Boolean(card.isBranch) ||
+        Boolean(card.verifiedByCommand) ||
+        Boolean(card.isStale) ||
+        (Array.isArray(card.openItems) && card.openItems.length > 0) ||
+        (Array.isArray(card.touchedFiles) && card.touchedFiles.length > 0);
+      const footerH = hasFooter ? 18 : 0;
+      return Math.max(60, Math.round(padV + headH + titleH + concH + cueH + footerH + 3));
+    }
+
+    function buildArrowHeadPath(tipX, tipY, ux, uy, size = 7) {
+      const px = -uy;
+      const py = ux;
+      const baseX = tipX - ux * size;
+      const baseY = tipY - uy * size;
+      const wing = size * 0.56;
+      const lx = baseX + px * wing;
+      const ly = baseY + py * wing;
+      const rx = baseX - px * wing;
+      const ry = baseY - py * wing;
+      return `M${lx.toFixed(1)} ${ly.toFixed(1)}L${tipX.toFixed(1)} ${tipY.toFixed(1)}L${rx.toFixed(1)} ${ry.toFixed(1)}Z`;
+    }
+
+    function cubicPoint(p0, p1, p2, p3, t) {
+      const mt = 1 - t;
+      const mt2 = mt * mt;
+      const t2 = t * t;
+      return {
+        x: mt2 * mt * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t2 * t * p3.x,
+        y: mt2 * mt * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t2 * t * p3.y
+      };
+    }
+
+    function sideAnchors(rect) {
+      return {
+        top: { x: rect.x + rect.w / 2, y: rect.y, nx: 0, ny: -1 },
+        right: { x: rect.x + rect.w, y: rect.y + rect.h / 2, nx: 1, ny: 0 },
+        bottom: { x: rect.x + rect.w / 2, y: rect.y + rect.h, nx: 0, ny: 1 },
+        left: { x: rect.x, y: rect.y + rect.h / 2, nx: -1, ny: 0 }
+      };
+    }
+
+    function pickNearestAnchors(fromRect, toRect) {
+      const aMap = sideAnchors(fromRect);
+      const bMap = sideAnchors(toRect);
+      const sides = ['top', 'right', 'bottom', 'left'];
+      let best = null;
+      for (const sa of sides) {
+        for (const sb of sides) {
+          const a = aMap[sa];
+          const b = bMap[sb];
+          const dist = Math.hypot(b.x - a.x, b.y - a.y);
+          if (!best || dist < best.dist) {
+            best = { from: a, to: b, dist, fromSide: sa, toSide: sb };
+          }
+        }
+      }
+      return best;
+    }
+
+    function routeSpatialEdge(fromRect, toRect) {
+      const pair = pickNearestAnchors(fromRect, toRect);
+      const { from, to, dist } = pair;
+      const handle = clamp(dist * 0.42, 26, 110);
+      const p0 = { x: from.x, y: from.y };
+      const p1 = { x: from.x + from.nx * handle, y: from.y + from.ny * handle };
+      const p2 = { x: to.x + to.nx * handle, y: to.y + to.ny * handle };
+      const p3 = { x: to.x, y: to.y };
+      const path = `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)}C${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`;
+      const mid = cubicPoint(p0, p1, p2, p3, 0.5);
+      const arrowPath = buildArrowHeadPath(p3.x, p3.y, -to.nx, -to.ny, 7);
+      return {
+        path,
+        arrowPath,
+        labelPos: { x: Math.round(mid.x), y: Math.round(mid.y) },
+        lane: -1
+      };
+    }
+
+    function routeVerticalDirectEdge(fromRect, toRect) {
+      const x = fromRect.x + fromRect.w / 2;
+      const y1 = fromRect.y + fromRect.h;
+      const y2 = toRect.y;
+      const p0 = { x, y: y1 };
+      const p3 = { x: toRect.x + toRect.w / 2, y: y2 };
+      const dy = Math.max(8, (y2 - y1) * 0.5);
+      const p1 = { x: p0.x, y: p0.y + dy };
+      const p2 = { x: p3.x, y: p3.y - dy };
+      const path =
+        Math.abs(p0.x - p3.x) < 1
+          ? `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)}L${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`
+          : `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)}C${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`;
+      const mid = cubicPoint(p0, p1, p2, p3, 0.5);
+      const arrowPath = buildArrowHeadPath(p3.x, p3.y, 0, 1, 6.5);
+      return {
+        path,
+        arrowPath,
+        labelPos: { x: Math.round(mid.x), y: Math.round(mid.y) },
+        lane: -1
+      };
+    }
+
+    function allocateDetourLane(laneIntervals, yStart, yEnd) {
+      const lo = Math.min(yStart, yEnd) - 8;
+      const hi = Math.max(yStart, yEnd) + 8;
+      for (let i = 0; i < laneIntervals.length; i += 1) {
+        const conflicts = laneIntervals[i].some(([a, b]) => lo <= b && hi >= a);
+        if (!conflicts) {
+          laneIntervals[i].push([lo, hi]);
+          return i;
+        }
+      }
+      laneIntervals.push([[lo, hi]]);
+      return laneIntervals.length - 1;
+    }
+
+    function routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight) {
+      const laneX = blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP;
+      const x1 = fromRect.x + fromRect.w;
+      const y1 = fromRect.y + fromRect.h / 2;
+      const x2 = toRect.x + toRect.w;
+      const y2 = toRect.y + toRect.h / 2;
+      const r = Math.min(10, Math.abs(y2 - y1) / 2, (laneX - Math.max(x1, x2)) / 2);
+      const dir = y2 >= y1 ? 1 : -1;
+      const safeR = Math.max(0, r);
+      const path =
+        safeR > 1
+          ? [
+              `M${x1.toFixed(1)} ${y1.toFixed(1)}`,
+              `L${(laneX - safeR).toFixed(1)} ${y1.toFixed(1)}`,
+              `Q${laneX.toFixed(1)} ${y1.toFixed(1)} ${laneX.toFixed(1)} ${(y1 + dir * safeR).toFixed(1)}`,
+              `L${laneX.toFixed(1)} ${(y2 - dir * safeR).toFixed(1)}`,
+              `Q${laneX.toFixed(1)} ${y2.toFixed(1)} ${(laneX - safeR).toFixed(1)} ${y2.toFixed(1)}`,
+              `L${x2.toFixed(1)} ${y2.toFixed(1)}`
+            ].join(' ')
+          : `M${x1.toFixed(1)} ${y1.toFixed(1)}L${laneX.toFixed(1)} ${y1.toFixed(1)}L${laneX.toFixed(1)} ${y2.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      const arrowPath = buildArrowHeadPath(x2, y2, -1, 0, 6.5);
+      return {
+        path,
+        arrowPath,
+        labelPos: { x: Math.round(laneX), y: Math.round((y1 + y2) / 2) },
+        lane: laneIdx
+      };
+    }
+
+    function toIdSet(val) {
+      if (!val) return new Set();
+      if (val instanceof Set) return val;
+      if (Array.isArray(val)) return new Set(val.filter(Boolean).map(String));
+      return new Set();
+    }
+
+    function isBranchUrgent(card) {
+      const st = String((card && card.effectiveStatus) || '').toUpperCase();
+      return st === 'DOING' || st === 'ERRORED' || st === 'NEEDOK';
+    }
+
+    function estimateOutcomeHeight(outcome) {
+      if (!outcome) return 0;
+      let h = 44; // Header + padding
+      if (Array.isArray(outcome.decisions) && outcome.decisions.length > 0) {
+        h += 22 + Math.min(outcome.decisions.length, 6) * 20;
+      }
+      const hasDeliv =
+        (Array.isArray(outcome.deliverableRefs) && outcome.deliverableRefs.length > 0) ||
+        (Array.isArray(outcome.artifacts) && outcome.artifacts.length > 0) ||
+        (Array.isArray(outcome.files) && outcome.files.length > 0);
+      if (hasDeliv) {
+        const fileLines = outcome.files && outcome.files.length > 0 ? Math.min(3, Math.ceil(outcome.files.length / 4)) : 0;
+        const artLines = outcome.artifacts && outcome.artifacts.length > 0 ? 1 : 0;
+        const refLines = outcome.deliverableRefs && outcome.deliverableRefs.length > 0 ? 1 : 0;
+        h += 22 + (fileLines + artLines + refLines) * 22;
+      }
+      if (Array.isArray(outcome.openItems) && outcome.openItems.length > 0) {
+        h += 22 + Math.min(outcome.openItems.length, 4) * 18;
+      }
+      return Math.max(88, Math.round(h + 10));
+    }
+
+    function buildBlockItems(blk, cardById, detailMode, expandedClusters, forceExpandIds) {
+      const ids = (blk.stepIds || []).filter((id) => cardById[id]);
+      const mainCards = [];
+      const branchesByParent = new Map();
+      const blockMainIds = new Set();
+
+      for (const id of ids) {
+        const c = cardById[id];
+        if (!c.isBranch) {
+          mainCards.push(c);
+          blockMainIds.add(c.id);
+        }
+      }
+
+      const orphanBranches = [];
+      for (const id of ids) {
+        const c = cardById[id];
+        if (!c.isBranch) continue;
+        if (c.parentId && blockMainIds.has(c.parentId)) {
+          if (!branchesByParent.has(c.parentId)) branchesByParent.set(c.parentId, []);
+          branchesByParent.get(c.parentId).push(c);
+        } else {
+          orphanBranches.push(c);
+        }
+      }
+
+      const items = [];
+      const isSpineMode = detailMode === 'spine';
+      const hiddenToPillId = new Map();
+      const dockedBranchIds = new Set();
+
+      let routineRun = [];
+      const flushRoutineRun = () => {
+        if (routineRun.length === 0) return;
+        const pillId = `fold-${blk.id}-${routineRun[0].id}`;
+        if (isSpineMode && !expandedClusters.has(pillId)) {
+          const hiddenIds = routineRun.map((r) => r.id);
+          for (const hid of hiddenIds) hiddenToPillId.set(hid, pillId);
+          items.push({
+            itemKind: 'fold-pill',
+            id: pillId,
+            blockId: blk.id,
+            hiddenCardIds: hiddenIds,
+            count: hiddenIds.length,
+            titles: routineRun.slice(0, 3).map((r) => r.title),
+            h: 28
+          });
+        } else {
+          for (const r of routineRun) {
+            items.push({
+              itemKind: 'card',
+              card: r,
+              isCompact: true,
+              h: estimateCardHeight(r, { compactRoutine: true })
+            });
+            const brs = branchesByParent.get(r.id) || [];
+            if (brs.length > 0) appendBranchDock(r.id, brs);
+          }
+        }
+        routineRun = [];
+      };
+
+      const appendBranchDock = (parentId, brs) => {
+        const clusterId = `br-${parentId}`;
+        const hasUrgent = brs.some(isBranchUrgent);
+        const hasForceMatch = brs.some((b) => forceExpandIds.has(b.id));
+        const expanded = expandedClusters.has(clusterId) || hasUrgent || hasForceMatch;
+        for (const b of brs) dockedBranchIds.add(b.id);
+        if (!expanded) {
+          items.push({
+            itemKind: 'branch-cluster',
+            id: clusterId,
+            parentNodeId: parentId,
+            blockId: blk.id,
+            branches: brs,
+            count: brs.length,
+            activeCount: brs.filter((b) => b.effectiveStatus === 'DOING').length,
+            errorCount: brs.filter((b) => b.effectiveStatus === 'ERRORED' || b.effectiveStatus === 'NEEDOK').length,
+            doneCount: brs.filter((b) => b.effectiveStatus === 'DONE').length,
+            expanded: false,
+            h: 30
+          });
+        } else {
+          items.push({
+            itemKind: 'branch-cluster',
+            id: clusterId,
+            parentNodeId: parentId,
+            blockId: blk.id,
+            branches: brs,
+            count: brs.length,
+            activeCount: brs.filter((b) => b.effectiveStatus === 'DOING').length,
+            errorCount: brs.filter((b) => b.effectiveStatus === 'ERRORED' || b.effectiveStatus === 'NEEDOK').length,
+            doneCount: brs.filter((b) => b.effectiveStatus === 'DONE').length,
+            expanded: true,
+            h: 22
+          });
+          for (const b of brs) {
+            items.push({
+              itemKind: 'branch-card',
+              parentNodeId: parentId,
+              clusterId,
+              card: b,
+              h: estimateCardHeight(b, { miniBranch: true })
+            });
+          }
+        }
+      };
+
+      for (const m of mainCards) {
+        const brs = branchesByParent.get(m.id) || [];
+        const hasImportantBranch = brs.some((b) => isBranchUrgent(b) || forceExpandIds.has(b.id));
+        const isFoldableRoutine =
+          isSpineMode &&
+          m.salience === 'routine' &&
+          !forceExpandIds.has(m.id) &&
+          !hasImportantBranch;
+        if (isFoldableRoutine) {
+          routineRun.push(m);
+          continue;
+        }
+        flushRoutineRun();
+        const compact = m.salience === 'routine';
+        items.push({
+          itemKind: 'card',
+          card: m,
+          isCompact: compact,
+          h: estimateCardHeight(m, { compactRoutine: compact })
+        });
+        if (brs.length > 0) appendBranchDock(m.id, brs);
+      }
+      flushRoutineRun();
+
+      for (const ob of orphanBranches) {
+        items.push({
+          itemKind: 'card',
+          card: ob,
+          isCompact: false,
+          h: estimateCardHeight(ob)
+        });
+      }
+
+      return { items, hiddenToPillId, dockedBranchIds };
+    }
+
+    /**
+     * Compute pixel-locked block & card rects plus SVG edge paths for `vertical` or `spatial` layout.
+     * Supports `'spine' | 'full'` detail mode, side-attached branch clusters, and bottom Outcome card.
+     */
+    function computeBoardLayout(boardVm, opts = {}) {
+      const vw = Number(opts && opts.viewportW) || 380;
+      const requested = opts && opts.mode;
+      const mode =
+        requested === 'vertical' || requested === 'spatial'
+          ? requested
+          : vw >= SPATIAL_BREAKPOINT_W
+            ? 'spatial'
+            : 'vertical';
+      const detailMode = opts && opts.detailMode === 'spine' ? 'spine' : 'full';
+      const expandedClusters = toIdSet(opts && opts.expandedClusters);
+      const forceExpandIds = toIdSet(opts && opts.forceExpandCardIds);
+      const includeOutcome = Boolean(opts && opts.includeOutcome);
+
+      const vmBlocks = boardVm && Array.isArray(boardVm.blocks) ? boardVm.blocks : [];
+      const vmCards = boardVm && Array.isArray(boardVm.cards) ? boardVm.cards : [];
+      const vmEdges = boardVm && Array.isArray(boardVm.edges) ? boardVm.edges : [];
+      const cardById = {};
+      for (const c of vmCards) {
+        if (c && c.id) cardById[c.id] = c;
+      }
+
+      if (vmBlocks.length === 0 || vmCards.length === 0) {
+        return {
+          mode,
+          detailMode,
+          width: BLOCK_W + OUTER_PAD * 2,
+          height: 160,
+          blocks: [],
+          cards: [],
+          cardMap: {},
+          edges: [],
+          foldPills: [],
+          branchClusters: [],
+          outcomeRect: null,
+          activeBlockId: null,
+          activeBlockRect: null
+        };
+      }
+
+      const layoutBlocks = [];
+      const layoutCards = [];
+      const foldPills = [];
+      const branchClusters = [];
+      const cardMap = {};
+      const pillMap = {};
+      const hiddenToPillId = new Map();
+      const dockedBranchIds = new Set();
+      const mainOrderIds = [];
+      const mainOrderIndex = {};
+
+      const blockPlans = vmBlocks.map((blk) => {
+        const plan = buildBlockItems(blk, cardById, detailMode, expandedClusters, forceExpandIds);
+        for (const [hid, pid] of plan.hiddenToPillId.entries()) hiddenToPillId.set(hid, pid);
+        for (const bid of plan.dockedBranchIds) dockedBranchIds.add(bid);
+        let innerH = 0;
+        for (let i = 0; i < plan.items.length; i += 1) {
+          innerH += plan.items[i].h;
+          if (i < plan.items.length - 1) {
+            const cur = plan.items[i];
+            const next = plan.items[i + 1];
+            const isDockTight =
+              next.itemKind === 'branch-cluster' ||
+              (cur.itemKind === 'branch-cluster' && next.itemKind === 'branch-card') ||
+              (cur.itemKind === 'branch-card' && next.itemKind === 'branch-card');
+            innerH += isDockTight ? 6 : CARD_GAP_Y;
+          }
+        }
+        return {
+          blk,
+          items: plan.items,
+          height: BLOCK_PAD_TOP + Math.max(40, innerH) + BLOCK_PAD_BOTTOM
+        };
+      });
+
+      const placeBlockItems = (bp, bx, by) => {
+        layoutBlocks.push({
+          ...bp.blk,
+          x: bx,
+          y: by,
+          w: BLOCK_W,
+          h: bp.height
+        });
+        let curY = by + BLOCK_PAD_TOP;
+        const baseCardX = bx + BLOCK_PAD_X;
+        for (let i = 0; i < bp.items.length; i += 1) {
+          const it = bp.items[i];
+          if (it.itemKind === 'fold-pill') {
+            const pill = {
+              id: it.id,
+              kind: 'fold-pill',
+              blockId: it.blockId,
+              hiddenCardIds: it.hiddenCardIds,
+              count: it.count,
+              titles: it.titles,
+              x: baseCardX,
+              y: curY,
+              w: CARD_W,
+              h: it.h
+            };
+            foldPills.push(pill);
+            pillMap[pill.id] = pill;
+            mainOrderIndex[pill.id] = mainOrderIds.length;
+            mainOrderIds.push(pill.id);
+          } else if (it.itemKind === 'branch-cluster') {
+            const pRect = cardMap[it.parentNodeId];
+            const cx = baseCardX + 14;
+            const cw = CARD_W - 14;
+            const connectorPath = pRect
+              ? `M${(baseCardX + 6).toFixed(1)} ${(pRect.y + pRect.h).toFixed(1)}L${(baseCardX + 6).toFixed(1)} ${(curY + it.h / 2).toFixed(1)}L${cx.toFixed(1)} ${(curY + it.h / 2).toFixed(1)}`
+              : '';
+            branchClusters.push({
+              id: it.id,
+              kind: 'branch-cluster',
+              parentNodeId: it.parentNodeId,
+              blockId: it.blockId,
+              branches: it.branches,
+              count: it.count,
+              activeCount: it.activeCount,
+              errorCount: it.errorCount,
+              doneCount: it.doneCount,
+              expanded: it.expanded,
+              x: cx,
+              y: curY,
+              w: cw,
+              h: it.h,
+              connectorPath
+            });
+          } else if (it.itemKind === 'branch-card') {
+            const cx = baseCardX + 14;
+            const cw = CARD_W - 14;
+            const rect = {
+              ...it.card,
+              isMiniBranch: true,
+              x: cx,
+              y: curY,
+              w: cw,
+              h: it.h,
+              connectorPath: `M${(baseCardX + 6).toFixed(1)} ${(curY - 8).toFixed(1)}L${(baseCardX + 6).toFixed(1)} ${(curY + it.h / 2).toFixed(1)}L${cx.toFixed(1)} ${(curY + it.h / 2).toFixed(1)}`
+            };
+            layoutCards.push(rect);
+            cardMap[it.card.id] = rect;
+          } else {
+            const rect = {
+              ...it.card,
+              isCompact: Boolean(it.isCompact),
+              x: baseCardX,
+              y: curY,
+              w: CARD_W,
+              h: it.h
+            };
+            layoutCards.push(rect);
+            cardMap[it.card.id] = rect;
+            if (!it.card.isBranch) {
+              mainOrderIndex[it.card.id] = mainOrderIds.length;
+              mainOrderIds.push(it.card.id);
+            }
+          }
+          if (i < bp.items.length - 1) {
+            const next = bp.items[i + 1];
+            const isDockTight =
+              next.itemKind === 'branch-cluster' ||
+              (it.itemKind === 'branch-cluster' && next.itemKind === 'branch-card') ||
+              (it.itemKind === 'branch-card' && next.itemKind === 'branch-card');
+            curY += it.h + (isDockTight ? 6 : CARD_GAP_Y);
+          } else {
+            curY += it.h;
+          }
+        }
+      };
+
+      let maxRight = OUTER_PAD + BLOCK_W;
+      let maxBottom = OUTER_PAD;
+
+      if (mode === 'vertical') {
+        let curY = OUTER_PAD;
+        for (const bp of blockPlans) {
+          placeBlockItems(bp, OUTER_PAD, curY);
+          curY += bp.height + BLOCK_GAP_Y;
+          maxRight = Math.max(maxRight, OUTER_PAD + BLOCK_W);
+          maxBottom = Math.max(maxBottom, curY - BLOCK_GAP_Y);
+        }
+      } else {
+        const cols = Math.min(SPATIAL_COLS, Math.max(1, blockPlans.length));
+        let rowY = OUTER_PAD;
+        for (let i = 0; i < blockPlans.length; i += cols) {
+          const rowSlice = blockPlans.slice(i, i + cols);
+          const maxRowH = Math.max(...rowSlice.map((bp) => bp.height), 100);
+          for (let col = 0; col < rowSlice.length; col += 1) {
+            const bp = rowSlice[col];
+            const bx = OUTER_PAD + col * (BLOCK_W + BLOCK_GAP_X);
+            placeBlockItems(bp, bx, rowY);
+            maxRight = Math.max(maxRight, bx + BLOCK_W);
+            maxBottom = Math.max(maxBottom, rowY + bp.height);
+          }
+          rowY += maxRowH + BLOCK_GAP_Y + 18;
+        }
+      }
+
+      const resolveEdgeRect = (nodeId) => {
+        if (cardMap[nodeId]) return { id: nodeId, rect: cardMap[nodeId] };
+        const pid = hiddenToPillId.get(nodeId);
+        if (pid && pillMap[pid]) return { id: pid, rect: pillMap[pid] };
+        return null;
+      };
+
+      const laneIntervals = [];
+      const blockRight = OUTER_PAD + BLOCK_W;
+      let maxLaneX = maxRight;
+      const layoutEdges = [];
+      const emittedEdgePairs = new Set();
+
+      for (const e of vmEdges) {
+        if (e.type === 'branches_to' && dockedBranchIds.has(e.toNodeId)) continue;
+        const fromHit = resolveEdgeRect(e.fromNodeId);
+        const toHit = resolveEdgeRect(e.toNodeId);
+        if (!fromHit || !toHit || fromHit.id === toHit.id) continue;
+        const pairKey = `${fromHit.id}->${toHit.id}`;
+        if (emittedEdgePairs.has(pairKey)) continue;
+        emittedEdgePairs.add(pairKey);
+
+        const fromRect = fromHit.rect;
+        const toRect = toHit.rect;
+        let routed;
+        if (mode === 'vertical') {
+          const fromIdx = mainOrderIndex[fromHit.id];
+          const toIdx = mainOrderIndex[toHit.id];
+          const isDirectSpineForward =
+            Number.isInteger(fromIdx) &&
+            Number.isInteger(toIdx) &&
+            toIdx === fromIdx + 1 &&
+            toRect.y >= fromRect.y + fromRect.h;
+          if (isDirectSpineForward) {
+            routed = routeVerticalDirectEdge(fromRect, toRect);
+          } else {
+            const laneIdx = allocateDetourLane(
+              laneIntervals,
+              fromRect.y + fromRect.h / 2,
+              toRect.y + toRect.h / 2
+            );
+            routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight);
+            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 36);
+          }
+        } else {
+          routed = routeSpatialEdge(fromRect, toRect);
+        }
+
+        layoutEdges.push({
+          ...e,
+          fromNodeId: fromHit.id,
+          toNodeId: toHit.id,
+          ...routed
+        });
+      }
+
+      let outcomeRect = null;
+      if (includeOutcome && boardVm && boardVm.outcome) {
+        const outW = mode === 'spatial' ? Math.min(Math.max(BLOCK_W, maxRight - OUTER_PAD), BLOCK_W * 2 + BLOCK_GAP_X) : BLOCK_W;
+        const outH = estimateOutcomeHeight(boardVm.outcome);
+        outcomeRect = {
+          x: OUTER_PAD,
+          y: maxBottom + BLOCK_GAP_Y,
+          w: outW,
+          h: outH
+        };
+        maxRight = Math.max(maxRight, outcomeRect.x + outcomeRect.w);
+        maxBottom = Math.max(maxBottom, outcomeRect.y + outcomeRect.h);
+      }
+
+      const activeBlockId = (boardVm && boardVm.activeBlockId) || (layoutBlocks.length > 0 ? layoutBlocks[layoutBlocks.length - 1].id : null);
+      const activeBlockRect = layoutBlocks.find((b) => b.id === activeBlockId) || layoutBlocks[layoutBlocks.length - 1] || null;
+
+      return {
+        mode,
+        detailMode,
+        width: Math.ceil(Math.max(maxRight, maxLaneX) + OUTER_PAD),
+        height: Math.ceil(maxBottom + OUTER_PAD),
+        blocks: layoutBlocks,
+        cards: layoutCards,
+        cardMap,
+        edges: layoutEdges,
+        foldPills,
+        branchClusters,
+        outcomeRect,
+        activeBlockId,
+        activeBlockRect
+      };
+    }
+
+    function escapeMermaidLabel(text) {
+      return String(text || '')
+        .replace(/\r?\n/g, ' ')
+        .replace(/"/g, "'")
+        .replace(/[[\]{}()]/g, '')
+        .trim()
+        .slice(0, 60);
+    }
+
+    /**
+     * Export a read-only board view model to valid Mermaid flowchart syntax.
+     */
+    function boardToMermaid(boardVm) {
+      if (!boardVm || !Array.isArray(boardVm.cards) || boardVm.cards.length === 0) {
+        return 'flowchart TD\n  empty["暂无思维链节点"]';
+      }
+      const lines = ['flowchart TD'];
+      const idMap = new Map();
+      const cardById = new Map();
+
+      boardVm.cards.forEach((c, idx) => {
+        const safeId = `N${idx + 1}`;
+        idMap.set(c.id, safeId);
+        cardById.set(c.id, c);
+      });
+
+      const blocks = Array.isArray(boardVm.blocks) ? boardVm.blocks : [];
+      const placed = new Set();
+
+      blocks.forEach((blk, bIdx) => {
+        const stepCards = (blk.stepIds || []).map((id) => cardById.get(id)).filter(Boolean);
+        if (stepCards.length === 0) return;
+        const subLabel = escapeMermaidLabel(blk.turnRange ? `${blk.title} ${blk.turnRange}` : blk.title);
+        lines.push(`  subgraph B${bIdx + 1}["${subLabel || `Stage ${bIdx + 1}`}"]`);
+        for (const c of stepCards) {
+          const mid = idMap.get(c.id);
+          if (!mid) continue;
+          placed.add(c.id);
+          const prefix = c.isBranch ? '↳ ' : c.turn > 0 ? `#${c.turn} ` : '';
+          const label = escapeMermaidLabel(`${prefix}${c.title}`);
+          lines.push(`    ${mid}["${label}"]`);
+        }
+        lines.push('  end');
+      });
+
+      for (const c of boardVm.cards) {
+        if (placed.has(c.id)) continue;
+        const mid = idMap.get(c.id);
+        const prefix = c.isBranch ? '↳ ' : c.turn > 0 ? `#${c.turn} ` : '';
+        const label = escapeMermaidLabel(`${prefix}${c.title}`);
+        lines.push(`  ${mid}["${label}"]`);
+      }
+
+      for (const e of boardVm.edges || []) {
+        const from = idMap.get(e.fromNodeId);
+        const to = idMap.get(e.toNodeId);
+        if (!from || !to || from === to) continue;
+        const cleanLabel = escapeMermaidLabel(e.label || '');
+        const isDashed = e.type === 'pivots_to' || e.type === 'revises' || e.type === 'branches_to';
+        if (isDashed) {
+          lines.push(cleanLabel ? `  ${from} -. "${cleanLabel}" .-> ${to}` : `  ${from} -.-> ${to}`);
+        } else {
+          lines.push(cleanLabel ? `  ${from} -- "${cleanLabel}" --> ${to}` : `  ${from} --> ${to}`);
+        }
+      }
+
+      return lines.join('\n');
+    }
+
+    /**
+     * Format a single phase block into a concise Markdown handoff card for PRs, notes, or follow-up threads.
+     */
+    function blockToHandoffMarkdown(boardVm, blockId, lang = 'zh') {
+      const zh = lang !== 'en';
+      const blocks = (boardVm && Array.isArray(boardVm.blocks) && boardVm.blocks) || [];
+      const cards = (boardVm && Array.isArray(boardVm.cards) && boardVm.cards) || [];
+      const blk = blocks.find((b) => b && b.id === blockId);
+      if (!blk) return '';
+      const cardById = new Map(cards.map((c) => [c.id, c]));
+      const stepCards = (blk.stepIds || []).map((id) => cardById.get(id)).filter(Boolean);
+      const phaseLabelZh = { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' };
+      const phaseLabelEn = { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' };
+      const phaseLbl = blk.phase ? (zh ? phaseLabelZh[blk.phase] : phaseLabelEn[blk.phase]) || blk.phase : '';
+
+      const lines = [];
+      lines.push(`## ${phaseLbl ? `[${phaseLbl}] ` : ''}${blk.title}${blk.turnRange ? ` (${blk.turnRange})` : ''}`);
+      if (blk.summary) lines.push('', blk.summary);
+
+      const keySteps = stepCards.filter((c) => !c.isBranch);
+      if (keySteps.length > 0) {
+        lines.push('', zh ? '### 关键推进' : '### Key Steps');
+        for (const c of keySteps) {
+          const prefix = c.turn > 0 ? `#${c.turn} ` : '';
+          const statusMark = c.isSuperseded ? (zh ? ' [已转向]' : ' [Revised]') : c.verifiedByCommand && !c.isStale ? ' [✓]' : '';
+          const body = c.conclusion ? ` — ${c.conclusion}` : '';
+          lines.push(`- **${prefix}${c.title}**${statusMark}${body}`);
+          if (c.why) lines.push(`  - ${zh ? '理由' : 'Why'}: ${c.why}`);
+        }
+      }
+
+      const fileSet = new Set();
+      const openSet = new Set();
+      for (const c of stepCards) {
+        for (const f of c.touchedFiles || []) fileSet.add(f);
+        for (const o of c.openItems || []) openSet.add(o);
+      }
+      if (fileSet.size > 0) {
+        lines.push('', zh ? '### 涉及文件' : '### Files', Array.from(fileSet).slice(0, 12).map((f) => `- \`${f}\``).join('\n'));
+      }
+      if (openSet.size > 0) {
+        lines.push('', zh ? '### 待办 / 未决' : '### Open Items', Array.from(openSet).slice(0, 6).map((o) => `- [ ] ${o}`).join('\n'));
+      }
+      return lines.join('\n').trim();
+    }
+
+    /**
+     * Format the entire session's Thought-Chain Outcome Ledger into Markdown.
+     */
+    function sessionOutcomeToMarkdown(boardVm, sessionTitle = '', lang = 'zh') {
+      const zh = lang !== 'en';
+      const title = String(sessionTitle || (zh ? '会话成果总账' : 'Session Outcome')).trim();
+      const outcome = boardVm && boardVm.outcome;
+      const lines = [`# ${title}`];
+      if (boardVm && boardVm.summary) lines.push('', boardVm.summary);
+
+      if (boardVm && Array.isArray(boardVm.pivots) && boardVm.pivots.length > 0) {
+        lines.push('', zh ? '## 关键转向' : '## Key Pivots');
+        for (const p of boardVm.pivots) {
+          const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from;
+          lines.push(`- **${arrow}**${p.reason ? ` — ${p.reason}` : ''}`);
+        }
+      }
+
+      if (outcome && Array.isArray(outcome.decisions) && outcome.decisions.length > 0) {
+        lines.push('', zh ? '## 最终定论' : '## Final Decisions');
+        for (const d of outcome.decisions) {
+          lines.push(`- **${d.turn > 0 ? `#${d.turn} ` : ''}${d.title}**${d.conclusion ? ` — ${d.conclusion}` : ''}`);
+        }
+      }
+
+      if (outcome && (outcome.deliverableRefs.length > 0 || outcome.artifacts.length > 0 || outcome.files.length > 0)) {
+        lines.push('', zh ? '## 实质产出' : '## Deliverables');
+        if (outcome.deliverableRefs.length > 0) {
+          lines.push(`- ${zh ? '关联交付' : 'Refs'}: ${outcome.deliverableRefs.join(', ')}`);
+        }
+        for (const a of outcome.artifacts || []) {
+          lines.push(`- [${a.kind}] ${a.label}${a.path ? ` (\`${a.path}\`)` : ''}`);
+        }
+        if (outcome.files.length > 0) {
+          lines.push(`- ${zh ? `改动文件 (${outcome.totalFilesCount})` : `Modified files (${outcome.totalFilesCount})`}: ${outcome.files.map((f) => `\`${f}\``).join(', ')}`);
+        }
+        if (outcome.verifiedCount > 0 || outcome.staleCount > 0) {
+          lines.push(`- ${zh ? '验证状态' : 'Verification'}: ${outcome.verifiedCount} ✓${outcome.staleCount > 0 ? ` · ${outcome.staleCount} ${zh ? '待复验' : 'stale'}` : ''}`);
+        }
+      }
+
+      if (outcome && Array.isArray(outcome.openItems) && outcome.openItems.length > 0) {
+        lines.push('', zh ? '## 未尽事项' : '## Open Items');
+        for (const o of outcome.openItems) {
+          lines.push(`- [ ] ${o.turn > 0 ? `#${o.turn} ` : ''}${o.text}`);
+        }
+      }
+
+      return lines.join('\n').trim();
+    }
+
+    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown };
+    })();
+
     function AttentionRuler({
       ruler,
       nodes,
@@ -2741,6 +4035,827 @@
       );
     }
 
+    const autoOpenedFullscreenSessions = new Set();
+
+    function detectDshFullscreen() {
+      try {
+        if (typeof window === 'undefined') return false;
+        return BOARD_LAYOUT_HELPERS.isHostFullscreenLike({
+          outerWidth: window.outerWidth,
+          outerHeight: window.outerHeight,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          screenWidth: window.screen && window.screen.width,
+          screenAvailWidth: window.screen && window.screen.availWidth,
+          screenHeight: window.screen && window.screen.height,
+          screenAvailHeight: window.screen && window.screen.availHeight,
+          fullscreenElement: typeof document !== 'undefined' && Boolean(document.fullscreenElement),
+          mediaFullscreen: Boolean(
+            typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: fullscreen)').matches
+          )
+        });
+      } catch {
+        return false;
+      }
+    }
+
+    const BOARD_EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises']);
+    const BOARD_PHASE_ZH = { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' };
+    const BOARD_PHASE_EN = { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' };
+    const BOARD_STEP_ZH = { goal: '目标', question: '提问', hypothesis: '假设', finding: '发现', pivot: '转向', decision: '定论', action: '行动', blocker: '阻塞' };
+    const BOARD_STEP_EN = { goal: 'Goal', question: 'Question', hypothesis: 'Hypothesis', finding: 'Finding', pivot: 'Pivot', decision: 'Decision', action: 'Action', blocker: 'Blocker' };
+
+    function ThoughtBoard({
+      board,
+      sessionId,
+      lang,
+      i18n,
+      sessionTitle,
+      nodesCount,
+      isFilterActive,
+      matchesCard,
+      isRefining,
+      isStreamingPreview,
+      onQuoteNode,
+      onRevealInTree,
+      onDoubleClickNode,
+      onOpenFile,
+      onOpenBranch,
+      onCopyMermaid,
+      onCopyHandoff,
+      onCopyOutcome,
+      fitTrigger
+    }) {
+      const vpRef = useRef(null);
+      const [cam, setCam] = useState({ x: 24, y: 24, zoom: 1 });
+      const [vpSize, setVpSize] = useState({ w: 380, h: 480 });
+      const [modeOverride, setModeOverride] = useState('');
+      const [detailModeOverride, setDetailModeOverride] = useState('');
+      const [expandedClusters, setExpandedClusters] = useState(() => new Set());
+      const [selectedId, setSelectedId] = useState(null);
+      const [pivotCollapsed, setPivotCollapsed] = useState(false);
+      const [isPanning, setIsPanning] = useState(false);
+      const camRef = useRef(cam);
+      const layoutRef = useRef(null);
+      const fittedOnceRef = useRef(false);
+      const panDragRef = useRef(null);
+      const suppressClickUntilRef = useRef(0);
+      const pendingFocusIdRef = useRef(null);
+      camRef.current = cam;
+
+      useEffect(() => {
+        fittedOnceRef.current = false;
+        setSelectedId(null);
+        setModeOverride('');
+        setDetailModeOverride('');
+        setExpandedClusters(new Set());
+      }, [sessionId]);
+
+      useEffect(() => {
+        const el = vpRef.current;
+        if (!el || typeof ResizeObserver !== 'function') return undefined;
+        const measure = () => {
+          const w = el.clientWidth || 0;
+          const h = el.clientHeight || 0;
+          if (w > 20 && h > 20) setVpSize({ w, h });
+        };
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+      }, []);
+
+      const effectiveDetailMode = useMemo(() => {
+        if (detailModeOverride === 'spine' || detailModeOverride === 'full') return detailModeOverride;
+        const stats = board && board.spineStats;
+        if (stats && (stats.routineCount >= 2 || stats.branchCount >= 1)) return 'spine';
+        return 'full';
+      }, [detailModeOverride, board]);
+
+      const matchSet = useMemo(() => {
+        const s = new Set();
+        if (!isFilterActive || !board || !Array.isArray(board.cards)) return s;
+        for (const c of board.cards) {
+          if (matchesCard(c)) s.add(c.id);
+        }
+        return s;
+      }, [isFilterActive, board, matchesCard]);
+
+      const layout = useMemo(() => {
+        if (!board || !Array.isArray(board.cards) || board.cards.length === 0) return null;
+        return BOARD_LAYOUT_HELPERS.computeBoardLayout(board, {
+          mode: modeOverride || 'auto',
+          viewportW: vpSize.w > 40 ? vpSize.w : 380,
+          detailMode: effectiveDetailMode,
+          expandedClusters,
+          forceExpandCardIds: isFilterActive ? matchSet : null,
+          includeOutcome: true
+        });
+      }, [board, modeOverride, vpSize.w, effectiveDetailMode, expandedClusters, isFilterActive, matchSet]);
+      layoutRef.current = layout;
+
+      const fitCamera = useCallback((lay) => {
+        const target = lay || layoutRef.current;
+        const el = vpRef.current;
+        if (!target || !el) return;
+        const w = el.clientWidth || vpSize.w || 380;
+        const h = el.clientHeight || vpSize.h || 480;
+        if (w < 40 || h < 40) return;
+        let nextCam;
+        if (target.mode === 'vertical') {
+          const focusY = target.activeBlockRect ? Math.max(0, target.activeBlockRect.y - 12) : 0;
+          nextCam = BOARD_LAYOUT_HELPERS.fitWidth(
+            { width: target.width, height: target.height },
+            w,
+            { pad: 16, minZoom: 0.65, maxZoom: 1.0, focusY }
+          );
+          const scaledH = target.height * nextCam.zoom;
+          if (scaledH + 32 <= h) {
+            nextCam.y = Math.max(16, (h - scaledH) / 2);
+          } else {
+            const minY = h - scaledH - 28;
+            if (nextCam.y < minY) nextCam.y = minY;
+            if (nextCam.y > 20) nextCam.y = 20;
+          }
+        } else {
+          nextCam = BOARD_LAYOUT_HELPERS.fitted(
+            { width: target.width, height: target.height },
+            w,
+            h,
+            { pad: 28, minZoom: 0.45, maxZoom: 1.0 }
+          );
+        }
+        fittedOnceRef.current = true;
+        setCam(nextCam);
+      }, [vpSize.w, vpSize.h]);
+
+      useEffect(() => {
+        if (!layout) return;
+        if (!fittedOnceRef.current) {
+          fitCamera(layout);
+        }
+      }, [layout, fitCamera]);
+
+      useEffect(() => {
+        if (fitTrigger > 0) fitCamera();
+      }, [fitTrigger, fitCamera]);
+
+      useEffect(() => {
+        if (!selectedId || typeof window === 'undefined') return undefined;
+        const onEsc = (e) => {
+          if (e.key === 'Escape') setSelectedId(null);
+        };
+        window.addEventListener('keydown', onEsc);
+        return () => window.removeEventListener('keydown', onEsc);
+      }, [selectedId]);
+
+      useEffect(() => {
+        const vp = vpRef.current;
+        if (!vp) return undefined;
+        const onWheel = (e) => {
+          const lay = layoutRef.current;
+          if (!lay) return;
+          e.preventDefault();
+          const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;
+          const dx = (Number(e.deltaX) || 0) * scale;
+          const dy = (Number(e.deltaY) || 0) * scale;
+          const rect = vp.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          const cur = camRef.current;
+          if (e.metaKey || e.ctrlKey) {
+            const delta = Math.max(-120, Math.min(120, dy));
+            setCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.004)));
+            return;
+          }
+          const worldPt = BOARD_LAYOUT_HELPERS.boardPoint(cur, sx, sy);
+          const onBoard = BOARD_LAYOUT_HELPERS.isPointOnBoardContent(lay, worldPt.x, worldPt.y);
+          if (onBoard) {
+            if (Math.abs(dy) > 0) {
+              const delta = Math.max(-120, Math.min(120, dy));
+              setCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.0035)));
+            } else if (dx !== 0) {
+              setCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, 0));
+            }
+          } else {
+            setCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, -dy));
+          }
+        };
+        vp.addEventListener('wheel', onWheel, { passive: false });
+        return () => vp.removeEventListener('wheel', onWheel);
+      }, []);
+
+      const handlePointerDown = (e) => {
+        if (e.button !== 0) return;
+        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-bcopy, .dsh-ol-board-ocopy')) return;
+        const startedOnCard = Boolean(
+          e.target && e.target.closest && e.target.closest('[data-dsh-board-card], .dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip, .dsh-ol-board-oitem')
+        );
+        panDragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
+          moved: false,
+          captured: false,
+          startedOnCard
+        };
+      };
+
+      const handlePointerMove = (e) => {
+        const drag = panDragRef.current;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (!drag.moved) {
+          if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 4) return;
+          drag.moved = true;
+          setIsPanning(true);
+          try {
+            if (vpRef.current && typeof vpRef.current.setPointerCapture === 'function') {
+              vpRef.current.setPointerCapture(e.pointerId);
+              drag.captured = true;
+            }
+          } catch {}
+        }
+        const dx = e.clientX - drag.lastX;
+        const dy = e.clientY - drag.lastY;
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        setCam((cur) => BOARD_LAYOUT_HELPERS.panned(cur, dx, dy));
+      };
+
+      const handlePointerUp = (e) => {
+        const drag = panDragRef.current;
+        if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+        panDragRef.current = null;
+        setIsPanning(false);
+        if (drag.captured && vpRef.current) {
+          try {
+            if (typeof vpRef.current.releasePointerCapture === 'function') {
+              vpRef.current.releasePointerCapture(drag.pointerId);
+            }
+          } catch {}
+        }
+        if (drag.moved) {
+          suppressClickUntilRef.current = Date.now() + 250;
+          return;
+        }
+        if (!drag.startedOnCard && selectedId) {
+          setSelectedId(null);
+        }
+      };
+
+      const centerAndSelectCard = useCallback((lay, nodeId) => {
+        if (!lay || !lay.cardMap || !lay.cardMap[nodeId]) return;
+        const rect = lay.cardMap[nodeId];
+        const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
+        const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        const targetZoom = Math.max(camRef.current.zoom, Math.min(1.0, lay.mode === 'vertical' ? 0.92 : 0.9));
+        setCam({
+          x: w / 2 - (rect.x + rect.w / 2) * targetZoom,
+          y: h / 2 - (rect.y + rect.h / 2) * targetZoom,
+          zoom: targetZoom
+        });
+        setSelectedId(nodeId);
+      }, [vpSize.w, vpSize.h]);
+
+      useEffect(() => {
+        const targetId = pendingFocusIdRef.current;
+        if (!targetId || !layout || !layout.cardMap || !layout.cardMap[targetId]) return;
+        pendingFocusIdRef.current = null;
+        centerAndSelectCard(layout, targetId);
+      }, [layout, centerAndSelectCard]);
+
+      const focusCard = (nodeId) => {
+        const lay = layoutRef.current;
+        if (!lay || !lay.cardMap) return;
+        if (!lay.cardMap[nodeId]) {
+          const hitPill = (lay.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(nodeId));
+          const hitCluster = !hitPill
+            ? (lay.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === nodeId))
+            : null;
+          const hit = hitPill || hitCluster;
+          if (hit && hit.id) {
+            pendingFocusIdRef.current = nodeId;
+            setExpandedClusters((cur) => {
+              const next = new Set(cur);
+              next.add(hit.id);
+              return next;
+            });
+          }
+          return;
+        }
+        centerAndSelectCard(lay, nodeId);
+      };
+
+      const phaseMap = lang === 'zh' ? BOARD_PHASE_ZH : BOARD_PHASE_EN;
+      const stepMap = lang === 'zh' ? BOARD_STEP_ZH : BOARD_STEP_EN;
+      const pivots = (board && Array.isArray(board.pivots) && board.pivots) || [];
+      const summary = String((board && board.summary) || '').trim();
+      const hasSel = Boolean(selectedId && layout && layout.cardMap && layout.cardMap[selectedId]);
+
+      const { neighbors, activeEdgeIds } = useMemo(() => {
+        const nSet = new Set();
+        const eSet = new Set();
+        if (!hasSel || !layout) return { neighbors: nSet, activeEdgeIds: eSet };
+        nSet.add(selectedId);
+        for (const e of layout.edges || []) {
+          if (e.fromNodeId === selectedId || e.toNodeId === selectedId) {
+            eSet.add(e.id);
+            nSet.add(e.fromNodeId);
+            nSet.add(e.toNodeId);
+          }
+        }
+        return { neighbors: nSet, activeEdgeIds: eSet };
+      }, [hasSel, selectedId, layout]);
+
+      const focusOutcome = () => {
+        const lay = layoutRef.current;
+        if (!lay || !lay.outcomeRect) return;
+        const r = lay.outcomeRect;
+        const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
+        const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        const targetZoom = Math.max(0.75, Math.min(1.0, (w - 32) / Math.max(r.w, 1)));
+        setCam({
+          x: w / 2 - (r.x + r.w / 2) * targetZoom,
+          y: h / 2 - (r.y + r.h / 2) * targetZoom,
+          zoom: targetZoom
+        });
+      };
+
+      const toggleCluster = (cid) => {
+        setExpandedClusters((cur) => {
+          const next = new Set(cur);
+          if (next.has(cid)) next.delete(cid);
+          else next.add(cid);
+          return next;
+        });
+      };
+
+      const gridStep = Math.max(10, Math.round(20 * cam.zoom));
+      const selCard = hasSel ? layout.cardMap[selectedId] : null;
+      const orderedEdges = layout
+        ? [...layout.edges.filter((e) => !e.isSemantic), ...layout.edges.filter((e) => e.isSemantic)]
+        : [];
+      const connectorPaths = layout
+        ? [
+            ...(layout.branchClusters || []).filter((cl) => cl.connectorPath).map((cl) => cl.connectorPath),
+            ...layout.cards.filter((c) => c.connectorPath).map((c) => c.connectorPath)
+          ]
+        : [];
+      const hasRealPivot = Boolean(summary || pivots.length > 0);
+      const canToggleDetail = Boolean(
+        board && board.spineStats && (board.spineStats.routineCount > 0 || board.spineStats.branchCount > 0)
+      );
+      const hasOutcome = Boolean(board && board.outcome);
+      const branchClusterText = (cl) => {
+        if (cl.expanded) {
+          return lang === 'zh' ? `收起 ${cl.count} 子任务` : `Hide ${cl.count} subagents`;
+        }
+        const parts = [lang === 'zh' ? `${cl.count} 子任务` : `${cl.count} subagents`];
+        if (cl.activeCount > 0) parts.push(`${cl.activeCount}▶`);
+        if (cl.errorCount > 0) parts.push(`${cl.errorCount}!`);
+        if (cl.doneCount > 0) parts.push(`${cl.doneCount}✓`);
+        return parts.join(' · ');
+      };
+
+      return h(
+        'div',
+        { className: `dsh-ol-board-stage${isRefining && !isStreamingPreview ? ' is-refining' : ''}` },
+        nodesCount > 0 && (hasRealPivot || (board && board.isFallback) || canToggleDetail || hasOutcome)
+          ? h('div', { className: 'dsh-ol-board-pivots' },
+              hasRealPivot
+                ? [
+                    h('button', {
+                      key: 'tog',
+                      type: 'button',
+                      className: 'dsh-ol-board-ptoggle',
+                      onClick: () => setPivotCollapsed((v) => !v)
+                    }, pivotCollapsed ? CHEVRON_RIGHT() : CHEVRON_DOWN(), h('span', null, `${i18n.boardPivotsTitle}${pivots.length > 0 ? ` (${pivots.length})` : ''}`)),
+                    pivotCollapsed
+                      ? (summary ? h('span', { key: 'sum', className: 'dsh-ol-board-psum', style: { flex: 1, minWidth: 0 } }, summary) : h('span', { key: 'sp', style: { flex: 1 } }))
+                      : h('div', { key: 'body', className: 'dsh-ol-board-pbody' },
+                          summary ? h('span', { className: 'dsh-ol-board-psum' }, summary) : null,
+                          pivots.length > 0
+                            ? h('div', { className: 'dsh-ol-board-pchips' },
+                                pivots.map((p, idx) => {
+                                  const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+                                  return h('button', {
+                                    key: `${p.nodeId}-${idx}`,
+                                    type: 'button',
+                                    className: `dsh-ol-board-pchip${selectedId === p.nodeId ? ' active' : ''}`,
+                                    title: p.reason || arrow,
+                                    onClick: () => focusCard(p.nodeId)
+                                  }, arrow);
+                                })
+                              )
+                            : null
+                        )
+                  ]
+                : h('div', { className: 'dsh-ol-board-drafthint', style: { flex: 1, minWidth: 0 } }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint),
+              canToggleDetail || hasOutcome
+                ? h('div', { className: 'dsh-ol-board-ptools' },
+                    canToggleDetail
+                      ? h('div', { className: 'dsh-ol-board-mtoggle', role: 'tablist' },
+                          h('button', {
+                            type: 'button',
+                            className: `dsh-ol-board-mbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`,
+                            onClick: () => { fittedOnceRef.current = false; setDetailModeOverride('spine'); }
+                          }, i18n.boardModeSpine),
+                          h('button', {
+                            type: 'button',
+                            className: `dsh-ol-board-mbtn${effectiveDetailMode === 'full' ? ' active' : ''}`,
+                            onClick: () => { fittedOnceRef.current = false; setDetailModeOverride('full'); }
+                          }, i18n.boardModeFull)
+                        )
+                      : null,
+                    hasOutcome
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-board-ojump',
+                          onClick: focusOutcome
+                        }, i18n.boardOutcomeJump)
+                      : null
+                  )
+                : null
+            )
+          : null,
+        h('div', {
+          ref: vpRef,
+          className: `dsh-ol-board-vp${isPanning ? ' panning' : ''}`,
+          style: {
+            backgroundSize: `${gridStep}px ${gridStep}px`,
+            backgroundPosition: `${Math.round(cam.x)}px ${Math.round(cam.y)}px`
+          },
+          onPointerDown: handlePointerDown,
+          onPointerMove: handlePointerMove,
+          onPointerUp: handlePointerUp,
+          onPointerCancel: handlePointerUp
+        },
+          !layout
+            ? h('div', { className: 'dsh-ol-board-empty' }, i18n.boardEmptyWait)
+            : h('div', {
+                className: 'dsh-ol-board-world',
+                style: {
+                  width: `${layout.width}px`,
+                  height: `${layout.height}px`,
+                  transform: `translate3d(${cam.x.toFixed(1)}px, ${cam.y.toFixed(1)}px, 0) scale(${cam.zoom.toFixed(4)})`
+                }
+              },
+                h('svg', {
+                  className: 'dsh-ol-board-svg',
+                  width: layout.width,
+                  height: layout.height,
+                  viewBox: `0 0 ${layout.width} ${layout.height}`
+                },
+                  connectorPaths.map((d, idx) =>
+                    h('path', { key: `rail-${idx}`, className: 'dsh-ol-board-brail', d, fill: 'none' })
+                  ),
+                  orderedEdges.map((e) => {
+                    const fDim = isFilterActive && !matchSet.has(e.fromNodeId) && !matchSet.has(e.toNodeId);
+                    const nAct = hasSel && activeEdgeIds.has(e.id);
+                    const nDim = hasSel && !nAct;
+                    const cls = [
+                      'dsh-ol-board-edge',
+                      `e-${e.type}`,
+                      e.isSemantic ? 'semantic' : 'backbone',
+                      nAct ? 'active' : '',
+                      fDim || nDim ? 'dim' : ''
+                    ].filter(Boolean).join(' ');
+                    return h('g', { key: e.id, className: cls },
+                      h('path', {
+                        className: 'dsh-ol-board-eline',
+                        d: e.path,
+                        fill: 'none',
+                        strokeDasharray: BOARD_EDGE_DASH.has(e.type) ? '5 3.5' : undefined
+                      }),
+                      h('path', { className: 'dsh-ol-board-earrow', d: e.arrowPath })
+                    );
+                  })
+                ),
+                h('div', { className: 'dsh-ol-board-blocks' },
+                  layout.blocks.map((blk) =>
+                    h('div', {
+                      key: blk.id,
+                      className: `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}`,
+                      style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` }
+                    },
+                      h('div', { className: 'dsh-ol-board-bhead' },
+                        blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
+                        h('span', { className: 'dsh-ol-board-btitle', title: blk.title }, blk.title),
+                        blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
+                        h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-board-bcopy',
+                          title: i18n.boardCopyStage,
+                          'aria-label': i18n.boardCopyStage,
+                          onClick: (ev) => {
+                            ev.stopPropagation();
+                            if (onCopyHandoff && typeof BOARD_LAYOUT_HELPERS.blockToHandoffMarkdown === 'function') {
+                              onCopyHandoff(BOARD_LAYOUT_HELPERS.blockToHandoffMarkdown(board, blk.id, lang));
+                            }
+                          }
+                        }, ICON_COPY())
+                      ),
+                      blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null
+                    )
+                  )
+                ),
+                h('div', { className: 'dsh-ol-board-elabels' },
+                  orderedEdges.filter((e) => e.isSemantic && e.label).map((e) => {
+                    const fDim = isFilterActive && !matchSet.has(e.fromNodeId) && !matchSet.has(e.toNodeId);
+                    const nAct = hasSel && activeEdgeIds.has(e.id);
+                    const nDim = hasSel && !nAct;
+                    return h('span', {
+                      key: e.id,
+                      className: `dsh-ol-board-elabel${nAct ? ' active' : ''}${fDim || nDim ? ' dim' : ''}`,
+                      style: { left: `${e.labelPos.x}px`, top: `${e.labelPos.y}px` }
+                    }, e.label);
+                  })
+                ),
+                h('div', { className: 'dsh-ol-board-cards' },
+                  layout.cards.map((c) => {
+                    const stMeta = getStatusMeta(c.effectiveStatus);
+                    const roleLbl = c.isBranch ? (lang === 'zh' ? c.branchRoleZh : c.branchRoleEn) : '';
+                    const stepLbl = c.stepKind ? (stepMap[c.stepKind] || '') : roleLbl;
+                    const isMatch = !isFilterActive || matchSet.has(c.id);
+                    const isSel = hasSel && c.id === selectedId;
+                    const isNb = hasSel && c.id !== selectedId && neighbors.has(c.id);
+                    const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || c.reasoningPreview || '') : '';
+                    const cls = [
+                      'dsh-ol-board-card',
+                      `dsh-ol-c-${c.stepColorKey || 'gray'}`,
+                      c.isBranch ? 'branch' : '',
+                      c.isMiniBranch ? 'mini-branch' : '',
+                      c.salience === 'spine' ? 'spine' : '',
+                      c.isCompact ? 'compact' : '',
+                      c.isSuperseded ? 'superseded' : '',
+                      c.isTailUnrefined ? 'tail' : '',
+                      c.isStale ? 'stale' : '',
+                      isSel ? 'selected' : '',
+                      isNb ? 'neighbor' : '',
+                      isFilterActive ? (isMatch ? 'spotlit' : 'dim') : '',
+                      hasSel && !neighbors.has(c.id) ? (isFilterActive && isMatch ? 'nbdim' : 'dim') : ''
+                    ].filter(Boolean).join(' ');
+                    return h('div', {
+                      key: c.id,
+                      'data-dsh-board-card': c.id,
+                      className: cls,
+                      style: { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px` },
+                      role: 'button',
+                      tabIndex: 0,
+                      onClick: (ev) => {
+                        if (Date.now() < suppressClickUntilRef.current) return;
+                        ev.stopPropagation();
+                        setSelectedId((cur) => (cur === c.id ? null : c.id));
+                      },
+                      onDoubleClick: (ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        if (onDoubleClickNode) onDoubleClickNode(c.id);
+                      }
+                    },
+                      h('div', { className: 'dsh-ol-board-chead' },
+                        h('span', { style: { color: stMeta.color, display: 'inline-flex', flexShrink: 0 } }, renderStatusSvgEl(c.effectiveStatus, false, 12)),
+                        c.isBranch
+                          ? h('span', { className: 'dsh-ol-board-cturn' }, c.kind === 'swarm' ? ICON_SWARM() : ICON_SUBAGENT())
+                          : c.turn > 0
+                            ? h('span', { className: 'dsh-ol-board-cturn' }, formatTurn(c.turn))
+                            : null,
+                        stepLbl ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${c.stepColorKey || 'gray'}` }, stepLbl) : null,
+                        h('span', { style: { flex: 1 } }),
+                        c.isSuperseded ? h('span', { className: 'dsh-ol-board-suptag' }, i18n.boardSupersededTag) : null,
+                        c.isTailUnrefined ? h('span', { className: 'dsh-ol-board-tailtag' }, i18n.boardTailTag) : null,
+                        c.pinned ? h('span', { style: { color: 'var(--dsh-ol-warn)', display: 'inline-flex' } }, ICON_PIN_FILLED(9)) : null,
+                        c.isStale ? h('span', { style: { color: 'var(--dsh-ol-warn)', display: 'inline-flex' } }, ICON_STALE()) : null
+                      ),
+                      h('div', { className: 'dsh-ol-board-ctitle' }, c.title),
+                      c.conclusion ? h('div', { className: 'dsh-ol-board-cconc' }, c.conclusion) : null,
+                      cueText ? h('div', { className: `dsh-ol-board-ccue ${c.why ? 'why' : 'thinking'}` }, cueText) : null,
+                      !c.isCompact && !c.isMiniBranch && (c.isBranch || c.verifiedByCommand || (c.touchedFiles && c.touchedFiles.length > 0) || (c.openItems && c.openItems.length > 0))
+                        ? h('div', { className: 'dsh-ol-board-cfoot' },
+                            c.isBranch ? h('span', null, c.kind === 'swarm' ? i18n.swarm : i18n.sub) : null,
+                            c.verifiedByCommand && !c.isStale ? h('span', { style: { color: 'var(--dsh-ol-ok)', fontWeight: 600 } }, '✓') : null,
+                            c.touchedFiles && c.touchedFiles.length > 0 ? h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '2px' } }, ICON_FILE(), h('span', null, c.touchedFiles.length)) : null,
+                            c.openItems && c.openItems.length > 0 ? h('span', { style: { color: 'var(--dsh-ol-warn)' } }, i18n.openCountLabel(c.openItems.length)) : null
+                          )
+                        : null
+                    );
+                  }),
+                  (layout.foldPills || []).map((p) =>
+                    h('button', {
+                      key: p.id,
+                      type: 'button',
+                      className: 'dsh-ol-board-fpill',
+                      style: { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` },
+                      title: (p.titles || []).join(' · '),
+                      onClick: (ev) => {
+                        if (Date.now() < suppressClickUntilRef.current) return;
+                        ev.stopPropagation();
+                        toggleCluster(p.id);
+                      }
+                    },
+                      h('span', { className: 'dsh-ol-board-fpill-cnt' }, lang === 'zh' ? `+${p.count} 执行步` : `+${p.count} routine`),
+                      (p.titles || []).length > 0
+                        ? h('span', { className: 'dsh-ol-board-fpill-prev' }, (p.titles || []).slice(0, 2).join(' / '))
+                        : null
+                    )
+                  ),
+                  (layout.branchClusters || []).map((cl) =>
+                    h('button', {
+                      key: cl.id,
+                      type: 'button',
+                      className: `dsh-ol-board-bcluster${cl.expanded ? ' expanded' : ''}${cl.errorCount > 0 ? ' warn' : ''}`,
+                      style: { left: `${cl.x}px`, top: `${cl.y}px`, width: `${cl.w}px`, height: `${cl.h}px` },
+                      onClick: (ev) => {
+                        if (Date.now() < suppressClickUntilRef.current) return;
+                        ev.stopPropagation();
+                        toggleCluster(cl.id);
+                      }
+                    },
+                      h('span', { style: { display: 'inline-flex', flexShrink: 0 } }, ICON_SUBAGENT()),
+                      h('span', null, branchClusterText(cl))
+                    )
+                  ),
+                  layout.outcomeRect && board && board.outcome
+                    ? (() => {
+                        const out = board.outcome;
+                        const r = layout.outcomeRect;
+                        const hasDeliv = (out.deliverableRefs || []).length > 0 || (out.artifacts || []).length > 0 || (out.files || []).length > 0;
+                        return h('div', {
+                          className: 'dsh-ol-board-outcome',
+                          style: { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` }
+                        },
+                          h('div', { className: 'dsh-ol-board-ohead' },
+                            h('span', { className: 'dsh-ol-board-otitle' }, i18n.boardOutcomeTitle),
+                            out.verifiedCount > 0 ? h('span', { className: 'dsh-ol-board-ook' }, `${out.verifiedCount} ✓`) : null,
+                            out.staleCount > 0 ? h('span', { className: 'dsh-ol-board-ostale' }, `${out.staleCount} ${i18n.stale}`) : null,
+                            h('span', { style: { flex: 1 } }),
+                            h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-ocopy',
+                              onClick: (ev) => {
+                                ev.stopPropagation();
+                                if (onCopyOutcome && typeof BOARD_LAYOUT_HELPERS.sessionOutcomeToMarkdown === 'function') {
+                                  onCopyOutcome(BOARD_LAYOUT_HELPERS.sessionOutcomeToMarkdown(board, sessionTitle || '', lang));
+                                }
+                              }
+                            }, ICON_COPY(), h('span', null, i18n.boardCopyOutcome))
+                          ),
+                          (out.decisions || []).length > 0
+                            ? h('div', { className: 'dsh-ol-board-osec' },
+                                h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeDecisions),
+                                out.decisions.map((d, idx) =>
+                                  h('button', {
+                                    key: `${d.nodeId}-${idx}`,
+                                    type: 'button',
+                                    className: 'dsh-ol-board-oitem',
+                                    onClick: (ev) => {
+                                      if (Date.now() < suppressClickUntilRef.current) return;
+                                      ev.stopPropagation();
+                                      focusCard(d.nodeId);
+                                    }
+                                  },
+                                    h('span', { className: 'dsh-ol-board-oturn' }, d.turn > 0 ? formatTurn(d.turn) : '•'),
+                                    h('span', { className: 'dsh-ol-board-otext' }, d.title)
+                                  )
+                                )
+                              )
+                            : null,
+                          hasDeliv
+                            ? h('div', { className: 'dsh-ol-board-osec' },
+                                h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeDeliverables),
+                                h('div', { className: 'dsh-ol-board-ochips' },
+                                  (out.deliverableRefs || []).map((ref) =>
+                                    h('span', { key: ref, className: 'dsh-ol-board-oref' }, ref)
+                                  ),
+                                  (out.artifacts || []).map((a, idx) =>
+                                    h('button', {
+                                      key: `a-${idx}-${a.label}`,
+                                      type: 'button',
+                                      className: 'dsh-ol-board-ochip',
+                                      onClick: (ev) => {
+                                        if (Date.now() < suppressClickUntilRef.current) return;
+                                        ev.stopPropagation();
+                                        if (onOpenFile) onOpenFile(a.path || a.label);
+                                      }
+                                    }, a.label)
+                                  ),
+                                  (out.files || []).slice(0, 8).map((f) =>
+                                    h('button', {
+                                      key: f,
+                                      type: 'button',
+                                      className: 'dsh-ol-board-ochip',
+                                      onClick: (ev) => {
+                                        if (Date.now() < suppressClickUntilRef.current) return;
+                                        ev.stopPropagation();
+                                        if (onOpenFile) onOpenFile(f);
+                                      }
+                                    }, String(f).split(/[\\/]/).pop())
+                                  ),
+                                  out.totalFilesCount > 8 ? h('span', { className: 'dsh-ol-board-omore' }, `+${out.totalFilesCount - 8}`) : null
+                                )
+                              )
+                            : null,
+                          (out.openItems || []).length > 0
+                            ? h('div', { className: 'dsh-ol-board-osec' },
+                                h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeOpen),
+                                out.openItems.slice(0, 4).map((o, idx) =>
+                                  h('button', {
+                                    key: `o-${o.nodeId}-${idx}`,
+                                    type: 'button',
+                                    className: 'dsh-ol-board-oitem open',
+                                    onClick: (ev) => {
+                                      if (Date.now() < suppressClickUntilRef.current) return;
+                                      ev.stopPropagation();
+                                      focusCard(o.nodeId);
+                                    }
+                                  },
+                                    h('span', { className: 'dsh-ol-board-oturn' }, o.turn > 0 ? formatTurn(o.turn) : '○'),
+                                    h('span', { className: 'dsh-ol-board-otext' }, o.text)
+                                  )
+                                )
+                              )
+                            : null
+                        );
+                      })()
+                    : null
+                )
+              ),
+          layout
+            ? h('div', { className: 'dsh-ol-board-ctrls' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-board-cbtn',
+                  title: i18n.boardZoomOut,
+                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 0.84))
+                }, ICON_MINUS()),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-board-cpct',
+                  title: i18n.boardZoomReset,
+                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 1 / cur.zoom))
+                }, `${Math.round(cam.zoom * 100)}%`),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-board-cbtn',
+                  title: i18n.boardZoomIn,
+                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 1.19))
+                }, ICON_PLUS()),
+                h('span', { className: 'dsh-ol-board-csep' }),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-board-cbtn',
+                  title: i18n.boardFit,
+                  onClick: () => fitCamera()
+                }, ICON_FIT_VIEW()),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-board-cbtn',
+                  title: layout.mode === 'vertical' ? i18n.boardToHorizontal : i18n.boardToVertical,
+                  onClick: () => {
+                    fittedOnceRef.current = false;
+                    setModeOverride(layout.mode === 'vertical' ? 'spatial' : 'vertical');
+                  }
+                }, layout.mode === 'vertical' ? ICON_ORIENT_HORIZONTAL() : ICON_ORIENT_VERTICAL()),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-board-cbtn',
+                  title: i18n.boardCopyMermaid,
+                  onClick: () => { if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board)); }
+                }, ICON_MERMAID())
+              )
+            : null
+        ),
+        selCard
+          ? h('div', { className: 'dsh-ol-board-insp' },
+              h('div', { className: 'dsh-ol-board-ihead' },
+                h('span', { className: 'dsh-ol-board-ititlewrap' },
+                  h('span', { style: { color: getStatusMeta(selCard.effectiveStatus).color, display: 'inline-flex', flexShrink: 0 } }, renderStatusSvgEl(selCard.effectiveStatus, false, 13)),
+                  selCard.turn > 0 && !selCard.isBranch ? h('span', { className: 'dsh-ol-board-cturn' }, formatTurn(selCard.turn)) : null,
+                  selCard.stepKind ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${selCard.stepColorKey || 'gray'}` }, stepMap[selCard.stepKind] || '') : null,
+                  h('span', { className: 'dsh-ol-board-ititle' }, selCard.title)
+                ),
+                h('button', { type: 'button', className: 'dsh-ol-board-iclose', 'aria-label': i18n.close, onClick: () => setSelectedId(null) }, '×')
+              ),
+              selCard.conclusion || selCard.why || selCard.reasoningPreview
+                ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px' } },
+                    selCard.conclusion ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardConcLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.conclusion)) : null,
+                    selCard.why ? h('div', { className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardWhyLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.why)) : null,
+                    selCard.reasoningPreview ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardThinkingLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.reasoningPreview)) : null
+                  )
+                : null,
+              h('div', { className: 'dsh-ol-board-iacts' },
+                h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onQuoteNode && onQuoteNode(selCard.id) }, ICON_QUOTE(), h('span', null, i18n.quote)),
+                h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onRevealInTree && onRevealInTree(selCard.id) }, i18n.boardReveal),
+                selCard.touchedFiles && selCard.touchedFiles[0] ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenFile && onOpenFile(selCard.touchedFiles[0]) }, ICON_FILE(), h('span', null, i18n.boardOpenFile)) : null,
+                selCard.isBranch && selCard.branchMeta && (selCard.branchMeta.sessionId || selCard.branchMeta.conversationId) ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenBranch && onOpenBranch(selCard.branchMeta) }, ICON_EXTERNAL(), h('span', null, i18n.boardOpenChat)) : null
+              )
+            )
+          : null
+      );
+    }
+
     function OutlinePanelInner(props) {
       const { sessionId, getSidebarRight, getHostCtx } = props;
       const [lang, setLang] = useState(() => readHostLang(typeof getHostCtx === 'function' ? getHostCtx() : null));
@@ -2764,11 +4879,17 @@
       const [wakeupReadVer, setWakeupReadVer] = useState(0);
       const [highlightedId, setHighlightedId] = useState(null);
       const [foldAll, setFoldAll] = useState(false);
+      const [viewMode, setViewMode] = useState(() => (detectDshFullscreen() ? 'board' : 'tree'));
+      const [boardFitTrigger, setBoardFitTrigger] = useState(0);
       const [toast, setToast] = useState('');
+      const [toastAction, setToastAction] = useState(null);
       const [menu, setMenu] = useState(null);
       const [statusPicker, setStatusPicker] = useState(null);
       const [busy, setBusy] = useState(false);
       const [refining, setRefining] = useState(false);
+      const [refineStartedAt, setRefineStartedAt] = useState(0);
+      const [refineElapsedSec, setRefineElapsedSec] = useState('0.0');
+      const [refineProgress, setRefineProgress] = useState(null);
       const [forceTheme, setForceTheme] = useState('');
       const [updateInfo, setUpdateInfo] = useState(null);
       const [dismissedUpdateVer, setDismissedUpdateVer] = useState('');
@@ -2804,12 +4925,28 @@
         wakeupMapRef.current = loadWakeupReadMap(sessionId);
         hasAdaptiveInitRef.current = false;
         prevStatusMapRef.current = new Map();
+        const isFull = detectDshFullscreen();
+        setViewMode(isFull ? 'board' : 'tree');
         setFileFilter('');
         setHoveredFile('');
         setHoveredNodeId(null);
         setLongTextExpanded({});
         setDensityState(DENSITY_HELPERS.createDensityState(1));
-      }, [sessionId]);
+        setRefining(false);
+        setRefineProgress(null);
+        setRefineStartedAt(0);
+        if (isFull && sessionId && !autoOpenedFullscreenSessions.has(sessionId)) {
+          autoOpenedFullscreenSessions.add(sessionId);
+          const sr = typeof getSidebarRight === 'function' ? getSidebarRight() : null;
+          if (sr && typeof sr.isExpanded === 'function' && !sr.isExpanded()) {
+            try {
+              if (typeof sr.openTabIn === 'function') sr.openTabIn(sessionId, 'outline');
+              else if (typeof sr.openTab === 'function') sr.openTab('outline');
+              if (typeof sr.toggleExpanded === 'function') sr.toggleExpanded();
+            } catch {}
+          }
+        }
+      }, [sessionId, getSidebarRight]);
 
       useEffect(() => {
         if (resetScrollTopRef.current && scrollRef.current) {
@@ -2923,13 +5060,17 @@
 
       useEffect(() => () => clearPendingClick(), [clearPendingClick]);
 
-      const showNotice = useCallback((msg) => {
+      const showNotice = useCallback((msg, action = null) => {
         setToast(msg);
+        setToastAction(action);
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         toastTimerRef.current = setTimeout(() => {
-          if (aliveRef.current) setToast('');
+          if (aliveRef.current) {
+            setToast('');
+            setToastAction(null);
+          }
           toastTimerRef.current = null;
-        }, 1800);
+        }, action ? 4200 : 1800);
       }, []);
 
       const ingestPayload = useCallback((next) => {
@@ -3005,6 +5146,9 @@
             return null;
           }
           if (!aliveRef.current || sidRef.current !== sessionId) return null;
+          if (Object.prototype.hasOwnProperty.call(data, 'refineProgress')) {
+            setRefineProgress(data.refineProgress || null);
+          }
           if (data.unchanged) {
             idleStreakRef.current += 1;
             if (Object.prototype.hasOwnProperty.call(data, 'updateInfo')) {
@@ -3241,15 +5385,58 @@
         showNotice(nextLevel === 1 ? i18n.detail1 : nextLevel === 2 ? i18n.detail2 : i18n.detail3);
       }, [clearPendingClick, payload.nodes, showNotice, i18n]);
 
-      const handleRefine = useCallback(async () => {
+      useEffect(() => {
+        if (!refining || !sessionId) return undefined;
+        const tickId = setInterval(() => {
+          if (!aliveRef.current) return;
+          setRefineElapsedSec(Math.max(0, (Date.now() - (refineStartedAt || Date.now())) / 1000).toFixed(1));
+        }, 200);
+        let cancelled = false;
+        let pollTimer = null;
+        const poll = async () => {
+          if (cancelled || !aliveRef.current) return;
+          try {
+            const qs = new URLSearchParams({ sessionId, sync: '0' });
+            if (updatedAtRef.current > 0) qs.set('since', String(updatedAtRef.current));
+            const res = await fetch(apiUrl(`/outline?${qs.toString()}`), { cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            if (!cancelled && aliveRef.current && data && data.ok && data.refineProgress) {
+              setRefineProgress(data.refineProgress);
+            }
+          } catch {}
+          if (!cancelled) pollTimer = setTimeout(poll, 450);
+        };
+        pollTimer = setTimeout(poll, 450);
+        return () => {
+          cancelled = true;
+          clearInterval(tickId);
+          if (pollTimer) clearTimeout(pollTimer);
+        };
+      }, [refining, sessionId, refineStartedAt]);
+
+      const handleRefine = useCallback(async (forceFull = false) => {
         if (!sessionId || refining || busy) return;
+        const reqSessionId = sessionId;
         clearPendingClick();
         setRefining(true);
+        setRefineStartedAt(Date.now());
+        setRefineElapsedSec('0.0');
+        setRefineProgress({
+          active: true,
+          stage: 'preparing',
+          incremental: Boolean(!forceFull && payload.refined && payload.hasUnrefinedTurns),
+          totalTurns: (payload.stats && payload.stats.totalTurns) || (payload.nodes || []).length,
+          parsedTopicsCount: 0,
+          parsedTurnsCount: 0,
+          sessionTitle: '',
+          topicTitles: [],
+          previewPayload: null
+        });
         userSelectedRef.current = false;
         scrollRulerEndRef.current = true;
-        showNotice(i18n.refineSent);
         try {
-          const val = await postAction('refine');
+          const val = await postAction('refine', forceFull ? { forceFull: true } : {});
+          if (!aliveRef.current || sidRef.current !== reqSessionId) return;
           const nextNodes = (val && Array.isArray(val.nodes) ? val.nodes : payload.nodes) || [];
           setDensityState((cur) => {
             const cloned = DENSITY_HELPERS.cloneDensityState(cur);
@@ -3261,13 +5448,24 @@
             }
             return cloned;
           });
-          showNotice(i18n.refineDone);
+          showNotice(i18n.refineDone, {
+            label: i18n.refineDoneBoardAction,
+            onClick: () => {
+              setViewMode('board');
+              setBoardFitTrigger((v) => v + 1);
+            }
+          });
         } catch (err) {
+          if (!aliveRef.current || sidRef.current !== reqSessionId) return;
           showNotice((err && err.message) || i18n.refineFail);
         } finally {
-          if (aliveRef.current) setRefining(false);
+          if (aliveRef.current && sidRef.current === reqSessionId) {
+            setRefining(false);
+            setRefineStartedAt(0);
+            setRefineProgress(null);
+          }
         }
-      }, [sessionId, refining, busy, clearPendingClick, postAction, payload.nodes, showNotice, i18n]);
+      }, [sessionId, refining, busy, clearPendingClick, postAction, payload.nodes, payload.stats, payload.refined, payload.hasUnrefinedTurns, showNotice, i18n]);
 
       const markNode = useCallback(async (id, patch) => {
         if (!sessionId) return;
@@ -4420,17 +6618,126 @@
         }
       }
 
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onKey = (e) => {
+          if (e.isComposing) return;
+          const tag = document.activeElement && document.activeElement.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+          if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (!rootRef.current || !rootRef.current.contains(document.activeElement) && document.activeElement !== document.body) return;
+            e.preventDefault();
+            setViewMode((cur) => {
+              const next = cur === 'board' ? 'tree' : 'board';
+              if (next === 'board') setBoardFitTrigger((v) => v + 1);
+              return next;
+            });
+          } else if (viewMode === 'board' && (e.key === '0' || e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (!rootRef.current || !rootRef.current.contains(document.activeElement) && document.activeElement !== document.body) return;
+            e.preventDefault();
+            setBoardFitTrigger((v) => v + 1);
+          }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [viewMode]);
+
+      const isBoard = viewMode === 'board';
+      const livePreview = refining && refineProgress && refineProgress.previewPayload ? refineProgress.previewPayload : null;
+      const effectiveBoard = livePreview && livePreview.board ? livePreview.board : payload.board;
+      const effectiveHeaderTitle =
+        (livePreview && livePreview.title) ||
+        (refining && refineProgress && refineProgress.sessionTitle) ||
+        payload.title ||
+        i18n.defaultTitle;
+
+      const refineProgressBarEl = refining
+        ? (() => {
+            const prog = refineProgress || {};
+            const stageMap = {
+              preparing: i18n.refineStagePreparing,
+              analyzing: i18n.refineStageAnalyzing,
+              streaming: i18n.refineStageStreaming,
+              linking: i18n.refineStageLinking,
+              applying: i18n.refineStageApplying
+            };
+            let stageText = stageMap[prog.stage] || i18n.refineStageAnalyzing;
+            const total = Number(prog.totalTurns) || 0;
+            const parsedTurns = Number(prog.parsedTurnsCount) || 0;
+            const parsedTopics = Number(prog.parsedTopicsCount) || 0;
+            if (prog.stage === 'streaming' && parsedTopics > 0) {
+              stageText = lang === 'zh'
+                ? `${prog.incremental ? '增量 ' : ''}已整理 ${parsedTopics} 个阶段${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} 轮` : ''}`
+                : `${prog.incremental ? 'Incremental · ' : ''}Built ${parsedTopics} stages${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} turns` : ''}`;
+            } else if (prog.incremental && (prog.stage === 'preparing' || prog.stage === 'analyzing')) {
+              stageText = lang === 'zh'
+                ? `正在增量整理新增 ${prog.newTurnsCount || total} 轮…`
+                : `Incrementally refining ${prog.newTurnsCount || total} new turns…`;
+            }
+            const pct = prog.stage === 'applying'
+              ? 96
+              : prog.stage === 'linking'
+                ? 84
+                : total > 0 && parsedTurns > 0
+                  ? Math.max(12, Math.min(80, Math.round((parsedTurns / total) * 80)))
+                  : 0;
+            return h('div', { className: 'dsh-ol-refinebar' },
+              h('div', { className: 'dsh-ol-refinehead' },
+                h('span', { className: 'dsh-ol-refinestage' },
+                  h('span', { className: 'dsh-ol-refinedot', 'aria-hidden': 'true' }),
+                  h('span', null, stageText)
+                ),
+                h('span', { className: 'dsh-ol-refinetime' }, `${refineElapsedSec}s`)
+              ),
+              h('div', { className: 'dsh-ol-refinetrack' },
+                h('div', {
+                  className: `dsh-ol-refinefill${pct > 0 ? '' : ' indeterminate'}`,
+                  style: pct > 0 ? { width: `${pct}%` } : undefined
+                })
+              ),
+              Array.isArray(prog.topicTitles) && prog.topicTitles.length > 0
+                ? h('div', { className: 'dsh-ol-refinechips' },
+                    prog.topicTitles.slice(0, 6).map((tt, idx) =>
+                      h('span', { key: `${idx}-${tt}`, className: 'dsh-ol-refinechip' }, tt)
+                    )
+                  )
+                : null
+            );
+          })()
+        : null;
+
       return h(
         'div',
         {
-          className: 'dsh-outline-root',
+          className: `dsh-outline-root${isBoard ? ' is-board' : ''}`,
           ref: rootRef,
           'data-force-theme': forceTheme || undefined,
           style: { position: 'relative' }
         },
         h('div', { className: 'dsh-ol-top' },
           h('div', { className: 'dsh-ol-titlebar' },
-            h('div', { className: 'dsh-ol-title' }, payload.title || i18n.defaultTitle),
+            h('div', { className: 'dsh-ol-title' }, effectiveHeaderTitle),
+            h('div', { className: 'dsh-ol-viewtoggle', role: 'tablist', 'aria-label': 'View mode' },
+              h('button', {
+                type: 'button',
+                className: `dsh-ol-viewbtn${!isBoard ? ' active' : ''}`,
+                role: 'tab',
+                'aria-selected': !isBoard,
+                title: i18n.viewTreeTip,
+                onClick: () => setViewMode('tree')
+              }, i18n.viewTree),
+              h('button', {
+                type: 'button',
+                className: `dsh-ol-viewbtn${isBoard ? ' active' : ''}`,
+                role: 'tab',
+                'aria-selected': isBoard,
+                title: i18n.viewBoardTip,
+                onClick: () => {
+                  setViewMode('board');
+                  setBoardFitTrigger((v) => v + 1);
+                }
+              }, i18n.viewBoard)
+            ),
             h('div', { className: 'dsh-ol-actions' },
               h('button', {
                 className: `dsh-ol-ibtn${busy ? ' busy' : ''}`,
@@ -4442,10 +6749,14 @@
               sessionId && nodes.length > 0
                 ? h('button', {
                     className: `dsh-ol-ibtn${refining ? ' refining' : ''}${!payload.refined || payload.hasUnrefinedTurns ? ' accent' : ''}`,
-                    title: refining ? i18n.refining : i18n.refine,
+                    title: refining
+                      ? i18n.refining
+                      : payload.refined && payload.hasUnrefinedTurns
+                        ? i18n.refineIncrementalTip
+                        : i18n.refine,
                     'aria-label': refining ? i18n.refining : i18n.refine,
                     disabled: busy || refining,
-                    onClick: () => void handleRefine()
+                    onClick: (e) => void handleRefine(Boolean(e && e.shiftKey))
                   }, ICON_REFINE())
                 : null,
               h('button', {
@@ -4457,24 +6768,27 @@
                   showNotice(i18n.copiedMd);
                 }
               }, ICON_MD()),
-              h('button', {
-                className: 'dsh-ol-ibtn',
-                title: foldAll ? i18n.unfold : i18n.fold,
-                'aria-label': foldAll ? i18n.unfold : i18n.fold,
-                onClick: () => {
-                  clearPendingClick();
-                  const next = !foldAll;
-                  setFoldAll(next);
-                  setDensityState((cur) => {
-                    const cloned = DENSITY_HELPERS.cloneDensityState(cur);
-                    cloned.collapsedIds.clear();
-                    if (next) nodes.filter((n) => !n.parentId).forEach((n) => cloned.collapsedIds.add(n.id));
-                    return cloned;
-                  });
-                }
-              }, foldAll ? ICON_UNFOLD_ALL() : ICON_FOLD_ALL())
+              !isBoard
+                ? h('button', {
+                    className: 'dsh-ol-ibtn',
+                    title: foldAll ? i18n.unfold : i18n.fold,
+                    'aria-label': foldAll ? i18n.unfold : i18n.fold,
+                    onClick: () => {
+                      clearPendingClick();
+                      const next = !foldAll;
+                      setFoldAll(next);
+                      setDensityState((cur) => {
+                        const cloned = DENSITY_HELPERS.cloneDensityState(cur);
+                        cloned.collapsedIds.clear();
+                        if (next) nodes.filter((n) => !n.parentId).forEach((n) => cloned.collapsedIds.add(n.id));
+                        return cloned;
+                      });
+                    }
+                  }, foldAll ? ICON_UNFOLD_ALL() : ICON_FOLD_ALL())
+                : null
             )
           ),
+          refineProgressBarEl,
           updateInfo && updateInfo.latestVersion && updateInfo.latestVersion !== dismissedUpdateVer
             ? h('div', { className: 'dsh-ol-updatebar' },
                 h('span', {
@@ -4559,7 +6873,7 @@
                 }, ICON_EXTERNAL())
               )
             : null,
-          resumeRows.length > 0
+          !isBoard && resumeRows.length > 0
             ? h('div', { className: `dsh-ol-resume d${detail}` }, resumeRows)
             : null,
           h('div', { className: 'dsh-ol-controls' },
@@ -4588,48 +6902,115 @@
               )
             : null
         ),
-        h('div', { className: 'dsh-ol-scroll', ref: scrollRef, onMouseLeave: () => { setHoveredFile(''); setHoveredNodeId(null); } },
-          nodes.length === 0
-            ? h('div', { className: 'dsh-ol-empty' }, i18n.empty)
-            : roots.length === 0
-              ? h('div', { className: 'dsh-ol-empty' }, lens === 'qa' && !query.trim() && !fileFilter ? i18n.qaEmpty : i18n.noMatch)
-              : rootEls
-        ),
-        h(AttentionRuler, {
-          ruler: payload.ruler,
-          nodes,
-          highlightedId,
-          linkedNodeIds,
-          detail,
-          isBound: Boolean(sessionId),
-          lang,
-          i18n,
-          scrollerRef: scrollRef,
-          scrollToEndRef: scrollRulerEndRef,
-          hasInitScrollRef,
-          isUnreadWakeup,
-          onSetDensity: handleSetDensity,
-          onQuoteZipper: handleQuoteZipper,
-          onSelectNode: (id) => {
-            const n = nodeById.get(id);
-            if (!n) return;
-            expandNodeFromRuler(n);
-            const latestId = getLatestNodeId(payload);
-            userSelectedRef.current = Boolean(latestId && n.id !== latestId);
-            setHighlightedId(n.id);
-            const label = n.isTopicGroup ? n.title : `${formatTurn(n.turn)} ${n.title}`;
-            if (typeof document !== 'undefined') {
-              setTimeout(() => {
-                const el = document.querySelector(`[data-dsh-ol-node="${n.id}"]`);
-                if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                const cell = document.querySelector(`[data-dsh-ol-spark="${n.id}"]`);
-                if (cell && cell.scrollIntoView) cell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-              }, 20);
-            }
-            showNotice(label);
-          }
-        }),
-        toast ? h('div', { className: 'dsh-ol-toast' }, toast) : null
+        isBoard
+          ? h(ThoughtBoard, {
+              board: effectiveBoard,
+              sessionId,
+              sessionTitle: effectiveHeaderTitle,
+              lang,
+              i18n,
+              nodesCount: nodes.length,
+              isFilterActive: Boolean(lens !== 'all' || query.trim() || fileFilter),
+              matchesCard: matchesNode,
+              isRefining: refining,
+              isStreamingPreview: Boolean(livePreview),
+              fitTrigger: boardFitTrigger,
+              onQuoteNode: (nodeId) => {
+                const n = nodeById.get(nodeId);
+                if (!n) return;
+                handleQuote(n, n.why ? i18n.boardWhyLabel : '', n.why || '');
+              },
+              onRevealInTree: (nodeId) => {
+                setViewMode('tree');
+                jumpTo(nodeId);
+              },
+              onDoubleClickNode: (nodeId) => {
+                const n = nodeById.get(nodeId);
+                if (!n) return;
+                setViewMode('tree');
+                void handleDoubleClickNode(n);
+              },
+              onOpenFile: openFileInDsh,
+              onOpenBranch: openSubagentInDsh,
+              onCopyMermaid: (mmd) => {
+                copyTextFallback(mmd);
+                showNotice(i18n.toastMermaidCopied);
+              },
+              onCopyHandoff: (md) => {
+                if (!md) return;
+                copyTextFallback(md);
+                showNotice(i18n.toastStageCopied);
+              },
+              onCopyOutcome: (md) => {
+                if (!md) return;
+                copyTextFallback(md);
+                showNotice(i18n.toastOutcomeCopied);
+              }
+            })
+          : h('div', { className: 'dsh-ol-scroll', ref: scrollRef, onMouseLeave: () => { setHoveredFile(''); setHoveredNodeId(null); } },
+              nodes.length === 0
+                ? h('div', { className: 'dsh-ol-empty' }, i18n.empty)
+                : roots.length === 0
+                  ? h('div', { className: 'dsh-ol-empty' }, lens === 'qa' && !query.trim() && !fileFilter ? i18n.qaEmpty : i18n.noMatch)
+                  : rootEls
+            ),
+        !isBoard
+          ? h(AttentionRuler, {
+              ruler: payload.ruler,
+              nodes,
+              highlightedId,
+              linkedNodeIds,
+              detail,
+              isBound: Boolean(sessionId),
+              lang,
+              i18n,
+              scrollerRef: scrollRef,
+              scrollToEndRef: scrollRulerEndRef,
+              hasInitScrollRef,
+              isUnreadWakeup,
+              onSetDensity: handleSetDensity,
+              onQuoteZipper: handleQuoteZipper,
+              onSelectNode: (id) => {
+                const n = nodeById.get(id);
+                if (!n) return;
+                expandNodeFromRuler(n);
+                const latestId = getLatestNodeId(payload);
+                userSelectedRef.current = Boolean(latestId && n.id !== latestId);
+                setHighlightedId(n.id);
+                const label = n.isTopicGroup ? n.title : `${formatTurn(n.turn)} ${n.title}`;
+                if (typeof document !== 'undefined') {
+                  setTimeout(() => {
+                    const el = document.querySelector(`[data-dsh-ol-node="${n.id}"]`);
+                    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    const cell = document.querySelector(`[data-dsh-ol-spark="${n.id}"]`);
+                    if (cell && cell.scrollIntoView) cell.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+                  }, 20);
+                }
+                showNotice(label);
+              }
+            })
+          : null,
+        toast
+          ? h('div', { className: `dsh-ol-toast${toastAction ? ' has-action' : ''}` },
+              h('span', null, toast),
+              toastAction
+                ? h('button', {
+                    type: 'button',
+                    className: 'dsh-ol-toast-action',
+                    onClick: () => {
+                      if (toastTimerRef.current) {
+                        clearTimeout(toastTimerRef.current);
+                        toastTimerRef.current = null;
+                      }
+                      const fn = toastAction.onClick;
+                      setToast('');
+                      setToastAction(null);
+                      if (typeof fn === 'function') fn();
+                    }
+                  }, toastAction.label)
+                : null
+            )
+          : null
       );
     }
 
@@ -4863,6 +7244,7 @@
       SafeOutlineTab,
       COPY_STRINGS,
       DENSITY_HELPERS,
+      BOARD_LAYOUT_HELPERS,
       default: { name: PLUGIN_ID, inject, apply }
     };
   }
