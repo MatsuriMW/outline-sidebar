@@ -97,6 +97,7 @@ for (const [label, text] of [
   ['styles.css', sidecarStyles],
   ['icons.js', sidecarIcons],
   ['ruler.js', sidecarRuler],
+  ['board.js', fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8')],
   ['app.js', sidecarApp]
 ]) {
   assert(!text.includes('http://') && !text.includes('https://'), `Zero external URLs in sidecar ${label}`);
@@ -106,7 +107,9 @@ assert(
   sidecarHtml.includes('__OUTLINE_STYLES__') &&
     sidecarHtml.includes('__OUTLINE_ICONS__') &&
     sidecarHtml.includes('__OUTLINE_DENSITY__') &&
+    sidecarHtml.includes('__OUTLINE_BOARD_LAYOUT__') &&
     sidecarHtml.includes('__OUTLINE_RULER__') &&
+    sidecarHtml.includes('__OUTLINE_BOARD__') &&
     sidecarHtml.includes('__OUTLINE_APP__'),
   'sidecar index.html uses inline assembly markers'
 );
@@ -3086,12 +3089,16 @@ for (const rel of [
   const codexAssembled = codexMainMod.readAssembledPanelHtml();
   for (const [label, html] of [['AGY', agyAssembled], ['Codex', codexAssembled]]) {
     assert(html.includes('window.__OUTLINE_DENSITY__'), `${label} assembled HTML inlines window.__OUTLINE_DENSITY__`);
+    assert(html.includes('window.__OUTLINE_BOARD_LAYOUT__'), `${label} assembled HTML inlines window.__OUTLINE_BOARD_LAYOUT__`);
     assert(html.includes('window.__OUTLINE_RULER__'), `${label} assembled HTML inlines window.__OUTLINE_RULER__`);
+    assert(html.includes('window.__OUTLINE_BOARD__'), `${label} assembled HTML inlines window.__OUTLINE_BOARD__`);
     assert(
       !html.includes('/* __OUTLINE_STYLES__ */') &&
         !html.includes('/* __OUTLINE_ICONS__ */') &&
         !html.includes('/* __OUTLINE_DENSITY__ */') &&
+        !html.includes('/* __OUTLINE_BOARD_LAYOUT__ */') &&
         !html.includes('/* __OUTLINE_RULER__ */') &&
+        !html.includes('/* __OUTLINE_BOARD__ */') &&
         !html.includes('/* __OUTLINE_APP__ */'),
       `${label} assembled HTML has no unresolved markers`
     );
@@ -3960,7 +3967,9 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const wbResRead = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: wbServer.PANEL_RESOURCE_URI } });
     const wbHtml = wbResRead.result.contents[0].text;
     assert(wbHtml.includes('window.__OUTLINE_DENSITY__'), 'WorkBuddy HTML inlines __OUTLINE_DENSITY__');
+    assert(wbHtml.includes('window.__OUTLINE_BOARD_LAYOUT__'), 'WorkBuddy HTML inlines __OUTLINE_BOARD_LAYOUT__');
     assert(wbHtml.includes('window.__OUTLINE_RULER__'), 'WorkBuddy HTML inlines __OUTLINE_RULER__');
+    assert(wbHtml.includes('window.__OUTLINE_BOARD__'), 'WorkBuddy HTML inlines __OUTLINE_BOARD__');
     assert(wbHtml.includes('host/getWBCurrentSessionId'), 'WorkBuddy HTML includes host/getWBCurrentSessionId auto-bind');
     assert(wbHtml.includes("hostLabel: 'WorkBuddy'"), 'WorkBuddy HTML sets hostLabel to WorkBuddy');
     assert(wbHtml.includes("sendRpc('ui/update-model-context'"), 'WorkBuddy Quote uses ui/update-model-context');
@@ -4279,6 +4288,12 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert(!src.includes('board_state') && !src.includes('board_annotate'), `${rel} must not add board write endpoints`);
   }
+  // 10. UI single-source & accessibility checks
+  const boardUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8');
+  assert(!boardUiSrc.includes('buildMermaidLocal') && boardUiSrc.includes('engine.boardToMermaid'), 'board.js reuses engine.boardToMermaid');
+  assert(boardUiSrc.includes("addEventListener('keydown'"), 'board.js supports keyboard selection on cards');
+  const stylesUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+  assert(stylesUiSrc.includes('.toast.visible.has-action'), 'styles.css keeps action toast clickable in Tree view');
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
 }
 

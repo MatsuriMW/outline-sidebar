@@ -44,7 +44,9 @@ const ASSET_PATHS = {
   styles: path.join(SIDECAR_DIR, 'styles.css'),
   icons: path.join(SIDECAR_DIR, 'icons.js'),
   density: path.join(REPO_ROOT, 'lib', 'density-model.mjs'),
+  boardLayout: path.join(REPO_ROOT, 'lib', 'board-layout.mjs'),
   ruler: path.join(SIDECAR_DIR, 'ruler.js'),
+  board: path.join(SIDECAR_DIR, 'board.js'),
   app: path.join(SIDECAR_DIR, 'app.js'),
   shim: path.join(__dirname, 'mcp-app-shim.js')
 };
@@ -183,7 +185,12 @@ export function readAssembledPanelHtml() {
     fs.readFileSync(ASSET_PATHS.density, 'utf8'),
     '__OUTLINE_DENSITY__'
   );
+  const boardLayout = wrapZeroImportEsmAsGlobal(
+    fs.readFileSync(ASSET_PATHS.boardLayout, 'utf8'),
+    '__OUTLINE_BOARD_LAYOUT__'
+  );
   const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
+  const board = fs.readFileSync(ASSET_PATHS.board, 'utf8');
   const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
   const shim = fs.readFileSync(ASSET_PATHS.shim, 'utf8');
   const assembled = tpl
@@ -191,7 +198,9 @@ export function readAssembledPanelHtml() {
     .replace('/* __OUTLINE_STYLES__ */', () => styles)
     .replace('/* __OUTLINE_ICONS__ */', () => icons)
     .replace('/* __OUTLINE_DENSITY__ */', () => density)
+    .replace('/* __OUTLINE_BOARD_LAYOUT__ */', () => boardLayout)
     .replace('/* __OUTLINE_RULER__ */', () => ruler)
+    .replace('/* __OUTLINE_BOARD__ */', () => board)
     .replace('/* __OUTLINE_APP__ */', () => app);
   assetCache.sig = sig;
   assetCache.html = assembled;

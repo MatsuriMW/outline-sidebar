@@ -14,6 +14,10 @@
     <div class="top-zone">
       <div class="title-bar">
         <div class="session-title" id="sessionTitle">会话认知目录</div>
+        <div class="view-toggle" id="viewToggle" role="tablist" aria-label="View mode">
+          <button type="button" class="view-toggle-btn active" data-view="tree" id="viewTreeBtn" role="tab" aria-selected="true">目录</button>
+          <button type="button" class="view-toggle-btn" data-view="board" id="viewBoardBtn" role="tab" aria-selected="false">白板</button>
+        </div>
         <div class="header-actions">
           <button class="icon-btn" id="refreshBtn" aria-label="Refresh"></button>
           <button class="icon-btn" id="refineBtn" style="display:none;" aria-label="Refine"></button>
@@ -48,6 +52,7 @@
     </div>
 
     <div class="tree-scroll" id="treeContainer"></div>
+    <div class="board-stage" id="boardStage" style="display:none;"></div>
 
     <div class="ruler-wrap">
       <div class="zipper-popover" id="zipperPopover"></div>
@@ -96,7 +101,13 @@
 /* __OUTLINE_DENSITY__ */
   </script>
   <script>
+/* __OUTLINE_BOARD_LAYOUT__ */
+  </script>
+  <script>
 /* __OUTLINE_RULER__ */
+  </script>
+  <script>
+/* __OUTLINE_BOARD__ */
   </script>
   <script>
 /* __OUTLINE_APP__ */
