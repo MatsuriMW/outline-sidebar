@@ -513,6 +513,20 @@
       .dsh-outline-root.is-board .dsh-ol-top { padding: 9px 12px 7px; }
       .dsh-outline-root.is-board .dsh-ol-titlebar { margin-bottom: 6px; }
       .dsh-outline-root.is-board .dsh-ol-toast { bottom: 56px; pointer-events: auto; }
+      .dsh-outline-root.is-global .dsh-ol-controls, .dsh-outline-root.is-global .dsh-ol-ffbar, .dsh-outline-root.is-global .dsh-ol-parentbar { display: none; }
+      .dsh-ol-gbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 3px 0 1px; font-size: 10px; color: var(--dsh-ol-sec); }
+      .dsh-ol-ggroup { display: inline-flex; align-items: center; gap: 1px; border: 1px solid var(--dsh-ol-border); border-radius: 5px; padding: 1px; background: var(--dsh-ol-elevated); }
+      .dsh-ol-gbtn { border: none; background: transparent; color: var(--dsh-ol-muted); font-family: inherit; font-size: 10px; line-height: 1; height: 18px; padding: 0 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-gbtn:hover { color: var(--dsh-ol-text); }
+      .dsh-ol-gbtn.active { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: 600; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06); }
+      .dsh-ol-gbtn.warn.active { color: var(--dsh-ol-b-orange); }
+      .dsh-ol-gbtn.conflict.active { color: var(--dsh-ol-b-red); }
+      .dsh-ol-gact { height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10px; line-height: 1; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-gact:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-gstat { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); margin-left: 2px; white-space: nowrap; }
+      .dsh-ol-gpartial { font-size: 9.5px; color: var(--dsh-ol-b-orange); background: var(--dsh-ol-b-orange-tint); border: 1px solid var(--dsh-ol-b-orange-border); border-radius: 4px; padding: 1px 4px; white-space: nowrap; }
+      .dsh-ol-board-blk.conflict { border-color: var(--dsh-ol-b-red-border); box-shadow: 0 0 0 1px var(--dsh-ol-b-red-border); }
+      .dsh-ol-board-bconflict { font-size: 9px; font-weight: 600; color: var(--dsh-ol-b-red); background: var(--dsh-ol-b-red-tint); border: 1px solid var(--dsh-ol-b-red-border); border-radius: 4px; padding: 0 4px; line-height: 14px; flex-shrink: 0; }
       .dsh-ol-toast-action { margin-left: 8px; border: 1px solid color-mix(in srgb, var(--dsh-ol-bg) 35%, transparent); background: color-mix(in srgb, var(--dsh-ol-bg) 16%, transparent); color: var(--dsh-ol-bg); font-family: inherit; font-size: 10.5px; font-weight: 600; border-radius: 4px; padding: 1px 6px; cursor: pointer; }
       .dsh-ol-toast.has-action { pointer-events: auto; }
       .dsh-ol-refinebar { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px 7px; margin-bottom: 7px; border-radius: 6px; border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); font-size: 11px; line-height: 1.35; color: var(--dsh-ol-text); overflow: hidden; }
@@ -585,6 +599,12 @@
       .dsh-ol-board-edge.e-blocks { color: var(--dsh-ol-b-red); }
       .dsh-ol-board-edge.e-raises { color: var(--dsh-ol-b-yellow); }
       .dsh-ol-board-edge.e-resolves { color: var(--dsh-ol-b-green); }
+      .dsh-ol-board-edge.e-file_conflict { color: var(--dsh-ol-b-red); }
+      .dsh-ol-board-edge.e-file_handoff { color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-edge.e-lineage { color: var(--dsh-ol-b-violet); }
+      .dsh-ol-board-edge.e-ref_handoff { color: var(--dsh-ol-b-orange); }
+      .dsh-ol-board-edge.e-depends_on { color: var(--dsh-ol-b-yellow); }
+      .dsh-ol-board-edge.e-parallel_explore { color: var(--dsh-ol-b-gray); }
       .dsh-ol-board-eline { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; }
       .dsh-ol-board-edge.semantic .dsh-ol-board-eline { stroke-width: 1.75; }
       .dsh-ol-board-earrow { fill: currentColor; }
@@ -967,6 +987,27 @@
         updatePromptInserted: "已填入输入框并复制升级指令",
         updateVersionDiff: "当前 v{cur} → 最新 v{next}",
         updateHighlightsTitle: "更新要点",
+        viewGlobal: "全局",
+        viewGlobalTip: "全局思维链（当前宿主并行会话）",
+        globalScopeWorkspace: "当前工作区",
+        globalScopeAll: "全部工作区",
+        globalTimeToday: "今日",
+        globalTime7d: "近 7 天",
+        globalFilterAll: "全部",
+        globalFilterAttention: "待我介入",
+        globalFilterConflicts: "有冲突",
+        globalFocusCurrent: "聚焦当前会话",
+        globalCopyMd: "复制全局态势 Markdown",
+        globalCopiedMd: "已复制全局态势 Markdown",
+        globalEmpty: "当前筛选条件下暂无并行会话",
+        globalOpenSession: "跳转对话 ↗",
+        globalQuoteToCurrent: "引用到当前对话",
+        globalPartialSync: "部分同步",
+        globalConflictBadge: "冲突",
+        globalSessionsCount: "{n} 会话",
+        globalSynthesizeBtn: "串联脉络",
+        globalSynthesizing: "串联中…",
+        globalSynthesized: "已更新全局关联",
         langBtnLabel: "中",
         langAutoTip: "界面语言：自动（当前中文）· 点击切换",
         langLockedTip: "界面语言：已锁定中文 · 点击切换",
@@ -1235,6 +1276,27 @@
         updatePromptInserted: "Inserted upgrade prompt into composer & copied",
         updateVersionDiff: "Current v{cur} → Latest v{next}",
         updateHighlightsTitle: "Highlights",
+        viewGlobal: "Global",
+        viewGlobalTip: "Global thought chain (parallel sessions)",
+        globalScopeWorkspace: "Workspace",
+        globalScopeAll: "All workspaces",
+        globalTimeToday: "Today",
+        globalTime7d: "Last 7d",
+        globalFilterAll: "All",
+        globalFilterAttention: "Needs me",
+        globalFilterConflicts: "Conflicts",
+        globalFocusCurrent: "Focus current",
+        globalCopyMd: "Copy global Markdown",
+        globalCopiedMd: "Copied global situation Markdown",
+        globalEmpty: "No parallel sessions match filters",
+        globalOpenSession: "Jump to chat ↗",
+        globalQuoteToCurrent: "Quote to current chat",
+        globalPartialSync: "Partial sync",
+        globalConflictBadge: "Conflict",
+        globalSessionsCount: "{n} sessions",
+        globalSynthesizeBtn: "Link threads",
+        globalSynthesizing: "Linking…",
+        globalSynthesized: "Global links updated",
         langBtnLabel: "EN",
         langAutoTip: "Language: Auto (English) · Click to switch",
         langLockedTip: "Language: English (locked) · Click to switch",
@@ -1450,6 +1512,7 @@
         updateBtnDismissedTip: (v) => formatTpl(d.updateBtnDismissedTip, { v }),
         updateUpToDate: (v) => formatTpl(d.updateUpToDate, { v }),
         updateVersionDiff: (cur, next) => formatTpl(d.updateVersionDiff, { cur, next }),
+        globalSessionsCount: (n) => formatTpl(d.globalSessionsCount, { n }),
         boardStageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
         boardCollapsedSummary: (steps, decisions, pivots) => {
           const parts = [];
@@ -4800,7 +4863,7 @@
       }
     }
 
-    const BOARD_EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises']);
+    const BOARD_EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'file_handoff', 'ref_handoff', 'parallel_explore']);
     const BOARD_PHASE_ZH = { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' };
     const BOARD_PHASE_EN = { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' };
     const BOARD_STEP_ZH = { goal: '目标', question: '提问', hypothesis: '假设', finding: '发现', pivot: '转向', decision: '定论', action: '行动', blocker: '阻塞' };
@@ -5603,7 +5666,7 @@
           onPointerCancel: handlePointerUp
         },
           !layout
-            ? h('div', { className: 'dsh-ol-board-empty' }, i18n.boardEmptyWait)
+            ? h('div', { className: 'dsh-ol-board-empty' }, board && board.boardKind === 'global' ? i18n.globalEmpty : i18n.boardEmptyWait)
             : h('div', {
                 className: `dsh-ol-board-world${camAnimating ? ' cam-anim' : ''}`,
                 style: {
@@ -5650,7 +5713,7 @@
                     const blkTitle = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
                     const isCol = Boolean(blk.isCollapsed);
                     const isPulse = pulseTarget.blockId === blk.id;
-                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
+                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${blk.hasConflict ? ' conflict' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
                     if (isCol) {
                       const meta = i18n.boardCollapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
                       return h('div', {
@@ -5667,6 +5730,7 @@
                           h('span', { className: 'dsh-ol-board-bidx' }, idxBadge),
                           blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
                           h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
+                          blk.hasConflict ? h('span', { className: 'dsh-ol-board-bconflict' }, i18n.globalConflictBadge) : null,
                           blk.isActive ? h('span', { className: 'dsh-ol-board-bact' }, blk.hasDoing ? i18n.boardStageActiveBadge : i18n.boardStageCurrentBadge) : null,
                           blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
                           h('button', {
@@ -6050,8 +6114,10 @@
                   )
                 : null,
               h('div', { className: 'dsh-ol-board-iacts' },
-                h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onQuoteNode && onQuoteNode(selCard.id) }, ICON_QUOTE(), h('span', null, i18n.quote)),
-                h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onRevealInTree && onRevealInTree(selCard.id) }, i18n.boardReveal),
+                h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onQuoteNode && onQuoteNode(selCard.id) }, ICON_QUOTE(), h('span', null, board && board.boardKind === 'global' ? i18n.globalQuoteToCurrent : i18n.quote)),
+                !(board && board.boardKind === 'global' && selCard.sourceSessionId && selCard.sourceSessionId !== sessionId)
+                  ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onRevealInTree && onRevealInTree(selCard.id) }, i18n.boardReveal)
+                  : null,
                 selCard.touchedFiles && selCard.touchedFiles[0] ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenFile && onOpenFile(selCard.touchedFiles[0]) }, ICON_FILE(), h('span', null, i18n.boardOpenFile)) : null,
                 selCard.isBranch && selCard.branchMeta && (selCard.branchMeta.sessionId || selCard.branchMeta.conversationId) ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenBranch && onOpenBranch(selCard.branchMeta) }, ICON_EXTERNAL(), h('span', null, i18n.boardOpenChat)) : null
               )
@@ -6114,6 +6180,13 @@
       const [updatePopoverOpen, setUpdatePopoverOpen] = useState(false);
       const [updateChecking, setUpdateChecking] = useState(false);
       const [updateCheckStatus, setUpdateCheckStatus] = useState('');
+      const [globalScope, setGlobalScope] = useState('workspace');
+      const [globalTimeWindow, setGlobalTimeWindow] = useState('today');
+      const [globalFilter, setGlobalFilter] = useState('all');
+      const [globalBoard, setGlobalBoard] = useState(null);
+      const [globalMarkdown, setGlobalMarkdown] = useState('');
+      const [globalPartialSync, setGlobalPartialSync] = useState(false);
+      const [globalLoading, setGlobalLoading] = useState(false);
 
       const detail = densityState.detail;
       const rootRef = useRef(null);
@@ -7905,7 +7978,42 @@
         return () => window.removeEventListener('keydown', onKey);
       }, [viewMode]);
 
-      const isBoard = viewMode === 'board';
+      const fetchGlobalOutline = useCallback(async (opts = {}) => {
+        if (!sessionId) return;
+        const sc = opts.scope || globalScope;
+        const tw = opts.timeWindow || globalTimeWindow;
+        const fl = opts.filter || globalFilter;
+        setGlobalLoading(true);
+        try {
+          const qs = new URLSearchParams({
+            sessionId,
+            scope: sc,
+            timeWindow: tw,
+            filter: fl,
+            lang
+          });
+          if (payload && payload.workspace) qs.set('workspace', payload.workspace);
+          const res = await fetch(apiUrl(`/global-outline?${qs.toString()}`), { cache: 'no-store' });
+          const data = await res.json();
+          if (data && data.ok && data.value && aliveRef.current) {
+            setGlobalBoard(data.value.board || null);
+            setGlobalMarkdown(data.value.markdown || '');
+            setGlobalPartialSync(Boolean(data.value.partialSync));
+          }
+        } catch {}
+        finally {
+          if (aliveRef.current) setGlobalLoading(false);
+        }
+      }, [sessionId, globalScope, globalTimeWindow, globalFilter, lang, payload && payload.workspace]);
+
+      useEffect(() => {
+        if (viewMode === 'global') {
+          void fetchGlobalOutline();
+        }
+      }, [viewMode, globalScope, globalTimeWindow, globalFilter, sessionId, fetchGlobalOutline]);
+
+      const isGlobal = viewMode === 'global';
+      const isBoard = viewMode === 'board' || isGlobal;
       const livePreview = refining && refineProgress && refineProgress.previewPayload ? refineProgress.previewPayload : null;
       const effectiveBoard = livePreview && livePreview.board ? livePreview.board : payload.board;
       const effectiveHeaderTitle =
@@ -7968,7 +8076,7 @@
       return h(
         'div',
         {
-          className: `dsh-outline-root${isBoard ? ' is-board' : ''}`,
+          className: `dsh-outline-root${isBoard ? ' is-board' : ''}${isGlobal ? ' is-global' : ''}`,
           ref: rootRef,
           'data-force-theme': forceTheme || undefined,
           style: { position: 'relative' }
@@ -7979,23 +8087,34 @@
             h('div', { className: 'dsh-ol-viewtoggle', role: 'tablist', 'aria-label': i18n.viewModeLabel },
               h('button', {
                 type: 'button',
-                className: `dsh-ol-viewbtn${!isBoard ? ' active' : ''}`,
+                className: `dsh-ol-viewbtn${viewMode === 'tree' ? ' active' : ''}`,
                 role: 'tab',
-                'aria-selected': !isBoard,
+                'aria-selected': viewMode === 'tree',
                 title: i18n.viewTreeTip,
                 onClick: () => setViewMode('tree')
               }, i18n.viewTree),
               h('button', {
                 type: 'button',
-                className: `dsh-ol-viewbtn${isBoard ? ' active' : ''}`,
+                className: `dsh-ol-viewbtn${viewMode === 'board' ? ' active' : ''}`,
                 role: 'tab',
-                'aria-selected': isBoard,
+                'aria-selected': viewMode === 'board',
                 title: i18n.viewBoardTip,
                 onClick: () => {
                   setViewMode('board');
                   setBoardFitTrigger((v) => v + 1);
                 }
-              }, i18n.viewBoard)
+              }, i18n.viewBoard),
+              h('button', {
+                type: 'button',
+                className: `dsh-ol-viewbtn${isGlobal ? ' active' : ''}`,
+                role: 'tab',
+                'aria-selected': isGlobal,
+                title: i18n.viewGlobalTip,
+                onClick: () => {
+                  setViewMode('global');
+                  setBoardFitTrigger((v) => v + 1);
+                }
+              }, i18n.viewGlobal)
             ),
             h('div', { className: 'dsh-ol-actions' },
               h('button', {
@@ -8370,9 +8489,101 @@
                 h('span', null, `${i18n.filterFilePrefix}${fileFilter} (${(indexes.fileToNodes.get(fileFilter) || []).length})`),
                 h('button', { type: 'button', 'aria-label': i18n.clearFileFilter, onClick: () => setFileFilter('') }, '×')
               )
+            : null,
+          isGlobal
+            ? (() => {
+                const st = (globalBoard && globalBoard.globalStats) || {};
+                return h('div', { className: 'dsh-ol-gbar' },
+                  h('div', { className: 'dsh-ol-ggroup' },
+                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalScope === 'workspace' ? ' active' : ''}`, onClick: () => setGlobalScope('workspace') }, i18n.globalScopeWorkspace),
+                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalScope === 'all' ? ' active' : ''}`, onClick: () => setGlobalScope('all') }, i18n.globalScopeAll)
+                  ),
+                  h('div', { className: 'dsh-ol-ggroup' },
+                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalTimeWindow === 'today' ? ' active' : ''}`, onClick: () => setGlobalTimeWindow('today') }, i18n.globalTimeToday),
+                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalTimeWindow === '7d' ? ' active' : ''}`, onClick: () => setGlobalTimeWindow('7d') }, i18n.globalTime7d)
+                  ),
+                  h('div', { className: 'dsh-ol-ggroup' },
+                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalFilter === 'all' ? ' active' : ''}`, onClick: () => setGlobalFilter('all') }, i18n.globalFilterAll),
+                    h('button', { type: 'button', className: `dsh-ol-gbtn warn${globalFilter === 'attention' ? ' active' : ''}`, onClick: () => setGlobalFilter('attention') }, `${i18n.globalFilterAttention}${st.attentionCount ? ` ${st.attentionCount}` : ''}`),
+                    h('button', { type: 'button', className: `dsh-ol-gbtn conflict${globalFilter === 'conflicts' ? ' active' : ''}`, onClick: () => setGlobalFilter('conflicts') }, `${i18n.globalFilterConflicts}${st.conflictCount ? ` ${st.conflictCount}` : ''}`)
+                  ),
+                  h('span', { className: 'dsh-ol-gstat' }, i18n.globalSessionsCount(st.totalSessions || 0)),
+                  globalPartialSync ? h('span', { className: 'dsh-ol-gpartial' }, i18n.globalPartialSync) : null,
+                  h('span', { style: { flex: 1, minWidth: '2px' } }),
+                  sessionId
+                    ? h('button', {
+                        type: 'button',
+                        className: 'dsh-ol-gact',
+                        title: i18n.globalFocusCurrent,
+                        onClick: () => {
+                          if (boardApiRef.current && boardApiRef.current.focusCurrent) boardApiRef.current.focusCurrent();
+                        }
+                      }, ICON_TARGET(), h('span', null, i18n.globalFocusCurrent))
+                    : null,
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-ol-gact',
+                    title: i18n.globalCopyMd,
+                    onClick: () => {
+                      if (globalMarkdown) {
+                        copyTextFallback(globalMarkdown);
+                        showNotice(i18n.globalCopiedMd);
+                      }
+                    }
+                  }, ICON_COPY())
+                );
+              })()
             : null
         ),
-        isBoard
+        isGlobal
+          ? h(ThoughtBoard, {
+              board: globalBoard,
+              sessionId: `global:${sessionId || ''}`,
+              sessionTitle: i18n.viewGlobalTip,
+              lang,
+              i18n,
+              nodesCount: globalBoard && Array.isArray(globalBoard.cards) ? globalBoard.cards.length : 0,
+              isFilterActive: false,
+              matchesCard: () => true,
+              isRefining: globalLoading,
+              isStreamingPreview: false,
+              fitTrigger: boardFitTrigger,
+              boardApiRef,
+              onQuoteNode: (nodeId) => {
+                const gc = globalBoard && Array.isArray(globalBoard.cards)
+                  ? globalBoard.cards.find((c) => c.id === nodeId)
+                  : null;
+                if (!gc) return;
+                const prefix = gc.sourceSessionTitle ? `[${gc.sourceSessionTitle}] ` : '';
+                const text = `${prefix}${gc.turn > 0 ? `#${gc.turn} ` : ''}${gc.title || ''}${gc.conclusion ? ` — ${gc.conclusion}` : ''}`;
+                prefillDshComposer(text, sessionId, getHostCtx, {
+                  title: gc.title || '',
+                  turn: gc.turn || 0,
+                  conclusion: gc.conclusion || ''
+                });
+                copyTextFallback(text);
+                showNotice(i18n.quotedMsg);
+              },
+              onRevealInTree: () => {},
+              onDoubleClickNode: () => {},
+              onOpenFile: openFileInDsh,
+              onOpenBranch: openSubagentInDsh,
+              onCopyMermaid: (mmd) => {
+                copyTextFallback(mmd);
+                showNotice(i18n.toastMermaidCopied);
+              },
+              onCopyHandoff: (md) => {
+                if (!md) return;
+                copyTextFallback(md);
+                showNotice(i18n.toastStageCopied);
+              },
+              onCopyOutcome: (md) => {
+                if (!md) return;
+                copyTextFallback(md);
+                showNotice(i18n.toastOutcomeCopied);
+              }
+            })
+          : isBoard
           ? h(ThoughtBoard, {
               board: effectiveBoard,
               sessionId,

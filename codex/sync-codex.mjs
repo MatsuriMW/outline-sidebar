@@ -30,6 +30,8 @@ const SYNC_MAP = [
   ['lib/density-model.mjs', 'lib/density-model.mjs'],
   ['lib/board-core.mjs', 'lib/board-core.mjs'],
   ['lib/board-layout.mjs', 'lib/board-layout.mjs'],
+  ['lib/global-board-core.mjs', 'lib/global-board-core.mjs'],
+  ['lib/global-discovery.mjs', 'lib/global-discovery.mjs'],
   ['lib/ruler.mjs', 'lib/ruler.mjs'],
   ['lib/turn-builder.mjs', 'lib/turn-builder.mjs'],
   ['lib/parsers/agy-transcript.mjs', 'lib/parsers/agy-transcript.mjs'],

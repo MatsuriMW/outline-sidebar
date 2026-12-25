@@ -1,5 +1,5 @@
 window.__OUTLINE_BOARD__ = (function () {
-  const EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises']);
+  const EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'file_handoff', 'ref_handoff', 'parallel_explore']);
 
   function getLayoutEngine() {
     return window.__OUTLINE_BOARD_LAYOUT__ || null;
@@ -65,6 +65,7 @@ window.__OUTLINE_BOARD__ = (function () {
     let camAnimTimer = null;
     let pulseTimer = null;
     let lastConvKey = '';
+    let lastRealConvId = '';
     let panDrag = null;
     let suppressClickUntil = 0;
     let isRefiningFlag = false;
@@ -95,6 +96,10 @@ window.__OUTLINE_BOARD__ = (function () {
         zh: d.isZh,
         emptyUnbound: d.boardEmptyUnbound,
         emptyWait: d.boardEmptyWait,
+        globalEmpty: d.globalEmpty || (d.isZh ? '当前筛选条件下暂无并行会话' : 'No parallel sessions match the current filters'),
+        globalOpenSession: d.globalOpenSession || (d.isZh ? '跳转对话 ↗' : 'Open chat ↗'),
+        globalQuoteToCurrent: d.globalQuoteToCurrent || (d.isZh ? '引用到当前对话' : 'Quote to current chat'),
+        globalConflictBadge: d.globalConflictBadge || (d.isZh ? '冲突' : 'Conflict'),
         draftBadge: d.boardDraftHint,
         draftRefiningBadge: d.boardDraftRefiningHint,
         pivotsTitle: d.boardPivotsTitle,
@@ -523,15 +528,25 @@ window.__OUTLINE_BOARD__ = (function () {
       });
     }
 
+    function isGlobalBoard() {
+      return Boolean(lastBoardVm && lastBoardVm.boardKind === 'global');
+    }
+
     function renderPivotStrip() {
       if (!dom || !lastBoardVm) return;
       const l = labels();
+      const isGlobal = isGlobalBoard();
       const pivots = Array.isArray(lastBoardVm.pivots) ? lastBoardVm.pivots : [];
       const blocks = Array.isArray(lastBoardVm.blocks) ? lastBoardVm.blocks : [];
       const attentionIds = Array.isArray(lastBoardVm.attentionCardIds) ? lastBoardVm.attentionCardIds : [];
       const summary = String(lastBoardVm.summary || '').trim();
       const hasRealContent = Boolean(summary || pivots.length > 0);
-      if (!lastIsBound || lastNodesLen === 0) {
+      if (!isGlobal && (!lastIsBound || lastNodesLen === 0)) {
+        dom.pivotStrip.style.display = 'none';
+        dom.pivotStrip.innerHTML = '';
+        return;
+      }
+      if (isGlobal && blocks.length === 0) {
         dom.pivotStrip.style.display = 'none';
         dom.pivotStrip.innerHTML = '';
         return;
@@ -675,11 +690,18 @@ window.__OUTLINE_BOARD__ = (function () {
       const turnText = card.isBranch ? '↳' : card.turn > 0 ? formatTurn(card.turn) : '';
       const files = Array.isArray(card.touchedFiles) ? card.touchedFiles : [];
       const firstFile = files[0] || '';
+      const isGlobal = isGlobalBoard();
       const branchConvId = card.isBranch && card.branchMeta && card.branchMeta.conversationId
         ? String(card.branchMeta.conversationId)
         : '';
+      const globalConvId = isGlobal && card.sourceSessionId ? String(card.sourceSessionId) : '';
+      const targetConvId = branchConvId || globalConvId;
+      const isOtherSession = Boolean(isGlobal && card.sourceSessionId && card.sourceSessionId !== lastRealConvId);
 
       const metaRows = [];
+      if (isGlobal && card.sourceSessionTitle) {
+        metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.zh ? '会话' : 'Chat')}</span><span class="board-insp-val">${escapeHtml(card.sourceSessionTitle)}</span></div>`);
+      }
       if (card.conclusion) {
         metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.concLabel)}</span><span class="board-insp-val">${escapeHtml(card.conclusion)}</span></div>`);
       }
@@ -690,14 +712,16 @@ window.__OUTLINE_BOARD__ = (function () {
       }
 
       const acts = [
-        `<button type="button" class="board-insp-btn" data-insp-cmd="quote">${ICON_QUOTE}<span>${escapeHtml(l.quote)}</span></button>`,
-        `<button type="button" class="board-insp-btn" data-insp-cmd="reveal">${escapeHtml(l.reveal)}</button>`
+        `<button type="button" class="board-insp-btn" data-insp-cmd="quote">${ICON_QUOTE}<span>${escapeHtml(isGlobal ? l.globalQuoteToCurrent : l.quote)}</span></button>`
       ];
+      if (!isOtherSession) {
+        acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="reveal">${escapeHtml(l.reveal)}</button>`);
+      }
       if (firstFile) {
         acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="open-file" data-insp-path="${escapeHtml(firstFile)}">${ICON_FILE}<span>${escapeHtml(l.openFile)}</span></button>`);
       }
-      if (branchConvId) {
-        acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="open-conv" data-insp-conv="${escapeHtml(branchConvId)}">${ICON_EXTERNAL}<span>${escapeHtml(l.openChat)}</span></button>`);
+      if (targetConvId) {
+        acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="open-conv" data-insp-conv="${escapeHtml(targetConvId)}">${ICON_EXTERNAL}<span>${escapeHtml(isGlobal ? l.globalOpenSession : l.openChat)}</span></button>`);
       }
 
       dom.inspector.style.display = 'flex';
@@ -721,12 +745,14 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!ensureDom()) return;
       const engine = getLayoutEngine();
       const l = labels();
+      const isGlobal = isGlobalBoard();
+      const hasCards = Boolean(lastBoardVm && Array.isArray(lastBoardVm.cards) && lastBoardVm.cards.length > 0);
 
-      if (!lastIsBound || lastNodesLen === 0 || !lastBoardVm || !Array.isArray(lastBoardVm.cards) || lastBoardVm.cards.length === 0) {
+      if (!hasCards || (!isGlobal && (!lastIsBound || lastNodesLen === 0))) {
         dom.world.style.display = 'none';
         dom.controls.style.display = 'none';
         dom.empty.style.display = 'flex';
-        dom.empty.textContent = !lastIsBound ? l.emptyUnbound : l.emptyWait;
+        dom.empty.textContent = isGlobal ? l.globalEmpty : (!lastIsBound ? l.emptyUnbound : l.emptyWait);
         renderPivotStrip();
         selectedCardId = null;
         renderInspector();
@@ -823,10 +849,17 @@ window.__OUTLINE_BOARD__ = (function () {
             `is-c-${blk.colorKey || 'gray'}`,
             blk.isSynthetic ? 'is-synthetic' : '',
             blk.isActive ? 'is-active' : '',
+            blk.hasConflict ? 'is-conflict' : '',
             isCol ? 'is-collapsed' : ''
           ].filter(Boolean).join(' ');
           const rangeHtml = blk.turnRange
             ? `<span class="board-block-range">${escapeHtml(blk.turnRange)}</span>`
+            : '';
+          const conflictPillHtml = blk.hasConflict
+            ? `<span class="board-conflict-tag">${escapeHtml(l.globalConflictBadge)}</span>`
+            : '';
+          const openConvBtnHtml = isGlobal && blk.sourceSessionId
+            ? `<button type="button" class="board-block-open-btn" data-board-open-conv="${escapeHtml(blk.sourceSessionId)}" title="${escapeHtml(l.globalOpenSession)}" aria-label="${escapeHtml(l.globalOpenSession)}">${ICON_EXTERNAL || '↗'}</button>`
             : '';
           const activePillHtml = blk.isActive
             ? `<span class="board-block-active-pill">${escapeHtml(blk.hasDoing ? l.stageActiveBadge : l.stageCurrentBadge)}</span>`
@@ -841,8 +874,10 @@ window.__OUTLINE_BOARD__ = (function () {
               `    <span class="board-block-idx">${idxBadge}</span>`,
               phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
               `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+              `    ${conflictPillHtml}`,
               `    ${activePillHtml}`,
               `    ${rangeHtml}`,
+              `    ${openConvBtnHtml}`,
               `    ${foldBtnHtml}`,
               `  </div>`,
               `  <div class="board-block-collapsed-meta">${escapeHtml(metaText)}${blk.summary ? ` · ${escapeHtml(blk.summary)}` : ''}</div>`,
@@ -858,8 +893,10 @@ window.__OUTLINE_BOARD__ = (function () {
             `    <span class="board-block-idx">${idxBadge}</span>`,
             phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
             `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+            `    ${conflictPillHtml}`,
             `    ${activePillHtml}`,
             `    ${rangeHtml}`,
+            `    ${openConvBtnHtml}`,
             `    ${foldBtnHtml}`,
             `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>`,
             `  </div>`,
@@ -1121,6 +1158,11 @@ window.__OUTLINE_BOARD__ = (function () {
 
       stageEl.addEventListener('click', (e) => {
         if (Date.now() < suppressClickUntil) return;
+        const openConvBtn = e.target.closest('[data-board-open-conv]');
+        if (openConvBtn) {
+          if (onOpenConversation) onOpenConversation(openConvBtn.getAttribute('data-board-open-conv'));
+          return;
+        }
         const copyBlockBtn = e.target.closest('[data-board-copy-block]');
         if (copyBlockBtn) {
           const engine = getLayoutEngine();
@@ -1251,7 +1293,12 @@ window.__OUTLINE_BOARD__ = (function () {
         if (!cardEl) return;
         e.preventDefault();
         e.stopPropagation();
-        if (onDoubleClickNode) onDoubleClickNode(cardEl.getAttribute('data-board-card'));
+        const cid = cardEl.getAttribute('data-board-card');
+        if (isGlobalBoard() && lastLayout && lastLayout.cardMap && lastLayout.cardMap[cid] && lastLayout.cardMap[cid].sourceSessionId) {
+          if (onOpenConversation) onOpenConversation(lastLayout.cardMap[cid].sourceSessionId);
+          return;
+        }
+        if (onDoubleClickNode) onDoubleClickNode(cid);
       });
 
       stageEl.addEventListener('keydown', (e) => {
@@ -1289,7 +1336,9 @@ window.__OUTLINE_BOARD__ = (function () {
     return {
       render(params) {
         const p = params || {};
-        const convKey = String(p.conversationId || '');
+        const isGlobalNext = Boolean(p.board && p.board.boardKind === 'global');
+        lastRealConvId = String(p.conversationId || '');
+        const convKey = isGlobalNext ? `__global__:${lastRealConvId}` : lastRealConvId;
         if (convKey !== lastConvKey) {
           lastConvKey = convKey;
           hasFittedOnce = false;

@@ -19,6 +19,8 @@ import {
   visibleSessionId
 } from './lib/store.js';
 import { createUpdateChecker, handleUpdateAction } from './lib/update-checker.mjs';
+import { buildGlobalBoardViewModel, globalBoardToMarkdown } from './lib/global-board-core.mjs';
+import { discoverPersistedHostSessions, resolveGitRepoRoot } from './lib/global-discovery.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
 import {
   BRANCH_ROLE_LABELS,
@@ -586,6 +588,49 @@ export function apply(ctx) {
                 status: STATUS_LABELS,
                 statusGroup: STATUS_GROUP_LABELS
               }
+            }
+          });
+          return;
+        }
+
+        if (req.method === 'GET' && subPath === '/global-outline') {
+          const curSid = requireDshSessionId(url.searchParams.get('sessionId'));
+          const scope = url.searchParams.get('scope') === 'all' ? 'all' : 'workspace';
+          const timeWindow = url.searchParams.get('timeWindow') === '7d' ? '7d' : 'today';
+          const filterRaw = url.searchParams.get('filter') || 'all';
+          const filter = filterRaw === 'attention' || filterRaw === 'conflicts' ? filterRaw : 'all';
+          const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'zh';
+          let curWs = url.searchParams.get('workspace') || '';
+          const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
+          if (!curWs && curSid) {
+            try {
+              const dshSess = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(curSid) : undefined;
+              curWs = resolveDshCwd(ctx, dshSess) || (loadSession(curSid).workspace || '');
+            } catch {}
+          }
+          const currentWorkspaceRoot = curWs ? resolveGitRepoRoot(curWs) : '';
+          const { sessions: discSessions, partialSync } = discoverPersistedHostSessions({
+            storeDir: getStoreDir(),
+            idField: 'sessionId',
+            filterSession: (raw) => !(raw && raw.origin === 'subagent')
+          });
+          const board = buildGlobalBoardViewModel(discSessions, {
+            currentSessionId: curSid,
+            currentWorkspaceRoot,
+            scope,
+            timeWindow,
+            filter,
+            partialSync
+          });
+          sendJson(res, 200, {
+            ok: true,
+            value: {
+              host: 'dsh',
+              board,
+              markdown: globalBoardToMarkdown(board, lang),
+              partialSync,
+              hasSynthesis: false,
+              updatedAt: Date.now()
             }
           });
           return;

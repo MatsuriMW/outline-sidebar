@@ -16,6 +16,8 @@ const CORE_FILES = [
   "lib/panel-assembler.mjs",
   "lib/board-core.mjs",
   "lib/board-layout.mjs",
+  "lib/global-board-core.mjs",
+  "lib/global-discovery.mjs",
   "lib/i18n-core.mjs",
   "lib/fs-utils.mjs",
   "lib/evidence.mjs",

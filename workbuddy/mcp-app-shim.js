@@ -515,6 +515,22 @@
       } catch (_) {
         return Promise.resolve(makeFetchResponse(400, { ok: false, error: 'Invalid URL' }));
       }
+      if (parsed.pathname === '/api/global-outline') {
+        var gArgs = {
+          sessionId: (parsed.searchParams.get('conversationId') || parsed.searchParams.get('sessionId') || currentConvId || '').trim(),
+          workspace: parsed.searchParams.get('workspace') || '',
+          scope: parsed.searchParams.get('scope') || 'workspace',
+          timeWindow: parsed.searchParams.get('timeWindow') || 'today',
+          filter: parsed.searchParams.get('filter') || 'all',
+          lang: parsed.searchParams.get('lang') || 'zh'
+        };
+        return callServerTool('outline_panel_global_get', gArgs).then(function (res) {
+          if (!res || res.ok === false) {
+            return makeFetchResponse(400, res || { ok: false, error: 'Failed to load global outline' });
+          }
+          return makeFetchResponse(200, res);
+        });
+      }
       if (parsed.pathname === '/api/outline') {
         var sid = (parsed.searchParams.get('conversationId') || parsed.searchParams.get('sessionId') || currentConvId || '').trim();
         var lens = parsed.searchParams.get('lens') || 'all';

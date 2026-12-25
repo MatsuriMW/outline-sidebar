@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PANEL_CORE_ASSETS, createPanelHtmlAssembler } from '../../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../../lib/update-checker.mjs';
+import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../../lib/global-board-core.mjs';
+import { createAgyGlobalDiscovery, resolveGitRepoRoot } from '../../lib/global-discovery.mjs';
 import {
   backfillOutline,
   buildOutlinePayload,
@@ -16,11 +18,15 @@ import {
   syncSessionFromTranscript,
   updateNodeFlags
 } from '../../scripts/store.mjs';
+import { getBrainDir } from '../../scripts/store.mjs';
+import { readSwarmParent } from '../../scripts/branches.mjs';
 import {
   disposeAgyRefineWorker,
   getRefineProgress,
   prewarmAgyRefineWorker,
-  refineSessionWithLightweightModel
+  readCachedGlobalSynthesis,
+  refineSessionWithLightweightModel,
+  synthesizeGlobalSessionsWithModel
 } from '../../scripts/refine-llm.mjs';
 
 export const VERSION = '1.7.0';
@@ -52,6 +58,100 @@ function resolveConvOrError(input, fallbackConvId = '') {
 
 export function handleHealth() {
   return { ok: true, plugin: 'outline-sidebar', sidecar: 'outline_pane', version: VERSION };
+}
+
+let cachedGlobalDiscover = null;
+let cachedGlobalDirs = '';
+function getAgyGlobalDiscover() {
+  const storeDir = getStoreDir();
+  const brainDir = getBrainDir();
+  const sig = `${storeDir}|${brainDir}`;
+  if (!cachedGlobalDiscover || cachedGlobalDirs !== sig) {
+    cachedGlobalDirs = sig;
+    cachedGlobalDiscover = createAgyGlobalDiscovery({
+      storeDir,
+      brainDir,
+      loadSession,
+      syncSession: syncSessionFromTranscript,
+      readSwarmParent
+    });
+  }
+  return cachedGlobalDiscover;
+}
+
+export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
+  const q = query && typeof query === 'object' ? query : {};
+  let currentSessionId = '';
+  try {
+    currentSessionId = requireConversationId(q.conversationId || fallbackConvId || '');
+  } catch {
+    currentSessionId = '';
+  }
+  let currentWorkspace = typeof q.workspace === 'string' ? q.workspace.trim() : '';
+  if (!currentWorkspace && currentSessionId) {
+    try {
+      currentWorkspace = loadSession(currentSessionId).workspace || '';
+    } catch {
+      currentWorkspace = '';
+    }
+  }
+  const currentWorkspaceRoot = currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : '';
+  const scope = q.scope === 'all' ? 'all' : 'workspace';
+  const timeWindow = q.timeWindow === '7d' ? '7d' : 'today';
+  const filter = q.filter === 'attention' || q.filter === 'conflicts' ? q.filter : 'all';
+  const lang = q.lang === 'en' ? 'en' : 'zh';
+  const storeDir = getStoreDir();
+  const { sessions, partialSync } = getAgyGlobalDiscover()();
+  const synthesis = readCachedGlobalSynthesis(storeDir);
+  const board = buildGlobalBoardViewModel(sessions, {
+    currentSessionId,
+    currentWorkspaceRoot,
+    scope,
+    timeWindow,
+    filter,
+    partialSync,
+    synthesis
+  });
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      value: {
+        host: 'agy',
+        board,
+        markdown: globalBoardToMarkdown(board, lang),
+        partialSync,
+        hasSynthesis: Boolean(synthesis),
+        updatedAt: Date.now()
+      }
+    }
+  };
+}
+
+export async function handleGlobalAction(body = {}, fallbackConvId = '') {
+  const data = body && typeof body === 'object' ? body : {};
+  const action = String(data.action || '');
+  const storeDir = getStoreDir();
+  if (action === 'clear_synthesis') {
+    const synPath = path.join(storeDir, 'global-synthesis.json');
+    try {
+      if (fs.existsSync(synPath)) fs.unlinkSync(synPath);
+    } catch {
+      // Non-fatal
+    }
+    return handleGlobalOutlineGet(data, fallbackConvId);
+  }
+  if (action === 'synthesize') {
+    try {
+      const cur = handleGlobalOutlineGet({ ...data, filter: 'all' }, fallbackConvId);
+      const vm = cur.body && cur.body.value && cur.body.value.board;
+      await synthesizeGlobalSessionsWithModel(vm, { storeDir });
+      return handleGlobalOutlineGet(data, fallbackConvId);
+    } catch (err) {
+      return { status: 400, body: { ok: false, error: String((err && err.message) || err) } };
+    }
+  }
+  return { status: 400, body: { ok: false, error: `Unknown global action: ${action}` } };
 }
 
 export function handleOutlineGet(query, fallbackConvId = '') {
@@ -199,6 +299,8 @@ function startCodeChangeWatcher() {
       path.join(REPO_ROOT, 'lib/refine-runner.mjs'),
       path.join(REPO_ROOT, 'lib/outline-core.mjs'),
       path.join(REPO_ROOT, 'lib/session-store.mjs'),
+      path.join(REPO_ROOT, 'lib/global-board-core.mjs'),
+      path.join(REPO_ROOT, 'lib/global-discovery.mjs'),
       path.join(REPO_ROOT, 'lib/extraction-signals.mjs'),
       path.join(REPO_ROOT, 'lib/panel-assembler.mjs'),
       path.join(REPO_ROOT, 'lib/update-checker.mjs')
@@ -259,6 +361,16 @@ if (!isNoListen && isSidecarRuntime) {
     'GET'
   );
   app.api(
+    '/api/global-outline',
+    (data) => toSidecarResponse(Response, handleGlobalOutlineGet(data, app.config?.conversationId || '')),
+    'GET'
+  );
+  app.api(
+    '/api/global-action',
+    async (data) => toSidecarResponse(Response, await handleGlobalAction(data, app.config?.conversationId || '')),
+    'POST'
+  );
+  app.api(
     '/api/action',
     async (data) => toSidecarResponse(Response, await handleOutlineAction(data, app.config?.conversationId || '')),
     'POST'
@@ -293,6 +405,30 @@ if (!isNoListen && isSidecarRuntime) {
       const out = handleOutlineGet(q);
       res.writeHead(out.status, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(out.body));
+      return;
+    }
+    if (url.pathname === '/api/global-outline' && req.method === 'GET') {
+      const q = Object.fromEntries(url.searchParams.entries());
+      const out = handleGlobalOutlineGet(q);
+      res.writeHead(out.status, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(out.body));
+      return;
+    }
+    if (url.pathname === '/api/global-action' && req.method === 'POST') {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', async () => {
+        let body = {};
+        try {
+          const raw = Buffer.concat(chunks).toString('utf8').trim();
+          body = raw ? JSON.parse(raw) : {};
+        } catch {
+          body = {};
+        }
+        const out = await handleGlobalAction(body);
+        res.writeHead(out.status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(out.body));
+      });
       return;
     }
     if (url.pathname === '/api/action' && req.method === 'POST') {
