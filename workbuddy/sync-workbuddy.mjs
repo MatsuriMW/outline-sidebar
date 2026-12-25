@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveWorkBuddyCli } from './workbuddy-refine-llm.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -121,21 +122,8 @@ function backupWorkBuddyConfigs(wbHome, label) {
   return backedUp ? backupDir : '';
 }
 
-function resolveCodebuddyCli() {
-  const candidates = [
-    process.env.OUTLINE_WORKBUDDY_BIN,
-    '/opt/homebrew/bin/codebuddy',
-    '/usr/local/bin/codebuddy',
-    path.join(os.homedir(), '.local', 'bin', 'codebuddy')
-  ].filter(Boolean);
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
-  return 'codebuddy';
-}
-
 function runCodebuddy(args, wbHome) {
-  const bin = resolveCodebuddyCli();
+  const bin = resolveWorkBuddyCli();
   const res = spawnSync(bin, args, {
     encoding: 'utf8',
     windowsHide: true,

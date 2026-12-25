@@ -14,7 +14,7 @@ import {
   checkSidecarNoExternalUrls,
   checkSubprocessSafety,
   checkSyncMapsCompleteness,
-  checkThreePlatformVersionSync,
+  checkFourPlatformVersionSync,
   checkWindowsPathSafety,
   checkZeroImportGlobals,
   checkZeroRuntimeDeps,
@@ -148,7 +148,7 @@ test("checkSidecarNoExternalUrls blocks external URLs while allowing loopback in
   }
 });
 
-test("checkThreePlatformVersionSync catches version drift", () => {
+test("checkFourPlatformVersionSync catches version drift", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-ver-"));
   try {
     fs.mkdirSync(path.join(tmp, ".antigravity-plugin"), { recursive: true });
@@ -169,11 +169,11 @@ test("checkThreePlatformVersionSync catches version drift", () => {
     fs.writeFileSync(path.join(tmp, "workbuddy/.codebuddy-plugin/plugin.json"), JSON.stringify({ version: "4.0.0" }));
     fs.writeFileSync(path.join(tmp, "workbuddy/mcp-server.mjs"), "export const VERSION = '4.0.0';");
     fs.writeFileSync(path.join(tmp, "workbuddy/mcp-app-shim.js"), "const s = { appInfo: { name: 'outline-sidebar', version: '4.0.0' } };");
-    const errs = checkThreePlatformVersionSync(tmp);
+    const errs = checkFourPlatformVersionSync(tmp);
     assert.equal(errs.length, 1);
     assert.match(errs[0], /dsh/);
     fs.writeFileSync(path.join(tmp, "workbuddy/mcp-app-shim.js"), "const s = { appInfo: { name: 'outline-sidebar', version: '4.0.1' } };");
-    const errs2 = checkThreePlatformVersionSync(tmp);
+    const errs2 = checkFourPlatformVersionSync(tmp);
     assert.ok(errs2.some((e) => e.includes("workbuddy")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

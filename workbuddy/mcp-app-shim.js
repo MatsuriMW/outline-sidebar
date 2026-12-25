@@ -437,10 +437,12 @@
 
   function runInChatRefineFallback(actionSid, res) {
     return queryCurrentWorkBuddySessionId().then(function (activeWbSid) {
-      if (activeWbSid && activeWbSid !== actionSid) {
+      if (!activeWbSid || activeWbSid !== actionSid) {
         return makeFetchResponse(409, {
           ok: false,
-          error: 'Active WorkBuddy session does not match bound outline session.'
+          error: !activeWbSid
+            ? 'Unable to verify active WorkBuddy session; open the bound session and retry Refine.'
+            : 'Active WorkBuddy session does not match bound outline session.'
         });
       }
       return sendRpc(

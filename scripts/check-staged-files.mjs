@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const DEFAULT_MAX_BYTES = 1024 * 1024;
-// Pre-existing README showcase image (1041.5 KB) kept narrowly allowlisted to avoid blocking doc edits.
-export const STAGED_ALLOWLIST = new Set([
-  'docs/views-showcase.png'
+// Pre-existing README showcase image (1041.5 KB) allowlisted with a tight size cap so oversized replacements are still blocked.
+export const STAGED_ALLOWLIST = new Map([
+  ['docs/views-showcase.png', 1075 * 1024]
 ]);
 
 export function parseRawStagedEntries(rawStdout) {
@@ -57,9 +57,10 @@ export function validateStagedFiles({
 } = {}) {
   const rawRes = runGit(root, ['diff', '--cached', '--raw', '--no-abbrev', '-z', '--diff-filter=ACMRT']);
   if (rawRes.status !== 0) {
+    const detail = (rawRes.stderr || rawRes.stdout || rawRes.error?.message || '').trim();
     return {
       ok: false,
-      errors: [`git diff --cached failed: ${(rawRes.stderr || rawRes.stdout || '').trim()}`],
+      errors: [`git diff --cached failed: ${detail}`],
       warnings: [],
       checked: 0
     };
@@ -70,9 +71,10 @@ export function validateStagedFiles({
   const uniqueShas = [...new Set(entries.map((e) => e.sha))];
   const catRes = runGit(root, ['cat-file', '--batch-check'], `${uniqueShas.join('\n')}\n`);
   if (catRes.status !== 0) {
+    const detail = (catRes.stderr || catRes.stdout || catRes.error?.message || '').trim();
     return {
       ok: false,
-      errors: [`git cat-file failed: ${(catRes.stderr || catRes.stdout || '').trim()}`],
+      errors: [`git cat-file failed: ${detail}`],
       warnings: [],
       checked: entries.length
     };
@@ -89,11 +91,16 @@ export function validateStagedFiles({
   const errors = [];
   const warnings = [];
   for (const entry of entries) {
-    if (allowlist.has(entry.path)) continue;
     const size = sizes.get(entry.sha);
-    if (size === undefined || size <= maxBytes) continue;
+    const allowedLimit = allowlist instanceof Map
+      ? allowlist.get(entry.path)
+      : allowlist.has(entry.path)
+        ? Infinity
+        : undefined;
+    const effectiveMax = allowedLimit !== undefined ? allowedLimit : maxBytes;
+    if (size === undefined || size <= effectiveMax) continue;
     const kb = (size / 1024).toFixed(1);
-    const limKb = (maxBytes / 1024).toFixed(0);
+    const limKb = (effectiveMax / 1024).toFixed(0);
     const msg = `${entry.path} is ${kb}KB (limit ${limKb}KB); avoid committing large files/artifacts. Set ALLOW_LARGE_ASSET=1 if intentional.`;
     if (allowLarge) warnings.push(`ALLOW_LARGE_ASSET=1: ${msg}`);
     else errors.push(`Staged oversized file blocked: ${msg}`);
