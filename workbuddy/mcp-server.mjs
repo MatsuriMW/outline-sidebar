@@ -14,6 +14,7 @@ import {
 import { listRecentWorkBuddySessions, readWorkBuddyHostLocale } from './workbuddy-db.mjs';
 import {
   buildWorkBuddyInChatRefineFallback,
+  getWorkBuddyRefineProgress,
   refineWorkBuddySessionWithModel
 } from './workbuddy-refine-llm.mjs';
 import {
@@ -111,6 +112,7 @@ export const TOOLS = [
         sessionTitle: { type: 'string' },
         topics: { type: 'array' },
         flow: { type: 'object' },
+        forceFull: { type: 'boolean' },
         version: { type: 'string' },
         url: { type: 'string' }
       },
@@ -389,6 +391,7 @@ export async function handleRpcRequest(msg) {
         const session = wantsSync ? syncWorkBuddySession(sid) : loadWorkBuddySession(sid);
         const since = Number(args.since);
         const updateInfo = updateChecker.getUpdateInfo();
+        const refineProgress = getWorkBuddyRefineProgress(sid);
         if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
           return {
             jsonrpc: '2.0',
@@ -397,7 +400,8 @@ export async function handleRpcRequest(msg) {
               ok: true,
               unchanged: true,
               updatedAt: session.updatedAt,
-              ...(updateInfo ? { updateInfo } : {})
+              ...(updateInfo ? { updateInfo } : {}),
+              ...(refineProgress ? { refineProgress } : {})
             })
           };
         }
@@ -405,7 +409,15 @@ export async function handleRpcRequest(msg) {
           ...buildWorkBuddyOutlinePayload(session, lens, { includeMarkdown: false }),
           updateInfo
         };
-        return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value }) };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: jsonToolResult({
+            ok: true,
+            ...(refineProgress ? { refineProgress } : {}),
+            value
+          })
+        };
       }
 
       if (toolName === 'outline_panel_action') {
@@ -464,7 +476,7 @@ export async function handleRpcRequest(msg) {
         }
         if (action === 'refine') {
           try {
-            const payload = await refineWorkBuddySessionWithModel(sid);
+            const payload = await refineWorkBuddySessionWithModel(sid, { forceFull: Boolean(args.forceFull) });
             return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
           } catch (err) {
             const msg = String((err && err.message) || err || '');

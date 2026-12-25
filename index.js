@@ -19,14 +19,22 @@ import {
   visibleSessionId
 } from './lib/store.js';
 import { createUpdateChecker, openValidatedReleaseUrl } from './lib/update-checker.mjs';
-import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
+import {
+  MODEL_STATUSES,
+  buildNodesFromMessages,
+  buildTransientRefinePreview,
+  mergeIncrementalRefineOutput
+} from './lib/outline-core.mjs';
 import {
   attachDshBranches,
   computeDshSyncSig,
   parseDshMessages
 } from './lib/dsh-sync.mjs';
 import {
+  buildIncrementalRefinePrompt,
   buildRefineSystemInstructions,
+  createRefineProgressTracker,
+  extractIncrementalRefinePlan,
   parseRefinedPayloadJson,
   serializeSessionForRefine
 } from './lib/refine-core.mjs';
@@ -200,17 +208,23 @@ function buildFreshTurns(dshSession, cwd) {
 const REFINE_MAX_CHARS = 48000;
 const REFINE_MAX_TOKENS = 5000;
 const REFINE_TIMEOUT_MS = 120000;
+const refineProgressTracker = createRefineProgressTracker();
 
-async function refineWithLlm(llm, dshSession, inputNodes) {
+async function refineWithLlm(llm, dshSession, inputNodes, hooks = {}) {
   const rc = typeof dshSession.requestContext === 'function' ? dshSession.requestContext() : undefined;
   if (!rc || !rc.provider || !rc.model) {
     throw new Error('outline refine: session has no model route (requestContext missing)');
   }
-  const framed = serializeSessionForRefine(inputNodes, REFINE_MAX_CHARS);
+  const plan = hooks.incrementalPlan;
+  const framed = plan && plan.isIncremental ? plan.tailTurnsJson : serializeSessionForRefine(inputNodes, REFINE_MAX_CHARS);
   if (framed === '[]') {
     throw new Error('outline refine: no user turns in session');
   }
+  if (typeof hooks.onStage === 'function') hooks.onStage('analyzing');
   const systemPrompt = buildRefineSystemInstructions();
+  const userText = plan && plan.isIncremental
+    ? buildIncrementalRefinePrompt(plan)
+    : `Conversation turns JSON:\n${framed}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REFINE_TIMEOUT_MS);
   try {
@@ -223,7 +237,7 @@ async function refineWithLlm(llm, dshSession, inputNodes) {
     const userMessage = {
       id: randomUUID(),
       role: 'user',
-      content: [{ type: 'text', text: `Conversation turns JSON:\n${framed}` }],
+      content: [{ type: 'text', text: userText }],
       source: { kind: 'dsh-outline-sidebar' }
     };
     const texts = new Map();
@@ -239,6 +253,13 @@ async function refineWithLlm(llm, dshSession, inputNodes) {
       if (chunk && chunk.type === 'text-delta' && typeof chunk.text === 'string') {
         const key = typeof chunk.index === 'number' ? chunk.index : 0;
         texts.set(key, (texts.get(key) || '') + chunk.text);
+        if (typeof hooks.onDelta === 'function') {
+          const acc = [...texts.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([, t]) => t)
+            .join('');
+          hooks.onDelta(acc);
+        }
       } else if (
         chunk &&
         chunk.type === 'finish' &&
@@ -581,18 +602,21 @@ export function apply(ctx) {
           }
           const since = Number(url.searchParams.get('since'));
           const updateInfo = updateChecker.getUpdateInfo();
+          const refineProgress = refineProgressTracker.get(sessionId);
           if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
             sendJson(res, 200, {
               ok: true,
               unchanged: true,
               updatedAt: session.updatedAt,
-              ...(updateInfo ? { updateInfo } : {})
+              ...(updateInfo ? { updateInfo } : {}),
+              ...(refineProgress ? { refineProgress } : {})
             });
             return;
           }
           const parentSession = resolveParentSession(dshSession);
           sendJson(res, 200, {
             ok: true,
+            ...(refineProgress ? { refineProgress } : {}),
             value: {
               ...buildOutlinePayload(session, lens, {
                 includeMarkdown: !wantsSync,
@@ -749,7 +773,33 @@ export function apply(ctx) {
                       agentTeam
                     })
                   : existing.nodes || [];
-              const { topics, sessionTitle, flow } = await refineWithLlm(llmSvc, dshSession, inputNodes);
+              const forceFull = Boolean(body.forceFull);
+              const plan = !forceFull ? extractIncrementalRefinePlan(existing, inputNodes) : { isIncremental: false };
+              const totalTurns = plan.isIncremental
+                ? plan.newTurnsCount
+                : inputNodes.filter(
+                    (n) => n && !n.isTopicGroup && n.kind !== 'subagent' && n.kind !== 'swarm'
+                  ).length;
+              refineProgressTracker.start(sid, {
+                totalTurns,
+                incremental: plan.isIncremental,
+                newTurnsCount: plan.isIncremental ? plan.newTurnsCount : 0
+              });
+              const buildPreview = ({ sessionTitle: st, topics: ts }) => {
+                const previewTopics = plan.isIncremental
+                  ? mergeIncrementalRefineOutput(plan, { topics: ts, sessionTitle: st, flow: null }, existing.title).topics
+                  : ts;
+                return buildTransientRefinePreview(inputNodes, previewTopics, st || existing.title);
+              };
+              const parsedDelta = await refineWithLlm(llmSvc, dshSession, inputNodes, {
+                incrementalPlan: plan,
+                onStage: (stage) => refineProgressTracker.setStage(sid, stage),
+                onDelta: (accText) => refineProgressTracker.updateFromStream(sid, accText, buildPreview)
+              });
+              const { topics, sessionTitle, flow } = plan.isIncremental
+                ? mergeIncrementalRefineOutput(plan, parsedDelta, existing.title)
+                : parsedDelta;
+              refineProgressTracker.setStage(sid, 'applying');
               const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
               const payload = refineOutline(sid, topics, {
                 cwd,
@@ -764,6 +814,8 @@ export function apply(ctx) {
               sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             } catch (err) {
               sendJson(res, 500, { ok: false, error: String((err && err.message) || err) });
+            } finally {
+              refineProgressTracker.clear(sid);
             }
             return;
           }
