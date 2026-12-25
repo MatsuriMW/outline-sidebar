@@ -4034,18 +4034,19 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const { createSessionPersistence, createSyncedOutlineStore } = await importRel('lib/session-store.mjs');
     const tmpReloadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'osb-clear-reload-'));
     try {
-      const makeStore = () => createSyncedOutlineStore({
+      const makeStore = (branchSig = 'b0') => createSyncedOutlineStore({
         persistence: createSessionPersistence({ getStoreDir: () => tmpReloadDir }),
-        probeSync: () => ({ sig: 'sig-v1', branchSig: 'b0', combinedSig: 'sig-v1|b0' }),
+        probeSync: () => ({ sig: 'sig-v1', branchSig, combinedSig: `sig-v1|${branchSig}` }),
         readRootsForSync: () => ({ roots: [], meta: {} }),
         readTranscriptTurns: () => [{ id: 't1', turn: 1, title: 'Keep cleared', question: 'Q', conclusion: 'A' }],
         attachBranches: (turns) => turns,
         mergeCuratedBranches: (nodes) => nodes
       });
-      const firstStore = makeStore();
+      const firstStore = makeStore('b0');
       assert.equal(firstStore.syncSession('conv-reload').nodes.length, 1);
       firstStore.clearOutlineSession('conv-reload');
-      const secondStore = makeStore();
+      // Change branchSig so syncSession bypasses transcriptSyncSig short-circuit and exercises clearedTranscriptSig.
+      const secondStore = makeStore('b1');
       assert.equal(secondStore.syncSession('conv-reload').nodes.length, 0, 'fresh reloaded store keeps cleared outline empty for same transcript sig');
     } finally {
       fs.rmSync(tmpReloadDir, { recursive: true, force: true });
