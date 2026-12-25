@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { wrapZeroImportEsmAsGlobal } from '../../lib/fs-utils.mjs';
-import { createUpdateChecker, openValidatedReleaseUrl } from '../../lib/update-checker.mjs';
+import { PANEL_CORE_ASSETS, createPanelHtmlAssembler } from '../../lib/panel-assembler.mjs';
+import { createUpdateChecker, handleUpdateAction } from '../../lib/update-checker.mjs';
 import {
   backfillOutline,
   buildOutlinePayload,
@@ -31,64 +31,11 @@ export const updateChecker = createUpdateChecker({
 });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const INDEX_HTML_PATH = path.join(__dirname, 'index.html');
-const ASSET_PATHS = {
-  html: INDEX_HTML_PATH,
-  styles: path.join(__dirname, 'styles.css'),
-  i18n: path.resolve(__dirname, '../../lib/i18n-core.mjs'),
-  icons: path.join(__dirname, 'icons.js'),
-  density: path.resolve(__dirname, '../../lib/density-model.mjs'),
-  boardLayout: path.resolve(__dirname, '../../lib/board-layout.mjs'),
-  ruler: path.join(__dirname, 'ruler.js'),
-  board: path.join(__dirname, 'board.js'),
-  app: path.join(__dirname, 'app.js')
-};
-const assetCache = { sig: '', html: '' };
+const REPO_ROOT = path.resolve(__dirname, '../..');
+const readAssembledHtml = createPanelHtmlAssembler({ repoRoot: REPO_ROOT });
 
 export function readIndexHtml() {
-  const sig = Object.values(ASSET_PATHS)
-    .map((p) => {
-      try {
-        const st = fs.statSync(p);
-        return `${Math.floor(st.mtimeMs)}:${st.size}`;
-      } catch {
-        return 'missing';
-      }
-    })
-    .join('|');
-  if (assetCache.html && assetCache.sig === sig) {
-    return assetCache.html;
-  }
-  const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
-  const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
-  const i18n = wrapZeroImportEsmAsGlobal(
-    fs.readFileSync(ASSET_PATHS.i18n, 'utf8'),
-    '__OUTLINE_I18N__'
-  );
-  const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
-  const density = wrapZeroImportEsmAsGlobal(
-    fs.readFileSync(ASSET_PATHS.density, 'utf8'),
-    '__OUTLINE_DENSITY__'
-  );
-  const boardLayout = wrapZeroImportEsmAsGlobal(
-    fs.readFileSync(ASSET_PATHS.boardLayout, 'utf8'),
-    '__OUTLINE_BOARD_LAYOUT__'
-  );
-  const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
-  const board = fs.readFileSync(ASSET_PATHS.board, 'utf8');
-  const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
-  const assembled = tpl
-    .replace('/* __OUTLINE_STYLES__ */', () => styles)
-    .replace('/* __OUTLINE_I18N__ */', () => i18n)
-    .replace('/* __OUTLINE_ICONS__ */', () => icons)
-    .replace('/* __OUTLINE_DENSITY__ */', () => density)
-    .replace('/* __OUTLINE_BOARD_LAYOUT__ */', () => boardLayout)
-    .replace('/* __OUTLINE_RULER__ */', () => ruler)
-    .replace('/* __OUTLINE_BOARD__ */', () => board)
-    .replace('/* __OUTLINE_APP__ */', () => app);
-  assetCache.sig = sig;
-  assetCache.html = assembled;
-  return assembled;
+  return readAssembledHtml();
 }
 
 function resolveConvOrError(input, fallbackConvId = '') {
@@ -116,6 +63,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
   const session = wantsSync ? syncSessionFromTranscript(convId) : loadSession(convId);
   const since = query && Number(query.since);
   const updateInfo = updateChecker.getUpdateInfo();
+  const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
   const refineProgress = getRefineProgress(convId);
   if (
     canPrewarmStandby &&
@@ -143,6 +91,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
         unchanged: true,
         updatedAt: session.updatedAt,
         ...(updateInfo ? { updateInfo } : {}),
+        ...(dismissedUpdate ? { dismissedUpdate } : {}),
         ...(refineProgress ? { refineProgress } : {})
       }
     };
@@ -154,35 +103,24 @@ export function handleOutlineGet(query, fallbackConvId = '') {
       ...(refineProgress ? { refineProgress } : {}),
       value: {
         ...buildOutlinePayload(session, lens, { includeMarkdown: false }),
-        updateInfo
+        updateInfo,
+        ...(dismissedUpdate ? { dismissedUpdate } : {})
       }
     }
   };
 }
 
 export function handleOutlineAction(body, fallbackConvId = '') {
-  const { convId, error } = resolveConvOrError(body, fallbackConvId);
-  if (error) return error;
-
   const data = body && typeof body === 'object' ? body : {};
   const action = String(data.action || '');
 
+  const updateRes = handleUpdateAction(updateChecker, action, data);
+  if (updateRes) return updateRes;
+
+  const { convId, error } = resolveConvOrError(data, fallbackConvId);
+  if (error) return error;
+
   try {
-    if (action === 'dismiss_update') {
-      updateChecker.dismissVersion(data.version || '');
-      return {
-        status: 200,
-        body: { ok: true, value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() } }
-      };
-    }
-    if (action === 'open_release') {
-      const targetUrl =
-        data.url ||
-        (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
-        '';
-      openValidatedReleaseUrl(targetUrl);
-      return { status: 200, body: { ok: true, value: { opened: true } } };
-    }
     if (action === 'backfill') {
       const payload = backfillOutline(convId);
       return { status: 200, body: { ok: true, value: payload } };
@@ -238,32 +176,33 @@ function toSidecarResponse(ResponseCtor, result) {
 }
 
 function startCodeChangeWatcher() {
-  const watchedFiles = [
-    path.join(__dirname, 'main.mjs'),
-    path.resolve(__dirname, '../../scripts/session-io.mjs'),
-    path.resolve(__dirname, '../../scripts/store.mjs'),
-    path.resolve(__dirname, '../../scripts/branches.mjs'),
-    path.resolve(__dirname, '../../scripts/agy-worker-pool.mjs'),
-    path.resolve(__dirname, '../../scripts/refine-llm.mjs'),
-    path.resolve(__dirname, '../../lib/fs-utils.mjs'),
-    path.resolve(__dirname, '../../lib/evidence.mjs'),
-    path.resolve(__dirname, '../../lib/status.mjs'),
-    path.resolve(__dirname, '../../lib/i18n-core.mjs'),
-    path.resolve(__dirname, '../../lib/harness-signals.mjs'),
-    path.resolve(__dirname, '../../lib/density-model.mjs'),
-    path.resolve(__dirname, '../../lib/board-core.mjs'),
-    path.resolve(__dirname, '../../lib/board-layout.mjs'),
-    path.resolve(__dirname, '../../lib/ruler.mjs'),
-    path.resolve(__dirname, '../../lib/turn-builder.mjs'),
-    path.resolve(__dirname, '../../lib/parsers/agy-transcript.mjs'),
-    path.resolve(__dirname, '../../lib/transcript-parser.mjs'),
-    path.resolve(__dirname, '../../lib/branch-utils.mjs'),
-    path.resolve(__dirname, '../../lib/refine-core.mjs'),
-    path.resolve(__dirname, '../../lib/refine-runner.mjs'),
-    path.resolve(__dirname, '../../lib/outline-core.mjs'),
-    path.resolve(__dirname, '../../lib/session-store.mjs'),
-    path.resolve(__dirname, '../../lib/update-checker.mjs')
-  ];
+  const watchedFiles = Array.from(
+    new Set([
+      ...PANEL_CORE_ASSETS.map((rel) => path.join(REPO_ROOT, rel)),
+      path.join(__dirname, 'main.mjs'),
+      path.join(REPO_ROOT, 'scripts/session-io.mjs'),
+      path.join(REPO_ROOT, 'scripts/store.mjs'),
+      path.join(REPO_ROOT, 'scripts/branches.mjs'),
+      path.join(REPO_ROOT, 'scripts/agy-worker-pool.mjs'),
+      path.join(REPO_ROOT, 'scripts/refine-llm.mjs'),
+      path.join(REPO_ROOT, 'lib/fs-utils.mjs'),
+      path.join(REPO_ROOT, 'lib/evidence.mjs'),
+      path.join(REPO_ROOT, 'lib/status.mjs'),
+      path.join(REPO_ROOT, 'lib/harness-signals.mjs'),
+      path.join(REPO_ROOT, 'lib/board-core.mjs'),
+      path.join(REPO_ROOT, 'lib/ruler.mjs'),
+      path.join(REPO_ROOT, 'lib/turn-builder.mjs'),
+      path.join(REPO_ROOT, 'lib/parsers/agy-transcript.mjs'),
+      path.join(REPO_ROOT, 'lib/transcript-parser.mjs'),
+      path.join(REPO_ROOT, 'lib/branch-utils.mjs'),
+      path.join(REPO_ROOT, 'lib/refine-core.mjs'),
+      path.join(REPO_ROOT, 'lib/refine-runner.mjs'),
+      path.join(REPO_ROOT, 'lib/outline-core.mjs'),
+      path.join(REPO_ROOT, 'lib/session-store.mjs'),
+      path.join(REPO_ROOT, 'lib/panel-assembler.mjs'),
+      path.join(REPO_ROOT, 'lib/update-checker.mjs')
+    ])
+  );
   const readSig = () =>
     watchedFiles
       .map((p) => {

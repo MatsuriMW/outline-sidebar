@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { wrapZeroImportEsmAsGlobal } from '../lib/fs-utils.mjs';
-import { createUpdateChecker, openValidatedReleaseUrl } from '../lib/update-checker.mjs';
+import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
+import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
@@ -42,20 +42,10 @@ export const updateChecker = createUpdateChecker({
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
-const SIDECAR_DIR = path.join(REPO_ROOT, 'sidecars', 'outline_pane');
-const ASSET_PATHS = {
-  html: path.join(SIDECAR_DIR, 'index.html'),
-  styles: path.join(SIDECAR_DIR, 'styles.css'),
-  i18n: path.join(REPO_ROOT, 'lib', 'i18n-core.mjs'),
-  icons: path.join(SIDECAR_DIR, 'icons.js'),
-  density: path.join(REPO_ROOT, 'lib', 'density-model.mjs'),
-  boardLayout: path.join(REPO_ROOT, 'lib', 'board-layout.mjs'),
-  ruler: path.join(SIDECAR_DIR, 'ruler.js'),
-  board: path.join(SIDECAR_DIR, 'board.js'),
-  app: path.join(SIDECAR_DIR, 'app.js'),
-  shim: path.join(__dirname, 'mcp-app-shim.js')
-};
-const assetCache = { sig: '', html: '' };
+const readPanelHtml = createPanelHtmlAssembler({
+  repoRoot: REPO_ROOT,
+  shimPath: path.join(__dirname, 'mcp-app-shim.js')
+});
 
 const SESSION_ID_DESC =
   'Exact WorkBuddy sessionId (required to isolate per-session outlines).';
@@ -98,7 +88,7 @@ export const TOOLS = [
   {
     name: 'outline_panel_action',
     title: 'Outline Panel Action',
-    description: 'App-only: perform an outline mutation (backfill/mark/regroup/clear/refine/open_file/dismiss_update/open_release).',
+    description: 'App-only: perform an outline mutation (backfill/mark/regroup/clear/refine/open_file/check_update/dismiss_update/open_release).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -114,6 +104,7 @@ export const TOOLS = [
         topics: { type: 'array' },
         flow: { type: 'object' },
         forceFull: { type: 'boolean' },
+        force: { type: 'boolean' },
         version: { type: 'string' },
         url: { type: 'string' }
       },
@@ -142,51 +133,7 @@ export const TOOLS = [
 ];
 
 export function readAssembledPanelHtml() {
-  const sig = Object.values(ASSET_PATHS)
-    .map((p) => {
-      try {
-        const st = fs.statSync(p);
-        return `${Math.floor(st.mtimeMs)}:${st.size}`;
-      } catch {
-        return 'missing';
-      }
-    })
-    .join('|');
-  if (assetCache.html && assetCache.sig === sig) {
-    return assetCache.html;
-  }
-  const tpl = fs.readFileSync(ASSET_PATHS.html, 'utf8');
-  const styles = fs.readFileSync(ASSET_PATHS.styles, 'utf8');
-  const i18n = wrapZeroImportEsmAsGlobal(
-    fs.readFileSync(ASSET_PATHS.i18n, 'utf8'),
-    '__OUTLINE_I18N__'
-  );
-  const icons = fs.readFileSync(ASSET_PATHS.icons, 'utf8');
-  const density = wrapZeroImportEsmAsGlobal(
-    fs.readFileSync(ASSET_PATHS.density, 'utf8'),
-    '__OUTLINE_DENSITY__'
-  );
-  const boardLayout = wrapZeroImportEsmAsGlobal(
-    fs.readFileSync(ASSET_PATHS.boardLayout, 'utf8'),
-    '__OUTLINE_BOARD_LAYOUT__'
-  );
-  const ruler = fs.readFileSync(ASSET_PATHS.ruler, 'utf8');
-  const board = fs.readFileSync(ASSET_PATHS.board, 'utf8');
-  const app = fs.readFileSync(ASSET_PATHS.app, 'utf8');
-  const shim = fs.readFileSync(ASSET_PATHS.shim, 'utf8');
-  const assembled = tpl
-    .replace('<script src="/preload.js"></script>', () => `<script>\n${shim}\n</script>`)
-    .replace('/* __OUTLINE_STYLES__ */', () => styles)
-    .replace('/* __OUTLINE_I18N__ */', () => i18n)
-    .replace('/* __OUTLINE_ICONS__ */', () => icons)
-    .replace('/* __OUTLINE_DENSITY__ */', () => density)
-    .replace('/* __OUTLINE_BOARD_LAYOUT__ */', () => boardLayout)
-    .replace('/* __OUTLINE_RULER__ */', () => ruler)
-    .replace('/* __OUTLINE_BOARD__ */', () => board)
-    .replace('/* __OUTLINE_APP__ */', () => app);
-  assetCache.sig = sig;
-  assetCache.html = assembled;
-  return assembled;
+  return readPanelHtml();
 }
 
 function extractMetaSessionId(meta) {
@@ -353,6 +300,7 @@ export async function handleRpcRequest(msg) {
         const hostLocale = locInfo.locale;
         const hostLocaleExplicit = locInfo.explicit;
         const updateInfo = updateChecker.getUpdateInfo();
+        const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
         const artifactMeta = {
           'workbuddy.ai/artifact': {
             stableId: sid ? `outline-${sid}` : 'outline-panel',
@@ -363,13 +311,24 @@ export async function handleRpcRequest(msg) {
           const session = syncWorkBuddySession(sid);
           const outline = {
             ...buildWorkBuddyOutlinePayload(session, 'all', { includeMarkdown: false }),
-            updateInfo
+            updateInfo,
+            ...(dismissedUpdate ? { dismissedUpdate } : {})
           };
           return {
             jsonrpc: '2.0',
             id,
             result: jsonToolResult(
-              { ok: true, sessionId: sid, conversationId: sid, hostLocale, hostLocaleExplicit, outline, sessions: [], updateInfo },
+              {
+                ok: true,
+                sessionId: sid,
+                conversationId: sid,
+                hostLocale,
+                hostLocaleExplicit,
+                outline,
+                sessions: [],
+                updateInfo,
+                ...(dismissedUpdate ? { dismissedUpdate } : {})
+              },
               `Outline panel ready for session ${sid} (${outline.stats.totalTurns} turns).`,
               artifactMeta
             )
@@ -380,7 +339,17 @@ export async function handleRpcRequest(msg) {
           jsonrpc: '2.0',
           id,
           result: jsonToolResult(
-            { ok: true, sessionId: '', conversationId: '', hostLocale, hostLocaleExplicit, outline: null, sessions, updateInfo },
+            {
+              ok: true,
+              sessionId: '',
+              conversationId: '',
+              hostLocale,
+              hostLocaleExplicit,
+              outline: null,
+              sessions,
+              updateInfo,
+              ...(dismissedUpdate ? { dismissedUpdate } : {})
+            },
             'Outline panel opened.',
             artifactMeta
           )
@@ -399,6 +368,7 @@ export async function handleRpcRequest(msg) {
         const session = wantsSync ? syncWorkBuddySession(sid) : loadWorkBuddySession(sid);
         const since = Number(args.since);
         const updateInfo = updateChecker.getUpdateInfo();
+        const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
         const refineProgress = getWorkBuddyRefineProgress(sid);
         if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
           return {
@@ -409,13 +379,15 @@ export async function handleRpcRequest(msg) {
               unchanged: true,
               updatedAt: session.updatedAt,
               ...(updateInfo ? { updateInfo } : {}),
+              ...(dismissedUpdate ? { dismissedUpdate } : {}),
               ...(refineProgress ? { refineProgress } : {})
             })
           };
         }
         const value = {
           ...buildWorkBuddyOutlinePayload(session, lens, { includeMarkdown: false }),
-          updateInfo
+          updateInfo,
+          ...(dismissedUpdate ? { dismissedUpdate } : {})
         };
         return {
           jsonrpc: '2.0',
@@ -430,24 +402,12 @@ export async function handleRpcRequest(msg) {
 
       if (toolName === 'outline_panel_action') {
         const action = String(args.action || '');
-        if (action === 'dismiss_update') {
-          updateChecker.dismissVersion(args.version || '');
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: jsonToolResult({
-              ok: true,
-              value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() }
-            })
-          };
-        }
-        if (action === 'open_release') {
-          const targetUrl =
-            args.url ||
-            (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
-            '';
-          openValidatedReleaseUrl(targetUrl);
-          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { opened: true } }) };
+        const upRes = await handleUpdateAction(updateChecker, action, args);
+        if (upRes) {
+          if (upRes.status >= 400) {
+            throw new Error((upRes.body && upRes.body.error) || 'Update action failed');
+          }
+          return { jsonrpc: '2.0', id, result: jsonToolResult(upRes.body) };
         }
         const sid = resolveRequiredSessionId(args, meta);
         if (action === 'open_file') {
@@ -562,13 +522,16 @@ if (!isNoListen && isStandalone) {
       try {
         const clean = requireSessionId(sid);
         const session = syncWorkBuddySession(clean);
+        const updateInfo = updateChecker.getUpdateInfo();
+        const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(
           JSON.stringify({
             ok: true,
             value: {
               ...buildWorkBuddyOutlinePayload(session, lens, { includeMarkdown: false }),
-              updateInfo: updateChecker.getUpdateInfo()
+              updateInfo,
+              ...(dismissedUpdate ? { dismissedUpdate } : {})
             }
           })
         );

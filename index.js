@@ -18,7 +18,7 @@ import {
   updateNodeFlags,
   visibleSessionId
 } from './lib/store.js';
-import { createUpdateChecker, openValidatedReleaseUrl } from './lib/update-checker.mjs';
+import { createUpdateChecker, handleUpdateAction } from './lib/update-checker.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from './lib/outline-core.mjs';
 import {
   BRANCH_ROLE_LABELS,
@@ -620,6 +620,7 @@ export function apply(ctx) {
           }
           const since = Number(url.searchParams.get('since'));
           const updateInfo = updateChecker.getUpdateInfo();
+          const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
           const refineProgress = refineOrchestrator.getProgress(sessionId);
           if (Number.isFinite(since) && since > 0 && since === session.updatedAt) {
             sendJson(res, 200, {
@@ -627,6 +628,7 @@ export function apply(ctx) {
               unchanged: true,
               updatedAt: session.updatedAt,
               ...(updateInfo ? { updateInfo } : {}),
+              ...(dismissedUpdate ? { dismissedUpdate } : {}),
               ...(refineProgress ? { refineProgress } : {})
             });
             return;
@@ -640,7 +642,8 @@ export function apply(ctx) {
                 includeMarkdown: !wantsSync,
                 parentSession
               }),
-              updateInfo
+              updateInfo,
+              ...(dismissedUpdate ? { dismissedUpdate } : {})
             }
           });
           return;
@@ -655,6 +658,11 @@ export function apply(ctx) {
             sendJson(res, 200, { ok: true, value: { visible: seenSid } });
             return;
           }
+          const upRes = await handleUpdateAction(updateChecker, action, body);
+          if (upRes) {
+            sendJson(res, upRes.status, upRes.body);
+            return;
+          }
           const sid = requireDshSessionId(body.sessionId);
           if (!sid) {
             sendJson(res, 400, { ok: false, error: 'A sessionId is required.' });
@@ -666,27 +674,6 @@ export function apply(ctx) {
             sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
           const parentSession = resolveParentSession(dshSession);
 
-          if (action === 'dismiss_update') {
-            updateChecker.dismissVersion(body.version || '');
-            sendJson(res, 200, {
-              ok: true,
-              value: { dismissed: true, updateInfo: updateChecker.getUpdateInfo() }
-            });
-            return;
-          }
-          if (action === 'open_release') {
-            try {
-              const targetUrl =
-                body.url ||
-                (updateChecker.getUpdateInfo() && updateChecker.getUpdateInfo().releaseUrl) ||
-                '';
-              openValidatedReleaseUrl(targetUrl);
-              sendJson(res, 200, { ok: true, value: { opened: true } });
-            } catch (err) {
-              sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
-            }
-            return;
-          }
           if (action === 'mark') {
             if (!body.id || typeof body.id !== 'string' || !body.id.trim()) {
               sendJson(res, 400, { ok: false, error: 'Marking requires a node id.' });

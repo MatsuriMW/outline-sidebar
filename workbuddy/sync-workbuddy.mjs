@@ -37,6 +37,7 @@ const SYNC_MAP = [
   ['lib/outline-core.mjs', 'lib/outline-core.mjs'],
   ['lib/session-store.mjs', 'lib/session-store.mjs'],
   ['lib/mcp-transport.mjs', 'lib/mcp-transport.mjs'],
+  ['lib/panel-assembler.mjs', 'lib/panel-assembler.mjs'],
   ['lib/update-checker.mjs', 'lib/update-checker.mjs'],
   ['sidecars/outline_pane/index.html', 'sidecars/outline_pane/index.html'],
   ['sidecars/outline_pane/styles.css', 'sidecars/outline_pane/styles.css'],

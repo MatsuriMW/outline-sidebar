@@ -274,6 +274,12 @@
         : payload.outline && payload.outline.updateInfo !== undefined
           ? payload.outline.updateInfo
           : undefined;
+    var dismissedUpdate =
+      payload.dismissedUpdate !== undefined
+        ? payload.dismissedUpdate
+        : payload.outline && payload.outline.dismissedUpdate !== undefined
+          ? payload.outline.dismissedUpdate
+          : undefined;
     var hl = normalizeLocale(payload.hostLocale || (payload.outline && payload.outline.hostLocale));
     var hasExplicit =
       typeof payload.hostLocaleExplicit === 'boolean' ||
@@ -301,7 +307,8 @@
         threads: sessions,
         locale: effectiveLocale,
         localeExplicit: effectiveLocaleExplicit,
-        updateInfo: updateInfo
+        updateInfo: updateInfo,
+        dismissedUpdate: dismissedUpdate
       });
     } else if (sessions && !currentConvId) {
       emitHostBind({
@@ -309,13 +316,15 @@
         threads: sessions,
         locale: effectiveLocale,
         localeExplicit: effectiveLocaleExplicit,
-        updateInfo: updateInfo
+        updateInfo: updateInfo,
+        dismissedUpdate: dismissedUpdate
       });
-    } else if (hl || updateInfo !== undefined) {
+    } else if (hl || updateInfo !== undefined || dismissedUpdate !== undefined) {
       emitHostBind({
         locale: hl,
         localeExplicit: hl ? effectiveLocaleExplicit : hasExplicit ? hlExp : undefined,
-        updateInfo: updateInfo
+        updateInfo: updateInfo,
+        dismissedUpdate: dismissedUpdate
       });
     }
   }
@@ -535,7 +544,7 @@
         var args = Object.assign({}, body);
         if (actionSid) {
           args.sessionId = actionSid;
-        } else if (body.action !== 'dismiss_update' && body.action !== 'open_release') {
+        } else if (body.action !== 'dismiss_update' && body.action !== 'open_release' && body.action !== 'check_update') {
           args.sessionId = '';
         }
         return callServerTool('outline_panel_action', args, timeoutMs).then(function (res) {
@@ -576,7 +585,6 @@
       },
       openRelease: function (url) {
         var target = String(url || '').trim();
-        if (!target) return Promise.resolve();
         if (!isEmbedded) {
           return window
             .fetch('/api/action', {
@@ -585,6 +593,13 @@
               body: JSON.stringify({ action: 'open_release', url: target, sessionId: currentConvId || '' })
             })
             .catch(function () {});
+        }
+        if (!target) {
+          return callServerTool('outline_panel_action', {
+            action: 'open_release',
+            url: '',
+            sessionId: currentConvId || ''
+          }).catch(function () {});
         }
         return sendRpc('ui/open-link', { url: target })
           .then(function (r) {

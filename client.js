@@ -110,7 +110,7 @@
         --dsh-ol-mark-bg: rgba(197, 146, 91, 0.32);
       }
       .dsh-outline-root * { box-sizing: border-box; }
-      .dsh-ol-top { flex-shrink: 0; padding: 12px 14px 9px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); }
+      .dsh-ol-top { position: relative; flex-shrink: 0; padding: 12px 14px 9px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); }
       .dsh-ol-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
       .dsh-ol-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
@@ -122,6 +122,29 @@
       .dsh-ol-ibtn.refining svg { animation: dsh-ol-pulse 1.1s ease-in-out infinite; }
       .dsh-ol-ibtn.accent { color: var(--dsh-ol-text); }
       .dsh-ol-ibtn.accent::after { content: ''; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-warn); }
+      .dsh-ol-ibtn.has-update { color: var(--dsh-ol-text); }
+      .dsh-ol-ibtn.has-update::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--dsh-ol-warn); }
+      .dsh-ol-ibtn.has-dismissed-update::after { content: ''; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-warn); opacity: 0.42; }
+      .dsh-ol-ibtn.checking svg { animation: dsh-ol-pulse 0.9s ease-in-out infinite; }
+      .dsh-ol-updatepop { position: absolute; top: 40px; right: 12px; z-index: 60; width: min(296px, calc(100% - 24px)); background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 7px; padding: 10px 11px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14); display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; color: var(--dsh-ol-text); }
+      .dsh-ol-uphead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+      .dsh-ol-uptitles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .dsh-ol-uptitle { font-size: 12px; font-weight: 600; color: var(--dsh-ol-text); line-height: 1.3; }
+      .dsh-ol-uptitle.avail { color: var(--dsh-ol-warn); }
+      .dsh-ol-uptitle.err { color: var(--dsh-ol-err); }
+      .dsh-ol-upsub { font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; color: var(--dsh-ol-muted); line-height: 1.3; }
+      .dsh-ol-upclose { border: none; background: transparent; color: var(--dsh-ol-muted); width: 20px; height: 20px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; flex-shrink: 0; }
+      .dsh-ol-upclose:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-uphl { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border); border-radius: 5px; }
+      .dsh-ol-uphl-title { font-size: 10px; font-weight: 600; color: var(--dsh-ol-muted); margin-bottom: 1px; }
+      .dsh-ol-uphl-list { margin: 0; padding-left: 14px; display: flex; flex-direction: column; gap: 2px; font-size: 11px; line-height: 1.4; color: var(--dsh-ol-sec); max-height: 110px; overflow-y: auto; }
+      .dsh-ol-upacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+      .dsh-ol-upbtn { border: 1px solid var(--dsh-ol-border-strong); background: transparent; color: var(--dsh-ol-sec); font-family: inherit; font-size: 11px; line-height: 1.2; height: 24px; padding: 0 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease; }
+      .dsh-ol-upbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-upbtn:disabled { opacity: 0.45; pointer-events: none; }
+      .dsh-ol-upbtn.primary { border-color: var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); color: var(--dsh-ol-warn); font-weight: 500; }
+      .dsh-ol-upbtn.primary:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-upbtn.quiet { border-color: transparent; color: var(--dsh-ol-muted); padding: 0 6px; }
       .dsh-ol-langbtn { position: relative; background: transparent; border: none; color: var(--dsh-ol-muted); border-radius: 4px; height: 24px; min-width: 24px; padding: 0 5px; font-family: var(--dsh-ol-font); font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
       .dsh-ol-langbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-sec); }
       .dsh-ol-langbtn.is-locked::after { content: ''; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-warn); }
@@ -928,6 +951,20 @@
         updateDismiss: "忽略此版本",
         updatePromptCopied: "已复制升级指令，粘贴给对话即可升级",
         updateOpened: "已打开更新发布页",
+        updateBtnTip: "检查更新（当前 v{v}）",
+        updateBtnNewTip: "有新版本 v{v} · 点击查看",
+        updateBtnDismissedTip: "有新版本 v{v}（已忽略横幅）· 点击查看",
+        updateCheckBtn: "检查更新",
+        updateRecheckBtn: "重新检查",
+        updateChecking: "正在检查…",
+        updateUpToDate: "已是最新 v{v}",
+        updateCheckFailed: "检查失败，请稍后重试",
+        updateCheckDisabled: "已禁用自动检查",
+        updateNotesLabel: "发布说明",
+        updateInsertPrompt: "填入升级指令",
+        updatePromptInserted: "已填入输入框并复制升级指令",
+        updateVersionDiff: "当前 v{cur} → 最新 v{next}",
+        updateHighlightsTitle: "更新要点",
         langBtnLabel: "中",
         langAutoTip: "界面语言：自动（当前中文）· 点击切换",
         langLockedTip: "界面语言：已锁定中文 · 点击切换",
@@ -1182,6 +1219,20 @@
         updateDismiss: "Dismiss",
         updatePromptCopied: "Copied upgrade prompt — paste into chat",
         updateOpened: "Opened release page",
+        updateBtnTip: "Check for updates (v{v})",
+        updateBtnNewTip: "Update v{v} available · Click to view",
+        updateBtnDismissedTip: "Update v{v} (banner dismissed) · Click to view",
+        updateCheckBtn: "Check for updates",
+        updateRecheckBtn: "Recheck",
+        updateChecking: "Checking…",
+        updateUpToDate: "Up to date (v{v})",
+        updateCheckFailed: "Update check failed, try again later",
+        updateCheckDisabled: "Update checks are disabled",
+        updateNotesLabel: "Release notes",
+        updateInsertPrompt: "Insert upgrade prompt",
+        updatePromptInserted: "Inserted upgrade prompt into composer & copied",
+        updateVersionDiff: "Current v{cur} → Latest v{next}",
+        updateHighlightsTitle: "Highlights",
         langBtnLabel: "EN",
         langAutoTip: "Language: Auto (English) · Click to switch",
         langLockedTip: "Language: English (locked) · Click to switch",
@@ -1392,6 +1443,11 @@
         ctxUsedExact: (pct, used, cap) => formatTpl(d.ctxUsedExact, { pct, used, cap }),
         updateAvailable: (v) => formatTpl(d.updateAvailable, { v }),
         updateTip: (cur, next) => formatTpl(d.updateTip, { cur, next }),
+        updateBtnTip: (v) => formatTpl(d.updateBtnTip, { v }),
+        updateBtnNewTip: (v) => formatTpl(d.updateBtnNewTip, { v }),
+        updateBtnDismissedTip: (v) => formatTpl(d.updateBtnDismissedTip, { v }),
+        updateUpToDate: (v) => formatTpl(d.updateUpToDate, { v }),
+        updateVersionDiff: (cur, next) => formatTpl(d.updateVersionDiff, { cur, next }),
         boardStageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
         boardCollapsedSummary: (steps, decisions, pivots) => {
           const parts = [];
@@ -1432,6 +1488,10 @@
     const ICON_REFRESH = () => svgIcon(14, '0 0 16 16', [
       h('path', { key: 'a', d: 'M13.2 8a5.2 5.2 0 1 1-1.4-3.55', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
       h('path', { key: 'b', d: 'M13.4 2.7v2.4H11', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
+    const ICON_UPDATE = () => svgIcon(14, '0 0 16 16', [
+      h('circle', { key: 'a', cx: 8, cy: 8, r: 5.6, stroke: 'currentColor', strokeWidth: 1.35 }),
+      h('path', { key: 'b', d: 'M8 10.6V5.5M5.7 7.6L8 5.3l2.3 2.3', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' })
     ]);
     const ICON_DENSITY_1 = () => svgIcon(14, '0 0 16 16', [
       h('path', { key: 'a', d: 'M5.4 2h3.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
@@ -6038,7 +6098,11 @@
       const [refineProgress, setRefineProgress] = useState(null);
       const [forceTheme, setForceTheme] = useState('');
       const [updateInfo, setUpdateInfo] = useState(null);
+      const [dismissedUpdateInfo, setDismissedUpdateInfo] = useState(null);
       const [dismissedUpdateVer, setDismissedUpdateVer] = useState('');
+      const [updatePopoverOpen, setUpdatePopoverOpen] = useState(false);
+      const [updateChecking, setUpdateChecking] = useState(false);
+      const [updateCheckStatus, setUpdateCheckStatus] = useState('');
 
       const detail = densityState.detail;
       const rootRef = useRef(null);
@@ -6062,6 +6126,7 @@
       const aliveRef = useRef(true);
       const sidRef = useRef(sessionId);
       const wakeupMapRef = useRef(loadWakeupReadMap(sessionId));
+      const dismissedUpdateVerRef = useRef('');
 
       busyRef.current = busy;
       refiningRef.current = refining;
@@ -6241,7 +6306,12 @@
         prevStatusMapRef.current = nextStatuses;
         setPayload(next);
         if (Object.prototype.hasOwnProperty.call(next, 'updateInfo')) {
-          setUpdateInfo(next.updateInfo || null);
+          const nextUp = next.updateInfo || null;
+          setUpdateInfo(nextUp && nextUp.latestVersion && nextUp.latestVersion !== dismissedUpdateVerRef.current ? nextUp : null);
+          if (nextUp && nextUp.latestVersion && nextUp.latestVersion !== dismissedUpdateVerRef.current) setDismissedUpdateInfo(null);
+        }
+        if (Object.prototype.hasOwnProperty.call(next, 'dismissedUpdate')) {
+          setDismissedUpdateInfo(next.dismissedUpdate || null);
         }
 
         if (!hasAdaptiveInitRef.current && next.nodes.length > 0) {
@@ -6310,9 +6380,13 @@
               const nextUp = data.updateInfo || null;
               setUpdateInfo((cur) => {
                 const prevVer = (cur && cur.latestVersion) || '';
-                const nextVer = (nextUp && nextUp.latestVersion) || '';
-                return prevVer === nextVer ? cur : nextUp;
+                const nextVer = nextUp && nextUp.latestVersion && nextUp.latestVersion !== dismissedUpdateVerRef.current ? nextUp.latestVersion : '';
+                return prevVer === nextVer ? cur : (nextVer ? nextUp : null);
               });
+              if (nextUp && nextUp.latestVersion && nextUp.latestVersion !== dismissedUpdateVerRef.current) setDismissedUpdateInfo(null);
+            }
+            if (Object.prototype.hasOwnProperty.call(data, 'dismissedUpdate')) {
+              setDismissedUpdateInfo(data.dismissedUpdate || null);
             }
             return null;
           }
@@ -6678,8 +6752,11 @@
       }, [sessionId, getSidebarRight, showNotice, i18n]);
 
       useEffect(() => {
-        if ((!menu && !statusPicker) || typeof window === 'undefined') return undefined;
+        if ((!menu && !statusPicker && !updatePopoverOpen) || typeof window === 'undefined') return undefined;
         const close = (e) => {
+          if (updatePopoverOpen && !(e && e.target && e.target.closest && e.target.closest('.dsh-ol-updatepop, .dsh-ol-updatebtn-trigger'))) {
+            setUpdatePopoverOpen(false);
+          }
           if (menu && !(e && e.target && e.target.closest && e.target.closest('.dsh-ol-actionbar, .dsh-ol-morebtn'))) {
             setMenu(null);
           }
@@ -6689,6 +6766,7 @@
         };
         const onKey = (e) => {
           if (e.key === 'Escape') {
+            setUpdatePopoverOpen(false);
             setMenu(null);
             setStatusPicker(null);
           }
@@ -6699,7 +6777,7 @@
           window.removeEventListener('mousedown', close);
           window.removeEventListener('keydown', onKey);
         };
-      }, [menu, statusPicker]);
+      }, [menu, statusPicker, updatePopoverOpen]);
 
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
       const compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
@@ -7973,9 +8051,196 @@
                       });
                     }
                   }, foldAll ? ICON_UNFOLD_ALL() : ICON_FOLD_ALL())
-                : null
+                : null,
+              (() => {
+                const activeUp = updateInfo && updateInfo.latestVersion && updateInfo.latestVersion !== dismissedUpdateVer ? updateInfo : null;
+                const dismissedUp = !activeUp && dismissedUpdateInfo && dismissedUpdateInfo.latestVersion ? dismissedUpdateInfo : null;
+                const tip = activeUp
+                  ? i18n.updateBtnNewTip(activeUp.latestVersion)
+                  : dismissedUp
+                    ? i18n.updateBtnDismissedTip(dismissedUp.latestVersion)
+                    : i18n.updateBtnTip(CLIENT_BUILD);
+                return h('button', {
+                  type: 'button',
+                  className: `dsh-ol-ibtn dsh-ol-updatebtn-trigger${activeUp ? ' has-update' : ''}${dismissedUp ? ' has-dismissed-update' : ''}${updateChecking ? ' checking' : ''}`,
+                  title: tip,
+                  'aria-label': tip,
+                  'aria-expanded': updatePopoverOpen,
+                  onClick: () => setUpdatePopoverOpen((v) => !v)
+                }, ICON_UPDATE());
+              })()
             )
           ),
+          updatePopoverOpen
+            ? (() => {
+                const activeUp = updateInfo && updateInfo.latestVersion && updateInfo.latestVersion !== dismissedUpdateVer ? updateInfo : null;
+                const dismissedUp = !activeUp && dismissedUpdateInfo && dismissedUpdateInfo.latestVersion ? dismissedUpdateInfo : null;
+                const candidate = activeUp || dismissedUp;
+                const hlItems = candidate && Array.isArray(candidate.releaseHighlights) ? candidate.releaseHighlights.slice(0, 3) : [];
+                let titleText = i18n.updateUpToDate(CLIENT_BUILD);
+                let titleCls = 'dsh-ol-uptitle';
+                let subText = '';
+                if (updateChecking) {
+                  titleText = i18n.updateChecking;
+                } else if (candidate) {
+                  titleText = i18n.updateAvailable(candidate.latestVersion);
+                  titleCls = 'dsh-ol-uptitle avail';
+                  subText = i18n.updateVersionDiff(candidate.currentVersion || CLIENT_BUILD, candidate.latestVersion);
+                } else if (updateCheckStatus === 'error') {
+                  titleText = i18n.updateCheckFailed;
+                  titleCls = 'dsh-ol-uptitle err';
+                } else if (updateCheckStatus === 'disabled') {
+                  titleText = i18n.updateCheckDisabled;
+                }
+                const runCheckUpdate = async () => {
+                  if (updateChecking) return;
+                  setUpdateChecking(true);
+                  setUpdateCheckStatus('');
+                  try {
+                    const res = await fetch(apiUrl('/action'), {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'check_update', sessionId: sessionId || '', force: true, ignoreDismissed: true })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok || !data.value) {
+                      setUpdateCheckStatus('error');
+                      showNotice(i18n.updateCheckFailed);
+                      return;
+                    }
+                    const r = data.value;
+                    setUpdateCheckStatus(r.status || 'up_to_date');
+                    if (r.status === 'available' && r.updateInfo && r.updateInfo.latestVersion) {
+                      if (r.updateInfo.dismissed || r.updateInfo.latestVersion === dismissedUpdateVerRef.current) {
+                        setDismissedUpdateInfo({ ...r.updateInfo, dismissed: true });
+                        setUpdateInfo(null);
+                      } else {
+                        setUpdateInfo(r.updateInfo);
+                        setDismissedUpdateInfo(null);
+                      }
+                      showNotice(i18n.updateAvailable(r.updateInfo.latestVersion));
+                    } else if (r.status === 'up_to_date') {
+                      setUpdateInfo(null);
+                      setDismissedUpdateInfo(null);
+                      showNotice(i18n.updateUpToDate(r.currentVersion || CLIENT_BUILD));
+                    } else if (r.status === 'disabled') {
+                      showNotice(i18n.updateCheckDisabled);
+                    } else if (r.status === 'error') {
+                      showNotice(i18n.updateCheckFailed);
+                    }
+                  } catch {
+                    setUpdateCheckStatus('error');
+                    showNotice(i18n.updateCheckFailed);
+                  } finally {
+                    setUpdateChecking(false);
+                  }
+                };
+                const openReleasePage = (url) => {
+                  let opened = false;
+                  if (url) {
+                    try {
+                      if (typeof window !== 'undefined' && typeof window.open === 'function') {
+                        const win = window.open(url, '_blank', 'noopener,noreferrer');
+                        opened = Boolean(win);
+                      }
+                    } catch {}
+                  }
+                  if (!opened) {
+                    void fetch(apiUrl('/action'), {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'open_release', sessionId: sessionId || '', url: url || '' })
+                    }).catch(() => {});
+                  }
+                  showNotice(i18n.updateOpened);
+                };
+                const insertPrompt = (up) => {
+                  if (!up) return;
+                  const promptText = lang === 'zh'
+                    ? (up.upgradePromptZh || up.upgradePromptEn || '')
+                    : (up.upgradePromptEn || up.upgradePromptZh || '');
+                  if (!promptText) return;
+                  const inserted = prefillDshComposer(promptText, sessionId, getHostCtx, {
+                    label: i18n.prefix,
+                    title: i18n.updateAvailable(up.latestVersion || ''),
+                    body: promptText
+                  });
+                  showNotice(inserted ? i18n.updatePromptInserted : i18n.updatePromptCopied);
+                };
+                const recheckLabel = updateChecking
+                  ? i18n.updateChecking
+                  : (candidate || updateCheckStatus ? i18n.updateRecheckBtn : i18n.updateCheckBtn);
+                return h('div', { className: 'dsh-ol-updatepop', role: 'dialog' },
+                  h('div', { className: 'dsh-ol-uphead' },
+                    h('div', { className: 'dsh-ol-uptitles' },
+                      h('div', { className: titleCls }, titleText),
+                      subText ? h('div', { className: 'dsh-ol-upsub' }, subText) : null
+                    ),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-upclose',
+                      'aria-label': i18n.close,
+                      onClick: () => setUpdatePopoverOpen(false)
+                    }, '×')
+                  ),
+                  hlItems.length > 0
+                    ? h('div', { className: 'dsh-ol-uphl' },
+                        h('div', { className: 'dsh-ol-uphl-title' }, i18n.updateHighlightsTitle),
+                        h('ul', { className: 'dsh-ol-uphl-list' },
+                          hlItems.map((line, idx) => h('li', { key: idx }, line))
+                        )
+                      )
+                    : null,
+                  h('div', { className: 'dsh-ol-upacts' },
+                    candidate
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-upbtn primary',
+                          onClick: () => insertPrompt(candidate)
+                        }, i18n.updateInsertPrompt)
+                      : null,
+                    candidate
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-upbtn',
+                          onClick: () => openReleasePage(candidate.releaseUrl)
+                        }, i18n.updateNotesLabel)
+                      : null,
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-upbtn',
+                      disabled: updateChecking,
+                      onClick: () => void runCheckUpdate()
+                    }, recheckLabel),
+                    !candidate
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-upbtn',
+                          onClick: () => openReleasePage('')
+                        }, i18n.updateNotesLabel)
+                      : null,
+                    activeUp
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-upbtn quiet',
+                          onClick: () => {
+                            const ver = activeUp.latestVersion;
+                            dismissedUpdateVerRef.current = ver;
+                            setDismissedUpdateVer(ver);
+                            setDismissedUpdateInfo({ ...activeUp, dismissed: true });
+                            setUpdateInfo(null);
+                            void fetch(apiUrl('/action'), {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ action: 'dismiss_update', sessionId: sessionId || '', version: ver })
+                            }).catch(() => {});
+                          }
+                        }, i18n.updateDismiss)
+                      : null
+                  )
+                );
+              })()
+            : null,
           refineProgressBarEl,
           updateInfo && updateInfo.latestVersion && updateInfo.latestVersion !== dismissedUpdateVer
             ? h('div', { className: 'dsh-ol-updatebar' },
@@ -7990,13 +8255,18 @@
                   h('button', {
                     type: 'button',
                     className: 'dsh-ol-updatebtn',
-                    title: i18n.updateCopyPrompt,
+                    title: i18n.updateInsertPrompt,
                     onClick: () => {
                       const promptText = lang === 'zh'
                         ? (updateInfo.upgradePromptZh || updateInfo.upgradePromptEn || '')
                         : (updateInfo.upgradePromptEn || updateInfo.upgradePromptZh || '');
-                      if (promptText) copyTextFallback(promptText);
-                      showNotice(i18n.updatePromptCopied);
+                      if (!promptText) return;
+                      const inserted = prefillDshComposer(promptText, sessionId, getHostCtx, {
+                        label: i18n.prefix,
+                        title: i18n.updateAvailable(updateInfo.latestVersion || ''),
+                        body: promptText
+                      });
+                      showNotice(inserted ? i18n.updatePromptInserted : i18n.updatePromptCopied);
                     }
                   }, i18n.updateCopyPrompt),
                   h('button', {
@@ -8012,11 +8282,11 @@
                           opened = Boolean(win);
                         }
                       } catch {}
-                      if (!opened && sessionId) {
+                      if (!opened) {
                         void fetch(apiUrl('/action'), {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ action: 'open_release', sessionId, url: updateInfo.releaseUrl })
+                          body: JSON.stringify({ action: 'open_release', sessionId: sessionId || '', url: updateInfo.releaseUrl })
                         }).catch(() => {});
                       }
                       showNotice(i18n.updateOpened);
@@ -8029,15 +8299,15 @@
                     'aria-label': i18n.updateDismiss,
                     onClick: () => {
                       const ver = updateInfo.latestVersion;
+                      dismissedUpdateVerRef.current = ver;
                       setDismissedUpdateVer(ver);
+                      setDismissedUpdateInfo({ ...updateInfo, dismissed: true });
                       setUpdateInfo(null);
-                      if (sessionId) {
-                        void fetch(apiUrl('/action'), {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ action: 'dismiss_update', sessionId, version: ver })
-                        }).catch(() => {});
-                      }
+                      void fetch(apiUrl('/action'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'dismiss_update', sessionId: sessionId || '', version: ver })
+                      }).catch(() => {});
                     }
                   }, '×')
                 )
