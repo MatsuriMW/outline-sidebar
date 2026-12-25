@@ -101,7 +101,9 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const filter = q.filter === 'attention' || q.filter === 'conflicts' ? q.filter : 'all';
   const lang = q.lang === 'en' ? 'en' : 'zh';
   const storeDir = getStoreDir();
-  const { sessions, partialSync } = getAgyGlobalDiscover()();
+  const { sessions, partialSync } = getAgyGlobalDiscover()({
+    priorityIds: currentSessionId ? [currentSessionId] : []
+  });
   const synthesis = readCachedGlobalSynthesis(storeDir);
   const board = buildGlobalBoardViewModel(sessions, {
     currentSessionId,

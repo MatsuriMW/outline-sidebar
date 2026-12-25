@@ -5667,6 +5667,100 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(sidecarAppJs.includes('/api/global-outline') && sidecarAppJs.includes('/api/global-action'), 'app.js wires AGY global outline and explicit synthesis');
   assert(dshClientJs.includes('/global-outline') && dshClientJs.includes('dsh-ol-gbar'), 'client.js wires DSH global outline and filter bar');
   assert(!sidecarAppJs.includes('https://') && !sidecarBoardJs.includes('https://'), 'Global UI contains zero external https:// URLs');
+
+  // 8. Live-session regression fixes (v1.8.1)
+  // 8a. Cross-repo same filename must NOT emit file_conflict; same-repo still does
+  const crossRepoVm = gCore.buildGlobalBoardViewModel([
+    {
+      id: 'cr-alpha-1',
+      title: 'Alpha README',
+      repoRoot: '/repo/alpha',
+      updatedAt: nowMs - 60_000,
+      nodes: [{ id: 'n1', turn: 1, status: 'DOING', title: 'Edit alpha docs', touchedFiles: ['README.md'] }]
+    },
+    {
+      id: 'cr-beta-1',
+      title: 'Beta README',
+      repoRoot: '/repo/beta',
+      updatedAt: nowMs - 30_000,
+      nodes: [{ id: 'n2', turn: 1, status: 'DOING', title: 'Edit beta docs', touchedFiles: ['README.md'] }]
+    },
+    {
+      id: 'cr-alpha-2',
+      title: 'Alpha README #2',
+      repoRoot: '/repo/alpha',
+      updatedAt: nowMs - 10_000,
+      nodes: [{ id: 'n3', turn: 1, status: 'DOING', title: 'Review alpha docs', touchedFiles: ['README.md'] }]
+    }
+  ], { scope: 'all', timeWindow: 'today', nowMs });
+  const readmeConflicts = crossRepoVm.edges.filter((e) => e.type === 'file_conflict');
+  assert.equal(readmeConflicts.length, 1, 'Only same-repo README.md pairs conflict');
+  assert.equal(readmeConflicts[0].label, 'README.md', 'Conflict label uses basename, not compound key');
+  const betaBlock = crossRepoVm.blocks.find((b) => b.sourceSessionId === 'cr-beta-1');
+  assert.equal(betaBlock.hasConflict, false, 'Different repo README.md must not flag conflict');
+
+  // 8b. Multi-wakeup turn surfaces final summary instead of interim progress stub
+  const turnBuilderMod = await importRel('lib/turn-builder.mjs');
+  const wakeupNodes = turnBuilderMod.buildNodesFromMessages([
+    { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '全部做完并发版' }], createdAt: nowMs - 100_000 },
+    { role: 'assistant', content: [{ type: 'text', text: '正在执行 pre-push 门禁验证，完成后继续等待 CI 与云端审查。' }], createdAt: nowMs - 90_000 },
+    { role: 'assistant', content: [{ type: 'text', text: '全部 4 个 PR 与发版均已完成，仓库保持干净且开放 PR 为 0。' }], isWakeup: true, createdAt: nowMs - 10_000 }
+  ]);
+  assert(wakeupNodes[0].conclusion.includes('全部 4 个 PR 与发版均已完成'), 'Multi-wakeup turn chooses final summary over interim progress stub');
+
+  // 8c. priorityIds are synced first under maxSyncPerPoll cap
+  const syncedOrder = [];
+  const priDisc = gDisc.createGlobalSessionDiscovery({
+    listCandidates: () => ['c1', 'c2', 'c3', 'conv-last'].map((id) => ({ id, mtimeMs: nowMs, sig: `${id}:1` })),
+    readSessionSummary: (cand) => ({ id: cand.id, title: cand.id, workspace: '/tmp/ws', updatedAt: nowMs, nodes: [] }),
+    syncCandidate: (cand) => {
+      syncedOrder.push(cand.id);
+      return { id: cand.id, title: cand.id, workspace: '/tmp/ws', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'Synced' }] };
+    },
+    maxSyncPerPoll: 2,
+    budgetMs: 5000
+  });
+  priDisc({ priorityIds: ['conv-last'] });
+  assert.equal(syncedOrder[0], 'conv-last', 'priorityIds session is synced before budget is consumed');
+
+  // 8d. sampleThreeWindows never slices mid-word ASCII token
+  const extMod = await importRel('lib/extraction-signals.mjs');
+  const longThinking = `${'alpha '.repeat(180)}Instead of using broken responses rather than false up-to-date assertions. ${'omega '.repeat(260)}`;
+  const cueSample = extMod.extractScoredThinkingCues([longThinking], { maxCues: 2, maxChars: 220 });
+  assert(!/\bses\s+rather\b/i.test(cueSample), `Cue must not start with sliced word: ${cueSample}`);
+  assert(/responses\s+rather/i.test(cueSample), `Cue preserves full word across mid-window boundary: ${cueSample}`);
+
+  // 8e. Fresh update checker reading error-only cache returns 'error', never false 'up_to_date'
+  const upMod = await importRel('lib/update-checker.mjs');
+  const upTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-up-err-'));
+  try {
+    fs.writeFileSync(path.join(upTmp, 'update-check.json'), JSON.stringify({
+      schemaVersion: 2,
+      checkedAt: 0,
+      lastErrorAt: Date.now(),
+      lastManualCheckAt: Date.now(),
+      versions: {}
+    }), 'utf8');
+    const errChecker = upMod.createUpdateChecker({
+      platform: 'agy',
+      currentVersion: '1.8.0',
+      getStoreDir: () => upTmp,
+      forceEnable: true,
+      fetchFn: async () => ({ ok: false, status: 403, headers: { get: () => null } })
+    });
+    const r1 = await errChecker.checkNow({ force: true });
+    assert.equal(r1.status, 'error', 'First failed fetch reports error');
+    const r2 = await errChecker.checkNow({ force: true });
+    assert.equal(r2.status, 'error', 'Cooldown check on error-only cache reports error, not up_to_date');
+  } finally {
+    fs.rmSync(upTmp, { recursive: true, force: true });
+  }
+
+  // 8f. Internal Refine/probe helper sessions are filtered out of global discovery
+  assert.equal(gDisc.isInternalSyntheticSession({ title: 'You are an outline organizer. Group turns', workspace: '/Users/example/repo' }), true);
+  assert.equal(gDisc.isInternalSyntheticSession({ title: 'Return ONLY valid JSON: {"sessionTitle":"Test"}', workspace: '/tmp' }), true);
+  assert.equal(gDisc.isInternalSyntheticSession({ title: 'Real task', workspace: '/private/var/folders/ab/cd/T' }), true);
+  assert.equal(gDisc.isInternalSyntheticSession({ title: 'Real task', workspace: '/repo/outline-sidebar' }), false);
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');
