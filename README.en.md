@@ -4,7 +4,7 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-Outline Sidebar is a right-sidebar outline and **read-only Thought-Chain Board** plugin for AI coding clients. It serves two complementary purposes: **knowing what you actually did** (edited files, settled decisions, verification status, and a Session Outcome ledger) and **extracting the conversation's spine and thought chain** (distilling exploration, hypotheses, pivots, trade-off `why` cues, and conclusions out of long threads into a 3-level tree and zoomable canvas that opens directly in Board view when fullscreen), paired with a bottom Attention Ruler.
+Outline Sidebar is a right-sidebar outline and **Heptabase-style bounded Thought-Chain Board** plugin for AI coding clients. It serves two complementary purposes: **knowing what you actually did** (edited files, settled decisions, verification status, and a Session Outcome ledger) and **extracting the conversation's spine and thought chain** (distilling exploration, hypotheses, pivots, trade-off `why` cues, and conclusions out of long threads into a 3-level tree, a single-session **Heptabase-style section whiteboard**, and a same-host **Global swimlane board** that opens directly in Board view when fullscreen), paired with a bottom Attention Ruler.
 
 Four active editions are maintained: **Google Antigravity (`v1.8.2`)**, **OpenAI Codex Desktop (`v1.5.2`)**, **WorkBuddy Desktop (`v1.4.2`)**, and **DeepSeek Harness (`v1.11.2`)**.
 
@@ -21,6 +21,7 @@ Four active editions are maintained: **Google Antigravity (`v1.8.2`)**, **OpenAI
   - [DeepSeek Harness](#deepseek-harness)
 - [How to Use](#how-to-use)
   - [Opening the Panel](#opening-the-panel)
+  - [Panel Controls Map](#panel-controls-map)
   - [Common Actions](#common-actions)
   - [Slash Commands](#slash-commands)
 - [Client Differences](#client-differences)
@@ -91,12 +92,13 @@ In all four active clients (**Google Antigravity**, **OpenAI Codex Desktop**, **
 
 ### Global Thought Chain (`Outline | Board | Global`)
 
-Switch to the third header tab (**Global**) to see an overview of parallel top-level sessions inside the **same host client** on the same bounded swimlane whiteboard (strictly single-host; subagent/Swarm workers attached to a parent session are automatically deduplicated):
+Switch to the third header tab (**Global**) to reuse the same **Heptabase-style bounded section whiteboard engine** for an overview of parallel top-level sessions inside the **same host client** (**1 section = 1 parallel top-level session**, strictly single-host; subagent/Swarm workers attached to a parent session and internal Refine helper sessions are automatically filtered out):
 
 <p align="center">
   <img src="docs/components/global-thought-chain.webp" alt="Live screenshot: Global Thought-Chain swimlane board showing workspace and time filters, 4-bucket sorting, cross-session file conflict and PR handoff links" width="780" />
 </p>
 
+- **Cross-session edge legend**: **Solid red (`Conflict`)** = same-repo parallel sessions editing the same file(s) (both open or within 2 h; multi-file pairs aggregate into one edge such as `main.mjs +30`) · **Dashed blue** = same-repo staggered file handoff · **Dashed amber** = shared `PR #N` or session-ID reference handoff · **Solid violet** = parent-child lineage.
 - **4-bucket priority sorting**: groups sessions automatically into **Needs me** (blocked / errored / stale / unread wakeup) → **Active** (running or updated within 15 min) → **Open** → **Settled**, normalizing git worktrees back to their main repository root.
 - **Zero-LLM hard-evidence links**: detects and highlights cross-session **same-file conflicts** (solid red line + `Conflict` badge), **file handoffs**, **parent-child lineage**, and **`PR #N` ref handoffs** (dashed amber line), with a rolled-up global situation ledger.
 - **Compact filters & quick jump**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`, jump to **Focus current**, or **Copy global Markdown**. On Antigravity, clicking **Link threads** runs an explicit on-demand synthesis pass, double-clicking jumps straight to that chat, and quoting sends a one-way reference into the current composer without auto-sending.
@@ -346,6 +348,25 @@ dsh web
 
 - Open the **Outline** tab in the right sidebar, or run `/outline` (also outputs the outline as Markdown).
 - Opening a session while the window is fullscreen auto-expands the right sidebar directly into Board view.
+
+### Panel Controls Map
+
+<p align="center">
+  <img src="docs/components/panel-controls-map.webp" alt="Numbered control map of Outline Sidebar showing view switcher, 6 header icon buttons, 3-second resume banner, filter tabs and search, inline row actions, attention ruler, and 3-level density slider" width="760" />
+</p>
+
+| Area | Control | What It Does |
+|---|---|---|
+| **Top bar** | `Outline \| Board \| Global` (`1`) | Switch between the 3-level outline, single-session **Heptabase-style section whiteboard**, and same-host parallel **Global** board (`B` toggles Outline/Board) |
+| **Top bar** | Session title (Codex / WorkBuddy) | Click to manually bind or switch the active session |
+| **Top bar** | 6 right-hand icon buttons (`2`) | Left to right: `中/EN` language toggle · Refresh · **Refine** (background organize & graph, Shift+Click forces full rebuild) · Copy Markdown · Fold / Expand all · **Update** button & popover (version diff, highlights, 10 s cooldown recheck, one-way insert upgrade prompt) |
+| **Outline view** | 3-second resume banner (`3`) | Pins the active topic, latest conclusion, pending/errored anchors, and subagent blockers |
+| **Outline view** | 4 filter tabs + `/` search (`4`) | Switch **All / Q&A / Decisions / Open** and filter live by keyword |
+| **Outline view** | Row status icon & `…` / right-click (`5`) | Click icon to set 8 statuses (`Shift+Click` cycles); `…` or right-click opens inline actions (status / pin / importance `0–3` / one-way quote / fold) |
+| **Board view** | Locate bar & bottom-right controls | Jump to **Current** (`G`/`C`), **Attention** (`!`), **Pivots** (`P`), **Outcome** (`O`); toggle **Spine \| All**; zoom, fit (`0`/`F`), vertical/spatial switch, **Copy Mermaid** |
+| **Global view** | Filter bar & block `↗` button | Filter `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`; **Focus current**, **Link threads** (explicit on AGY), Copy global Markdown, double-click / `↗` to open session, one-way cross-session quote |
+| **Bottom bar** | Attention Ruler (`6`) | Horizontal turn blocks with compaction zipper marker (click to quote pre-compaction pinned items); clicking a bar expands only that item |
+| **Bottom bar** | Density slider & context meter (`7`) | Switch Density 1 (active only) / 2 (summary) / 3 (full details), plus exact token / `%` context usage |
 
 ### Common Actions
 
