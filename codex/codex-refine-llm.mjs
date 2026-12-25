@@ -75,7 +75,7 @@ export function resolveCodexBinary() {
   return 'codex';
 }
 
-function defaultCodexExecRunner(prompt, model, hooks = {}) {
+export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = spawn } = {}) {
   const bin = resolveCodexBinary();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-outline-refine-'));
   const schemaPath = path.join(tmpDir, 'schema.json');
@@ -110,7 +110,10 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
     '-'
   ];
 
+  let cleaned = false;
   const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch {
@@ -119,7 +122,7 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
   };
 
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, {
+    const child = spawnFn(bin, args, {
       cwd: os.tmpdir(),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -129,6 +132,7 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
     let streamText = '';
     let stderr = '';
     let settled = false;
+    let earlyResolved = false;
 
     const handleLine = (line) => {
       const parsed = parseCodexExecJsonEvent(line);
@@ -144,9 +148,12 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
           try {
             parseRefinedPayloadJson(streamText);
             settled = true;
+            earlyResolved = true;
             clearTimeout(timer);
             detachChildProcess(child);
-            cleanup();
+            if (child.exitCode !== null || child.signalCode !== null) {
+              cleanup();
+            }
             resolve(streamText);
           } catch {
             // Keep waiting for final output file / close
@@ -177,6 +184,10 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
       if (stderr.length < 64 * 1024) stderr += chunk.toString('utf8');
     });
     child.on('error', (err) => {
+      if (earlyResolved) {
+        cleanup();
+        return;
+      }
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -184,6 +195,10 @@ function defaultCodexExecRunner(prompt, model, hooks = {}) {
       reject(new Error(String((err && err.message) || err).slice(0, 240)));
     });
     child.on('close', (code) => {
+      if (earlyResolved) {
+        cleanup();
+        return;
+      }
       if (settled) return;
       settled = true;
       clearTimeout(timer);

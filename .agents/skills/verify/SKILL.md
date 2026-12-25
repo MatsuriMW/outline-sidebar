@@ -11,7 +11,7 @@ This repository has zero build steps and zero runtime dependencies. Use `verify-
 # 1. Inner loop: diff-routed fast verification (lint-arch + relevant tests/suites)
 npm run verify:fast
 
-# 2. Closure before commit/PR ready: full suite + fuzz + git diff --check (matches .github/workflows/ci.yml)
+# 2. Closure before commit/PR ready: ci.yml gates (lint + verify) + fuzz + local git diff --check
 npm run verify:full
 
 # Optional: inspect planned routing without running steps
