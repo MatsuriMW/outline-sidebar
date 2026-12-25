@@ -325,13 +325,21 @@ dsh web
 #### Google Antigravity
 
 - 新对话首次回复末尾会自动给出打开右侧栏的链接；也可以随时输入 `/outline` 打开。
-- 打开后建议右键标签页选择 **Pin Tab** 常驻，避免切换文件时标签页被顶掉。
+- 打开右侧栏后，可在 **扩展插件 → Outline** 中进入；建议右键标签页选择 **固定标签页（Pin Tab）** 常驻，避免切换文件时标签页被顶掉。
+
+<p align="center">
+  <img src="docs/components/entry-antigravity.webp" alt="Google Antigravity 中打开 Outline 的入口：右侧栏扩展插件菜单中的 Outline，以及标签页右键固定标签页" width="520" />
+</p>
 
 <a id="open-codex"></a>
 #### OpenAI Codex Desktop
 
-- 在右侧面板打开 **Outline** 标签页，或在对话里输入 `/outline`。
+- 在右侧面板点击 `+` 打开新标签页，在「打开」列表中选择 **Outline**，或在对话里输入 `/outline`。
 - 如果入口未自动关联当前会话，可在面板顶部的会话选择列表中手动绑定（安装时加 `--install-hooks` 可开启自动绑定）。
+
+<p align="center">
+  <img src="docs/components/entry-codex.webp" alt="OpenAI Codex Desktop 中打开 Outline 的入口：右侧面板新标签页打开列表中的 Outline 与会话认知目录标签页" width="580" />
+</p>
 
 <a id="open-workbuddy"></a>
 #### WorkBuddy Desktop
@@ -340,14 +348,18 @@ dsh web
 - 面板打开后自动绑定当前会话，点击顶部标题可手动切换。
 
 <p align="center">
-  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop 中打开 Outline 的入口：对话内卡片与右侧面板新标签页产物列表中的 Outline 勾选框" width="820" />
+  <img src="docs/components/workbuddy-entry-points.webp" alt="WorkBuddy Desktop 中打开 Outline 的入口：对话内卡片与右侧面板新标签页产物列表中的 Outline 勾选框" width="580" />
 </p>
 
 <a id="open-dsh"></a>
 #### DeepSeek Harness
 
-- 在右侧栏打开 **Outline** 标签页，或在对话中输入 `/outline`（同时输出当前大纲文本）。
+- 点击对话顶栏的「打开/收起会话目录」图标，或在右侧栏切换到 **目录** 标签页，也可以在对话中输入 `/outline`（同时输出当前大纲文本）。
 - 窗口全屏或近满屏时打开会话会自动展开右侧栏并默认进入白板视图。
+
+<p align="center">
+  <img src="docs/components/entry-dsh.webp" alt="DeepSeek Harness 中打开 Outline 的入口：对话顶栏会话目录开关与右侧栏目录标签页" width="580" />
+</p>
 
 ### 面板功能入口速查
 
