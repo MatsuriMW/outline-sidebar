@@ -122,6 +122,9 @@
       .dsh-ol-ibtn.refining svg { animation: dsh-ol-pulse 1.1s ease-in-out infinite; }
       .dsh-ol-ibtn.accent { color: var(--dsh-ol-text); }
       .dsh-ol-ibtn.accent::after { content: ''; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-warn); }
+      .dsh-ol-langbtn { position: relative; background: transparent; border: none; color: var(--dsh-ol-muted); border-radius: 4px; height: 24px; min-width: 24px; padding: 0 5px; font-family: var(--dsh-ol-font); font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-langbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-sec); }
+      .dsh-ol-langbtn.is-locked::after { content: ''; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--dsh-ol-warn); }
       @keyframes dsh-ol-spin { to { transform: rotate(360deg); } }
       @keyframes dsh-ol-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
       .dsh-ol-updatebar { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--dsh-ol-warn-soft); border: 1px solid var(--dsh-ol-warn-border); border-radius: 5px; padding: 4px 8px; margin-bottom: 7px; font-size: 11px; line-height: 1.35; color: var(--dsh-ol-text); }
@@ -653,350 +656,482 @@
     // Sync boot fallback mirroring locale/{zh,en}.json; refreshed live from GET /api/dsh-outline-sidebar/locale.
     const COPY_STRINGS = {
       zh: {
-        title: '会话认知目录 (Outline Sidebar)',
-        description: '把线性对话自动归拢为最多 3 层的话题认知地图，带顶部 3 秒回魂卡、文件变更过期提醒与单向锚点引用。',
-        tabTitle: 'Outline',
-        guideTitle: 'Outline',
-        guideDescription: '查看当前会话的三层话题结构、敲定结论与待复验项',
-        toggleShortcut: '打开/收起会话大纲',
-        noActiveSession: '当前无打开会话',
-        sparkClickTip: '点击展开此条',
-        blockedTag: '阻塞',
-        gateTag: '阻塞',
-        defaultTitle: '会话认知目录',
-        fold: '收起',
-        unfold: '展开',
-        all: '全览',
-        qa: '问答',
-        qaTip: '用户提问与答案（梳理知识债务）',
-        qaTag: '问',
-        qaAnsTag: '答',
-        qaEmpty: '当前会话暂无用户提问记录',
-        qaNoAnswer: '暂无整理好的回答（双击查看原文）',
-        conc: '结论',
-        open: '待定',
-        search: '筛选目录… ( / )',
-        topic: '话题',
-        decided: '定论',
-        pending: '待决',
-        staleTag: '复验',
-        sub: '子会话',
-        swarm: 'Swarm',
-        stale: '待复验',
-        verifiedTip: '已通过命令验证',
-        quote: '引用',
-        concKind: '结论',
-        openKind: '待定',
-        prefix: '目录',
-        quotedMsg: '已预填至输入框并复制锚点',
-        copiedMd: '已复制当前视图 Markdown',
-        refresh: '刷新',
-        densityTip: '切换显示密度（概览 / 结论 / 全细节）',
-        refine: '精细化',
-        refining: '整理中…',
-        refineDone: '目录与白板已整理完成',
-        refineDoneBoardAction: '看白板',
-        refineSent: '正在整理为 3 层目录…',
-        refineFail: '整理失败，已保留原目录',
-        refineStagePreparing: '正在读取对话与推理线索…',
-        refineStageAnalyzing: '模型正在分析话题结构…',
-        refineStageStreaming: '正在生成阶段与卡片…',
-        refineStageLinking: '正在梳理语义连线与转折…',
-        refineStageApplying: '正在合并标记与证据…',
-        viewTree: '目录',
-        viewBoard: '白板',
-        viewBoardTip: '思维链白板 (B)',
-        viewTreeTip: '认知目录 (B)',
-        toastMermaidCopied: '已复制 Mermaid 流程图代码',
-        boardDraftHint: '启发式草图 · 点「精细化」生成语义连线与转折',
-        boardDraftRefiningHint: '正在流式整理思维链与语义连线…',
-        boardEmptyWait: '会话尚无轮次，发送消息并刷新后将自动生成思维链白板。',
-        boardPivotsTitle: '关键转向',
-        boardZoomOut: '缩小',
-        boardZoomIn: '放大',
-        boardZoomReset: '重置缩放',
-        boardFit: '适应画布 (F)',
-        boardToHorizontal: '切换横向网格',
-        boardToVertical: '切换纵向流',
-        boardCopyMermaid: '复制 Mermaid',
-        boardWhyLabel: '转向理由',
-        boardThinkingLabel: '推理线索',
-        boardConcLabel: '结论',
-        boardReveal: '看目录原文',
-        boardOpenFile: '打开文件',
-        boardOpenChat: '打开子会话 ↗',
-        boardTailTag: '未精排',
-        boardModeSpine: '骨干',
-        boardModeFull: '全部',
-        boardOutcomeJump: '成果',
-        boardOutcomeTitle: '本场成果总账',
-        boardOutcomeDecisions: '最终定论',
-        boardOutcomeDeliverables: '实质产出',
-        boardOutcomeOpen: '未尽事项',
-        boardCopyStage: '复制阶段交接卡',
-        boardCopyOutcome: '复制总账',
-        toastStageCopied: '已复制该阶段思维交接卡',
-        toastOutcomeCopied: '已复制本场成果总账',
-        boardSupersededTag: '已转向',
-        refineIncrementalTip: '增量整理新增轮次（⇧点击强制全量重排）',
-        openConvFull: '打开会话 ↗',
-        backToParent: '返回主会话 ↗',
-        copiedConvId: '已复制子会话 ID',
-        openedFile: '已在侧栏打开 {name}',
-        copiedFile: '已复制文件路径',
-        drawerPrompt: '提问 / Brief',
-        drawerReply: '结论 / 回复',
-        drawerFiles: '改动文件',
-        drawerCmds: '命令证据',
-        pin: '置顶',
-        unpin: '取消置顶',
-        pinnedTag: '置顶',
-        importance: '重要度',
-        impNone: '无',
-        imp1: '1 · 低',
-        imp2: '2 · 中',
-        imp3: '3 · 高',
-        rulerName: '注意力刻度尺',
-        moreMenu: '更多（置顶 / 重要度 / 引用 / 折叠）',
-        synced: '已同步 · {n} 轮',
-        syncedEmpty: '暂无可同步对话记录',
-        detail1: '密度 1 · 仅展开进行中',
-        detail2: '密度 2 · 中景摘要',
-        detail3: '密度 3 · 近景全细节',
-        empty: '发送首条消息后会自动同步本会话目录；也可点「刷新」立即读取。',
-        noMatch: '当前过滤条件下无匹配目录项',
-        more: '··· 展开更早 {n} 轮同话题记录',
-        less: '− 收起早期记录',
-        footer: '{t} 话题 / {r} 轮',
-        titleRowTip: '单击折展（1↔2）· 双击跳转到对话原文',
-        branchRowTip: '单击折叠/展开 · 双击打开子会话',
-        statusTip: '{label} · 点击切换状态 · ⇧点击快捷流转',
-        statusAuto: '自动',
-        statusPickerTitle: '切换状态',
-        foldedCountTip: '已折叠 {n} 项，点击展开',
-        jumpedChat: '已跳转到对话原文位置',
-        jumpFallbackCopied: '已展开原文详情并复制定位片段（⌘F 定位）',
-        noOriginalText: '该条目暂无原文片段',
-        failed: '操作失败，请重试',
-        openCountLabel: '{n} 待定',
-        cmdFailLabel: '{n} 失败',
-        detailsMoreBtn: '细节 ▾',
-        rawOpenBtn: '查看原始对话 ▾',
-        rawCloseBtn: '收起原始对话 ▴',
-        longExpandBtn: '＋ 展开全文',
-        longCollapseBtn: '− 收起全文',
-        compactedBadgeTip: '位于上次上下文压缩前',
-        compactedNote: '已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」',
-        wakeupLabel: '新回报',
-        wakeupTip: '后台分支刚异步回报，点击查看后清除',
-        planLabel: '方案',
-        artifactLabel: '产物',
-        openBtn: '打开',
-        conflictLabel: '同改此文件：',
-        worktreeTip: '隔离工作区：{ws}（尚未并回主目录）',
-        elapsedTip: '已运行时长',
-        staleCauseTip: '因 #{turn} 修改 {file} 过期，点击跳转溯源',
-        staleCausePill: '← #{turn} 改动',
-        filterFilePrefix: '筛选文件：',
-        filterFileBtnTip: '点击筛选所有触碰此文件的 {n} 轮',
-        turnsCount: '{n}轮',
-        toastZipperQuoted: '已汇总引用拉链前锚点（未自动发送）',
-        toastZipperEmpty: '拉链前暂无可引用的 Pin 或结论',
-        statusGroupActive: '执行中',
-        statusGroupAttention: '待我处理',
-        statusGroupDone: '已了结',
-        zipperInfo: '压缩点 #{index} · 前 {turns} 轮已折叠',
-        zipperHoverTitle: '上下文压缩点 #{index} · 前 {turns} 轮已折叠进摘要',
-        zipperHoverHint: '点击可汇总引用 Pin 锚点',
-        zipperQuotePins: '引用拉链前 {n} 条 Pin 锚点',
-        zipperQuoteConc: '引用拉链前最近结论',
-        ctxTokensOnly: '上下文已累计 {used} tokens',
-        ctxUnknownCap: '窗口上限未知 · 首次压缩后启用估算',
-        ctxUsedExact: '上下文窗口已用 {pct}%（{used}{cap}）',
-        ctxHintNormal: '正常范围',
-        ctxHintWarm: '85%+ 接近自动压缩，可先 Pin 关键结论',
-        ctxHintHigh: '90%+ 即将触发压缩拉链',
-        updateAvailable: '有新版本 v{v}',
-        updateTip: '当前 v{cur} → 最新 v{next}',
-        updateCopyPrompt: '升级指令',
-        updateNotes: '详情 ↗',
-        updateDismiss: '忽略此版本',
-        updatePromptCopied: '已复制升级指令，粘贴给对话即可升级',
-        updateOpened: '已打开更新发布页',
-        close: '关闭'
+        title: "会话认知目录",
+        description: "把线性对话自动归拢为最多 3 层的话题认知地图，带顶部 3 秒回魂卡、文件变更过期提醒与单向锚点引用。",
+        tabTitle: "目录",
+        guideTitle: "会话目录",
+        guideDescription: "查看当前会话的三层话题结构、敲定结论与待复验项",
+        toggleShortcut: "打开/收起会话目录",
+        noActiveSession: "当前无打开会话",
+        sparkClickTip: "点击展开此条",
+        blockedTag: "阻塞",
+        gateTag: "阻塞",
+        defaultTitle: "会话认知目录",
+        viewModeLabel: "视图模式",
+        fold: "收起",
+        unfold: "展开",
+        all: "全览",
+        qa: "问答",
+        qaTip: "用户提问与答案（梳理知识债务）",
+        qaTag: "问",
+        qaAnsTag: "答",
+        qaEmpty: "当前会话暂无用户提问记录",
+        qaNoAnswer: "暂无整理好的回答（双击查看原文）",
+        conc: "结论",
+        open: "待定",
+        search: "筛选目录… ( / )",
+        clearFileFilter: "清除文件筛选",
+        topic: "话题",
+        decided: "定论",
+        pending: "待决",
+        staleTag: "复验",
+        sub: "子会话",
+        swarm: "协作",
+        stale: "待复验",
+        verifiedTip: "已通过命令验证",
+        quote: "引用",
+        concKind: "结论",
+        openKind: "待定",
+        prefix: "目录",
+        quotedMsg: "已预填至输入框并复制锚点",
+        toastQuoted: "已引用至对话上下文并复制锚点",
+        copyMd: "复制 Markdown",
+        copiedMd: "已复制当前视图 Markdown",
+        refresh: "刷新",
+        densityLabel: "显示密度",
+        densityTip: "切换显示密度（概览 / 结论 / 全细节）",
+        densityCycleTip: "点击循环切换密度",
+        density1Hint: "拖动或点击切换",
+        density2Hint: "含结论与产物摘要",
+        density3Hint: "含证据与原始对话",
+        densityStop1: "密度 1",
+        densityStop2: "密度 2",
+        densityStop3: "密度 3",
+        refine: "精细化",
+        refining: "整理中…",
+        refineDone: "目录与白板已整理完成",
+        refineDoneBoardAction: "看白板",
+        refineSent: "正在整理为 3 层目录…",
+        refineFail: "整理失败，已保留原目录",
+        refineStagePreparing: "正在读取对话与推理线索…",
+        refineStageAnalyzing: "模型正在分析话题结构…",
+        refineStageStreaming: "正在生成阶段与卡片…",
+        refineStageLinking: "正在梳理语义连线与转折…",
+        refineStageApplying: "正在合并标记与证据…",
+        refineStreamIncPrefix: "增量 ",
+        refineStreamBuilt: "已整理 {topics} 个阶段",
+        refineStreamTurnsSuffix: " · {done}/{total} 轮",
+        refineStreamIncStart: "正在增量整理新增 {n} 轮…",
+        viewTree: "目录",
+        viewBoard: "白板",
+        viewBoardTip: "思维链白板 (B)",
+        viewTreeTip: "认知目录 (B)",
+        toastMermaidCopied: "已复制 Mermaid 流程图代码",
+        boardEmptyUnbound: "当前面板未绑定具体会话。",
+        boardDraftHint: "启发式草图 · 点「精细化」生成语义连线与转折",
+        boardDraftRefiningHint: "正在流式整理思维链与语义连线…",
+        boardEmptyWait: "会话尚无轮次，发送消息并刷新后将自动生成思维链白板。",
+        boardPivotsTitle: "关键转向",
+        boardCollapse: "收起",
+        boardExpand: "展开",
+        boardZoomOut: "缩小",
+        boardZoomIn: "放大",
+        boardZoomReset: "重置缩放",
+        boardFit: "适应画布 (F)",
+        boardToHorizontal: "切换横向网格",
+        boardToVertical: "切换纵向流",
+        boardCopyMermaid: "复制 Mermaid",
+        boardWhyLabel: "转向理由",
+        boardWhyShort: "理由",
+        boardThinkingLabel: "推理线索",
+        boardConcLabel: "结论",
+        boardReveal: "看目录原文",
+        boardOpenFile: "打开文件",
+        boardOpenChat: "打开子会话 ↗",
+        boardTailTag: "未精排",
+        boardModeSpine: "骨干",
+        boardModeFull: "全部",
+        boardOutcomeJump: "成果",
+        boardOutcomeTitle: "本场成果总账",
+        boardOutcomeDecisions: "最终定论",
+        boardOutcomeDeliverables: "实质产出",
+        boardOutcomeOpen: "未尽事项",
+        boardCopyStage: "复制阶段交接卡",
+        boardCopyOutcome: "复制总账",
+        toastStageCopied: "已复制该阶段思维交接卡",
+        toastOutcomeCopied: "已复制本场成果总账",
+        boardSupersededTag: "已转向",
+        boardStageDefault: "阶段",
+        boardStageFallback: "阶段 {n}",
+        boardFoldRoutine: "+{n} 执行步",
+        boardSubagentsLabel: "{n} 子任务",
+        boardSubagentsCollapse: "收起 {n} 子任务",
+        refineIncrementalTip: "增量整理新增轮次（⇧点击强制全量重排）",
+        openConv: "打开 ↗",
+        openConvFull: "打开会话 ↗",
+        backToParent: "返回主会话 ↗",
+        copiedConvId: "已复制子会话 ID",
+        openedFile: "已在侧栏打开 {name}",
+        copiedFile: "已复制文件路径",
+        drawerPrompt: "提问 / 简报",
+        drawerReply: "结论 / 回复",
+        drawerFiles: "改动文件",
+        drawerCmds: "命令证据",
+        pin: "置顶",
+        unpin: "取消置顶",
+        pinnedTag: "置顶",
+        pinnedShort: "已置顶",
+        importance: "重要度",
+        impNone: "无",
+        imp1: "1 · 低",
+        imp2: "2 · 中",
+        imp3: "3 · 高",
+        rulerName: "注意力刻度尺",
+        moreMenu: "更多（置顶 / 重要度 / 引用 / 折叠）",
+        synced: "已同步 · {n} 轮",
+        syncedEmpty: "暂无可同步对话记录",
+        detail1: "密度 1 · 仅展开进行中",
+        detail2: "密度 2 · 中景摘要",
+        detail3: "密度 3 · 近景全细节",
+        unbound: "当前面板未绑定具体会话，请在单个对话右侧栏打开目录面板。",
+        empty: "发送首条消息后会自动同步本会话目录；也可点「刷新」立即读取。",
+        noMatch: "当前过滤条件下无匹配目录项",
+        more: "··· 展开更早 {n} 轮同话题记录",
+        less: "− 收起早期记录",
+        footer: "{t} 话题 / {r} 轮",
+        titleRowTip: "单击折展（1↔2）· 双击跳转到对话原文",
+        titleRowTipDensity3: "单击折展（1↔2）· 双击切至密度 3",
+        branchRowTip: "单击折叠/展开 · 双击打开子会话",
+        statusTip: "{label} · 点击切换状态 · ⇧点击快捷流转",
+        statusAuto: "自动",
+        statusPickerTitle: "切换状态",
+        foldedCountTip: "已折叠 {n} 项，点击展开",
+        jumpedChat: "已跳转到对话原文位置",
+        jumpFallbackCopied: "已展开原文详情并复制定位片段（⌘F 定位）",
+        drawerCopied: "已展开原文并复制定位片段（对话区 ⌘F 粘贴定位）",
+        drawerOpened: "已展开至密度 3",
+        noOriginalText: "该条目暂无原文片段",
+        failed: "操作失败，请重试",
+        openCountLabel: "{n} 待定",
+        openShort: "{n}待",
+        cmdFailLabel: "{n} 失败",
+        detailsMoreBtn: "细节 ▾",
+        rawOpenBtn: "查看原始对话 ▾",
+        rawCloseBtn: "收起原始对话 ▴",
+        longExpandBtn: "＋ 展开全文",
+        longCollapseBtn: "− 收起全文",
+        compactedTag: "已压缩",
+        compactedBadgeTip: "位于上次上下文压缩前",
+        compactedNote: "已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」",
+        wakeupLabel: "新回报",
+        wakeupTip: "后台分支刚异步回报，点击查看后清除",
+        planLabel: "方案",
+        artifactLabel: "产物",
+        openBtn: "打开",
+        conflictLabel: "同改此文件：",
+        worktreeTip: "隔离工作区：{ws}（尚未并回主目录）",
+        elapsedTip: "已运行时长",
+        staleCauseTip: "因 #{turn} 修改 {file} 过期，点击跳转溯源",
+        staleCausePill: "← #{turn} 改动",
+        filterFilePrefix: "筛选文件：",
+        filterFileBtnTip: "点击筛选所有触碰此文件的 {n} 轮",
+        turnsCount: "{n}轮",
+        filesCount: "{n} 文件",
+        toastZipperQuoted: "已汇总引用压缩点前锚点（未自动发送）",
+        toastZipperEmpty: "压缩点前暂无可引用的置顶项或结论",
+        statusGroupActive: "执行中",
+        statusGroupAttention: "待我处理",
+        statusGroupDone: "已了结",
+        zipperInfo: "压缩点 #{index} · 前 {turns} 轮已折叠",
+        zipperAria: "上下文压缩点 #{index}，前 {turns} 轮已折叠",
+        zipperHoverTitle: "上下文压缩点 #{index} · 前 {turns} 轮已折叠进摘要",
+        zipperHoverHint: "点击可汇总引用置顶锚点",
+        zipperQuotePins: "引用压缩点前 {n} 条置顶锚点",
+        zipperQuoteConc: "引用压缩点前最近结论",
+        ctxTokensOnly: "上下文已累计 {used} 词元",
+        ctxUnknownCap: "窗口上限未知 · 首次压缩后启用估算",
+        ctxAdaptiveSuffix: "，压缩阈值估算",
+        ctxUsedExact: "上下文窗口已用 {pct}%（{used}{cap}）",
+        ctxHintNormal: "正常范围",
+        ctxHintWarm: "85%+ 接近自动压缩，可先置顶关键结论",
+        ctxHintHigh: "90%+ 即将触发上下文压缩",
+        pickThreadTitle: "选择当前 {host} 会话",
+        pickThreadHint: "点击下方会话绑定到本右侧面板（严格单会话隔离，绝不串台）",
+        pickThreadEmpty: "暂无最近 {host} 会话，发送消息后点刷新。",
+        switchThreadTip: "切换绑定的 {host} 会话",
+        loadingThreads: "正在读取会话列表…",
+        updateAvailable: "有新版本 v{v}",
+        updateTip: "当前 v{cur} → 最新 v{next}",
+        updateCopyPrompt: "升级指令",
+        updateNotes: "详情 ↗",
+        updateDismiss: "忽略此版本",
+        updatePromptCopied: "已复制升级指令，粘贴给对话即可升级",
+        updateOpened: "已打开更新发布页",
+        langBtnLabel: "中",
+        langAutoTip: "界面语言：自动（当前中文）· 点击切换",
+        langLockedTip: "界面语言：已锁定中文 · 点击切换",
+        relJustNow: "刚刚",
+        relMinAgo: "{n}分钟前",
+        relHrAgo: "{n}小时前",
+        relDayAgo: "{n}天前",
+        gapMin: "{n} 分钟后",
+        gapHr: "{n} 小时后",
+        gapDay: "{n} 天后",
+        mdEmpty: "> 暂无记录节点。",
+        mdMermaidEmpty: "暂无思维链节点",
+        mdKeySteps: "关键推进",
+        mdSupersededTag: "[已转向]",
+        mdFiles: "涉及文件",
+        mdOpenItems: "待办 / 未决",
+        mdOutcomeTitle: "会话成果总账",
+        mdKeyPivots: "关键转向",
+        mdFinalDecisions: "最终定论",
+        mdDeliverables: "实质产出",
+        mdRefs: "关联交付",
+        mdModifiedFiles: "改动文件 ({n})",
+        mdVerification: "验证状态",
+        mdOpenSection: "未尽事项",
+        workerFallback: "协作成员",
+        close: "关闭"
       },
       en: {
-        title: 'Outline Sidebar',
-        description: 'Zero-maintenance 3-level topic cognitive map with 3-second context resume, passive file-staleness radar, and one-way composer quoting.',
-        tabTitle: 'Outline',
-        guideTitle: 'Outline',
-        guideDescription: 'Inspect the 3-level topic directory, settled decisions, and stale verifications',
-        toggleShortcut: 'Toggle Outline',
-        noActiveSession: 'No active session',
-        sparkClickTip: 'Click to expand',
-        blockedTag: 'Blocked',
-        gateTag: 'GATE',
-        defaultTitle: 'Session Outline',
-        fold: 'Collapse',
-        unfold: 'Expand',
-        all: 'All',
-        qa: 'Q&A',
-        qaTip: 'User questions & answers (clear knowledge debt)',
-        qaTag: 'Q',
-        qaAnsTag: 'A',
-        qaEmpty: 'No user questions recorded in this session yet',
-        qaNoAnswer: 'No summarized answer yet (double-click for raw reply)',
-        conc: 'Decisions',
-        open: 'Open',
-        search: 'Filter… ( / )',
-        topic: 'TOPIC',
-        decided: 'DECIDED',
-        pending: 'OPEN',
-        staleTag: 'STALE',
-        sub: 'subagent',
-        swarm: 'Swarm',
-        stale: 'stale',
-        verifiedTip: 'Verified by command',
-        quote: 'Quote',
-        concKind: 'Decision',
-        openKind: 'Open',
-        prefix: 'Outline',
-        quotedMsg: 'Prefilled composer & copied anchor',
-        copiedMd: 'Copied current view Markdown',
-        refresh: 'Refresh',
-        densityTip: 'Cycle display density (Brief / Decided / Full)',
-        refine: 'Refine',
-        refining: 'Refining…',
-        refineDone: 'Outline & board refined',
-        refineDoneBoardAction: 'View board',
-        refineSent: 'Refining into 3 levels…',
-        refineFail: 'Refinement failed; existing outline preserved',
-        refineStagePreparing: 'Preparing turns & reasoning cues…',
-        refineStageAnalyzing: 'Model analyzing topic structure…',
-        refineStageStreaming: 'Streaming stages & cards…',
-        refineStageLinking: 'Mapping semantic links & pivots…',
-        refineStageApplying: 'Applying flags & evidence…',
-        viewTree: 'Outline',
-        viewBoard: 'Board',
-        viewBoardTip: 'Thought-chain board (B)',
-        viewTreeTip: 'Outline directory (B)',
-        toastMermaidCopied: 'Copied Mermaid flowchart',
-        boardDraftHint: 'Draft graph · click Refine for semantic links & pivots',
-        boardDraftRefiningHint: 'Streaming thought-chain blocks & semantic links…',
-        boardEmptyWait: 'No turns yet. Send a message and refresh to see the thought-chain board.',
-        boardPivotsTitle: 'Pivots',
-        boardZoomOut: 'Zoom out',
-        boardZoomIn: 'Zoom in',
-        boardZoomReset: 'Reset zoom',
-        boardFit: 'Fit view (F)',
-        boardToHorizontal: 'Switch to spatial grid',
-        boardToVertical: 'Switch to vertical flow',
-        boardCopyMermaid: 'Copy Mermaid',
-        boardWhyLabel: 'Why',
-        boardThinkingLabel: 'Thinking cue',
-        boardConcLabel: 'Conclusion',
-        boardReveal: 'Reveal in outline',
-        boardOpenFile: 'Open file',
-        boardOpenChat: 'Open chat ↗',
-        boardTailTag: 'New',
-        boardModeSpine: 'Spine',
-        boardModeFull: 'All',
-        boardOutcomeJump: 'Outcome',
-        boardOutcomeTitle: 'Session Outcome',
-        boardOutcomeDecisions: 'Decisions',
-        boardOutcomeDeliverables: 'Deliverables',
-        boardOutcomeOpen: 'Open Items',
-        boardCopyStage: 'Copy stage handoff',
-        boardCopyOutcome: 'Copy recap',
-        toastStageCopied: 'Copied stage handoff card',
-        toastOutcomeCopied: 'Copied session outcome recap',
-        boardSupersededTag: 'Revised',
-        refineIncrementalTip: 'Incrementally organize new turns (Shift+Click for full rebuild)',
-        openConvFull: 'Open chat ↗',
-        backToParent: 'Parent chat ↗',
-        copiedConvId: 'Copied sub-session ID',
-        openedFile: 'Opened {name} in side pane',
-        copiedFile: 'Copied file path',
-        drawerPrompt: 'Prompt / Brief',
-        drawerReply: 'Conclusion / Reply',
-        drawerFiles: 'Files',
-        drawerCmds: 'Commands',
-        pin: 'Pin',
-        unpin: 'Unpin',
-        pinnedTag: 'PINNED',
-        importance: 'Importance',
-        impNone: 'None',
-        imp1: '1 · Low',
-        imp2: '2 · Medium',
-        imp3: '3 · High',
-        rulerName: '注意力刻度尺',
-        moreMenu: 'More: pin / importance / quote / fold',
-        synced: 'Synced · {n} turns',
-        syncedEmpty: 'No transcript turns found yet',
-        detail1: 'Density 1 · Active only',
-        detail2: 'Density 2 · Summary',
-        detail3: 'Density 3 · Full detail',
-        empty: 'Outline syncs automatically once this session has turns, or click Refresh.',
-        noMatch: 'No matching outline entries',
-        more: '··· Show {n} earlier sibling turns',
-        less: '− Hide earlier turns',
-        footer: '{t} topics / {r} turns',
-        titleRowTip: 'Click: toggle (1↔2) · Double-click: jump to original message',
-        branchRowTip: 'Click: fold/unfold · Double-click: open sub-session',
-        statusTip: '{label} · Click to set status · Shift+Click to cycle',
-        statusAuto: 'Auto',
-        statusPickerTitle: 'Set status',
-        foldedCountTip: '{n} collapsed — click to expand',
-        jumpedChat: 'Jumped to original message',
-        jumpFallbackCopied: 'Opened turn details & copied snippet for Find',
-        noOriginalText: 'No original text snippet available',
-        failed: 'Action failed, retry',
-        openCountLabel: '{n} open',
-        cmdFailLabel: '{n} failed',
-        detailsMoreBtn: 'Details ▾',
-        rawOpenBtn: 'Raw transcript ▾',
-        rawCloseBtn: 'Hide transcript ▴',
-        longExpandBtn: '+ Show more',
-        longCollapseBtn: '− Show less',
-        compactedBadgeTip: 'Prior to last context compaction',
-        compactedNote: 'Compacted · Before last compaction; click Quote to re-reference',
-        wakeupLabel: 'New reply',
-        wakeupTip: 'Background branch reported back; click to mark read',
-        planLabel: 'Plan',
-        artifactLabel: 'Artifact',
-        openBtn: 'Open',
-        conflictLabel: 'Concurrent edit: ',
-        worktreeTip: 'Isolated worktree: {ws}',
-        elapsedTip: 'Elapsed time',
-        staleCauseTip: 'Invalidated by #{turn} modifying {file}',
-        staleCausePill: '← #{turn} edit',
-        filterFilePrefix: 'File: ',
-        filterFileBtnTip: 'Filter all {n} turns touching this file',
-        turnsCount: '{n}t',
-        toastZipperQuoted: 'Quoted pre-compaction anchors (not sent)',
-        toastZipperEmpty: 'No pinned anchors or conclusions before compaction',
-        statusGroupActive: 'Active',
-        statusGroupAttention: 'Needs attention',
-        statusGroupDone: 'Completed',
-        zipperInfo: 'Compaction #{index} · {turns} turns folded',
-        zipperHoverTitle: 'Compaction #{index} · {turns} turns summarized',
-        zipperHoverHint: 'Click to quote pinned anchors',
-        zipperQuotePins: 'Quote {n} pinned anchors',
-        zipperQuoteConc: 'Quote latest conclusion',
-        ctxTokensOnly: 'Context used: {used} tokens',
-        ctxUnknownCap: 'Window cap unknown',
-        ctxUsedExact: 'Context window {pct}% ({used}{cap})',
-        ctxHintNormal: 'Normal',
-        ctxHintWarm: '85%+ consider pinning key decisions',
-        ctxHintHigh: '90%+ compaction imminent',
-        updateAvailable: 'Update v{v}',
-        updateTip: 'Current v{cur} → Latest v{next}',
-        updateCopyPrompt: 'Upgrade',
-        updateNotes: 'Notes ↗',
-        updateDismiss: 'Dismiss',
-        updatePromptCopied: 'Copied AI upgrade prompt — paste into chat',
-        updateOpened: 'Opened release page',
-        close: 'Close'
+        title: "Outline Sidebar",
+        description: "Zero-maintenance 3-level topic cognitive map with 3-second context resume, passive file-staleness radar, and one-way composer quoting.",
+        tabTitle: "Outline",
+        guideTitle: "Outline",
+        guideDescription: "Inspect the 3-level topic directory, settled decisions, and stale verifications",
+        toggleShortcut: "Toggle Outline",
+        noActiveSession: "No active session",
+        sparkClickTip: "Click to expand",
+        blockedTag: "Blocked",
+        gateTag: "GATE",
+        defaultTitle: "Session Outline",
+        viewModeLabel: "View mode",
+        fold: "Collapse",
+        unfold: "Expand",
+        all: "All",
+        qa: "Q&A",
+        qaTip: "User questions & answers (clear knowledge debt)",
+        qaTag: "Q",
+        qaAnsTag: "A",
+        qaEmpty: "No user questions recorded in this session yet",
+        qaNoAnswer: "No summarized answer yet (double-click for raw reply)",
+        conc: "Decisions",
+        open: "Open",
+        search: "Filter… ( / )",
+        clearFileFilter: "Clear file filter",
+        topic: "TOPIC",
+        decided: "DECIDED",
+        pending: "OPEN",
+        staleTag: "STALE",
+        sub: "subagent",
+        swarm: "Swarm",
+        stale: "stale",
+        verifiedTip: "Verified by command",
+        quote: "Quote",
+        concKind: "Decision",
+        openKind: "Open",
+        prefix: "Outline",
+        quotedMsg: "Prefilled composer & copied anchor",
+        toastQuoted: "Attached to model context & copied anchor",
+        copyMd: "Copy Markdown",
+        copiedMd: "Copied current view Markdown",
+        refresh: "Refresh",
+        densityLabel: "Display density",
+        densityTip: "Cycle display density (Brief / Decided / Full)",
+        densityCycleTip: "Click to cycle density",
+        density1Hint: "Drag or click",
+        density2Hint: "Conclusion & files",
+        density3Hint: "Evidence & raw log",
+        densityStop1: "Density 1",
+        densityStop2: "Density 2",
+        densityStop3: "Density 3",
+        refine: "Refine",
+        refining: "Refining…",
+        refineDone: "Outline & board refined",
+        refineDoneBoardAction: "View board",
+        refineSent: "Refining into 3 levels…",
+        refineFail: "Refinement failed; existing outline preserved",
+        refineStagePreparing: "Preparing turns & reasoning cues…",
+        refineStageAnalyzing: "Model analyzing topic structure…",
+        refineStageStreaming: "Streaming stages & cards…",
+        refineStageLinking: "Mapping semantic links & pivots…",
+        refineStageApplying: "Applying flags & evidence…",
+        refineStreamIncPrefix: "Incremental · ",
+        refineStreamBuilt: "Built {topics} stages",
+        refineStreamTurnsSuffix: " · {done}/{total} turns",
+        refineStreamIncStart: "Incrementally refining {n} new turns…",
+        viewTree: "Outline",
+        viewBoard: "Board",
+        viewBoardTip: "Thought-chain board (B)",
+        viewTreeTip: "Outline directory (B)",
+        toastMermaidCopied: "Copied Mermaid flowchart",
+        boardEmptyUnbound: "No conversation bound to this pane.",
+        boardDraftHint: "Draft graph · click Refine for semantic links & pivots",
+        boardDraftRefiningHint: "Streaming thought-chain blocks & semantic links…",
+        boardEmptyWait: "No turns yet. Send a message and refresh to see the thought-chain board.",
+        boardPivotsTitle: "Pivots",
+        boardCollapse: "Hide",
+        boardExpand: "Show",
+        boardZoomOut: "Zoom out",
+        boardZoomIn: "Zoom in",
+        boardZoomReset: "Reset zoom",
+        boardFit: "Fit view (F)",
+        boardToHorizontal: "Switch to spatial grid",
+        boardToVertical: "Switch to vertical flow",
+        boardCopyMermaid: "Copy Mermaid",
+        boardWhyLabel: "Why",
+        boardWhyShort: "Why",
+        boardThinkingLabel: "Thinking cue",
+        boardConcLabel: "Conclusion",
+        boardReveal: "Reveal in outline",
+        boardOpenFile: "Open file",
+        boardOpenChat: "Open chat ↗",
+        boardTailTag: "New",
+        boardModeSpine: "Spine",
+        boardModeFull: "All",
+        boardOutcomeJump: "Outcome",
+        boardOutcomeTitle: "Session Outcome",
+        boardOutcomeDecisions: "Decisions",
+        boardOutcomeDeliverables: "Deliverables",
+        boardOutcomeOpen: "Open Items",
+        boardCopyStage: "Copy stage handoff",
+        boardCopyOutcome: "Copy recap",
+        toastStageCopied: "Copied stage handoff card",
+        toastOutcomeCopied: "Copied session outcome recap",
+        boardSupersededTag: "Revised",
+        boardStageDefault: "Stage",
+        boardStageFallback: "Stage {n}",
+        boardFoldRoutine: "+{n} routine",
+        boardSubagentsLabel: "{n} subagents",
+        boardSubagentsCollapse: "Hide {n} subagents",
+        refineIncrementalTip: "Incrementally organize new turns (Shift+Click for full rebuild)",
+        openConv: "Open ↗",
+        openConvFull: "Open chat ↗",
+        backToParent: "Parent chat ↗",
+        copiedConvId: "Copied sub-session ID",
+        openedFile: "Opened {name} in side pane",
+        copiedFile: "Copied file path",
+        drawerPrompt: "Prompt / Brief",
+        drawerReply: "Conclusion / Reply",
+        drawerFiles: "Files",
+        drawerCmds: "Commands",
+        pin: "Pin",
+        unpin: "Unpin",
+        pinnedTag: "PINNED",
+        pinnedShort: "pinned",
+        importance: "Importance",
+        impNone: "None",
+        imp1: "1 · Low",
+        imp2: "2 · Medium",
+        imp3: "3 · High",
+        rulerName: "Attention Ruler",
+        moreMenu: "More: pin / importance / quote / fold",
+        synced: "Synced · {n} turns",
+        syncedEmpty: "No transcript turns found yet",
+        detail1: "Density 1 · Active only",
+        detail2: "Density 2 · Summary",
+        detail3: "Density 3 · Full detail",
+        unbound: "No conversation bound to this pane. Open Outline inside a specific conversation.",
+        empty: "Outline syncs automatically once this session has turns, or click Refresh.",
+        noMatch: "No matching outline entries",
+        more: "··· Show {n} earlier sibling turns",
+        less: "− Hide earlier turns",
+        footer: "{t} topics / {r} turns",
+        titleRowTip: "Click: toggle (1↔2) · Double-click: jump to original message",
+        titleRowTipDensity3: "Click: toggle (1↔2) · Double-click: density 3",
+        branchRowTip: "Click: fold/unfold · Double-click: open sub-session",
+        statusTip: "{label} · Click to set status · Shift+Click to cycle",
+        statusAuto: "Auto",
+        statusPickerTitle: "Set status",
+        foldedCountTip: "{n} collapsed — click to expand",
+        jumpedChat: "Jumped to original message",
+        jumpFallbackCopied: "Opened turn details & copied snippet for Find",
+        drawerCopied: "Opened detail & copied snippet (Cmd/Ctrl+F in chat)",
+        drawerOpened: "Expanded to density 3",
+        noOriginalText: "No original text snippet available",
+        failed: "Action failed, retry",
+        openCountLabel: "{n} open",
+        openShort: "{n}",
+        cmdFailLabel: "{n} failed",
+        detailsMoreBtn: "Details ▾",
+        rawOpenBtn: "Raw transcript ▾",
+        rawCloseBtn: "Hide transcript ▴",
+        longExpandBtn: "+ Show more",
+        longCollapseBtn: "− Show less",
+        compactedTag: "compacted",
+        compactedBadgeTip: "Prior to last context compaction",
+        compactedNote: "Compacted · Before last compaction; click Quote to re-reference",
+        wakeupLabel: "New reply",
+        wakeupTip: "Background branch reported back; click to mark read",
+        planLabel: "Plan",
+        artifactLabel: "Artifact",
+        openBtn: "Open",
+        conflictLabel: "Concurrent edit: ",
+        worktreeTip: "Isolated worktree: {ws}",
+        elapsedTip: "Elapsed time",
+        staleCauseTip: "Invalidated by #{turn} modifying {file}",
+        staleCausePill: "← #{turn} edit",
+        filterFilePrefix: "File: ",
+        filterFileBtnTip: "Filter all {n} turns touching this file",
+        turnsCount: "{n}t",
+        filesCount: "{n} files",
+        toastZipperQuoted: "Quoted pre-compaction anchors (not sent)",
+        toastZipperEmpty: "No pinned anchors or conclusions before compaction",
+        statusGroupActive: "Active",
+        statusGroupAttention: "Needs attention",
+        statusGroupDone: "Completed",
+        zipperInfo: "Compaction #{index} · {turns} turns folded",
+        zipperAria: "Compaction #{index}, {turns} turns folded",
+        zipperHoverTitle: "Compaction #{index} · {turns} turns summarized",
+        zipperHoverHint: "Click to quote pinned anchors",
+        zipperQuotePins: "Quote {n} pinned anchors",
+        zipperQuoteConc: "Quote latest conclusion",
+        ctxTokensOnly: "Context used: {used} tokens",
+        ctxUnknownCap: "Window cap unknown",
+        ctxAdaptiveSuffix: ", adaptive est.",
+        ctxUsedExact: "Context window {pct}% ({used}{cap})",
+        ctxHintNormal: "Normal",
+        ctxHintWarm: "85%+ consider pinning key decisions",
+        ctxHintHigh: "90%+ compaction imminent",
+        pickThreadTitle: "Bind {host} Thread",
+        pickThreadHint: "Click a thread below to bind this panel (strict single-thread isolation).",
+        pickThreadEmpty: "No recent {host} threads found yet.",
+        switchThreadTip: "Switch bound {host} thread",
+        loadingThreads: "Loading threads…",
+        updateAvailable: "Update v{v}",
+        updateTip: "Current v{cur} → Latest v{next}",
+        updateCopyPrompt: "Upgrade",
+        updateNotes: "Notes ↗",
+        updateDismiss: "Dismiss",
+        updatePromptCopied: "Copied upgrade prompt — paste into chat",
+        updateOpened: "Opened release page",
+        langBtnLabel: "EN",
+        langAutoTip: "Language: Auto (English) · Click to switch",
+        langLockedTip: "Language: English (locked) · Click to switch",
+        relJustNow: "just now",
+        relMinAgo: "{n}m",
+        relHrAgo: "{n}h",
+        relDayAgo: "{n}d",
+        gapMin: "+{n}m",
+        gapHr: "+{n}h",
+        gapDay: "+{n}d",
+        mdEmpty: "> No outline entries yet.",
+        mdMermaidEmpty: "No thought-chain nodes yet",
+        mdKeySteps: "Key Steps",
+        mdSupersededTag: "[Revised]",
+        mdFiles: "Files",
+        mdOpenItems: "Open Items",
+        mdOutcomeTitle: "Session Outcome",
+        mdKeyPivots: "Key Pivots",
+        mdFinalDecisions: "Final Decisions",
+        mdDeliverables: "Deliverables",
+        mdRefs: "Refs",
+        mdModifiedFiles: "Modified files ({n})",
+        mdVerification: "Verification",
+        mdOpenSection: "Open Items",
+        workerFallback: "worker",
+        close: "Close"
       }
     };
 
@@ -1005,11 +1140,17 @@
         zh: { ...COPY_STRINGS.zh },
         en: { ...COPY_STRINGS.en }
       };
+      const domains = {};
       const listeners = new Set();
       let ver = 0;
       return {
         get(lang) {
           return dicts[lang] || dicts.zh;
+        },
+        getDomain(lang, kind) {
+          const code = lang === 'en' ? 'en' : 'zh';
+          const tbl = domains[kind];
+          return (tbl && tbl[code]) || null;
         },
         version() {
           return ver;
@@ -1027,6 +1168,14 @@
               }
             }
           }
+          if (remote.domains && typeof remote.domains === 'object') {
+            for (const [dk, dv] of Object.entries(remote.domains)) {
+              if (dv && typeof dv === 'object') {
+                domains[dk] = dv;
+                changed = true;
+              }
+            }
+          }
           if (changed) {
             ver += 1;
             listeners.forEach((fn) => { try { fn(); } catch {} });
@@ -1039,14 +1188,111 @@
       };
     })();
 
+    const LANG_STORAGE_KEY = 'outline-sidebar:lang-pref';
+    const PLACEHOLDER_TITLES = new Set(['会话认知目录', '会话目录', 'Session Outline', 'Outline']);
+
+    function normalizeLocale(raw) {
+      if (typeof raw !== 'string') return '';
+      const s = raw.trim();
+      if (!s) return '';
+      if (/^zh/i.test(s)) return 'zh';
+      if (/^en/i.test(s)) return 'en';
+      return '';
+    }
+
+    function normalizeLangPref(raw) {
+      if (typeof raw !== 'string') return 'auto';
+      const s = raw.trim().toLowerCase();
+      return s === 'zh' || s === 'en' || s === 'auto' ? s : 'auto';
+    }
+
+    function loadLangPref() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          return normalizeLangPref(localStorage.getItem(LANG_STORAGE_KEY) || 'auto');
+        }
+      } catch {}
+      return 'auto';
+    }
+
+    function saveLangPref(pref) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LANG_STORAGE_KEY, normalizeLangPref(pref));
+        }
+      } catch {}
+    }
+
+    function detectContentLocale(nodes, title = '') {
+      const parts = [];
+      const cleanTitle = String(title || '').trim();
+      if (cleanTitle && !PLACEHOLDER_TITLES.has(cleanTitle)) parts.push(cleanTitle);
+      const list = Array.isArray(nodes) ? nodes : [];
+      let sampled = 0;
+      let totalLen = parts.join(' ').length;
+      for (let i = 0; i < list.length && sampled < 24 && totalLen < 3000; i += 1) {
+        const n = list[i];
+        if (!n || n.isTopicGroup) continue;
+        sampled += 1;
+        for (const field of [n.title, n.question, n.conclusion, n.userPreview]) {
+          if (typeof field === 'string' && field.trim()) {
+            const piece = field.trim();
+            parts.push(piece);
+            totalLen += piece.length;
+            if (totalLen >= 3000) break;
+          }
+        }
+      }
+      if (parts.length === 0) return '';
+      const cleaned = parts.join(' ').slice(0, 3000)
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`[^`]*`/g, ' ')
+        .replace(/https?:\/\/\S+/g, ' ')
+        .replace(/(?:\/[A-Za-z0-9._-]+){2,}/g, ' ')
+        .replace(/[A-Za-z]:\\[^\s]+/g, ' ')
+        .replace(/\b[A-Za-z0-9._-]+\.(?:mjs|cjs|js|ts|tsx|jsx|json|md|py|rs|go|swift|css|html|yml|yaml|toml|sql|sh)\b/gi, ' ');
+      const cjk = (cleaned.match(/[\u3400-\u9fff]/g) || []).length;
+      const latin = (cleaned.match(/[A-Za-z]/g) || []).length;
+      if (cjk >= 4 || (cjk >= 2 && cjk / Math.max(1, cjk + latin) >= 0.15)) return 'zh';
+      if (latin >= 12 && cjk < 2) return 'en';
+      return '';
+    }
+
+    function resolveUiLocale({ pref = 'auto', hostLocale = '', hostExplicit = false, contentLocale = '', systemLocale = '' } = {}) {
+      const normPref = normalizeLangPref(pref);
+      if (normPref === 'zh' || normPref === 'en') return normPref;
+      const normHost = normalizeLocale(hostLocale);
+      // Why: explicit Chinese host config wins even over English code-heavy chats;
+      // an explicit English OS/host config still lets a Chinese conversation render in pure Chinese.
+      if (hostExplicit && normHost === 'zh') return 'zh';
+      const normContent = normalizeLocale(contentLocale);
+      if (normContent) return normContent;
+      if (normHost) return normHost;
+      const normSys = normalizeLocale(systemLocale);
+      if (normSys) return normSys;
+      return 'zh';
+    }
+
+    function nextLangPref(currentPref, resolvedLang, autoFallbackLang) {
+      const cur = normalizeLangPref(currentPref);
+      const autoRes = normalizeLocale(autoFallbackLang) || normalizeLocale(resolvedLang) || 'zh';
+      const opp = autoRes === 'zh' ? 'en' : 'zh';
+      if (cur === 'auto') return opp;
+      if (cur === opp) return autoRes;
+      return 'auto';
+    }
+
     function formatTpl(tpl, vars) {
       return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
     }
 
     function buildCopy(lang) {
-      const d = localeDictStore.get(lang);
+      const code = lang === 'en' ? 'en' : 'zh';
+      const d = localeDictStore.get(code);
       return {
         ...d,
+        lang: code,
+        isZh: code === 'zh',
         openedFile: (name) => formatTpl(d.openedFile, { name }),
         synced: (n) => (n > 0 ? formatTpl(d.synced, { n }) : d.syncedEmpty),
         more: (n) => formatTpl(d.more, { n }),
@@ -1054,19 +1300,39 @@
         statusTip: (label) => formatTpl(d.statusTip, { label }),
         foldedCountTip: (n) => formatTpl(d.foldedCountTip, { n }),
         openCountLabel: (n) => formatTpl(d.openCountLabel, { n }),
+        openShort: (n) => formatTpl(d.openShort, { n }),
         cmdFailLabel: (n) => formatTpl(d.cmdFailLabel, { n }),
         worktreeTip: (ws) => formatTpl(d.worktreeTip, { ws }),
         staleCauseTip: (turn, file) => formatTpl(d.staleCauseTip, { turn, file }),
         staleCausePill: (turn) => formatTpl(d.staleCausePill, { turn }),
         filterFileBtnTip: (n) => formatTpl(d.filterFileBtnTip, { n }),
         turnsCount: (n) => formatTpl(d.turnsCount, { n }),
+        filesCount: (n) => formatTpl(d.filesCount, { n }),
         zipperInfo: (index, turns) => formatTpl(d.zipperInfo, { index, turns }),
         zipperHoverTitle: (index, turns) => formatTpl(d.zipperHoverTitle, { index, turns }),
         zipperQuotePins: (n) => formatTpl(d.zipperQuotePins, { n }),
         ctxTokensOnly: (used) => formatTpl(d.ctxTokensOnly, { used }),
         ctxUsedExact: (pct, used, cap) => formatTpl(d.ctxUsedExact, { pct, used, cap }),
         updateAvailable: (v) => formatTpl(d.updateAvailable, { v }),
-        updateTip: (cur, next) => formatTpl(d.updateTip, { cur, next })
+        updateTip: (cur, next) => formatTpl(d.updateTip, { cur, next }),
+        boardStageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
+        foldRoutine: (n) => formatTpl(d.boardFoldRoutine, { n }),
+        branchClusterCollapsed: (n, ok, err, run) => {
+          const parts = [formatTpl(d.boardSubagentsLabel, { n })];
+          if (run > 0) parts.push(`${run}▶`);
+          if (err > 0) parts.push(`${err}!`);
+          if (ok > 0) parts.push(`${ok}✓`);
+          return parts.join(' · ');
+        },
+        branchClusterExpanded: (n) => formatTpl(d.boardSubagentsCollapse, { n }),
+        refineStreamTopics: (parsedTopics, parsedTurns, total, incremental) => {
+          const prefix = incremental ? d.refineStreamIncPrefix : '';
+          const main = formatTpl(d.refineStreamBuilt, { topics: parsedTopics });
+          const suffix = total > 0 ? formatTpl(d.refineStreamTurnsSuffix, { done: Math.min(parsedTurns, total), total }) : '';
+          return `${prefix}${main}${suffix}`;
+        },
+        refineStreamIncStart: (n) => formatTpl(d.refineStreamIncStart, { n }),
+        langSwitchTip: (pref) => (normalizeLangPref(pref) === 'auto' ? d.langAutoTip : d.langLockedTip)
       };
     }
 
@@ -1251,8 +1517,8 @@
       TODO: { label: 'Todo', zhLabel: '待办', color: '#5c86b4', group: 'inactive', icon: 'todo' },
       DOING: { label: 'Doing', zhLabel: '进行中', color: '#c8635f', group: 'active', icon: 'doing' },
       PAUSED: { label: 'Paused', zhLabel: '暂停', color: '#b39a3e', group: 'inactive', icon: 'paused' },
-      TOREVIEW: { label: 'ToReview', zhLabel: '待验收', color: '#b39a3e', group: 'inactive', icon: 'review', isForMe: true },
-      NEEDOK: { label: 'NeedOK?', zhLabel: '等批准', color: '#bf7a45', group: 'inactive', icon: 'needok', isForMe: true },
+      TOREVIEW: { label: 'To Review', zhLabel: '待验收', color: '#b39a3e', group: 'inactive', icon: 'review', isForMe: true },
+      NEEDOK: { label: 'Needs OK', zhLabel: '等批准', color: '#bf7a45', group: 'inactive', icon: 'needok', isForMe: true },
       ERRORED: { label: 'Errored', zhLabel: '出错', color: '#93606b', group: 'inactive', icon: 'errored', isForMe: true },
       DONE: { label: 'Done', zhLabel: '已完成', color: '#629c7f', group: 'completed', icon: 'done' },
       CANCELLED: { label: 'Cancelled', zhLabel: '已取消', color: '#a4a8ac', group: 'completed', icon: 'cancelled' }
@@ -1408,14 +1674,15 @@
       return `${hr}h${min % 60 ? `${min % 60}m` : ''}`;
     }
     const TIME_GAP_MS = 30 * 60 * 1000;
-    function formatTimeGap(prevMs, curMs, lang) {
+    function formatTimeGap(prevMs, curMs, langOrI18n) {
       if (!prevMs || !curMs || curMs - prevMs < TIME_GAP_MS) return '';
+      const d = typeof langOrI18n === 'object' && langOrI18n ? langOrI18n : buildCopy(langOrI18n);
       const mins = Math.round((curMs - prevMs) / 60000);
-      if (mins < 60) return lang === 'zh' ? `${mins} 分钟后` : `+${mins}m`;
+      if (mins < 60) return formatTpl(d.gapMin, { n: mins });
       const hrs = Math.floor(mins / 60);
-      if (hrs < 24) return lang === 'zh' ? `${hrs} 小时后` : `+${hrs}h`;
+      if (hrs < 24) return formatTpl(d.gapHr, { n: hrs });
       const days = Math.floor(hrs / 24);
-      return lang === 'zh' ? `${days} 天后` : `+${days}d`;
+      return formatTpl(d.gapDay, { n: days });
     }
     function getCmdCounts(node) {
       let ok = 0;
@@ -2004,14 +2271,18 @@
       }
     }
 
-    function readHostLang(hostCtx) {
+    function readHostLangInfo(hostCtx) {
       try {
         const locSvc = readHostSvc(hostCtx, 'locale');
         const snap = locSvc && typeof locSvc.getSnapshot === 'function' ? locSvc.getSnapshot() : null;
         const active = snap && typeof snap.active === 'string' ? snap.active : '';
-        if (active) return active.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+        if (active) return { locale: active.toLowerCase().startsWith('zh') ? 'zh' : 'en', explicit: true };
       } catch {}
-      return detectSystemLang();
+      return { locale: detectSystemLang(), explicit: false };
+    }
+
+    function readHostLang(hostCtx) {
+      return readHostLangInfo(hostCtx).locale;
     }
 
     // Reactive per-session badge store shared across Outline panel, tab title, and header utility button.
@@ -2477,7 +2748,7 @@
         const flags = [];
         const isBranch = node.kind === 'subagent' || node.kind === 'swarm';
         if (node.kind === 'subagent') flags.push(`[${i18n.sub}]`);
-        if (node.kind === 'swarm') flags.push(`[${i18n.swarm}]`);
+        if (node.kind === 'swarm') flags.push(`[${i18n.swarm.toLowerCase()}]`);
         if (node.isStale) flags.push(`[${i18n.stale}]`);
         else if (node.verifiedByCommand) flags.push('[✓]');
         const label = node.isTopicGroup
@@ -2488,15 +2759,15 @@
         lines.push(`${ind}- **${label}** ${flags.join(' ')}`.trimEnd());
         if (lens === 'qa') {
           const answerText = node.conclusion || node.replyPreview || '';
-          if (isQuestionNode(node) && answerText) lines.push(`${ind}  - A: ${answerText}`);
+          if (isQuestionNode(node) && answerText) lines.push(`${ind}  - ${i18n.qaAnsTag}: ${answerText}`);
         } else {
-          if (node.question) lines.push(`${ind}  - Q: ${node.question}`);
+          if (node.question) lines.push(`${ind}  - ${i18n.qaTag}: ${node.question}`);
           if (node.conclusion && lens !== 'open') lines.push(`${ind}  - ${i18n.concKind}: ${node.conclusion}`);
           if (lens !== 'conclusions') {
             for (const item of node.openItems || []) lines.push(`${ind}  - ${i18n.openKind}: ${item}`);
           }
           if (lens === 'all' && Array.isArray(node.touchedFiles) && node.touchedFiles.length > 0) {
-            lines.push(`${ind}  - Files: ${node.touchedFiles.map((f) => '`' + f + '`').join(', ')}`);
+            lines.push(`${ind}  - ${i18n.drawerFiles}: ${node.touchedFiles.map((f) => '`' + f + '`').join(', ')}`);
           }
         }
         for (const ch of childrenMap.get(node.id) || []) walk(ch, depth + 1);
@@ -3403,12 +3674,71 @@
         .slice(0, 60);
     }
 
+    function getLayoutExportLabels(zh) {
+      const code = zh ? 'zh' : 'en';
+      const d = typeof localeDictStore !== 'undefined' ? localeDictStore.get(code) : null;
+      const pDom = typeof localeDictStore !== 'undefined' ? localeDictStore.getDomain(code, 'phase') : null;
+      if (d && d.mdMermaidEmpty) {
+        return {
+          mermaidEmpty: d.mdMermaidEmpty,
+          stageDefault: d.boardStageDefault,
+          stageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
+          phaseLabel: (key) => (pDom && pDom[String(key || '')]) || (zh ? { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' }[key] : { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' }[key]) || String(key || ''),
+          keySteps: d.mdKeySteps,
+          supersededTag: d.mdSupersededTag,
+          whyShort: d.boardWhyShort,
+          files: d.mdFiles,
+          openItems: d.mdOpenItems,
+          outcomeTitle: d.mdOutcomeTitle,
+          keyPivots: d.mdKeyPivots,
+          finalDecisions: d.mdFinalDecisions,
+          deliverables: d.mdDeliverables,
+          refs: d.mdRefs,
+          modifiedFiles: (n) => formatTpl(d.mdModifiedFiles, { n }),
+          verification: d.mdVerification,
+          stale: d.stale,
+          openSection: d.mdOpenSection
+        };
+      }
+      const fallbackZh = { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' };
+      const fallbackEn = { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' };
+      return {
+        mermaidEmpty: zh ? '暂无思维链节点' : 'No thought-chain nodes yet',
+        stageDefault: zh ? '阶段' : 'Stage',
+        stageFallback: (n) => (zh ? `阶段 ${n}` : `Stage ${n}`),
+        phaseLabel: (key) => (zh ? fallbackZh[String(key || '')] : fallbackEn[String(key || '')]) || String(key || ''),
+        keySteps: zh ? '关键推进' : 'Key Steps',
+        supersededTag: zh ? '[已转向]' : '[Revised]',
+        whyShort: zh ? '理由' : 'Why',
+        files: zh ? '涉及文件' : 'Files',
+        openItems: zh ? '待办 / 未决' : 'Open Items',
+        outcomeTitle: zh ? '会话成果总账' : 'Session Outcome',
+        keyPivots: zh ? '关键转向' : 'Key Pivots',
+        finalDecisions: zh ? '最终定论' : 'Final Decisions',
+        deliverables: zh ? '实质产出' : 'Deliverables',
+        refs: zh ? '关联交付' : 'Refs',
+        modifiedFiles: (n) => (zh ? `改动文件 (${n})` : `Modified files (${n})`),
+        verification: zh ? '验证状态' : 'Verification',
+        stale: zh ? '待复验' : 'stale',
+        openSection: zh ? '未尽事项' : 'Open Items'
+      };
+    }
+
+    function resolveLayoutBlockTitle(blk, idx, exp) {
+      const raw = blk && blk.title ? String(blk.title).trim() : '';
+      if (raw) return raw;
+      const n = blk && blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : idx > 0 ? idx : 0;
+      return n > 0 ? exp.stageFallback(n) : exp.stageDefault;
+    }
+
     /**
      * Export a read-only board view model to valid Mermaid flowchart syntax.
      */
-    function boardToMermaid(boardVm) {
+    function boardToMermaid(boardVm, lang = 'zh') {
+      const zh = lang !== 'en';
+      const exp = getLayoutExportLabels(zh);
       if (!boardVm || !Array.isArray(boardVm.cards) || boardVm.cards.length === 0) {
-        return 'flowchart TD\n  empty["暂无思维链节点"]';
+        return `flowchart TD\n  empty["${exp.mermaidEmpty}"]`;
       }
       const lines = ['flowchart TD'];
       const idMap = new Map();
@@ -3426,8 +3756,9 @@
       blocks.forEach((blk, bIdx) => {
         const stepCards = (blk.stepIds || []).map((id) => cardById.get(id)).filter(Boolean);
         if (stepCards.length === 0) return;
-        const subLabel = escapeMermaidLabel(blk.turnRange ? `${blk.title} ${blk.turnRange}` : blk.title);
-        lines.push(`  subgraph B${bIdx + 1}["${subLabel || `Stage ${bIdx + 1}`}"]`);
+        const baseTitle = resolveLayoutBlockTitle(blk, bIdx + 1, exp);
+        const subLabel = escapeMermaidLabel(blk.turnRange ? `${baseTitle} ${blk.turnRange}` : baseTitle);
+        lines.push(`  subgraph B${bIdx + 1}["${subLabel || exp.stageFallback(bIdx + 1)}"]`);
         for (const c of stepCards) {
           const mid = idMap.get(c.id);
           if (!mid) continue;
@@ -3468,29 +3799,30 @@
      */
     function blockToHandoffMarkdown(boardVm, blockId, lang = 'zh') {
       const zh = lang !== 'en';
+      const exp = getLayoutExportLabels(zh);
       const blocks = (boardVm && Array.isArray(boardVm.blocks) && boardVm.blocks) || [];
       const cards = (boardVm && Array.isArray(boardVm.cards) && boardVm.cards) || [];
-      const blk = blocks.find((b) => b && b.id === blockId);
+      const blkIdx = blocks.findIndex((b) => b && b.id === blockId);
+      const blk = blkIdx >= 0 ? blocks[blkIdx] : null;
       if (!blk) return '';
       const cardById = new Map(cards.map((c) => [c.id, c]));
       const stepCards = (blk.stepIds || []).map((id) => cardById.get(id)).filter(Boolean);
-      const phaseLabelZh = { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' };
-      const phaseLabelEn = { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' };
-      const phaseLbl = blk.phase ? (zh ? phaseLabelZh[blk.phase] : phaseLabelEn[blk.phase]) || blk.phase : '';
+      const phaseLbl = blk.phase ? exp.phaseLabel(blk.phase) : '';
+      const blockTitle = resolveLayoutBlockTitle(blk, blkIdx + 1, exp);
 
       const lines = [];
-      lines.push(`## ${phaseLbl ? `[${phaseLbl}] ` : ''}${blk.title}${blk.turnRange ? ` (${blk.turnRange})` : ''}`);
+      lines.push(`## ${phaseLbl ? `[${phaseLbl}] ` : ''}${blockTitle}${blk.turnRange ? ` (${blk.turnRange})` : ''}`);
       if (blk.summary) lines.push('', blk.summary);
 
       const keySteps = stepCards.filter((c) => !c.isBranch);
       if (keySteps.length > 0) {
-        lines.push('', zh ? '### 关键推进' : '### Key Steps');
+        lines.push('', `### ${exp.keySteps}`);
         for (const c of keySteps) {
           const prefix = c.turn > 0 ? `#${c.turn} ` : '';
-          const statusMark = c.isSuperseded ? (zh ? ' [已转向]' : ' [Revised]') : c.verifiedByCommand && !c.isStale ? ' [✓]' : '';
+          const statusMark = c.isSuperseded ? ` ${exp.supersededTag}` : c.verifiedByCommand && !c.isStale ? ' [✓]' : '';
           const body = c.conclusion ? ` — ${c.conclusion}` : '';
           lines.push(`- **${prefix}${c.title}**${statusMark}${body}`);
-          if (c.why) lines.push(`  - ${zh ? '理由' : 'Why'}: ${c.why}`);
+          if (c.why) lines.push(`  - ${exp.whyShort}: ${c.why}`);
         }
       }
 
@@ -3501,10 +3833,10 @@
         for (const o of c.openItems || []) openSet.add(o);
       }
       if (fileSet.size > 0) {
-        lines.push('', zh ? '### 涉及文件' : '### Files', Array.from(fileSet).slice(0, 12).map((f) => `- \`${f}\``).join('\n'));
+        lines.push('', `### ${exp.files}`, Array.from(fileSet).slice(0, 12).map((f) => `- \`${f}\``).join('\n'));
       }
       if (openSet.size > 0) {
-        lines.push('', zh ? '### 待办 / 未决' : '### Open Items', Array.from(openSet).slice(0, 6).map((o) => `- [ ] ${o}`).join('\n'));
+        lines.push('', `### ${exp.openItems}`, Array.from(openSet).slice(0, 6).map((o) => `- [ ] ${o}`).join('\n'));
       }
       return lines.join('\n').trim();
     }
@@ -3514,13 +3846,14 @@
      */
     function sessionOutcomeToMarkdown(boardVm, sessionTitle = '', lang = 'zh') {
       const zh = lang !== 'en';
-      const title = String(sessionTitle || (zh ? '会话成果总账' : 'Session Outcome')).trim();
+      const exp = getLayoutExportLabels(zh);
+      const title = String(sessionTitle || exp.outcomeTitle).trim();
       const outcome = boardVm && boardVm.outcome;
       const lines = [`# ${title}`];
       if (boardVm && boardVm.summary) lines.push('', boardVm.summary);
 
       if (boardVm && Array.isArray(boardVm.pivots) && boardVm.pivots.length > 0) {
-        lines.push('', zh ? '## 关键转向' : '## Key Pivots');
+        lines.push('', `## ${exp.keyPivots}`);
         for (const p of boardVm.pivots) {
           const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from;
           lines.push(`- **${arrow}**${p.reason ? ` — ${p.reason}` : ''}`);
@@ -3528,30 +3861,30 @@
       }
 
       if (outcome && Array.isArray(outcome.decisions) && outcome.decisions.length > 0) {
-        lines.push('', zh ? '## 最终定论' : '## Final Decisions');
+        lines.push('', `## ${exp.finalDecisions}`);
         for (const d of outcome.decisions) {
           lines.push(`- **${d.turn > 0 ? `#${d.turn} ` : ''}${d.title}**${d.conclusion ? ` — ${d.conclusion}` : ''}`);
         }
       }
 
       if (outcome && (outcome.deliverableRefs.length > 0 || outcome.artifacts.length > 0 || outcome.files.length > 0)) {
-        lines.push('', zh ? '## 实质产出' : '## Deliverables');
+        lines.push('', `## ${exp.deliverables}`);
         if (outcome.deliverableRefs.length > 0) {
-          lines.push(`- ${zh ? '关联交付' : 'Refs'}: ${outcome.deliverableRefs.join(', ')}`);
+          lines.push(`- ${exp.refs}: ${outcome.deliverableRefs.join(', ')}`);
         }
         for (const a of outcome.artifacts || []) {
           lines.push(`- [${a.kind}] ${a.label}${a.path ? ` (\`${a.path}\`)` : ''}`);
         }
         if (outcome.files.length > 0) {
-          lines.push(`- ${zh ? `改动文件 (${outcome.totalFilesCount})` : `Modified files (${outcome.totalFilesCount})`}: ${outcome.files.map((f) => `\`${f}\``).join(', ')}`);
+          lines.push(`- ${exp.modifiedFiles(outcome.totalFilesCount)}: ${outcome.files.map((f) => `\`${f}\``).join(', ')}`);
         }
         if (outcome.verifiedCount > 0 || outcome.staleCount > 0) {
-          lines.push(`- ${zh ? '验证状态' : 'Verification'}: ${outcome.verifiedCount} ✓${outcome.staleCount > 0 ? ` · ${outcome.staleCount} ${zh ? '待复验' : 'stale'}` : ''}`);
+          lines.push(`- ${exp.verification}: ${outcome.verifiedCount} ✓${outcome.staleCount > 0 ? ` · ${outcome.staleCount} ${exp.stale}` : ''}`);
         }
       }
 
       if (outcome && Array.isArray(outcome.openItems) && outcome.openItems.length > 0) {
-        lines.push('', zh ? '## 未尽事项' : '## Open Items');
+        lines.push('', `## ${exp.openSection}`);
         for (const o of outcome.openItems) {
           lines.push(`- [ ] ${o.turn > 0 ? `#${o.turn} ` : ''}${o.text}`);
         }
@@ -3780,17 +4113,8 @@
       if (showScrub) {
         if (hoveredDensity || dragRatio !== null) {
           const previewLvl = dragRatio !== null ? DENSITY_HELPERS.sliderRatioToDensity(dragRatio) : detail;
-          const isZh = lang !== 'en';
-          const dTitle = previewLvl === 1
-            ? (isZh ? '密度 1 · 仅展开进行中' : 'Density 1 · Active only')
-            : previewLvl === 3
-              ? (isZh ? '密度 3 · 近景全细节' : 'Density 3 · Full detail')
-              : (isZh ? '密度 2 · 中景摘要' : 'Density 2 · Summary');
-          const dHint = previewLvl === 1
-            ? (isZh ? '拖动或点击切换' : 'Drag or click')
-            : previewLvl === 3
-              ? (isZh ? '含证据与原始对话' : 'Evidence & raw log')
-              : (isZh ? '含结论与产物摘要' : 'Conclusion & files');
+          const dTitle = previewLvl === 1 ? i18n.detail1 : previewLvl === 3 ? i18n.detail3 : i18n.detail2;
+          const dHint = previewLvl === 1 ? i18n.density1Hint : previewLvl === 3 ? i18n.density3Hint : i18n.density2Hint;
           scrubContent = [
             h('span', { key: 'dt', className: 'dsh-ol-scrub-title' }, dTitle),
             h('span', { key: 'dm', className: 'dsh-ol-scrub-meta' }, dHint)
@@ -3830,11 +4154,11 @@
             const unread = typeof isUnreadWakeup === 'function' ? isUnreadWakeup(it) : Boolean(it.unreadWakeup);
             const cmdTotal = (it.cmdOk || 0) + (it.cmdBad || 0);
             const metaParts = [
-              it.pinned ? (lang === 'zh' ? '已置顶' : 'pinned') : '',
+              it.pinned ? i18n.pinnedShort : '',
               unread ? i18n.wakeupLabel : '',
-              it.compacted ? (lang === 'zh' ? '已压缩' : 'compacted') : '',
+              it.compacted ? i18n.compactedTag : '',
               stLabel,
-              it.filesCount > 0 ? (lang === 'zh' ? `${it.filesCount} 文件` : `${it.filesCount} files`) : '',
+              it.filesCount > 0 ? i18n.filesCount(it.filesCount) : '',
               cmdTotal > 0 ? `${it.cmdOk || 0}✓${it.cmdBad ? ` ${it.cmdBad}×` : ''}` : ''
             ].filter(Boolean).join(' · ');
             const pfx = it.isTopicGroup ? '' : isBranchNode(it) ? '↳ ' : `${formatTurn(it.turn)} `;
@@ -3941,7 +4265,7 @@
                   className: 'dsh-ol-dseg-icon',
                   disabled: !isBound,
                   'aria-label': i18n.densityTip,
-                  title: lang === 'zh' ? '点击循环切换密度' : 'Click to cycle density',
+                  title: i18n.densityCycleTip,
                   onClick: () => {
                     const nextLvl = safeDetail === 1 ? 2 : safeDetail === 2 ? 3 : 1;
                     if (typeof onSetDensity === 'function') onSetDensity(nextLvl);
@@ -4348,8 +4672,8 @@
         centerAndSelectCard(lay, nodeId);
       };
 
-      const phaseMap = lang === 'zh' ? BOARD_PHASE_ZH : BOARD_PHASE_EN;
-      const stepMap = lang === 'zh' ? BOARD_STEP_ZH : BOARD_STEP_EN;
+      const phaseMap = localeDictStore.getDomain(lang, 'phase') || (lang === 'zh' ? BOARD_PHASE_ZH : BOARD_PHASE_EN);
+      const stepMap = localeDictStore.getDomain(lang, 'step') || (lang === 'zh' ? BOARD_STEP_ZH : BOARD_STEP_EN);
       const pivots = (board && Array.isArray(board.pivots) && board.pivots) || [];
       const summary = String((board && board.summary) || '').trim();
       const hasSel = Boolean(selectedId && layout && layout.cardMap && layout.cardMap[selectedId]);
@@ -4408,16 +4732,10 @@
         board && board.spineStats && (board.spineStats.routineCount > 0 || board.spineStats.branchCount > 0)
       );
       const hasOutcome = Boolean(board && board.outcome);
-      const branchClusterText = (cl) => {
-        if (cl.expanded) {
-          return lang === 'zh' ? `收起 ${cl.count} 子任务` : `Hide ${cl.count} subagents`;
-        }
-        const parts = [lang === 'zh' ? `${cl.count} 子任务` : `${cl.count} subagents`];
-        if (cl.activeCount > 0) parts.push(`${cl.activeCount}▶`);
-        if (cl.errorCount > 0) parts.push(`${cl.errorCount}!`);
-        if (cl.doneCount > 0) parts.push(`${cl.doneCount}✓`);
-        return parts.join(' · ');
-      };
+      const branchClusterText = (cl) =>
+        cl.expanded
+          ? i18n.branchClusterExpanded(cl.count)
+          : i18n.branchClusterCollapsed(cl.count, cl.doneCount, cl.errorCount, cl.activeCount);
 
       return h(
         'div',
@@ -4534,15 +4852,17 @@
                   })
                 ),
                 h('div', { className: 'dsh-ol-board-blocks' },
-                  layout.blocks.map((blk) =>
-                    h('div', {
+                  layout.blocks.map((blk, blkIdx) => {
+                    const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
+                    const blkTitle = blk.title || i18n.boardStageFallback(stageNum);
+                    return h('div', {
                       key: blk.id,
                       className: `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}`,
                       style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` }
                     },
                       h('div', { className: 'dsh-ol-board-bhead' },
                         blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
-                        h('span', { className: 'dsh-ol-board-btitle', title: blk.title }, blk.title),
+                        h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
                         blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
                         h('button', {
                           type: 'button',
@@ -4558,8 +4878,8 @@
                         }, ICON_COPY())
                       ),
                       blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null
-                    )
-                  )
+                    );
+                  })
                 ),
                 h('div', { className: 'dsh-ol-board-elabels' },
                   orderedEdges.filter((e) => e.isSemantic && e.label).map((e) => {
@@ -4615,7 +4935,7 @@
                         if (onDoubleClickNode) onDoubleClickNode(c.id);
                       },
                       onKeyDown: (ev) => {
-                        if (ev.isComposing || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+                        if (ev.target !== ev.currentTarget || ev.isComposing || (ev.key !== 'Enter' && ev.key !== ' ')) return;
                         ev.preventDefault();
                         ev.stopPropagation();
                         setSelectedId((cur) => (cur === c.id ? null : c.id));
@@ -4661,7 +4981,7 @@
                         toggleCluster(p.id);
                       }
                     },
-                      h('span', { className: 'dsh-ol-board-fpill-cnt' }, lang === 'zh' ? `+${p.count} 执行步` : `+${p.count} routine`),
+                      h('span', { className: 'dsh-ol-board-fpill-cnt' }, i18n.foldRoutine(p.count)),
                       (p.titles || []).length > 0
                         ? h('span', { className: 'dsh-ol-board-fpill-prev' }, (p.titles || []).slice(0, 2).join(' / '))
                         : null
@@ -4828,7 +5148,7 @@
                   type: 'button',
                   className: 'dsh-ol-board-cbtn',
                   title: i18n.boardCopyMermaid,
-                  onClick: () => { if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board)); }
+                  onClick: () => { if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board, lang)); }
                 }, ICON_MERMAID())
               )
             : null
@@ -4847,8 +5167,11 @@
               selCard.conclusion || selCard.why || selCard.reasoningPreview
                 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px' } },
                     selCard.conclusion ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardConcLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.conclusion)) : null,
-                    selCard.why ? h('div', { className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardWhyLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.why)) : null,
-                    selCard.reasoningPreview ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardThinkingLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.reasoningPreview)) : null
+                    selCard.why
+                      ? h('div', { className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardWhyLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.why))
+                      : selCard.reasoningPreview
+                        ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardThinkingLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.reasoningPreview))
+                        : null
                   )
                 : null,
               h('div', { className: 'dsh-ol-board-iacts' },
@@ -4864,9 +5187,9 @@
 
     function OutlinePanelInner(props) {
       const { sessionId, getSidebarRight, getHostCtx } = props;
-      const [lang, setLang] = useState(() => readHostLang(typeof getHostCtx === 'function' ? getHostCtx() : null));
+      const [hostLangInfo, setHostLangInfo] = useState(() => readHostLangInfo(typeof getHostCtx === 'function' ? getHostCtx() : null));
+      const [langPref, setLangPref] = useState(() => loadLangPref());
       const [dictVer, setDictVer] = useState(() => localeDictStore.version());
-      const i18n = useMemo(() => buildCopy(lang), [lang, dictVer]);
 
       const cachedHit = useMemo(() => (sessionId ? readOutlineCache(sessionId) : null), [sessionId]);
       const [payload, setPayload] = useState(
@@ -4874,6 +5197,18 @@
           ? cachedHit.payload
           : { title: '', workspace: '', updatedAt: 0, refined: false, hasUnrefinedTurns: false, parentSession: null, compactions: [], contextUsage: null, branchFileConflicts: {}, nodes: [], resumeBanner: null }
       );
+      const contentLocale = useMemo(() => detectContentLocale(payload.nodes, payload.title), [payload.nodes, payload.title]);
+      const lang = useMemo(
+        () => resolveUiLocale({
+          pref: langPref,
+          hostLocale: hostLangInfo.locale,
+          hostExplicit: hostLangInfo.explicit,
+          contentLocale,
+          systemLocale: detectSystemLang()
+        }),
+        [langPref, hostLangInfo, contentLocale]
+      );
+      const i18n = useMemo(() => buildCopy(lang), [lang, dictVer]);
       const [lens, setLens] = useState('all');
       const [rawQuery, setRawQuery] = useState('');
       const [query, setQuery] = useState('');
@@ -4999,7 +5334,7 @@
         const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
         const locSvc = readHostSvc(hostCtx, 'locale');
         if (!locSvc) return unsubDict;
-        const syncLang = () => setLang(readHostLang(hostCtx));
+        const syncLang = () => setHostLangInfo(readHostLangInfo(hostCtx));
         syncLang();
         const unsubLoc = typeof locSvc.subscribe === 'function' ? locSvc.subscribe(syncLang) : undefined;
         return () => {
@@ -5899,7 +6234,7 @@
           const openCntK = kids.length - doneCnt;
           const hasStickyK = kids.some(isSurfacedNode);
           if (isCol && hiddenKidsCount > 0) {
-            const extra = openCntK ? (lang === 'zh' ? ` · ${openCntK}待` : ` · ${openCntK}`) : (hasStickyK ? ' · ★' : '');
+            const extra = openCntK ? ` · ${i18n.openShort(openCntK)}` : (hasStickyK ? ' · ★' : '');
             badgeEls.push(
               h('button', {
                 key: 'fc',
@@ -6319,7 +6654,7 @@
             visibleKids.forEach((k) => {
               if (!isBranchNode(k)) {
                 const range = getNodeTimeRange(k, indexes);
-                const gap = prevKidEnd && range.startMs ? formatTimeGap(prevKidEnd, range.startMs, lang) : '';
+                const gap = prevKidEnd && range.startMs ? formatTimeGap(prevKidEnd, range.startMs, i18n) : '';
                 if (gap) kidEls.push(h('div', { key: `gap-${k.id}`, className: 'dsh-ol-time-div' }, h('span', null, gap)));
                 if (range.endMs) prevKidEnd = range.endMs;
               }
@@ -6467,7 +6802,7 @@
                         : null,
                       h('button', {
                         className: 'dsh-ol-chip icon',
-                        'aria-label': 'Close',
+                        'aria-label': i18n.close,
                         onClick: (e) => { e.stopPropagation(); setStatusPicker(null); }
                       }, '×')
                     )
@@ -6482,7 +6817,7 @@
                           return h('button', {
                             key: stKey,
                             className: `dsh-ol-stchip${nodeStatus === stKey ? ' on' : ''}`,
-                            title: meta.label,
+                            title: lbl,
                             onClick: (e) => { e.stopPropagation(); setStatusPicker(null); void markNode(node.id, { status: stKey }); }
                           }, h('span', { style: { color: meta.color, display: 'inline-flex' } }, renderStatusSvgEl(stKey, false, 12)), h('span', null, lbl));
                         })
@@ -6536,7 +6871,7 @@
       let prevRootEnd = 0;
       roots.forEach((r) => {
         const range = getNodeTimeRange(r, indexes);
-        const gap = prevRootEnd && range.startMs ? formatTimeGap(prevRootEnd, range.startMs, lang) : '';
+        const gap = prevRootEnd && range.startMs ? formatTimeGap(prevRootEnd, range.startMs, i18n) : '';
         if (gap) rootEls.push(h('div', { key: `rgap-${r.id}`, className: 'dsh-ol-time-div' }, h('span', null, gap)));
         if (range.endMs) prevRootEnd = range.endMs;
         rootEls.push(renderNode(r, 0));
@@ -6677,13 +7012,9 @@
             const parsedTurns = Number(prog.parsedTurnsCount) || 0;
             const parsedTopics = Number(prog.parsedTopicsCount) || 0;
             if (prog.stage === 'streaming' && parsedTopics > 0) {
-              stageText = lang === 'zh'
-                ? `${prog.incremental ? '增量 ' : ''}已整理 ${parsedTopics} 个阶段${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} 轮` : ''}`
-                : `${prog.incremental ? 'Incremental · ' : ''}Built ${parsedTopics} stages${total > 0 ? ` · ${Math.min(parsedTurns, total)}/${total} turns` : ''}`;
+              stageText = i18n.refineStreamTopics(parsedTopics, parsedTurns, total, Boolean(prog.incremental));
             } else if (prog.incremental && (prog.stage === 'preparing' || prog.stage === 'analyzing')) {
-              stageText = lang === 'zh'
-                ? `正在增量整理新增 ${prog.newTurnsCount || total} 轮…`
-                : `Incrementally refining ${prog.newTurnsCount || total} new turns…`;
+              stageText = i18n.refineStreamIncStart(prog.newTurnsCount || total);
             }
             const pct = prog.stage === 'applying'
               ? 96
@@ -6728,7 +7059,7 @@
         h('div', { className: 'dsh-ol-top' },
           h('div', { className: 'dsh-ol-titlebar' },
             h('div', { className: 'dsh-ol-title' }, effectiveHeaderTitle),
-            h('div', { className: 'dsh-ol-viewtoggle', role: 'tablist', 'aria-label': 'View mode' },
+            h('div', { className: 'dsh-ol-viewtoggle', role: 'tablist', 'aria-label': i18n.viewModeLabel },
               h('button', {
                 type: 'button',
                 className: `dsh-ol-viewbtn${!isBoard ? ' active' : ''}`,
@@ -6751,6 +7082,24 @@
             ),
             h('div', { className: 'dsh-ol-actions' },
               h('button', {
+                type: 'button',
+                className: `dsh-ol-langbtn${langPref !== 'auto' ? ' is-locked' : ''}`,
+                title: i18n.langSwitchTip(langPref),
+                'aria-label': i18n.langSwitchTip(langPref),
+                onClick: () => {
+                  const autoLang = resolveUiLocale({
+                    pref: 'auto',
+                    hostLocale: hostLangInfo.locale,
+                    hostExplicit: hostLangInfo.explicit,
+                    contentLocale,
+                    systemLocale: detectSystemLang()
+                  });
+                  const next = nextLangPref(langPref, lang, autoLang);
+                  setLangPref(next);
+                  saveLangPref(next);
+                }
+              }, i18n.langBtnLabel),
+              h('button', {
                 className: `dsh-ol-ibtn${busy ? ' busy' : ''}`,
                 title: i18n.refresh,
                 'aria-label': i18n.refresh,
@@ -6772,8 +7121,8 @@
                 : null,
               h('button', {
                 className: 'dsh-ol-ibtn',
-                title: lang === 'zh' ? '复制 Markdown' : 'Copy Markdown',
-                'aria-label': 'Copy Markdown',
+                title: i18n.copyMd,
+                'aria-label': i18n.copyMd,
                 onClick: () => {
                   copyTextFallback(buildLocalMarkdown(payload, lens, query, i18n));
                   showNotice(i18n.copiedMd);

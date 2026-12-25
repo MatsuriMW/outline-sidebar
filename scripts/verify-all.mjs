@@ -1790,7 +1790,7 @@ assert(
   'client.js reclaims horizontal space while keeping dsh-ol-leafbullet, fixed turn-num width, and Density-3 compacted-note'
 );
 assert(clientCode.includes('dsh-ol-sfiles') && !clientCode.includes('.dsh-ol-nhead:hover .dsh-ol-fbtn'), 'client.js renders related files row beneath title when expanded');
-assert(!clientCode.includes("'Attention ruler'") && clientCode.includes("rulerName: '注意力刻度尺'"), 'client.js uses 注意力刻度尺 label');
+assert(!clientCode.includes("'Attention ruler'") && clientCode.includes('rulerName: "注意力刻度尺"') && clientCode.includes('rulerName: "Attention Ruler"'), 'client.js uses pure zh 注意力刻度尺 and pure en Attention Ruler');
 assert(clientCode.includes('点击展开此条') && !clientCode.includes('点击展开/折叠此条'), 'client.js ruler tooltip reflects expand-only behavior');
 const dshExpandStart = clientCode.indexOf('const expandNodeFromRuler = useCallback(');
 const dshExpandEnd = clientCode.indexOf('const toggleNodeFold = useCallback(', dshExpandStart);
@@ -1926,7 +1926,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');
-assert.equal(tabType.guide[0].title(), 'Outline');
+assert.equal(tabType.guide[0].title(), '会话目录');
 assert.equal(typeof tabType.guide[0].description(), 'string');
 assert.equal(typeof tabType.guide[0].order, 'number');
 assert(['extension', undefined].includes(tabType.priority));
@@ -4577,6 +4577,12 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(clientCode.includes('.dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip'), 'DSH client.js preserves selection when clicking pills/clusters/chips');
     assert(clientCode.includes('sidRef.current !== reqSessionId'), 'DSH client.js guards stale refine completion on session switch');
     assert(clientCode.includes('activeEl.isContentEditable'), 'DSH client.js guards contentEditable elements from global shortcuts');
+    assert(clientCode.includes('dsh-ol-langbtn') && clientCode.includes('detectContentLocale') && clientCode.includes('resolveUiLocale'), 'DSH client.js ships smart auto-locale + compact language toggle');
+    assert(clientCode.includes('ev.target !== ev.currentTarget'), 'DSH ThoughtBoard card onKeyDown guards child controls');
+    assert(!clientCode.includes('aria-label": \'View mode\'') && !clientCode.includes("'aria-label': 'View mode'") && !clientCode.includes("'aria-label': 'Copy Markdown'"), 'DSH client.js localizes View mode and Copy Markdown aria-labels');
+    assert(clientCode.includes('selCard.why') && clientCode.includes(': selCard.reasoningPreview'), 'DSH ThoughtBoard inspector suppresses raw reasoningPreview when curated why exists');
+    assert.equal(locEn.rulerName, 'Attention Ruler', 'locale/en.json uses pure English Attention Ruler');
+    assert.equal(clientExports.COPY_STRINGS.en.rulerName, 'Attention Ruler', 'client.js COPY_STRINGS.en uses pure English Attention Ruler');
     assert(!/setViewMode\(\(cur\)\s*=>\s*\{[\s\S]*?setBoardFitTrigger/.test(clientCode), 'DSH client.js keeps B shortcut toggle pure outside setViewMode updater');
     assert(clientCode.includes("ev.key !== 'Enter' && ev.key !== ' '"), 'DSH ThoughtBoard cards support Enter/Space keyboard selection');
     assert(/setRefineStartedAt\(0\);[\s\S]{0,220}setToast\(''\);\s*setToastAction\(null\);/.test(clientCode), 'DSH client.js clears toast and toastAction on sessionId switch');
@@ -4587,6 +4593,9 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(dshBl.isHostFullscreenLike({ outerWidth: 1512, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), true, 'DSH isHostFullscreenLike fullscreen matches');
     assert.equal(dshBl.isHostFullscreenLike({ outerWidth: 756, outerHeight: 982, screenAvailWidth: 1512, screenAvailHeight: 982 }), false, 'DSH isHostFullscreenLike split-screen matches');
     assert.equal(dshBl.boardToMermaid(refinedVm), boardLayout.boardToMermaid(refinedVm), 'DSH boardToMermaid matches lib/board-layout.mjs');
+    assert.equal(dshBl.boardToMermaid(refinedVm, 'en'), boardLayout.boardToMermaid(refinedVm, 'en'), 'DSH boardToMermaid en matches lib/board-layout.mjs');
+    const emptyBlkVm = { blocks: [{ id: 'be', title: '', fallbackStageIndex: 2, phase: 'build', stepIds: ['ce'] }], cards: [{ id: 'ce', turn: 1, title: 'Step', isBranch: false, touchedFiles: [], openItems: [] }], edges: [], pivots: [], outcome: null };
+    assert(dshBl.boardToMermaid(emptyBlkVm, 'en').includes('Stage 2') && dshBl.blockToHandoffMarkdown(emptyBlkVm, 'be', 'zh').includes('阶段 2'), 'DSH BOARD_LAYOUT_HELPERS handles empty blk.title via fallbackStageIndex');
     const dshW2Nodes = [
       { id: 'r1', parentId: null, isTopicGroup: true, title: '评测与收敛', phase: 'verify', turn: 0 },
       { id: 't1', parentId: 'r1', title: '提出方案', status: 'DONE', effectiveStatus: 'DONE', turn: 1, stepKind: 'hypothesis', sourceTurns: [1] },

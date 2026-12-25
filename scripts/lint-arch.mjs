@@ -411,7 +411,7 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
     } catch (e) {
       errs.push(`lib/i18n-core.mjs: [i18n-eval] failed to evaluate: ${e.message}`);
     }
-    if (exported) {
+      if (exported) {
       for (const [name, tbl] of [
         ["UI_MESSAGES", exported.UI_MESSAGES],
         ["PHASE_LABELS", exported.PHASE_LABELS],
@@ -421,6 +421,29 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
         ["STATUS_GROUP_LABELS", exported.STATUS_GROUP_LABELS],
       ]) {
         checkI18nPairPurity(errs, `lib/i18n-core.mjs:${name}`, tbl && tbl.zh, tbl && tbl.en);
+      }
+      const locZhPath = path.join(rootDir, "locale/zh.json");
+      const locEnPath = path.join(rootDir, "locale/en.json");
+      if (fs.existsSync(locZhPath) && fs.existsSync(locEnPath)) {
+        try {
+          const locZh = readJson(locZhPath);
+          const locEn = readJson(locEnPath);
+          checkI18nPairPurity(errs, "locale", locZh, locEn);
+          const ssotZh = (exported.UI_MESSAGES && exported.UI_MESSAGES.zh) || {};
+          const ssotEn = (exported.UI_MESSAGES && exported.UI_MESSAGES.en) || {};
+          for (const k of new Set([...Object.keys(ssotZh), ...Object.keys(locZh)])) {
+            if (locZh[k] !== ssotZh[k]) {
+              errs.push(`locale/zh.json:${k}: [i18n-locale-drift] differs from lib/i18n-core.mjs UI_MESSAGES.zh`);
+            }
+          }
+          for (const k of new Set([...Object.keys(ssotEn), ...Object.keys(locEn)])) {
+            if (locEn[k] !== ssotEn[k]) {
+              errs.push(`locale/en.json:${k}: [i18n-locale-drift] differs from lib/i18n-core.mjs UI_MESSAGES.en`);
+            }
+          }
+        } catch (e) {
+          errs.push(`locale/*.json: [i18n-locale-parse] ${e.message}`);
+        }
       }
     }
   }
