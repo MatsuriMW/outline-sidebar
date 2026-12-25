@@ -4,9 +4,9 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-Outline Sidebar is a right-sidebar plugin for AI coding clients that organizes long conversations into a structured outline capped at 3 levels, paired with a bottom Attention Ruler for tracking progress.
+Outline Sidebar is a right-sidebar outline and **read-only Thought-Chain Board** plugin for AI coding clients. It serves two complementary purposes: **knowing what you actually did** (edited files, settled decisions, verification status, and a Session Outcome ledger) and **extracting the conversation's spine and thought chain** (distilling exploration, hypotheses, pivots, trade-off `why` cues, and conclusions out of long threads into a 3-level tree and zoomable canvas that opens directly in Board view when fullscreen), paired with a bottom Attention Ruler.
 
-Four active editions are maintained: **Google Antigravity (`v1.5.0`)**, **OpenAI Codex Desktop (`v1.2.0`)**, **WorkBuddy Desktop (`v1.1.0`)**, and **DeepSeek Harness (`v1.8.6`)**.
+Four active editions are maintained: **Google Antigravity (`v1.6.0`)**, **OpenAI Codex Desktop (`v1.3.0`)**, **WorkBuddy Desktop (`v1.2.0`)**, and **DeepSeek Harness (`v1.9.0`)**.
 
 ## Contents
 
@@ -32,49 +32,61 @@ Four active editions are maintained: **Google Antigravity (`v1.5.0`)**, **OpenAI
 
 | Client | Version | Highlights | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.5.0` | Per-session outline, read-only Thought-Chain Board (`Outline \| Board`), 3 density levels, double-click copy snippet for find lookup, subagent branch tree, background Refine | [Install](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.2.0` | Same sidebar UI and read-only Thought-Chain Board as Antigravity, manual thread binding, subagent branch tree, double-click copy snippet for find lookup, background Refine | [Install](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.1.0` | Native right-panel tab with read-only Thought-Chain Board, automatic session binding, native composer quote pills, noise-free transcript filtering, background or in-chat Refine | [Install](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.8.6` | Native right-sidebar tab, 3 density levels, double-click scroll & highlight in chat, expanded Refine semantic graph output, one-click view export | [Install](#deepseek-harness) |
+| **Google Antigravity** | `v1.6.0` | Per-session outline, read-only Thought-Chain Board (`Outline \| Board`, auto-Board when fullscreen), streaming Refine progress bar, 3 density levels, double-click copy snippet for find lookup, subagent branch tree | [Install](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.3.0` | Same sidebar UI and read-only Thought-Chain Board (auto-Board when fullscreen), streaming Refine progress bar, manual thread binding, subagent branch tree, double-click copy snippet for find lookup | [Install](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.2.0` | Native right-panel tab with read-only Thought-Chain Board (auto-Board when fullscreen), streaming Refine progress bar, automatic session binding, native composer quote pills, noise-free transcript filtering | [Install](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.9.0` | Native right-sidebar tab, full read-only Thought-Chain Board (auto-opens sidebar in Board view when fullscreen), streaming Refine progress bar, 3 density levels, double-click scroll & highlight in chat, one-click view export | [Install](#deepseek-harness) |
 
 The legacy **Claude Code** edition (`v0.15.0`) is no longer maintained and is archived at the bottom of this page.
 
 ## Why This Plugin Exists
 
-Outline Sidebar has two goals: clearing cognitive debt accumulated during vibe coding, and reducing attention overhead when switching between multiple tasks.
+Outline Sidebar has two core goals: **first, knowing what you actually did** (clearing cognitive debt accumulated during vibe coding and keeping a Session Outcome ledger); **second, extracting the spine and thought chain of a conversation** (pulling exploration, hypotheses, pivots, trade-off reasoning, and final conclusions out of a noisy linear chat while reducing task-switching overhead).
 
 Two practical problems show up in everyday AI-assisted coding:
 
 1. **You rarely stop to read every detail while moving fast**: to keep momentum and finish the task, you usually push forward first and go back to understand the details afterward.
-2. **Scrolling back through long chat history is tiring**: once a task is done, tracking down what changed, which decisions were made, and what still needs review inside a linear chat stream takes significant effort.
+2. **Scrolling back through long chat history hides the plot**: once a task is done, tracking down what changed, which decisions stuck, why the approach pivoted from A to B, and what still needs review inside a linear chat stream takes significant effort.
 
-Outline Sidebar keeps a live, structured outline in the right sidebar and separates those two workflows:
+Outline Sidebar keeps a live, structured outline and read-only Thought-Chain Board in the right sidebar to serve both goals:
 
-- **Reviewing afterward (clearing cognitive debt)**: the sidebar groups long conversations into a tree capped at 3 levels. Once a thread grows long, click **Refine** in the top-right corner to reorganize topic hierarchy and task statuses in the background while keeping user question turns visible instead of merging them away. Switch to the **Q&A** tab to read every question alongside its answer, and use the **3 density levels** in the bottom-right corner to expand edited files, command results, and raw conversation text when needed.
-- **Live coding and task switching (reducing attention overhead)**: use the bottom **Attention Ruler** to track progress, check earlier turns, and switch between parallel tasks. Clicking a bar expands only that item without disturbing the rest. The pinned summary bar at the top keeps the active topic, latest conclusion, and open or error alerts visible so you can resume without scrolling up.
+- **Knowing what you did (clearing cognitive debt / outcome ledger)**: the sidebar groups long conversations into a tree capped at 3 levels while preserving user question turns. Switch to **Q&A** to read every question alongside its answer, use the **3 density levels** to expand edited files, command logs, and raw conversation text, and check the bottom **Session Outcome** card for final decisions, deduplicated files, artifacts, `PR #N` refs, verification counts, and open items (with one-click recap copy).
+- **Extracting the spine & thought chain (causal clarity / fast resume)**: in **Board** view, the **`Spine | All`** toggle folds consecutive routine steps to spotlight goals, questions, hypotheses, pivots, decisions, and blockers—annotating pivots with same-language `why` cues, dimming superseded nodes (**Revised**), and docking subagents on the side without breaking the main causal chain. Each phase block exports a one-click **stage handoff card** or **Mermaid** flowchart. During live work, the bottom **Attention Ruler** and pinned top summary bar let you resume without scrolling up.
 
 ## Features and Screenshots
 
 > Most screenshots below show the shared right-sidebar interface used by **Google Antigravity**, **OpenAI Codex Desktop**, and **WorkBuddy Desktop**; **DeepSeek Harness** provides the matching layout and controls.
 
+### Read-Only Thought-Chain Board (`Outline | Board`)
+
+In all four active clients (**Google Antigravity**, **OpenAI Codex Desktop**, **WorkBuddy Desktop**, and **DeepSeek Harness**), click **Board** in the top header (or press **`B`** when the panel is focused) to switch to the lightweight, read-only Thought-Chain Board. **When the host window is fullscreen (rather than split-screen), opening a session defaults directly to Board view** (and **DeepSeek Harness** also auto-expands the right sidebar); split-screen keeps **Outline** as the default:
+
+<p align="center">
+  <img src="docs/components/board-live-semantic-links.webp" alt="Live screenshot: Thought-Chain Board showing phase blocks, cross-block semantic edge label, pivot strip, and bottom read-only inspector" width="340" />
+  &nbsp;&nbsp;
+  <img src="docs/components/board-live-subagents-flow.webp" alt="Live screenshot: Thought-Chain Board showing subagent branches, detour edge lanes, thinking cues, and zoom controls" width="340" />
+</p>
+
+- **Works before Refine**: flat long threads auto-group into dashed draft phase blocks at context compaction points, 30-minute gaps, or every 6 turns with zero extra model tokens.
+- **Semantic edges, pivots, and incremental Refine**: a single **Refine** pass updates both the 3-level outline and the thought-chain graph—phase blocks (explore / hypothesis / pivot / implement / verify / blocked), pivot strip, semantic edges, causal `why` cues distilled in the conversation's language (nodes superseded by `pivots_to` / `revises` are marked **Revised**). When new turns arrive after a Refine pass, clicking **Refine** runs in **incremental mode** by default (freezing prior curated stages; **Shift+Click** forces a full rebuild). While running, a persistent **streaming progress bar** displays live stage, elapsed time, and incoming topic chips (with live Board block previews).
+- **Spine vs. All & side-attached subagents**: toggle **`Spine | All`** (defaults to **Spine** when routine steps or subagents exist) to fold consecutive routine steps into `+N routine` pills (auto-expanded when matched by search) and tuck subagent/Swarm branches into collapsible side-attached clusters with role badges (`Verify` / `Review` / `Research` / `Swarm`), keeping completed subagents from being mislabeled as red `Blocker`s.
+- **Session Outcome ledger & stage handoff cards**: a bottom **Session Outcome** card aggregates final decisions, deduplicated edited files, artifacts, `PR #N` refs, verified/stale counts, and open items (jump straight to it via the **Outcome** button, with one-click **Copy recap**); each phase block header also offers a one-click **Copy stage handoff** button for carrying context into a new thread.
+- **Intuitive wheel & drag navigation**:
+  - **Hover over the board** (phase blocks or step cards) + vertical scroll: **zoom at pointer** (`⌘/Ctrl + wheel` also zooms anywhere).
+  - **Hover outside the board** (dot-grid blank canvas) + scroll: **pan the canvas**.
+  - **Drag from anywhere** (on blocks/cards or blank space): **free 2D pan** (movements `< 4px` still register as normal click / double-click on cards).
+- **Adaptive layout and inspection**: narrow columns (`< 560px`) use vertical flow with right-side detour lanes; wide columns (`>= 560px`) switch to a 3-column spatial grid (below), with `0` / `F` fit-to-view, filter and `/` search spotlighting, clicking a card to highlight direct neighbors and open a bottom read-only inspector (one-way quote / open file / reveal in outline / open child session), double-click to reveal at Density 3 (or jump to chat in DeepSeek Harness), and one-click **Copy Mermaid**.
+
+<p align="center">
+  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar wide 3-column spatial grid Thought-Chain Board showing semantic phase blocks, pivot strip, and labeled Bezier edges" width="760" />
+</p>
+
 ### Reorganizing Long Threads (Refine)
 
-Click the red-boxed second button (**Refine**) in the top-right corner to reorganize topic hierarchy and task statuses (up to 3 levels) in the background and update the session title without posting to the main chat. Turns containing substantive user questions carry higher weight so they are not merged or hidden; existing pins, edited files, command records, and subagent branches are preserved. Use it when wrapping up a task to review what happened.
+Click the red-boxed second button (**Refine**) in the top-right corner to reorganize topic hierarchy and task statuses (up to 3 levels) in the background and update the session title without posting to the main chat. While running, a live **streaming progress bar** tracks stage, elapsed time, and parsed topic chips (streaming completed blocks onto the Board in real time). Turns containing substantive user questions carry higher weight so they are not merged or hidden; existing pins, edited files, command records, and subagent branches are preserved. Use it when wrapping up a task to review what happened.
 
 <p align="center">
   <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar top-right Refine button for reorganizing topic hierarchy and task statuses in long conversations" width="380" />
-</p>
-
-### Read-Only Thought-Chain Board (`Outline | Board`)
-
-In **Google Antigravity**, **OpenAI Codex Desktop**, and **WorkBuddy Desktop**, click **Board** in the top header (or press **`B`** when the panel is focused) to switch to the lightweight, read-only Thought-Chain Board (panels open on **Outline** by default):
-
-- **Works before Refine**: flat long threads auto-group into dashed draft phase blocks at context compaction points, 30-minute gaps, or every 6 turns with zero extra model tokens.
-- **Semantic edges and pivots after Refine**: a single **Refine** pass updates both the 3-level outline and the thought-chain graph—phase blocks (explore / hypothesis / pivot / implement / verify / blocked), pivot strip, semantic edges, and `why` reasoning cues.
-- **Read-only inspection and export**: supports pan and `⌘/Ctrl+wheel` zoom, adaptive narrow-column vertical flow / wide-column 3-column spatial grid, `0` / `F` fit-to-view, filter and `/` search spotlighting, clicking a card to highlight direct neighbors and open a bottom read-only inspector (one-way quote / open file / jump to outline / open child session), and one-click **Copy Mermaid**.
-
-<p align="center">
-  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar read-only Thought-Chain Board showing 3-column semantic phase blocks, pivot strip, and labeled Bezier edges" width="760" />
 </p>
 
 ### Q&A Tab: Reviewing Questions and Answers
@@ -185,19 +197,19 @@ Follow these steps:
 
 **Manual downloads:**
 
-- **Google Antigravity (`v1.5.0`)**: [`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip)
-- **OpenAI Codex Desktop (`v1.2.0`)**: [`outline-sidebar-codex-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.2.0.zip)
-- **WorkBuddy Desktop (`v1.1.0`)**: [`outline-sidebar-workbuddy-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.1.0.zip)
-- **DeepSeek Harness (`v1.8.6`)**: [`dsh-plugin-outline-sidebar-1.8.6.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.6.tgz)
-- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0)
+- **Google Antigravity (`v1.6.0`)**: [`outline-sidebar-antigravity-v1.6.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip)
+- **OpenAI Codex Desktop (`v1.3.0`)**: [`outline-sidebar-codex-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.3.0.zip)
+- **WorkBuddy Desktop (`v1.2.0`)**: [`outline-sidebar-workbuddy-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.2.0.zip)
+- **DeepSeek Harness (`v1.9.0`)**: [`dsh-plugin-outline-sidebar-1.9.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.9.0.tgz)
+- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.6.0)
 
 ### Google Antigravity
 
 Requires **Node.js 18+** and the `agy` CLI.
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
-unzip -o outline-sidebar-antigravity-v1.5.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip
+unzip -o outline-sidebar-antigravity-v1.6.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -225,7 +237,7 @@ Restart **Codex Desktop** once if an older version was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.2.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.3.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` automatically binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -261,7 +273,7 @@ Restart **WorkBuddy Desktop** once after installation.
 <details>
 <summary>Optional: standalone ZIP, international edition, and direct mode</summary>
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.1.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.2.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration (without local marketplace): `npm run sync:workbuddy -- --mcp-direct`
@@ -270,7 +282,7 @@ Restart **WorkBuddy Desktop** once after installation.
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.8.6.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.6.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.8.6.tgz`, enable it, and restart Desktop.
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.9.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.9.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.9.0.tgz`, enable it, and restart Desktop.
 
 <details>
 <summary>Web edition install</summary>
@@ -306,8 +318,8 @@ dsh web
 | **4 header icons** | Refresh · Background **Refine** · Copy current view as Markdown · Fold / Expand all |
 | **Bottom-right density slider** | Switch between Density 1 (active only) / Density 2 (summary) / Density 3 (full details) |
 | **Bottom Attention Ruler** | Opens at the rightmost latest turn; vertical scroll moves horizontally; clicking a bar expands only that item step by step |
-| **Header `Outline \| Board` toggle** (AGY / Codex / WorkBuddy) | Switch between the 3-level outline and the read-only Thought-Chain Board (or press `B`); supports pan, `⌘/Ctrl+wheel` zoom, `0`/`F` fit-to-view, vertical/spatial switch, and Copy Mermaid |
-| **Keyboard** (AGY / Codex / WorkBuddy) | `/` search, `B` toggle Outline/Board, `0`/`F` fit board view, `Esc` close menu, inspector, or clear search, `↑/↓` move, `Enter` toggle fold (IME-safe) |
+| **Header `Outline \| Board` toggle** (all 4 clients) | Switch between the 3-level outline and the read-only Thought-Chain Board (or press `B`). Fullscreen opens directly in Board view. Scroll on blocks/cards to zoom, scroll outside to pan, drag anywhere to pan, `0`/`F` fit-to-view, vertical/spatial switch, and Copy Mermaid |
+| **Keyboard** (all 4 clients) | `/` search, `B` toggle Outline/Board, `0`/`F` fit board view, `Esc` close menu, inspector, or clear search, `↑/↓` move, `Enter` toggle fold (IME-safe) |
 
 ### Slash Commands
 
@@ -324,8 +336,8 @@ dsh web
 | Session binding | Automatic | Manual picker or automatic with optional helper hook | Automatic; click header to switch | Automatic |
 | Double-click jump | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Scroll chat directly to message with highlight |
 | Quote behavior | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft and clipboard, no auto-send |
-| Refine | Silent in background (with semantic graph output) | Silent in background (with semantic graph output) | Silent in background when local CLI is signed in; falls back to in-chat Refine otherwise | Uses the current session model (emits `flow`/`board` data) |
-| Read-only Thought-Chain Board | Supported (`Outline \| Board` / `B`) | Supported (`Outline \| Board` / `B`) | Supported (`Outline \| Board` / `B`) | Exposes API data; board view not mounted yet |
+| Refine | Silent streaming in background (progress bar + live preview + semantic graph) | Silent streaming in background (progress bar + live preview + semantic graph) | Silent streaming when local CLI is signed in; falls back to in-chat Refine otherwise | Uses the current session model with live streaming progress bar & preview |
+| Read-only Thought-Chain Board | Supported (auto-Board when fullscreen / `B`) | Supported (auto-Board when fullscreen / `B`) | Supported (auto-Board when fullscreen / `B`) | Supported (auto-opens sidebar in Board view when fullscreen / `B`) |
 
 ## Privacy and Safety
 

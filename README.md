@@ -4,9 +4,9 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲插件，用于把长对话整理成最多 3 层的结构目录，并配合底部刻度尺跟踪进度。
+Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲与**只读思维链白板**插件：它一方面帮你**看清自己到底干了些什么**（改动文件、敲定方案、验证状态与成果总账），另一方面把冗长对话里的**骨干与思维链提取出来**（探索、假设、关键转折、取舍理由与最终定论），整理成最多 3 层的结构目录与可缩放的思维链白板（全屏窗口打开时默认直接进入白板，分屏保持目录），配合底部刻度尺跟踪进度。
 
-当前维护四个客户端版本：**Google Antigravity（`v1.5.0`）**、**OpenAI Codex Desktop（`v1.2.0`）**、**WorkBuddy Desktop（`v1.1.0`）** 和 **DeepSeek Harness（`v1.8.6`）**。
+当前维护四个客户端版本：**Google Antigravity（`v1.6.0`）**、**OpenAI Codex Desktop（`v1.3.0`）**、**WorkBuddy Desktop（`v1.2.0`）** 和 **DeepSeek Harness（`v1.9.0`）**。
 
 ## 目录
 
@@ -32,49 +32,61 @@ Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的大纲插件，
 
 | 客户端 | 当前版本 | 特点 | 跳转 |
 |---|---|---|---|
-| **Google Antigravity** | `v1.5.0` | 按会话独立的右侧大纲、只读思维链白板（`目录 \| 白板`）、三档信息密度、双击复制片段配合查找定位、子代理分支树、后台整理（Refine） | [安装](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.2.0` | 与 Antigravity 一致的侧栏界面与只读思维链白板、支持手动绑定当前会话、子代理分支树、双击复制片段配合查找定位、后台整理（Refine） | [安装](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.1.0` | 原生右侧面板标签页与只读思维链白板、自动绑定当前会话、点击引用插入输入框引用标签、过滤无关系统文本、后台或对话内整理（Refine） | [安装](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.8.6` | 原生右侧栏标签页、三档信息密度、双击直接滚动到原消息并高亮、扩容 Refine 语义图谱数据输出、一键导出当前视图 | [安装](#deepseek-harness) |
+| **Google Antigravity** | `v1.6.0` | 按会话独立的右侧大纲、只读思维链白板（`目录 \| 白板` / 全屏默认白板）、流式 Refine 进度条、三档信息密度、双击复制片段配合查找定位、子代理分支树 | [安装](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.3.0` | 与 Antigravity 一致的侧栏界面与只读思维链白板（全屏默认白板）、流式 Refine 进度条、支持手动绑定当前会话、子代理分支树、双击复制片段配合查找定位 | [安装](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.2.0` | 原生右侧面板标签页与只读思维链白板（全屏默认白板）、流式 Refine 进度条、自动绑定当前会话、点击引用插入输入框引用标签、过滤无关系统文本 | [安装](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.9.0` | 原生右侧栏标签页、完整只读思维链白板（全屏自动展开右侧栏并以白板打开）、流式 Refine 进度条、三档信息密度、双击直接滚动到原消息并高亮、一键导出当前视图 | [安装](#deepseek-harness) |
 
 原 **Claude Code** 版本（`v0.15.0`）已停止维护，说明与截图归档在文末。
 
 ## 为什么做这个插件
 
-做 Outline Sidebar 的目标有两个：消解 vibe coding 中攒下的认知债务，以及提高多任务之间切换时的注意力效率、减少来回切换的耗损。
+Outline Sidebar 的目标有两个：**第一，知道自己都干了些什么**（消解 vibe coding 中攒下的认知债务，留存成果总账）；**第二，把对话里的骨干和思维链提炼出来**（把长对话里的探索、假设、关键转折、取舍理由与定论抽离成清晰骨架，同时减少多任务切换时的注意力耗损）。
 
 在日常和 AI 协作写代码时，通常有两个实际问题：
 
-1. **推进时顾不上停下来细看**：为了保持开发连贯、尽快推进进度，人很少在每一步都停下来把所有技术细节看完，通常是先做完任务，事后再回头搞明白。
-2. **事后翻聊天记录很耗精力**：任务做完后，想回顾这一轮改了什么、定了什么方案、还有哪些细节没弄清楚，靠在一长串线性对话里往上翻非常累。
+1. **推进时顾不上停下来细看**：为了保持连贯、尽快推进进度，人很少在每一步都停下来把所有技术细节看完，通常是先做完任务，事后再回头搞明白。
+2. **事后翻聊天记录很难抓到脉络**：任务做完后，想回顾这一轮改了什么、定了什么方案、为什么从方案 A 转向方案 B、还有哪些细节没弄清楚，靠在一长串线性对话里往上翻非常累。
 
-Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲，把这两类场景分开处理：
+Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲与只读思维链白板，把这两类作用分开处理：
 
-- **事后回溯（消解认知债务）**：侧栏把长对话梳理成最多 3 层的结构目录；对话变长后，点右上角 **Refine** 在后台重新归纳话题层级和任务状态，并保留用户的提问轮次不被合并或省略；切到 **问答** 分类可以集中查看所有问题与回答，再用右下角的 **三档密度滑块** 按需要展开改动文件、命令结果和原始对话。
-- **开发与切换任务（减少注意力耗损）**：用底部的 **注意力刻度尺** 跟踪当前进度、回看前面某一轮，或在并行任务之间切换。点击刻度尺上的某一格只会展开那一条，不会打乱其他条目；顶部摘要栏固定显示当前话题、最新结论和待确认或报错项，切回会话时不用往上翻就能接上进度。
+- **知道自己都干了些什么（消解认知债务 / 成果总账）**：侧栏把长对话梳理成最多 3 层的结构目录，并保留用户的提问轮次不被合并或省略；切到 **问答** 分类可以集中查看所有问题与回答，用右下角的 **三档密度滑块** 按需要展开改动文件、命令结果和原始对话；白板底部的 **本场成果总账** 卡汇总最终定论、去重改动文件、方案/产物、`PR #N` 引用、验证状态与未尽事项，支持一键复制总账。
+- **提取对话的骨干与思维链（脉络提炼 / 切换回魂）**：切到 **白板** 后，**骨干 | 全部** 分层视图会折叠连续常规执行步，突出目标、提问、假设、转向、定论与阻塞等主干节点，用同语言 `why` 理由标注每次转向并弱化旧节点（**已转向**），同时将子代理侧挂收纳而不打断主干因果流；每个阶段块支持一键 **复制阶段交接卡**，也可导出 Mermaid 流程图。开发与切换任务时，配合底部的 **注意力刻度尺** 和顶部摘要栏，不用往上翻就能接上进度。
 
 ## 界面与功能
 
 > 以下截图主要来自 **Google Antigravity**、**OpenAI Codex Desktop** 与 **WorkBuddy Desktop** 共用的右侧栏界面；**DeepSeek Harness** 提供对应的布局与操作。
 
+### 只读思维链白板（`目录 | 白板`）
+
+在全部四个现役客户端（**Google Antigravity**、**OpenAI Codex Desktop**、**WorkBuddy Desktop** 与 **DeepSeek Harness**）中，点击右侧栏顶栏的 **白板**（或聚焦面板按 **`B`**）即可切换至轻量只读思维链白板。**窗口全屏或近满屏时打开会话，会自动默认以白板打开**（**DeepSeek Harness** 还会自动展开右侧栏），分屏状态下保持默认打开目录：
+
+<p align="center">
+  <img src="docs/components/board-live-semantic-links.webp" alt="实拍：只读思维链白板的阶段块、跨块语义连线、顶部关键转向条与底部只读检验条" width="340" />
+  &nbsp;&nbsp;
+  <img src="docs/components/board-live-subagents-flow.webp" alt="实拍：只读思维链白板中的子代理分支、绕行连线、推理线索与缩放控制条" width="340" />
+</p>
+
+- **Refine 前直接可用**：扁平长会话会按上下文压缩点、30 分钟时间间隔或每 6 轮自动分块成虚线草图块，不额外消耗模型额度。
+- **Refine 后语义连线与转折**：一次 **Refine** 同时更新 3 层目录和思维链图谱，展示阶段块（探索 / 假设 / 转向 / 实现 / 验证 / 定论）、非平凡语义连线（转向 / 修订 / 阻塞 / 解决等）、同语言蒸馏的因果 `why` 理由（被 `pivots_to` / `revises` 覆盖的旧节点自动标 **已转向**）与顶部可折叠的 **关键转向** 胶囊条；**已精排会话新增轮次后默认增量 Refine**（保留既有阶段骨架，**⇧点击强制全量重排**）。整理过程中顶栏常驻**流式进度条**（实时显示阶段、耗时与已生成的主题胶囊，白板同步预览新阶段块），完成后提示条提供一键 **看白板**。
+- **骨干分层与子代理侧挂**：顶栏支持 **`骨干 | 全部`** 切换（含常规步骤或子代理时默认聚焦 **骨干**），把连续常规执行步收成 `+N 执行步` 折叠胶囊（搜索命中自动展开），并把子代理/Swarm 作为侧挂折叠簇（含评测/审查/调研/协作角色徽标，已完成分支不再误标红 `阻塞`），不打断主干因果流。
+- **本场成果总账与阶段交接卡**：画布底部附带 **本场成果总账** 卡（汇聚最终定论、去重改动文件、方案/产物、`PR #N` 引用、已验证/待复验计数与未尽事项），顶栏 **成果** 按钮一键定位，支持 **复制总账**；每个阶段块头部也提供一键 **复制阶段交接卡**，方便直接带进新会话续接。
+- **更顺手的画布交互**：
+  - **悬停在白板上**（阶段块或步骤卡片区域）上下滚动：**以指针为中心放大 / 缩小**（`⌘/Ctrl + 滚轮` 在任意位置也可缩放）。
+  - **悬停在白板之外的点阵空白处**上下滚动：**平移画布**。
+  - **抓住白板或白板之外的任意位置拖拽**：均支持自由拖拽平移（移动 `< 4px` 仍判定为点击 / 双击卡片，互不干扰）。
+- **自适应排版与双向定位**：窄栏（`< 560px`）自动走纵向流与右侧绕行轨道，宽栏（`>= 560px`）自动切 3 列横向网格（见下图）；右下角支持 `适应画布`（`0`/`F`）、纵横切换与 **复制 Mermaid**。搜索与四分类筛选在白板上以聚光灯高亮并保留完整因果连线；单击卡片高亮上下游并弹出底部只读检验条（含结论、转向理由 / `thinking` 推理线索、单向引用与看目录原文），双击卡片切回目录并展开密度 3（DeepSeek Harness 直接跳回原消息）。
+
+<p align="center">
+  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar 宽栏 3 列空间网格白板视图：阶段块、关键转向条、语义连线与右下角缩放控制条" width="760" />
+</p>
+
 ### 整理长对话结构（Refine）
 
-点击右上角红框标出的第二个按钮 **Refine**，会在后台重新归纳长对话里的话题层级和任务状态（最多 3 层），并更新顶部会话标题，不往主对话发消息。包含实质性提问的轮次权重更高，不会被合并或隐藏；原有的置顶项、改动文件、命令记录和子代理分支都会保留。适合任务告一段落、回头梳理时使用。
+点击右上角红框标出的第二个按钮 **Refine**，会在后台重新归纳长对话里的话题层级和任务状态（最多 3 层），并更新顶部会话标题，不往主对话发消息。整理期间顶栏会显示**实时流式进度条**（阶段状态、已耗时、已生成阶段数与主题胶囊），在白板模式下可实时预览已完成的阶段块；完成后原有置顶项、改动文件、命令记录和子代理分支都会保留。包含实质性提问的轮次权重更高，不会被合并或隐藏。适合任务告一段落、回头梳理时使用。
 
 <p align="center">
   <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar 右上角 Refine 按钮，用于在后台重新梳理长对话的话题层级和任务状态" width="380" />
-</p>
-
-### 只读思维链白板（`目录 | 白板`）
-
-在 **Google Antigravity**、**OpenAI Codex Desktop** 与 **WorkBuddy Desktop** 右侧栏顶栏点击 **白板**（或聚焦面板按 **`B`**）即可切换至轻量只读思维链白板（默认打开停在目录）：
-
-- **Refine 前直接可用**：扁平长会话会按上下文压缩点、30 分钟时间间隔或每 6 轮自动分块成虚线草图块，不额外消耗模型额度。
-- **Refine 后语义连线与转折**：一次 **Refine** 同时更新 3 层目录和思维链图谱，展示阶段块（探索 / 假设 / 转向 / 实现 / 验证 / 定论）、非平凡语义连线（转向 / 修订 / 阻塞 / 解决等）与顶部可折叠的 **关键转向** 胶囊条；完成后提示条提供一键 **看白板**。
-- **只读浏览与双向定位**：窄栏（`< 560px`）自动走纵向流与右侧绕行轨道，宽栏（`>= 560px`）自动切 3 列横向网格。支持滚轮或双指平移、`⌘/Ctrl + 滚轮` 以指针为中心缩放、右下角 `适应画布`（`0`/`F`） / 纵横切换 / **复制 Mermaid**。搜索与四分类筛选在白板上以聚光灯高亮并保留完整因果连线；单击卡片高亮上下游并弹出底部只读检验条（含结论、转向理由 / `thinking` 推理线索、单向引用与看目录原文），双击卡片切回目录并展开密度 3。
-
-<p align="center">
-  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar 轻量只读思维链白板：阶段块、关键转向条、语义连线、卡片类型标签与右下角缩放控制条" width="760" />
 </p>
 
 ### 问答分类：集中回看提问与回答
@@ -185,19 +197,19 @@ Outline Sidebar 在右侧栏维护一份随对话同步更新的结构大纲，�
 
 **手动下载安装包：**
 
-- **Google Antigravity（`v1.5.0`）**：[`outline-sidebar-antigravity-v1.5.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip)
-- **OpenAI Codex Desktop（`v1.2.0`）**：[`outline-sidebar-codex-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.2.0.zip)
-- **WorkBuddy Desktop（`v1.1.0`）**：[`outline-sidebar-workbuddy-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.1.0.zip)
-- **DeepSeek Harness（`v1.8.6`）**：[`dsh-plugin-outline-sidebar-1.8.6.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.6.tgz)
-- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.5.0)
+- **Google Antigravity（`v1.6.0`）**：[`outline-sidebar-antigravity-v1.6.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip)
+- **OpenAI Codex Desktop（`v1.3.0`）**：[`outline-sidebar-codex-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.3.0.zip)
+- **WorkBuddy Desktop（`v1.2.0`）**：[`outline-sidebar-workbuddy-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.2.0.zip)
+- **DeepSeek Harness（`v1.9.0`）**：[`dsh-plugin-outline-sidebar-1.9.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.9.0.tgz)
+- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.6.0)
 
 ### Google Antigravity
 
 要求：**Node.js 18+** 与 `agy` 命令行工具。
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.5.0.zip
-unzip -o outline-sidebar-antigravity-v1.5.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.6.0.zip
+unzip -o outline-sidebar-antigravity-v1.6.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -225,7 +237,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与自动绑定当前会话</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.2.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.3.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.3.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 开启 `/outline` 自动绑定当前会话的辅助钩子（首次安装后请在 Codex 设置的 Hooks 页面批准一次）：
 
 ```bash
@@ -261,7 +273,7 @@ cd outline-sidebar && npm run sync:workbuddy
 <details>
 <summary>可选：独立压缩包、国际版与直连模式</summary>
 
-- 独立压缩包：[`outline-sidebar-workbuddy-v1.1.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.1.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-workbuddy-v1.2.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.2.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
 - 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
 - 直连模式（不走本地插件市场）：`npm run sync:workbuddy -- --mcp-direct`
@@ -270,7 +282,7 @@ cd outline-sidebar && npm run sync:workbuddy
 
 ### DeepSeek Harness
 
-- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.8.6.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.8.6.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.8.6.tgz`，启用后重启桌面端。
+- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.9.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.9.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.9.0.tgz`，启用后重启桌面端。
 
 <details>
 <summary>Web 端安装</summary>
@@ -306,8 +318,8 @@ dsh web
 | **顶栏 4 个图标** | 刷新同步 · 后台整理（**Refine**） · 复制当前视图 Markdown · 全部展开或折叠 |
 | **右下角密度滑块** | 在密度 1（仅进行中）/ 密度 2（摘要）/ 密度 3（完整细节）间切换 |
 | **底部注意力刻度尺** | 默认定位在最右侧最新一轮，竖滚轮可横向滚动；点击某一格只会逐层展开对应的那一条 |
-| **顶栏 `目录 \| 白板` 切换**（AGY / Codex / WorkBuddy） | 在 3 层结构目录与只读思维链白板间切换（也可按 `B`）；白板支持平移、`⌘/Ctrl+滚轮` 缩放、`0`/`F` 适应画布、纵横切换与复制 Mermaid |
-| **键盘快捷键**（AGY / Codex / WorkBuddy） | `/` 搜索、`B` 切换目录/白板、`0`/`F` 适应白板画布、`Esc` 关闭菜单或检验条、`↑/↓` 上下移动、`Enter` 展开或折叠（已适配中文输入法） |
+| **顶栏 `目录 \| 白板` 切换**（全四端） | 在 3 层结构目录与只读思维链白板间切换（也可按 `B`）；全屏打开时默认进入白板。白板上悬停阶段块/卡片滚动缩放、悬停空白处滚动平移、任意处拖拽平移，`0`/`F` 适应画布、纵横切换与复制 Mermaid |
+| **键盘快捷键**（全四端） | `/` 搜索、`B` 切换目录/白板、`0`/`F` 适应白板画布、`Esc` 关闭菜单或检验条、`↑/↓` 上下移动、`Enter` 展开或折叠（已适配中文输入法） |
 
 ### 斜杠命令
 
@@ -324,8 +336,8 @@ dsh web
 | 会话绑定 | 自动绑定当前会话 | 手动选择或安装辅助钩子后自动绑定 | 自动绑定当前会话，点击标题可切换 | 自动绑定当前会话 |
 | 双击定位原文 | 展开详情并复制片段，配合 `Ctrl+F`（`Cmd+F`）查找 | 展开详情并复制片段，配合 `Ctrl+F`（`Cmd+F`）查找 | 展开详情并复制片段，配合 `Ctrl+F`（`Cmd+F`）查找 | 直接滚动聊天区到原消息并高亮 |
 | 引用方式 | 写入剪贴板或上下文，不自动发送 | 写入剪贴板或上下文，不自动发送 | 插入原生输入框引用标签，不自动发送 | 写入输入框草稿和剪贴板，不自动发送 |
-| Refine 整理 | 后台静默整理（同步产出语义图谱） | 后台静默整理（同步产出语义图谱） | 优先后台静默整理；本地 CLI 未登录时自动改为对话内整理 | 使用当前会话模型整理（产出 `flow`/`board` 数据） |
-| 只读思维链白板 | 支持（`目录 \| 白板` / `B`） | 支持（`目录 \| 白板` / `B`） | 支持（`目录 \| 白板` / `B`） | 提供接口数据，暂未挂载白板视图 |
+| Refine 整理 | 后台流式静默整理（进度条 + 实时预览 + 语义图谱） | 后台流式静默整理（进度条 + 实时预览 + 语义图谱） | 优先后台流式静默整理（进度条 + 实时预览）；CLI 未登录时自动改为对话内整理 | 使用当前会话模型流式整理（进度条 + 实时预览 + 语义图谱） |
+| 只读思维链白板 | 支持（全屏打开默认进白板 / `B`） | 支持（全屏打开默认进白板 / `B`） | 支持（全屏打开默认进白板 / `B`） | 支持（全屏自动展开右侧栏并以白板打开 / `B`） |
 
 ## 隐私与安全
 
