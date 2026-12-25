@@ -112,7 +112,7 @@
       .dsh-outline-root * { box-sizing: border-box; }
       .dsh-ol-top { flex-shrink: 0; padding: 12px 14px 9px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); }
       .dsh-ol-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-      .dsh-ol-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
       .dsh-ol-ibtn { position: relative; background: transparent; border: none; color: var(--dsh-ol-muted); border-radius: 4px; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
       .dsh-ol-ibtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-sec); }
@@ -441,6 +441,8 @@
       .dsh-ol-tabbadge { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; line-height: 1; padding: 1px 4px; border-radius: 999px; background: rgba(128, 128, 128, 0.14); opacity: 0.85; }
       .dsh-ol-tabbadge.warn { color: #c5925b; background: rgba(197, 146, 91, 0.14); opacity: 1; font-weight: 600; }
       .dsh-outline-root {
+        overflow: hidden;
+        max-width: 100%;
         --dsh-ol-board-dot: rgba(24, 24, 23, 0.11);
         --dsh-ol-board-surface: #f7f5f0;
         --dsh-ol-b-ink: #343330; --dsh-ol-b-ink-tint: rgba(52, 51, 48, 0.055); --dsh-ol-b-ink-border: rgba(52, 51, 48, 0.20);
@@ -516,7 +518,41 @@
       .dsh-ol-board-pchip:hover, .dsh-ol-board-pchip.active { background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-b-orange); color: var(--dsh-ol-text); }
       .dsh-ol-board-vp { flex: 1; min-height: 0; position: relative; overflow: hidden; background-color: var(--dsh-ol-board-surface); background-image: radial-gradient(var(--dsh-ol-board-dot) 1.05px, transparent 1.05px); background-size: 20px 20px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
       .dsh-ol-board-vp.panning, .dsh-ol-board-vp.panning .dsh-ol-board-card { cursor: grabbing !important; }
+      .dsh-ol-board-nav { flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); min-width: 0; overflow: hidden; }
+      .dsh-ol-board-locrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+      .dsh-ol-board-locbtn { flex-shrink: 0; height: 21px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10px; line-height: 1; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
+      .dsh-ol-board-locbtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-locbtn svg { width: 11px; height: 11px; flex-shrink: 0; }
+      .dsh-ol-board-locbtn.current { border-color: var(--dsh-ol-b-blue-border); background: var(--dsh-ol-b-blue-tint); color: var(--dsh-ol-b-blue); font-weight: 550; }
+      .dsh-ol-board-locbtn.live { border-color: var(--dsh-ol-b-green-border); background: var(--dsh-ol-b-green-tint); color: var(--dsh-ol-b-green); }
+      .dsh-ol-board-livedot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; animation: dsh-ol-pulse 1.3s ease-in-out infinite; }
+      .dsh-ol-board-locbtn.attention { border-color: var(--dsh-ol-b-red-border); background: var(--dsh-ol-b-red-tint); color: var(--dsh-ol-b-red); font-weight: 550; }
+      .dsh-ol-board-locbtn.pivots { border-color: var(--dsh-ol-b-orange-border); background: var(--dsh-ol-b-orange-tint); color: var(--dsh-ol-b-orange); }
+      .dsh-ol-board-locbtn.pivots.open { background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-b-orange); color: var(--dsh-ol-text); }
+      .dsh-ol-board-locbtn.outcome { border-color: var(--dsh-ol-b-green-border); background: var(--dsh-ol-b-green-tint); color: var(--dsh-ol-b-green); }
+      .dsh-ol-board-loccnt { font-family: ui-monospace, Menlo, monospace; font-size: 9px; opacity: 0.88; }
+      .dsh-ol-board-stagerow { display: flex; align-items: center; gap: 4px; min-width: 0; }
+      .dsh-ol-board-stagerail { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 1px 0; }
+      .dsh-ol-board-stagerail::-webkit-scrollbar { display: none; }
+      .dsh-ol-board-spill { flex-shrink: 0; height: 20px; max-width: 128px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); font-family: inherit; font-size: 9.5px; line-height: 1; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-spill:hover { background: var(--dsh-ol-hover); border-color: var(--dsh-ol-border-strong); color: var(--dsh-ol-text); }
+      .dsh-ol-board-spill.active { border-color: var(--blk-border, var(--dsh-ol-b-blue-border)); background: var(--blk-tint, var(--dsh-ol-b-blue-tint)); color: var(--dsh-ol-text); font-weight: 600; }
+      .dsh-ol-board-spill.collapsed { border-style: dashed; opacity: 0.72; }
+      .dsh-ol-board-sdot { width: 5px; height: 5px; border-radius: 50%; background: var(--blk-fg, var(--dsh-ol-b-gray)); flex-shrink: 0; }
+      .dsh-ol-board-spilltxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+      .dsh-ol-board-focustog { flex-shrink: 0; height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); color: var(--dsh-ol-muted); font-family: inherit; font-size: 9.5px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-focustog:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-pdrawer { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-top: 2px; border-top: 1px dashed var(--dsh-ol-border); }
       .dsh-ol-board-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+      .dsh-ol-board-world.cam-anim { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+      @keyframes dsh-ol-locate-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dsh-ol-warn) 55%, transparent); } 55% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--dsh-ol-warn) 0%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+      .dsh-ol-locate-pulse { animation: dsh-ol-locate-pulse 0.85s ease-out; border-color: var(--dsh-ol-warn) !important; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bhead { height: auto; min-height: 20px; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-btitle { font-size: 13px; font-weight: 700; line-height: 1.25; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-b-pill { font-size: 10px; font-weight: 600; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cfoot, .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cconc, .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ccue { opacity: 0.08; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ctitle { font-size: 12px; font-weight: 650; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-cfoot { opacity: 0.72; }
       .dsh-ol-board-svg { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; overflow: visible; }
       .dsh-ol-board-edge { color: var(--dsh-ol-faint); transition: opacity 0.15s ease; }
       .dsh-ol-board-edge.backbone { color: var(--dsh-ol-border-strong); }
@@ -538,8 +574,16 @@
       .dsh-ol-board-blocks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
       .dsh-ol-board-blk { position: absolute; border-radius: 12px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); background: var(--blk-tint, var(--dsh-ol-b-gray-tint)); padding: 9px 12px 0; overflow: hidden; }
       .dsh-ol-board-blk.synthetic { border-style: dashed; }
-      .dsh-ol-board-blk.active { box-shadow: 0 0 0 1px var(--blk-border, var(--dsh-ol-border-strong)); }
-      .dsh-ol-board-bhead { display: flex; align-items: center; gap: 6px; height: 20px; min-width: 0; }
+      .dsh-ol-board-blk.active { box-shadow: 0 0 0 1.5px var(--blk-border, var(--dsh-ol-border-strong)); }
+      .dsh-ol-board-blk.active:not(.collapsed) .dsh-ol-board-brange, .dsh-ol-board-blk.active:not(.collapsed) .dsh-ol-board-bidx { display: none; }
+      .dsh-ol-board-blk.collapsed { pointer-events: auto; cursor: pointer; padding: 10px 12px; background: color-mix(in srgb, var(--dsh-ol-bg) 82%, var(--blk-tint, var(--dsh-ol-b-gray-tint))); border-style: dashed; }
+      .dsh-ol-board-blk.collapsed:hover { border-style: solid; border-color: var(--blk-fg, var(--dsh-ol-muted)); background: var(--dsh-ol-bg); }
+      .dsh-ol-board-bhead { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 5px; height: 20px; min-width: 0; }
+      .dsh-ol-board-bidx { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9px; color: var(--dsh-ol-muted); opacity: 0.85; }
+      .dsh-ol-board-bact { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 8.5px; line-height: 1.25; padding: 0 4px; border-radius: 999px; color: var(--blk-fg, var(--dsh-ol-b-blue)); background: var(--dsh-ol-bg); border: 1px solid var(--blk-border, var(--dsh-ol-b-blue-border)); white-space: nowrap; }
+      .dsh-ol-board-bfold { pointer-events: auto; flex-shrink: 0; width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsh-ol-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.7; }
+      .dsh-ol-board-bfold:hover { opacity: 1; background: var(--dsh-ol-bg); color: var(--dsh-ol-text); }
+      .dsh-ol-board-bcmeta { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-board-btitle { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--dsh-ol-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-board-brange { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); }
       .dsh-ol-board-bsum { font-size: 10px; line-height: 1.35; color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
@@ -587,7 +631,7 @@
       .dsh-ol-board-iline { display: flex; align-items: baseline; gap: 6px; font-size: 11px; line-height: 1.45; color: var(--dsh-ol-sec); }
       .dsh-ol-board-ikey { flex-shrink: 0; font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--dsh-ol-muted); min-width: 48px; }
       .dsh-ol-board-iline.why .dsh-ol-board-ikey { color: var(--dsh-ol-b-orange); }
-      .dsh-ol-board-ival { color: var(--dsh-ol-conc); word-break: break-word; }
+      .dsh-ol-board-ival { min-width: 0; flex: 1; color: var(--dsh-ol-conc); word-break: break-word; }
       .dsh-ol-board-iacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 2px; }
       .dsh-ol-board-ibtn { height: 22px; padding: 0 8px; border: 1px solid var(--dsh-ol-border-strong); border-radius: 5px; background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
       .dsh-ol-board-ibtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
@@ -1474,6 +1518,11 @@
     ]);
     const ICON_PLUS = () => svgIcon(12, '0 0 16 16', [
       h('path', { key: 'a', d: 'M8 3.5v9M3.5 8h9', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })
+    ]);
+    const ICON_TARGET = () => svgIcon(12, '0 0 16 16', [
+      h('circle', { key: 'a', cx: 8, cy: 8, r: 4.5, stroke: 'currentColor', strokeWidth: 1.35 }),
+      h('circle', { key: 'b', cx: 8, cy: 8, r: 1.3, fill: 'currentColor' }),
+      h('path', { key: 'c', d: 'M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
     ]);
     const ICON_TOPIC = () => svgIcon(12, '0 0 16 16', [
       h('rect', { key: 'a', x: 2.5, y: 2.8, width: 4.4, height: 4.4, rx: 1, stroke: 'currentColor', strokeWidth: 1.4 }),
@@ -4709,7 +4758,8 @@
       onCopyMermaid,
       onCopyHandoff,
       onCopyOutcome,
-      fitTrigger
+      fitTrigger,
+      boardApiRef
     }) {
       const vpRef = useRef(null);
       const [cam, setCam] = useState({ x: 24, y: 24, zoom: 1 });
@@ -4717,24 +4767,98 @@
       const [modeOverride, setModeOverride] = useState('');
       const [detailModeOverride, setDetailModeOverride] = useState('');
       const [expandedClusters, setExpandedClusters] = useState(() => new Set());
+      const [collapsedBlockIds, setCollapsedBlockIds] = useState(() => new Set());
       const [selectedId, setSelectedId] = useState(null);
-      const [pivotCollapsed, setPivotCollapsed] = useState(false);
+      const [pivotsDrawerOpen, setPivotsDrawerOpen] = useState(null);
       const [isPanning, setIsPanning] = useState(false);
+      const [camAnimating, setCamAnimating] = useState(false);
+      const [pulseTarget, setPulseTarget] = useState({ blockId: null, cardId: null });
       const camRef = useRef(cam);
       const layoutRef = useRef(null);
+      const boardRef = useRef(board);
       const fittedOnceRef = useRef(false);
       const panDragRef = useRef(null);
       const suppressClickUntilRef = useRef(0);
       const pendingFocusIdRef = useRef(null);
+      const pendingFocusBlockIdRef = useRef(null);
+      const pendingCurrentRef = useRef(false);
+      const prevLayoutModeRef = useRef('');
+      const lastFocusedBlockIdRef = useRef(null);
+      const attentionIdxRef = useRef(0);
+      const pivotIdxRef = useRef(0);
+      const camAnimTimerRef = useRef(null);
+      const pulseTimerRef = useRef(null);
       camRef.current = cam;
+      boardRef.current = board;
+
+      const stopCamAnim = useCallback(() => {
+        if (camAnimTimerRef.current) {
+          clearTimeout(camAnimTimerRef.current);
+          camAnimTimerRef.current = null;
+        }
+        setCamAnimating(false);
+      }, []);
+
+      const triggerPulse = useCallback((blockId, cardId) => {
+        if (pulseTimerRef.current) {
+          clearTimeout(pulseTimerRef.current);
+          pulseTimerRef.current = null;
+        }
+        setPulseTarget({ blockId: blockId || null, cardId: cardId || null });
+        pulseTimerRef.current = setTimeout(() => {
+          pulseTimerRef.current = null;
+          setPulseTarget({ blockId: null, cardId: null });
+        }, 920);
+      }, []);
+
+      const applyCam = useCallback((nextCam, optsTx = {}) => {
+        const lay = layoutRef.current;
+        const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
+        const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        const bounded = optsTx.clamp !== false && lay
+          ? BOARD_LAYOUT_HELPERS.clampCamera(nextCam, { width: lay.width, height: lay.height }, w, h)
+          : nextCam;
+        if (optsTx.animate) {
+          setCamAnimating(true);
+          if (camAnimTimerRef.current) clearTimeout(camAnimTimerRef.current);
+          camAnimTimerRef.current = setTimeout(() => {
+            camAnimTimerRef.current = null;
+            setCamAnimating(false);
+          }, 240);
+        }
+        camRef.current = bounded;
+        setCam(bounded);
+      }, [vpSize.w, vpSize.h]);
+
+      useEffect(() => () => {
+        if (camAnimTimerRef.current) clearTimeout(camAnimTimerRef.current);
+        if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      }, []);
 
       useEffect(() => {
         fittedOnceRef.current = false;
+        prevLayoutModeRef.current = '';
+        pendingFocusIdRef.current = null;
+        pendingFocusBlockIdRef.current = null;
+        pendingCurrentRef.current = false;
+        panDragRef.current = null;
+        setIsPanning(false);
+        stopCamAnim();
+        if (pulseTimerRef.current) {
+          clearTimeout(pulseTimerRef.current);
+          pulseTimerRef.current = null;
+        }
         setSelectedId(null);
         setModeOverride('');
         setDetailModeOverride('');
         setExpandedClusters(new Set());
-      }, [sessionId]);
+        setCollapsedBlockIds(new Set());
+        setPivotsDrawerOpen(null);
+        lastFocusedBlockIdRef.current = null;
+        attentionIdxRef.current = 0;
+        pivotIdxRef.current = 0;
+        setPulseTarget({ blockId: null, cardId: null });
+      }, [sessionId, stopCamAnim]);
 
       useEffect(() => {
         const el = vpRef.current;
@@ -4773,18 +4897,19 @@
           viewportW: vpSize.w > 40 ? vpSize.w : 380,
           detailMode: effectiveDetailMode,
           expandedClusters,
+          collapsedBlockIds,
           forceExpandCardIds: isFilterActive ? matchSet : null,
           includeOutcome: true
         });
-      }, [board, modeOverride, vpSize.w, effectiveDetailMode, expandedClusters, isFilterActive, matchSet]);
+      }, [board, modeOverride, vpSize.w, effectiveDetailMode, expandedClusters, collapsedBlockIds, isFilterActive, matchSet]);
       layoutRef.current = layout;
 
       const fitCamera = useCallback((lay) => {
         const target = lay || layoutRef.current;
         const el = vpRef.current;
         if (!target || !el) return;
-        const w = el.clientWidth || vpSize.w || 380;
-        const h = el.clientHeight || vpSize.h || 480;
+        const w = el.clientWidth || 0;
+        const h = el.clientHeight || 0;
         if (w < 40 || h < 40) return;
         let nextCam;
         if (target.mode === 'vertical') {
@@ -4811,15 +4936,29 @@
           );
         }
         fittedOnceRef.current = true;
-        setCam(nextCam);
-      }, [vpSize.w, vpSize.h]);
+        applyCam(nextCam, { animate: false, clamp: true });
+      }, [applyCam]);
 
       useEffect(() => {
         if (!layout) return;
-        if (!fittedOnceRef.current) {
+        if (!fittedOnceRef.current || (prevLayoutModeRef.current && prevLayoutModeRef.current !== layout.mode)) {
+          prevLayoutModeRef.current = layout.mode;
           fitCamera(layout);
+          return;
         }
-      }, [layout, fitCamera]);
+        prevLayoutModeRef.current = layout.mode;
+        const el = vpRef.current;
+        const w = (el && el.clientWidth) || 0;
+        const h = (el && el.clientHeight) || 0;
+        if (w >= 40 && h >= 40) {
+          const cur = camRef.current;
+          const clamped = BOARD_LAYOUT_HELPERS.clampCamera(cur, { width: layout.width, height: layout.height }, w, h);
+          if (Math.abs(clamped.x - cur.x) > 0.5 || Math.abs(clamped.y - cur.y) > 0.5 || Math.abs(clamped.zoom - cur.zoom) > 0.0001) {
+            camRef.current = clamped;
+            setCam(clamped);
+          }
+        }
+      }, [layout, vpSize.w, vpSize.h, fitCamera]);
 
       useEffect(() => {
         if (fitTrigger > 0) fitCamera();
@@ -4840,6 +4979,7 @@
         const onWheel = (e) => {
           const lay = layoutRef.current;
           if (!lay) return;
+          stopCamAnim();
           e.preventDefault();
           const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;
           const dx = (Number(e.deltaX) || 0) * scale;
@@ -4850,7 +4990,7 @@
           const cur = camRef.current;
           if (e.metaKey || e.ctrlKey) {
             const delta = Math.max(-120, Math.min(120, dy));
-            setCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.004)));
+            applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.004)));
             return;
           }
           const worldPt = BOARD_LAYOUT_HELPERS.boardPoint(cur, sx, sy);
@@ -4858,21 +4998,22 @@
           if (onBoard) {
             if (Math.abs(dy) > 0) {
               const delta = Math.max(-120, Math.min(120, dy));
-              setCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.0035)));
+              applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.0035)));
             } else if (dx !== 0) {
-              setCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, 0));
+              applyCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, 0));
             }
           } else {
-            setCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, -dy));
+            applyCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, -dy));
           }
         };
         vp.addEventListener('wheel', onWheel, { passive: false });
         return () => vp.removeEventListener('wheel', onWheel);
-      }, []);
+      }, [applyCam, stopCamAnim]);
 
       const handlePointerDown = (e) => {
         if (e.button !== 0) return;
-        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-bcopy, .dsh-ol-board-ocopy')) return;
+        stopCamAnim();
+        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-ocopy')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-dsh-board-card], .dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip, .dsh-ol-board-oitem')
         );
@@ -4906,7 +5047,7 @@
         const dy = e.clientY - drag.lastY;
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
-        setCam((cur) => BOARD_LAYOUT_HELPERS.panned(cur, dx, dy));
+        applyCam(BOARD_LAYOUT_HELPERS.panned(camRef.current, dx, dy));
       };
 
       const handlePointerUp = (e) => {
@@ -4936,41 +5077,258 @@
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         const targetZoom = Math.max(camRef.current.zoom, Math.min(1.0, lay.mode === 'vertical' ? 0.92 : 0.9));
-        setCam({
+        applyCam({
           x: w / 2 - (rect.x + rect.w / 2) * targetZoom,
           y: h / 2 - (rect.y + rect.h / 2) * targetZoom,
           zoom: targetZoom
-        });
+        }, { animate: true });
         setSelectedId(nodeId);
-      }, [vpSize.w, vpSize.h]);
+        lastFocusedBlockIdRef.current = rect.blockId || lastFocusedBlockIdRef.current;
+        triggerPulse(null, nodeId);
+      }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
+
+      const centerBlock = useCallback((lay, blockId) => {
+        const blkRect = lay && lay.blockMap && lay.blockMap[blockId];
+        if (!blkRect) return;
+        const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
+        const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        if (w < 40 || h < 40) return;
+        lastFocusedBlockIdRef.current = blockId;
+        applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 }), { animate: true });
+        triggerPulse(blockId, null);
+      }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
+
+      const centerCurrent = useCallback((lay) => {
+        const curBoard = boardRef.current;
+        if (!lay || !curBoard) return;
+        const targetBlkId = curBoard.activeBlockId || lay.activeBlockId;
+        const targetCardId = curBoard.activeCardId || lay.activeCardId;
+        const blkRect = targetBlkId && lay.blockMap ? lay.blockMap[targetBlkId] : null;
+        const cardRect = targetCardId && lay.cardMap ? lay.cardMap[targetCardId] : null;
+        const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
+        const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        if (w < 40 || h < 40) return;
+        if (blkRect && blkRect.h <= h * 1.15) {
+          applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.58, maxZoom: 1.0 }), { animate: true });
+        } else if (cardRect) {
+          applyCam(BOARD_LAYOUT_HELPERS.focusRect(cardRect, w, h, { pad: 44, minZoom: 0.85, maxZoom: 1.0, preferZoom: 0.92 }), { animate: true });
+        } else if (blkRect) {
+          applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 }), { animate: true });
+        }
+        lastFocusedBlockIdRef.current = targetBlkId || lastFocusedBlockIdRef.current;
+        triggerPulse(targetBlkId, targetCardId);
+      }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
 
       useEffect(() => {
-        const targetId = pendingFocusIdRef.current;
-        if (!targetId || !layout || !layout.cardMap || !layout.cardMap[targetId]) return;
-        pendingFocusIdRef.current = null;
-        centerAndSelectCard(layout, targetId);
-      }, [layout, centerAndSelectCard]);
+        if (!layout) return;
+        if (pendingFocusIdRef.current) {
+          const tid = pendingFocusIdRef.current;
+          if (layout.cardMap && layout.cardMap[tid]) {
+            pendingFocusIdRef.current = null;
+            centerAndSelectCard(layout, tid);
+          } else {
+            const hitPill = (layout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(tid));
+            const hitCluster = !hitPill
+              ? (layout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === tid))
+              : null;
+            const hit = hitPill || hitCluster;
+            if (hit && hit.id) {
+              setExpandedClusters((cur) => {
+                if (cur.has(hit.id)) return cur;
+                const next = new Set(cur);
+                next.add(hit.id);
+                return next;
+              });
+            } else {
+              pendingFocusIdRef.current = null;
+            }
+          }
+        }
+        if (pendingFocusBlockIdRef.current) {
+          const bid = pendingFocusBlockIdRef.current;
+          pendingFocusBlockIdRef.current = null;
+          if (layout.blockMap && layout.blockMap[bid]) {
+            centerBlock(layout, bid);
+          }
+        }
+        if (pendingCurrentRef.current) {
+          const curBoard = boardRef.current;
+          const targetCardId = (curBoard && curBoard.activeCardId) || layout.activeCardId;
+          if (targetCardId && layout.cardMap && !layout.cardMap[targetCardId]) {
+            const hitPill = (layout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(targetCardId));
+            const hitCluster = !hitPill
+              ? (layout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === targetCardId))
+              : null;
+            const hit = hitPill || hitCluster;
+            if (hit && hit.id) {
+              setExpandedClusters((cur) => {
+                if (cur.has(hit.id)) return cur;
+                const next = new Set(cur);
+                next.add(hit.id);
+                return next;
+              });
+              return;
+            }
+          }
+          pendingCurrentRef.current = false;
+          centerCurrent(layout);
+        }
+      }, [layout, centerAndSelectCard, centerBlock, centerCurrent]);
 
-      const focusCard = (nodeId) => {
+      const focusCard = useCallback((nodeId) => {
         const lay = layoutRef.current;
+        const curBoard = boardRef.current;
         if (!lay || !lay.cardMap) return;
+        pendingFocusBlockIdRef.current = null;
+        pendingCurrentRef.current = false;
         if (!lay.cardMap[nodeId]) {
+          const ownerBlk = (curBoard && Array.isArray(curBoard.blocks) ? curBoard.blocks : []).find((b) =>
+            (b.stepIds || []).includes(nodeId)
+          );
+          let changed = false;
+          if (ownerBlk && lay.blockMap && lay.blockMap[ownerBlk.id] && lay.blockMap[ownerBlk.id].isCollapsed) {
+            setCollapsedBlockIds((cur) => {
+              if (!cur.has(ownerBlk.id)) return cur;
+              const next = new Set(cur);
+              next.delete(ownerBlk.id);
+              return next;
+            });
+            changed = true;
+          }
           const hitPill = (lay.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(nodeId));
           const hitCluster = !hitPill
             ? (lay.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === nodeId))
             : null;
           const hit = hitPill || hitCluster;
           if (hit && hit.id) {
-            pendingFocusIdRef.current = nodeId;
             setExpandedClusters((cur) => {
+              if (cur.has(hit.id)) return cur;
               const next = new Set(cur);
               next.add(hit.id);
               return next;
             });
+            changed = true;
           }
+          if (changed) pendingFocusIdRef.current = nodeId;
           return;
         }
+        pendingFocusIdRef.current = null;
         centerAndSelectCard(lay, nodeId);
+      }, [centerAndSelectCard]);
+
+      const focusBlock = useCallback((blockId) => {
+        const lay = layoutRef.current;
+        if (!blockId || !lay) return;
+        pendingFocusIdRef.current = null;
+        pendingCurrentRef.current = false;
+        const blkRect = lay.blockMap && lay.blockMap[blockId];
+        if (blkRect && blkRect.isCollapsed) {
+          pendingFocusBlockIdRef.current = blockId;
+          setCollapsedBlockIds((cur) => {
+            if (!cur.has(blockId)) return cur;
+            const next = new Set(cur);
+            next.delete(blockId);
+            return next;
+          });
+          return;
+        }
+        pendingFocusBlockIdRef.current = null;
+        centerBlock(lay, blockId);
+      }, [centerBlock]);
+
+      const focusCurrent = useCallback(() => {
+        const curBoard = boardRef.current;
+        const lay = layoutRef.current;
+        if (!curBoard || !lay) return;
+        pendingFocusIdRef.current = null;
+        pendingFocusBlockIdRef.current = null;
+        const targetBlkId = curBoard.activeBlockId || lay.activeBlockId;
+        const targetCardId = curBoard.activeCardId || lay.activeCardId;
+        let needWait = false;
+        if (targetBlkId && lay.blockMap && lay.blockMap[targetBlkId] && lay.blockMap[targetBlkId].isCollapsed) {
+          setCollapsedBlockIds((cur) => {
+            if (!cur.has(targetBlkId)) return cur;
+            const next = new Set(cur);
+            next.delete(targetBlkId);
+            return next;
+          });
+          needWait = true;
+        }
+        if (targetCardId && lay.cardMap && !lay.cardMap[targetCardId]) {
+          const hitPill = (lay.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(targetCardId));
+          const hitCluster = !hitPill
+            ? (lay.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === targetCardId))
+            : null;
+          const hit = hitPill || hitCluster;
+          if (hit && hit.id) {
+            setExpandedClusters((cur) => {
+              if (cur.has(hit.id)) return cur;
+              const next = new Set(cur);
+              next.add(hit.id);
+              return next;
+            });
+            needWait = true;
+          }
+        }
+        if (needWait) {
+          pendingCurrentRef.current = true;
+          return;
+        }
+        pendingCurrentRef.current = false;
+        centerCurrent(lay);
+      }, [centerCurrent]);
+
+      const focusNextAttention = useCallback(() => {
+        const curBoard = boardRef.current;
+        const ids = (curBoard && Array.isArray(curBoard.attentionCardIds) && curBoard.attentionCardIds) || [];
+        if (ids.length === 0) return;
+        const targetId = ids[attentionIdxRef.current % ids.length];
+        attentionIdxRef.current = (attentionIdxRef.current + 1) % ids.length;
+        focusCard(targetId);
+      }, [focusCard]);
+
+      const focusNextPivot = useCallback(() => {
+        const curBoard = boardRef.current;
+        const list = (curBoard && Array.isArray(curBoard.pivots) && curBoard.pivots) || [];
+        if (list.length === 0) return;
+        setPivotsDrawerOpen(true);
+        const target = list[pivotIdxRef.current % list.length];
+        pivotIdxRef.current = (pivotIdxRef.current + 1) % list.length;
+        focusCard(target.nodeId);
+      }, [focusCard]);
+
+      const focusAdjacentBlock = useCallback((delta) => {
+        const curBoard = boardRef.current;
+        const blocks = (curBoard && Array.isArray(curBoard.blocks) && curBoard.blocks) || [];
+        if (blocks.length === 0) return;
+        const curId = lastFocusedBlockIdRef.current || curBoard.activeBlockId || blocks[0].id;
+        const curIdx = Math.max(0, blocks.findIndex((b) => b.id === curId));
+        const nextIdx = (curIdx + delta + blocks.length) % blocks.length;
+        focusBlock(blocks[nextIdx].id);
+      }, [focusBlock]);
+
+      const toggleCollapseOthers = () => {
+        const blocks = (board && Array.isArray(board.blocks) && board.blocks) || [];
+        if (blocks.length < 2) return;
+        const activeId = board.activeBlockId || blocks[blocks.length - 1].id;
+        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
+        fittedOnceRef.current = false;
+        if (hasExpandedOther) {
+          const next = new Set(blocks.filter((b) => b.id !== activeId).map((b) => b.id));
+          next.delete(activeId);
+          setCollapsedBlockIds(next);
+        } else {
+          setCollapsedBlockIds(new Set());
+        }
+      };
+
+      const toggleBlockFold = (bid) => {
+        setCollapsedBlockIds((cur) => {
+          const next = new Set(cur);
+          if (next.has(bid)) next.delete(bid);
+          else next.add(bid);
+          return next;
+        });
       };
 
       const phaseMap = localeDictStore.getDomain(lang, 'phase') || (lang === 'zh' ? BOARD_PHASE_ZH : BOARD_PHASE_EN);
@@ -4994,19 +5352,27 @@
         return { neighbors: nSet, activeEdgeIds: eSet };
       }, [hasSel, selectedId, layout]);
 
-      const focusOutcome = () => {
+      const focusOutcome = useCallback(() => {
         const lay = layoutRef.current;
         if (!lay || !lay.outcomeRect) return;
         const r = lay.outcomeRect;
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
-        const targetZoom = Math.max(0.75, Math.min(1.0, (w - 32) / Math.max(r.w, 1)));
-        setCam({
-          x: w / 2 - (r.x + r.w / 2) * targetZoom,
-          y: h / 2 - (r.y + r.h / 2) * targetZoom,
-          zoom: targetZoom
-        });
-      };
+        applyCam(BOARD_LAYOUT_HELPERS.focusRect(r, w, h, { pad: 24, minZoom: 0.65, maxZoom: 1.0 }), { animate: true });
+      }, [vpSize.w, vpSize.h, applyCam]);
+
+      useEffect(() => {
+        if (!boardApiRef) return undefined;
+        boardApiRef.current = {
+          fitView: () => fitCamera(),
+          focusCurrent,
+          focusNextAttention,
+          focusNextPivot,
+          focusOutcome,
+          focusAdjacentBlock
+        };
+        return () => { boardApiRef.current = null; };
+      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusAdjacentBlock]);
 
       const toggleCluster = (cid) => {
         setExpandedClusters((cur) => {
@@ -5029,6 +5395,12 @@
           ]
         : [];
       const hasRealPivot = Boolean(summary || pivots.length > 0);
+      const blocksList = (board && Array.isArray(board.blocks) && board.blocks) || [];
+      const attentionIds = (board && Array.isArray(board.attentionCardIds) && board.attentionCardIds) || [];
+      const isLive = Boolean(board && board.hasRunningTask);
+      const isDrawerOpen = pivotsDrawerOpen === null ? pivots.length > 0 : pivotsDrawerOpen;
+      const zoomTier = BOARD_LAYOUT_HELPERS.getZoomTier(cam.zoom);
+      const blkLayMap = (layout && layout.blockMap) || {};
       const canToggleDetail = Boolean(
         board && board.spineStats && (board.spineStats.routineCount > 0 || board.spineStats.branchCount > 0)
       );
@@ -5041,67 +5413,119 @@
       return h(
         'div',
         { className: `dsh-ol-board-stage${isRefining && !isStreamingPreview ? ' is-refining' : ''}` },
-        nodesCount > 0 && (hasRealPivot || (board && board.isFallback) || canToggleDetail || hasOutcome)
-          ? h('div', { className: 'dsh-ol-board-pivots' },
-              hasRealPivot
-                ? [
-                    h('button', {
-                      key: 'tog',
+        nodesCount > 0
+          ? h('div', { className: 'dsh-ol-board-nav' },
+              h('div', { className: 'dsh-ol-board-locrow' },
+                blocksList.length > 0
+                  ? h('button', {
                       type: 'button',
-                      className: 'dsh-ol-board-ptoggle',
-                      onClick: () => setPivotCollapsed((v) => !v)
-                    }, pivotCollapsed ? CHEVRON_RIGHT() : CHEVRON_DOWN(), h('span', null, `${i18n.boardPivotsTitle}${pivots.length > 0 ? ` (${pivots.length})` : ''}`)),
-                    pivotCollapsed
-                      ? (summary ? h('span', { key: 'sum', className: 'dsh-ol-board-psum', style: { flex: 1, minWidth: 0 } }, summary) : h('span', { key: 'sp', style: { flex: 1 } }))
-                      : h('div', { key: 'body', className: 'dsh-ol-board-pbody' },
-                          summary ? h('span', { className: 'dsh-ol-board-psum' }, summary) : null,
-                          pivots.length > 0
-                            ? h('div', { className: 'dsh-ol-board-pchips' },
-                                pivots.map((p, idx) => {
-                                  const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
-                                  return h('button', {
-                                    key: `${p.nodeId}-${idx}`,
-                                    type: 'button',
-                                    className: `dsh-ol-board-pchip${selectedId === p.nodeId ? ' active' : ''}`,
-                                    title: p.reason || arrow,
-                                    onClick: () => focusCard(p.nodeId)
-                                  }, arrow);
-                                })
-                              )
-                            : null
-                        )
-                  ]
-                : h('div', { className: 'dsh-ol-board-drafthint', style: { flex: 1, minWidth: 0 } }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint),
-              canToggleDetail || hasOutcome
-                ? h('div', { className: 'dsh-ol-board-ptools' },
-                    canToggleDetail
-                      ? h('div', { className: 'dsh-ol-board-mtoggle', role: 'tablist' },
-                          h('button', {
+                      className: `dsh-ol-board-locbtn current${isLive ? ' live' : ''}`,
+                      title: i18n.boardLocateCurrentTip,
+                      onClick: focusCurrent
+                    }, isLive ? h('span', { className: 'dsh-ol-board-livedot' }) : ICON_TARGET(), h('span', null, isLive ? i18n.boardLocateCurrentLive : i18n.boardLocateCurrent))
+                  : null,
+                attentionIds.length > 0
+                  ? h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-board-locbtn attention',
+                      title: i18n.boardLocateAttentionTip,
+                      onClick: focusNextAttention
+                    }, h('span', null, i18n.boardLocateAttention), h('span', { className: 'dsh-ol-board-loccnt' }, attentionIds.length))
+                  : null,
+                hasRealPivot
+                  ? h('button', {
+                      type: 'button',
+                      className: `dsh-ol-board-locbtn pivots${isDrawerOpen ? ' open' : ''}`,
+                      title: isDrawerOpen ? i18n.boardCollapse : i18n.boardExpand,
+                      onClick: () => setPivotsDrawerOpen(!isDrawerOpen)
+                    }, isDrawerOpen ? CHEVRON_DOWN() : CHEVRON_RIGHT(), h('span', null, `${i18n.boardPivotsTitle}${pivots.length > 0 ? ` (${pivots.length})` : ''}`))
+                  : null,
+                hasOutcome
+                  ? h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-board-locbtn outcome',
+                      onClick: focusOutcome
+                    }, i18n.boardOutcomeJump)
+                  : null,
+                h('span', { style: { flex: 1, minWidth: '4px' } }),
+                canToggleDetail
+                  ? h('div', { className: 'dsh-ol-board-mtoggle', role: 'tablist' },
+                      h('button', {
+                        type: 'button',
+                        className: `dsh-ol-board-mbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`,
+                        onClick: () => {
+                          if (effectiveDetailMode === 'spine') return;
+                          fittedOnceRef.current = false;
+                          setDetailModeOverride('spine');
+                        }
+                      }, i18n.boardModeSpine),
+                      h('button', {
+                        type: 'button',
+                        className: `dsh-ol-board-mbtn${effectiveDetailMode === 'full' ? ' active' : ''}`,
+                        onClick: () => {
+                          if (effectiveDetailMode === 'full') return;
+                          fittedOnceRef.current = false;
+                          setDetailModeOverride('full');
+                        }
+                      }, i18n.boardModeFull)
+                    )
+                  : null
+              ),
+              blocksList.length >= 2
+                ? (() => {
+                    const activeId = board.activeBlockId || blocksList[blocksList.length - 1].id;
+                    const hasExpandedOther = blocksList.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
+                    return h('div', { className: 'dsh-ol-board-stagerow' },
+                      h('div', { className: 'dsh-ol-board-stagerail' },
+                        blocksList.map((blk, idx) => {
+                          const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : idx + 1;
+                          const title = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
+                          const isCol = blkLayMap[blk.id] ? Boolean(blkLayMap[blk.id].isCollapsed) : collapsedBlockIds.has(blk.id);
+                          return h('button', {
+                            key: blk.id,
                             type: 'button',
-                            className: `dsh-ol-board-mbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`,
-                            onClick: () => { fittedOnceRef.current = false; setDetailModeOverride('spine'); }
-                          }, i18n.boardModeSpine),
-                          h('button', {
+                            className: `dsh-ol-board-spill dsh-ol-c-${blk.colorKey || 'gray'}${blk.id === activeId ? ' active' : ''}${isCol ? ' collapsed' : ''}`,
+                            title: `${i18n.boardLocateStageTip} · ${title}`,
+                            onClick: () => focusBlock(blk.id)
+                          }, h('span', { className: 'dsh-ol-board-sdot' }), h('span', { className: 'dsh-ol-board-spilltxt' }, `${idx + 1}. ${title}`));
+                        })
+                      ),
+                      blocksList.length >= 3
+                        ? h('button', {
                             type: 'button',
-                            className: `dsh-ol-board-mbtn${effectiveDetailMode === 'full' ? ' active' : ''}`,
-                            onClick: () => { fittedOnceRef.current = false; setDetailModeOverride('full'); }
-                          }, i18n.boardModeFull)
-                        )
-                      : null,
-                    hasOutcome
-                      ? h('button', {
-                          type: 'button',
-                          className: 'dsh-ol-board-ojump',
-                          onClick: focusOutcome
-                        }, i18n.boardOutcomeJump)
-                      : null
-                  )
-                : null
+                            className: 'dsh-ol-board-focustog',
+                            onClick: toggleCollapseOthers
+                          }, hasExpandedOther ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
+                        : null
+                    );
+                  })()
+                : null,
+              !hasRealPivot && board && board.isFallback
+                ? h('div', { className: 'dsh-ol-board-drafthint' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
+                : hasRealPivot && isDrawerOpen
+                  ? h('div', { className: 'dsh-ol-board-pdrawer' },
+                      summary ? h('span', { className: 'dsh-ol-board-psum' }, summary) : null,
+                      pivots.length > 0
+                        ? h('div', { className: 'dsh-ol-board-pchips' },
+                            pivots.map((p, idx) => {
+                              const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+                              return h('button', {
+                                key: `${p.nodeId}-${idx}`,
+                                type: 'button',
+                                className: `dsh-ol-board-pchip${selectedId === p.nodeId ? ' active' : ''}`,
+                                title: p.reason || arrow,
+                                onClick: () => focusCard(p.nodeId)
+                              }, arrow);
+                            })
+                          )
+                        : null
+                    )
+                  : null
             )
           : null,
         h('div', {
           ref: vpRef,
-          className: `dsh-ol-board-vp${isPanning ? ' panning' : ''}`,
+          className: `dsh-ol-board-vp zoom-${zoomTier}${isPanning ? ' panning' : ''}`,
           style: {
             backgroundSize: `${gridStep}px ${gridStep}px`,
             backgroundPosition: `${Math.round(cam.x)}px ${Math.round(cam.y)}px`
@@ -5114,7 +5538,7 @@
           !layout
             ? h('div', { className: 'dsh-ol-board-empty' }, i18n.boardEmptyWait)
             : h('div', {
-                className: 'dsh-ol-board-world',
+                className: `dsh-ol-board-world${camAnimating ? ' cam-anim' : ''}`,
                 style: {
                   width: `${layout.width}px`,
                   height: `${layout.height}px`,
@@ -5155,16 +5579,72 @@
                 h('div', { className: 'dsh-ol-board-blocks' },
                   layout.blocks.map((blk, blkIdx) => {
                     const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
+                    const idxBadge = blkIdx + 1 < 10 ? `0${blkIdx + 1}` : String(blkIdx + 1);
                     const blkTitle = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
+                    const isCol = Boolean(blk.isCollapsed);
+                    const isPulse = pulseTarget.blockId === blk.id;
+                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
+                    if (isCol) {
+                      const meta = i18n.boardCollapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
+                      return h('div', {
+                        key: blk.id,
+                        className: cls,
+                        style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` },
+                        onClick: (ev) => {
+                          if (Date.now() < suppressClickUntilRef.current) return;
+                          ev.stopPropagation();
+                          focusBlock(blk.id);
+                        }
+                      },
+                        h('div', { className: 'dsh-ol-board-bhead' },
+                          h('span', { className: 'dsh-ol-board-bidx' }, idxBadge),
+                          blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
+                          h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
+                          blk.isActive ? h('span', { className: 'dsh-ol-board-bact' }, blk.hasDoing ? i18n.boardStageActiveBadge : i18n.boardStageCurrentBadge) : null,
+                          blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
+                          h('button', {
+                            type: 'button',
+                            className: 'dsh-ol-board-bfold',
+                            title: i18n.boardExpandBlock,
+                            'aria-label': i18n.boardExpandBlock,
+                            onClick: (ev) => {
+                              ev.stopPropagation();
+                              toggleBlockFold(blk.id);
+                            }
+                          }, CHEVRON_RIGHT())
+                        ),
+                        h('div', { className: 'dsh-ol-board-bcmeta' }, `${meta}${blk.summary ? ` · ${blk.summary}` : ''}`)
+                      );
+                    }
                     return h('div', {
                       key: blk.id,
-                      className: `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}`,
+                      className: cls,
                       style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` }
                     },
-                      h('div', { className: 'dsh-ol-board-bhead' },
+                      h('div', {
+                        className: 'dsh-ol-board-bhead',
+                        title: i18n.boardLocateStageTip,
+                        onClick: (ev) => {
+                          if (Date.now() < suppressClickUntilRef.current) return;
+                          ev.stopPropagation();
+                          focusBlock(blk.id);
+                        }
+                      },
+                        h('span', { className: 'dsh-ol-board-bidx' }, idxBadge),
                         blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
                         h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
+                        blk.isActive ? h('span', { className: 'dsh-ol-board-bact' }, blk.hasDoing ? i18n.boardStageActiveBadge : i18n.boardStageCurrentBadge) : null,
                         blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
+                        h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-board-bfold',
+                          title: i18n.boardCollapseBlock,
+                          'aria-label': i18n.boardCollapseBlock,
+                          onClick: (ev) => {
+                            ev.stopPropagation();
+                            toggleBlockFold(blk.id);
+                          }
+                        }, CHEVRON_DOWN()),
                         h('button', {
                           type: 'button',
                           className: 'dsh-ol-board-bcopy',
@@ -5214,6 +5694,7 @@
                       c.isTailUnrefined ? 'tail' : '',
                       c.isStale ? 'stale' : '',
                       isSel ? 'selected' : '',
+                      pulseTarget.cardId === c.id ? 'dsh-ol-locate-pulse' : '',
                       isNb ? 'neighbor' : '',
                       isFilterActive ? (isMatch ? 'spotlit' : 'dim') : '',
                       hasSel && !neighbors.has(c.id) ? (isFilterActive && isMatch ? 'nbdim' : 'dim') : ''
@@ -5417,19 +5898,34 @@
                   type: 'button',
                   className: 'dsh-ol-board-cbtn',
                   title: i18n.boardZoomOut,
-                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 0.84))
+                  onClick: () => {
+                    stopCamAnim();
+                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
+                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
+                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 0.84));
+                  }
                 }, ICON_MINUS()),
                 h('button', {
                   type: 'button',
                   className: 'dsh-ol-board-cpct',
                   title: i18n.boardZoomReset,
-                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 1 / cur.zoom))
+                  onClick: () => {
+                    stopCamAnim();
+                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
+                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
+                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 1 / camRef.current.zoom));
+                  }
                 }, `${Math.round(cam.zoom * 100)}%`),
                 h('button', {
                   type: 'button',
                   className: 'dsh-ol-board-cbtn',
                   title: i18n.boardZoomIn,
-                  onClick: () => setCam((cur) => BOARD_LAYOUT_HELPERS.zoomedAt(cur, vpSize.w / 2, vpSize.h / 2, 1.19))
+                  onClick: () => {
+                    stopCamAnim();
+                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
+                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
+                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 1.19));
+                  }
                 }, ICON_PLUS()),
                 h('span', { className: 'dsh-ol-board-csep' }),
                 h('button', {
@@ -5525,6 +6021,7 @@
       const [foldAll, setFoldAll] = useState(false);
       const [viewMode, setViewMode] = useState(() => (detectDshFullscreen() ? 'board' : 'tree'));
       const [boardFitTrigger, setBoardFitTrigger] = useState(0);
+      const boardApiRef = useRef(null);
       const [toast, setToast] = useState('');
       const [toastAction, setToastAction] = useState(null);
       const [menu, setMenu] = useState(null);
@@ -7274,20 +7771,40 @@
       useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         const onKey = (e) => {
-          if (e.isComposing) return;
+          if (e.isComposing || e.defaultPrevented) return;
           const activeEl = document.activeElement;
           const tag = activeEl && activeEl.tagName;
-          if (tag === 'INPUT' || tag === 'TEXTAREA' || (activeEl && activeEl.isContentEditable)) return;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) return;
+          if (!rootRef.current || rootRef.current.offsetParent === null || !rootRef.current.contains(activeEl)) return;
           if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (!rootRef.current || (!rootRef.current.contains(activeEl) && activeEl !== document.body)) return;
             e.preventDefault();
             const next = viewMode === 'board' ? 'tree' : 'board';
             setViewMode(next);
             if (next === 'board') setBoardFitTrigger((v) => v + 1);
-          } else if (viewMode === 'board' && (e.key === '0' || e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (!rootRef.current || (!rootRef.current.contains(activeEl) && activeEl !== document.body)) return;
-            e.preventDefault();
-            setBoardFitTrigger((v) => v + 1);
+          } else if (viewMode === 'board' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            const api = boardApiRef.current;
+            if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+              e.preventDefault();
+              setBoardFitTrigger((v) => v + 1);
+            } else if (e.key === 'g' || e.key === 'G' || e.key === 'c' || e.key === 'C') {
+              e.preventDefault();
+              if (api && api.focusCurrent) api.focusCurrent();
+            } else if (e.key === 'p' || e.key === 'P') {
+              e.preventDefault();
+              if (api && api.focusNextPivot) api.focusNextPivot();
+            } else if (e.key === 'a' || e.key === 'A' || e.key === '!') {
+              e.preventDefault();
+              if (api && api.focusNextAttention) api.focusNextAttention();
+            } else if (e.key === 'o' || e.key === 'O') {
+              e.preventDefault();
+              if (api && api.focusOutcome) api.focusOutcome();
+            } else if (e.key === '[') {
+              e.preventDefault();
+              if (api && api.focusAdjacentBlock) api.focusAdjacentBlock(-1);
+            } else if (e.key === ']') {
+              e.preventDefault();
+              if (api && api.focusAdjacentBlock) api.focusAdjacentBlock(1);
+            }
           }
         };
         window.addEventListener('keydown', onKey);
@@ -7582,6 +8099,7 @@
               isRefining: refining,
               isStreamingPreview: Boolean(livePreview),
               fitTrigger: boardFitTrigger,
+              boardApiRef,
               onQuoteNode: (nodeId) => {
                 const n = nodeById.get(nodeId);
                 if (!n) return;
