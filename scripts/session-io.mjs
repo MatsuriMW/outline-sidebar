@@ -61,7 +61,7 @@ export function recordHookEvent(payload) {
       dirty = true;
     }
     if (!session.title) {
-      const nextTitle = payload.lastUserInput.trim().split('\n')[0].slice(0, 48);
+      const nextTitle = payload.lastUserInput.replace(/`/g, '').trim().split('\n')[0].slice(0, 48);
       if (nextTitle) {
         session.title = nextTitle;
         dirty = true;

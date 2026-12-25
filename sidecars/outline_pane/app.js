@@ -1887,7 +1887,7 @@
               state.refineProgress.sessionTitle ||
               ''
             : '';
-        titleEl.textContent = livePreviewTitle || state.title || i18n.defaultTitle;
+        titleEl.textContent = String(livePreviewTitle || state.title || i18n.defaultTitle).replace(/`/g, '');
         renderRefineProgressBar();
         if (canPickThread && isBound) {
           titleEl.style.cursor = 'pointer';

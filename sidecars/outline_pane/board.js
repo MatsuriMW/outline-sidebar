@@ -630,7 +630,7 @@ window.__OUTLINE_BOARD__ = (function () {
       }
 
       let drawerHtml = '';
-      if (!hasRealContent && lastBoardVm.isFallback) {
+      if (!hasRealContent && lastBoardVm.isFallback && !isGlobal) {
         drawerHtml = `<div class="board-draft-hint">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`;
       } else if (hasRealContent && isDrawerOpen) {
         const chipsHtml = pivots

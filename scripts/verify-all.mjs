@@ -5761,6 +5761,80 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(gDisc.isInternalSyntheticSession({ title: 'Return ONLY valid JSON: {"sessionTitle":"Test"}', workspace: '/tmp' }), true);
   assert.equal(gDisc.isInternalSyntheticSession({ title: 'Real task', workspace: '/private/var/folders/ab/cd/T' }), true);
   assert.equal(gDisc.isInternalSyntheticSession({ title: 'Real task', workspace: '/repo/outline-sidebar' }), false);
+
+  // 8g. Same-pair multi-file conflicts aggregate into 1 edge with "+N" label
+  const aggVm = gCore.buildGlobalBoardViewModel([
+    {
+      id: 'agg-1',
+      title: 'Session `A`',
+      repoRoot: '/repo/same',
+      updatedAt: nowMs - 60_000,
+      nodes: [{ id: 'a1', turn: 1, status: 'DOING', title: 'Edit 4', touchedFiles: ['src/a.mjs', 'src/b.mjs', 'src/c.mjs', 'src/d.mjs'] }]
+    },
+    {
+      id: 'agg-2',
+      title: 'Session `B`',
+      repoRoot: '/repo/same',
+      updatedAt: nowMs - 30_000,
+      nodes: [{ id: 'b1', turn: 1, status: 'DOING', title: 'Edit 4', touchedFiles: ['src/a.mjs', 'src/b.mjs', 'src/c.mjs', 'src/d.mjs'] }]
+    }
+  ], { scope: 'all', timeWindow: 'today', nowMs });
+  const aggConflicts = aggVm.edges.filter((e) => e.type === 'file_conflict');
+  assert.equal(aggConflicts.length, 1, 'Multi-file same-pair conflicts aggregate to 1 edge');
+  assert.equal(aggConflicts[0].label, 'a.mjs +3', 'Aggregated conflict label shows first basename + remaining count');
+  assert(!aggVm.blocks[0].title.includes('`'), 'Global block titles strip raw backticks');
+
+  // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt
+  const oldSummary = gDisc.buildGlobalSessionSummary({
+    conversationId: 'old-1',
+    title: 'Finished `task`',
+    workspace: '/repo/same',
+    updatedAt: nowMs,
+    nodes: [{ id: 'n1', turn: 1, status: 'DONE', title: 'Done' }]
+  }, { idField: 'conversationId', activityAt: nowMs - 3 * 3600 * 1000 });
+  assert.equal(oldSummary.updatedAt, nowMs - 3 * 3600 * 1000, 'Uses real activityAt instead of refreshed updatedAt');
+  assert(!oldSummary.title.includes('`'), 'Summary title strips raw backticks');
+  assert.equal(gCore.classifySessionBucket(oldSummary, nowMs), 'settled', 'Inactive completed session classifies as settled');
+
+  // 8i. Major milestone / recovered-and-verified turns remain on the Board spine
+  const spineCheckVm = boardCore.deriveBoardViewModel([
+    { id: 'r1', parentId: null, isTopicGroup: true, title: 'Ship', turn: 0 },
+    { id: 'sp1', parentId: 'r1', title: 'Start', status: 'DONE', turn: 1, stepKind: 'action' },
+    { id: 'sp2', parentId: 'r1', title: 'Routine', status: 'DONE', turn: 2, stepKind: 'action' },
+    { id: 'sp3', parentId: 'r1', title: 'Big PR turn', status: 'DONE', turn: 3, stepKind: 'action', milestones: ['Plan', 'Ship'] },
+    { id: 'sp4', parentId: 'r1', title: 'Recovered turn', status: 'DONE', turn: 4, stepKind: 'action', recoveredFromError: true, verifiedByCommand: true },
+    { id: 'sp5', parentId: 'r1', title: 'End', status: 'DONE', turn: 5, stepKind: 'action' }
+  ], null, { refined: true });
+  assert.equal(spineCheckVm.cards.find((c) => c.id === 'sp2').salience, 'routine');
+  assert.equal(spineCheckVm.cards.find((c) => c.id === 'sp3').salience, 'spine', 'Milestone turn stays on spine');
+  assert.equal(spineCheckVm.cards.find((c) => c.id === 'sp4').salience, 'spine', 'Recovered+verified turn stays on spine');
+
+  // 8j. Anchored exit-code regex ignores quoted "Command exited with code 1." in stdout when real exit is 0
+  const agyParserMod = await importRel('lib/parsers/agy-transcript.mjs');
+  const fakeLog = [
+    JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'run diag' }),
+    JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      source: 'MODEL',
+      tool_calls: [{ id: 'tc1', name: 'run_command', args: { CommandLine: 'node diag.mjs' } }]
+    }),
+    JSON.stringify({
+      type: 'GENERIC',
+      source: 'MODEL',
+      status: 'DONE',
+      tool_call_id: 'tc1',
+      content: 'Command exited with code 0.\n\nCommand output:\nhint="Command exited with code 1."\n'
+    })
+  ].join('\n');
+  const parsedDiag = agyParserMod.parseAntigravityTranscript(fakeLog);
+  const diagCmd = parsedDiag.flatMap((m) => (m.evidence && m.evidence.commands) || [])[0];
+  assert.equal(diagCmd.isOk, true, 'Exit code 0 header wins over quoted exit code 1 in stdout');
+  assert.equal(diagCmd.failureHint || '', '', 'No spurious failureHint on successful command');
+
+  // 8k. Global view suppresses single-session draft hint & header strips backticks
+  assert(sidecarBoardJs.includes('!hasRealContent && lastBoardVm.isFallback && !isGlobal'), 'board.js hides draft hint in global mode');
+  assert(dshClientJs.includes("board.isFallback && board.boardKind !== 'global'"), 'client.js hides draft hint in global mode');
+  assert(sidecarAppJs.includes("replace(/`/g, '')") && dshClientJs.includes("replace(/`/g, '')"), 'Headers strip raw backticks');
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');
