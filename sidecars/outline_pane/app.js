@@ -2349,8 +2349,9 @@
 
       document.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
-        const activeTag = document.activeElement && document.activeElement.tagName;
-        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+        const activeEl = document.activeElement;
+        const activeTag = activeEl && activeEl.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
           if (e.key === 'Escape') {
             state.query = '';
             document.getElementById('searchInput').value = '';

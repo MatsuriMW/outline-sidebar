@@ -4560,6 +4560,31 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!colLay.cards.some((c) => c.blockId === 'blk-hb-r1'), 'collapsed section omits inner cards from canvas');
     assert(colLay.edges.some((e) => e.fromNodeId === 'blk-hb-r1' && e.toNodeId === 'hb-20'), 'cross-block edge redirects to collapsed section rect');
 
+    // Spatial column gap expands when left column has labeled skip-edges so pills never hit right column
+    const hbBlk2 = hbSpatial.blockMap['blk-hb-r2'];
+    assert(hbBlk2.x >= hbBlk1.x + hbBlk1.w + 110, 'spatial column gap expands to reserve right-gutter clearance for skip-edge labels');
+
+    // Vertical collapsed section keeps straight spine routing & semantic edge wins over backbone on dedup
+    const colVert = boardLayout.computeBoardLayout(hbVm, { mode: 'vertical', viewportW: 360, collapsedBlockIds: new Set(['blk-hb-r1']) });
+    const crossEdgeVert = colVert.edges.find((e) => e.fromNodeId === 'blk-hb-r1' && e.toNodeId === 'hb-20');
+    assert(crossEdgeVert && crossEdgeVert.lane === -1, 'collapsed section maintains vertical direct spine continuity');
+    const multiEdgeVm = boardCore.deriveBoardViewModel([
+      { id: 'mr1', parentId: null, isTopicGroup: true, title: 'S1', turn: 0 },
+      { id: 'm1', parentId: 'mr1', title: 'A', turn: 1, sourceTurns: [1] },
+      { id: 'm2', parentId: 'mr1', title: 'B', turn: 2, sourceTurns: [2] },
+      { id: 'mr2', parentId: null, isTopicGroup: true, title: 'S2', turn: 0 },
+      { id: 'm3', parentId: 'mr2', title: 'C', turn: 3, sourceTurns: [3] }
+    ], {
+      edges: [
+        { fromTurn: 2, toTurn: 3, type: 'leads_to', label: '' },
+        { fromTurn: 1, toTurn: 3, type: 'pivots_to', label: '关键转向' }
+      ],
+      pivots: []
+    }, { refined: true });
+    const multiCol = boardLayout.computeBoardLayout(multiEdgeVm, { mode: 'vertical', viewportW: 360, collapsedBlockIds: new Set(['blk-mr1']) });
+    const multiEdge = multiCol.edges.find((e) => e.fromNodeId === 'blk-mr1' && e.toNodeId === 'm3');
+    assert(multiEdge && multiEdge.isSemantic && multiEdge.label === '关键转向', 'collapsed section keeps semantic labeled edge over backbone edge');
+
     const forceBlkLay = boardLayout.computeBoardLayout(hbVm, { mode: 'spatial', viewportW: 760, collapsedBlockIds: new Set(['blk-hb-r1']), forceExpandCardIds: new Set(['hb-18']) });
     assert.equal(forceBlkLay.blockMap['blk-hb-r1'].isCollapsed, false, 'forceExpandCardIds auto-unfolds collapsed section');
     assert(forceBlkLay.cards.some((c) => c.id === 'hb-18'), 'auto-unfolded section restores matched card');

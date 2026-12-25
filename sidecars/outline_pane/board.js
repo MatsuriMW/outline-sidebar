@@ -468,9 +468,11 @@ window.__OUTLINE_BOARD__ = (function () {
       const blocks = (lastBoardVm && Array.isArray(lastBoardVm.blocks) && lastBoardVm.blocks) || [];
       if (blocks.length < 2) return;
       const activeId = lastBoardVm.activeBlockId || blocks[blocks.length - 1].id;
-      const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
+      const renderedBlocks = (lastLayout && Array.isArray(lastLayout.blocks) && lastLayout.blocks) || blocks;
+      const hasExpandedOther = renderedBlocks.some((b) => b.id !== activeId && !b.isCollapsed);
       if (hasExpandedOther) {
         collapsedBlockIds = new Set(blocks.filter((b) => b.id !== activeId).map((b) => b.id));
+        collapsedBlockIds.delete(activeId);
       } else {
         collapsedBlockIds.clear();
       }
@@ -590,13 +592,14 @@ window.__OUTLINE_BOARD__ = (function () {
       let stageRowHtml = '';
       if (blocks.length >= 2) {
         const activeId = lastBoardVm.activeBlockId || blocks[blocks.length - 1].id;
-        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
+        const blkLayMap = (lastLayout && lastLayout.blockMap) || {};
+        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !(blkLayMap[b.id] ? blkLayMap[b.id].isCollapsed : collapsedBlockIds.has(b.id)));
         const pillsHtml = blocks
           .map((blk, idx) => {
             const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : idx + 1;
             const title = blk.title || l.stageFallback(stageNum);
             const isAct = blk.id === activeId;
-            const isCol = collapsedBlockIds.has(blk.id);
+            const isCol = blkLayMap[blk.id] ? Boolean(blkLayMap[blk.id].isCollapsed) : collapsedBlockIds.has(blk.id);
             return (
               `<button type="button" class="board-stage-pill is-c-${escapeHtml(blk.colorKey || 'gray')}${isAct ? ' is-active' : ''}${isCol ? ' is-collapsed' : ''}" data-board-focus-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.locateStageTip + ' · ' + title)}">` +
                 `<span class="board-stage-dot"></span>` +
