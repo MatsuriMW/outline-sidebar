@@ -772,16 +772,7 @@
         }
         if (!skipRender) render();
         if (mode === 'board' && thoughtBoard && !skipRender) {
-          thoughtBoard.render({
-            board: state.board,
-            conversationId: state.conversationId,
-            lang: state.lang,
-            isBound: Boolean(state.conversationId),
-            nodesCount: state.nodes.length,
-            isFilterActive: Boolean(state.lens !== 'all' || state.query.trim() || state.fileFilter),
-            matchesCard: matchesNode,
-            scheduleFit: true
-          });
+          requestAnimationFrame(() => thoughtBoard.fitView());
         }
       }
 

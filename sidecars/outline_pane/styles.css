@@ -2173,7 +2173,6 @@
     }
     .app-shell.is-board-view .toast {
       bottom: 56px;
-      pointer-events: auto;
     }
 
     .toast-action-btn {

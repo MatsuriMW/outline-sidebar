@@ -4294,6 +4294,10 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(boardUiSrc.includes("addEventListener('keydown'"), 'board.js supports keyboard selection on cards');
   const stylesUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
   assert(stylesUiSrc.includes('.toast.visible.has-action'), 'styles.css keeps action toast clickable in Tree view');
+  assert(!/\.app-shell\.is-board-view\s+\.toast\s*\{[^}]*pointer-events\s*:\s*auto/.test(stylesUiSrc), 'hidden toast in board view does not intercept clicks');
+  const appUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const setViewBody = appUiSrc.slice(appUiSrc.indexOf('function setViewMode('), appUiSrc.indexOf('const attentionRuler'));
+  assert(!setViewBody.includes('thoughtBoard.render(') && setViewBody.includes('thoughtBoard.fitView()'), 'setViewMode avoids duplicate thoughtBoard.render');
   console.log('THOUGHT_CHAIN_BOARD_CORE_VERIFY_PASSED');
 }
 
