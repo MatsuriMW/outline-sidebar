@@ -6371,6 +6371,58 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(dshClientJs.includes('fitBoardCamera') && dshClientJs.includes('userAdjustedCamRef') && dshClientJs.includes('viewportH'), 'dsh-client.js wires fitBoardCamera, userAdjustedCamRef, and viewportH');
     assert(dshClientJs.includes('global:${sessionId || \'\'}:${globalScope}:${globalTimeWindow}:${globalFilter}'), 'dsh-client.js resets global board fit on filter change');
   }
+
+  // 8p. Heptabase-style zoom-adaptive semantic density thresholds & CSS/DOM wiring
+  {
+    const blMod = await importRel('lib/browser/board-layout.mjs');
+    const expectedTiers = [
+      [0.45, 'overview'],
+      [0.60, 'overview'],
+      [0.70, 'mid'],
+      [0.85, 'mid'],
+      [0.90, 'detail'],
+      [1.0, 'detail']
+    ];
+    for (const [z, tier] of expectedTiers) {
+      assert.equal(blMod.getZoomTier(z), tier, `board-layout getZoomTier(${z}) === ${tier}`);
+    }
+
+    const prevWinLod = globalThis.window;
+    let dshModLod = null;
+    globalThis.window = {
+      __ModuleLoader__: { load: (def) => { dshModLod = def; } },
+      localStorage: { getItem: () => null, setItem: () => {} },
+      matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    try {
+      const fakeReq = (name) => name === 'react'
+        ? { Component: class {}, createElement: () => null, Fragment: 'f', useState: () => [null, () => {}], useEffect: () => {}, useMemo: (fn) => fn(), useRef: () => ({ current: null }), useCallback: (fn) => fn }
+        : {};
+      new vm.Script(dshClientJs, { filename: 'dsh-client.js' }).runInThisContext();
+      const dshBl = dshModLod.factory(fakeReq).BOARD_LAYOUT_HELPERS;
+      for (const [z, tier] of expectedTiers) {
+        assert.equal(dshBl.getZoomTier(z), tier, `DSH getZoomTier(${z}) === ${tier}`);
+      }
+    } finally {
+      globalThis.window = prevWinLod;
+    }
+
+    const sidecarCss = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+    for (const tok of ['--board-zoom', 'is-zoom-macro', 'is-short-card', '--card-st-color', 'is-out-deliv']) {
+      assert(sidecarBoardJs.includes(tok), `board.js wires ${tok}`);
+    }
+    assert(sidecarCss.includes('is-zoom-macro') && sidecarCss.includes('is-short-card') && sidecarCss.includes('is-out-deliv'), 'styles.css defines semantic zoom tiers');
+    assert(!sidecarCss.includes('opacity: 0.08'), 'styles.css removes faint opacity:0.08 ghost text in overview');
+    assert(/\.board-viewport\.is-zoom-overview \.board-card-head,[\s\S]{0,260}display:\s*none/.test(sidecarCss), 'styles.css hides card head/conc/cue/foot with display:none in overview');
+
+    for (const tok of ['--board-zoom', 'zoom-macro', 'short-card', '--card-st-color', 'osec-deliv', 'osec-open']) {
+      assert(dshClientJs.includes(tok), `dsh-client.js wires ${tok}`);
+    }
+    assert(!dshClientJs.includes('opacity: 0.08'), 'dsh-client.js removes faint opacity:0.08 ghost text in overview');
+    assert(/\.dsh-ol-board-vp\.zoom-overview \.dsh-ol-board-chead,[\s\S]{0,260}display:\s*none/.test(dshClientJs), 'dsh-client.js hides card head/conc/cue/foot with display:none in overview');
+  }
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');
