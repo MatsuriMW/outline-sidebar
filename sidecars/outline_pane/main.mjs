@@ -407,7 +407,7 @@ if (!isNoListen && isSidecarRuntime) {
       res.end(readIndexHtml());
       return;
     }
-    if (url.pathname === '/board') {
+    if (url.pathname === '/board' || url.pathname === '/board/') {
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store'

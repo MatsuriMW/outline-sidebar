@@ -176,7 +176,7 @@
       const searchParams = new URLSearchParams(rawSearch);
       const IS_SIDEBAR_BOARD =
         window.__OUTLINE_SIDECAR_SURFACE__ === 'sidebar-board' ||
-        (typeof location !== 'undefined' && location.pathname === '/board') ||
+        (typeof location !== 'undefined' && (location.pathname === '/board' || location.pathname === '/board/')) ||
         searchParams.get('surface') === 'sidebar-board';
 
       function getCurrentConvId() {
@@ -539,7 +539,9 @@
           state.ruler = null;
           state.flow = null;
           state.board = null;
-          state.viewMode = IS_SIDEBAR_BOARD ? 'board' : detectDefaultViewMode();
+          state.viewMode = IS_SIDEBAR_BOARD
+            ? (state.drilledSessionId === cleanId ? 'board' : 'global')
+            : detectDefaultViewMode();
           state.userChoseViewMode = IS_SIDEBAR_BOARD;
           stopRefineMonitors();
           state.refining = false;
@@ -569,6 +571,11 @@
           state.userSelectedNode = false;
           state.menuNodeId = null;
           state.statusPickerNodeId = null;
+        }
+        if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+          render();
+          void fetchGlobalOutline();
+          return;
         }
         if (initialPayload && Array.isArray(initialPayload.nodes)) {
           ingestPayload(initialPayload);
@@ -3279,7 +3286,7 @@
       }
 
       render();
-      if (IS_SIDEBAR_BOARD && !state.conversationId) {
+      if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
         void fetchGlobalOutline();
       } else if (state.conversationId) {
         void fetchOutline(false);
