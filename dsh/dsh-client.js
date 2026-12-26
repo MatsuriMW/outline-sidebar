@@ -697,7 +697,7 @@
       .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-cconc { font-size: clamp(8.5px, calc(13.5px / var(--board-zoom, 1.5)), 10.5px); line-height: 1.32; -webkit-line-clamp: 2; text-wrap: pretty; flex-shrink: 0; }
       .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-ccue { font-size: clamp(8px, calc(12px / var(--board-zoom, 1.5)), 9.5px); line-height: 1.3; white-space: nowrap; display: block; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; flex-shrink: 0; }
       .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-closeup { display: flex; flex: 1 1 auto; min-height: 0; overflow: hidden; font-size: clamp(7.5px, calc(11.5px / var(--board-zoom, 1.5)), 9.5px); }
-      .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-copen:nth-of-type(n+2) { display: none; }
+      .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-copen + .dsh-ol-board-copen { display: none; }
       .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-cfile,
       .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-cmore { font-size: clamp(7px, calc(10.5px / var(--board-zoom, 1.5)), 9px); }
       .dsh-ol-board-vp.zoom-closeup .dsh-ol-board-cfoot { font-size: clamp(7.5px, calc(11px / var(--board-zoom, 1.5)), 9.5px); padding-top: 2px; margin-top: auto; flex-shrink: 0; }

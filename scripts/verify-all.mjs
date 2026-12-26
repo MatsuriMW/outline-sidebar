@@ -6437,12 +6437,14 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     }
     assert(sidecarCss.includes('is-zoom-macro') && sidecarCss.includes('is-zoom-closeup') && sidecarCss.includes('board-card-closeup') && sidecarCss.includes('is-short-card') && sidecarCss.includes('is-out-deliv'), 'styles define 5-tier semantic zoom including closeup interior');
     assert(sidecarBoardJs.includes('is-zoom-closeup') && sidecarBoardJs.includes('board-card-closeup'), 'thought-board-canvas.js wires closeup zoom tier and card interior');
+    assert(sidecarCss.includes('.board-closeup-open + .board-closeup-open') && !sidecarCss.includes('.board-closeup-open:nth-of-type'), 'closeup keeps first open item visible even when preceded by reasoningPreview div');
     assert(!sidecarCss.includes('opacity: 0.08'), 'styles.css removes faint opacity:0.08 ghost text in overview');
     assert(/\.board-viewport\.is-zoom-overview \.board-card-head,[\s\S]{0,260}display:\s*none/.test(sidecarCss), 'styles.css hides card head/conc/cue/foot with display:none in overview');
 
     for (const tok of ['--board-zoom', 'zoom-macro', 'zoom-closeup', 'dsh-ol-board-closeup', 'short-card', '--card-st-color', 'osec-deliv', 'osec-open']) {
       assert(dshClientJs.includes(tok), `dsh-client.js wires ${tok}`);
     }
+    assert(dshClientJs.includes('.dsh-ol-board-copen + .dsh-ol-board-copen') && !dshClientJs.includes('.dsh-ol-board-copen:nth-of-type'), 'dsh-client.js closeup keeps first open item visible even when preceded by reasoningPreview div');
     assert(!dshClientJs.includes('opacity: 0.08'), 'dsh-client.js removes faint opacity:0.08 ghost text in overview');
     assert(/\.dsh-ol-board-vp\.zoom-overview \.dsh-ol-board-chead,[\s\S]{0,260}display:\s*none/.test(dshClientJs), 'dsh-client.js hides card head/conc/cue/foot with display:none in overview');
   }

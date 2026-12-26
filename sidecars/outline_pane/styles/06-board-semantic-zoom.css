@@ -222,7 +222,7 @@
   overflow: hidden;
   font-size: clamp(7.5px, calc(11.5px / var(--board-zoom, 1.5)), 9.5px);
 }
-.board-viewport.is-zoom-closeup .board-closeup-open:nth-of-type(n+2) {
+.board-viewport.is-zoom-closeup .board-closeup-open + .board-closeup-open {
   display: none;
 }
 .board-viewport.is-zoom-closeup .board-closeup-file,
