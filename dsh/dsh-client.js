@@ -3213,6 +3213,7 @@
     const BLOCK_GAP_Y = 36;
     const BLOCK_GAP_X = 68;
     const SPATIAL_COLS = 3;
+    const SPATIAL_MAX_COLS = 6;
     const LANE_OFFSET_BASE = 24;
     const LANE_STEP = 28;
     const OUTER_PAD = 24;
@@ -3288,6 +3289,73 @@
       const zoom = clamp(availW / bw, minZ, maxZ);
       const x = (vw - bw * zoom) / 2;
       const y = pad - focusY * zoom;
+      return { x, y, zoom };
+    }
+
+    function fitBoardCamera(layout, viewportW, viewportH, opts = {}) {
+      const vw = Math.max(1, Number(viewportW) || 1);
+      const vh = Math.max(1, Number(viewportH) || 1);
+      if (!layout) return { x: 0, y: 0, zoom: 1 };
+      const insets = opts && opts.insets && typeof opts.insets === 'object' ? opts.insets : {};
+      const safeTop = Number.isFinite(Number(insets.top)) ? Math.max(0, Number(insets.top)) : (vw > 780 ? 52 : vw > 420 ? 80 : 72);
+      const safeBot = Number.isFinite(Number(insets.bottom)) ? Math.max(0, Number(insets.bottom)) : (vw > 420 ? 58 : 48);
+      const safeLeft = Number.isFinite(Number(insets.left)) ? Math.max(0, Number(insets.left)) : (vw > 420 ? 16 : 12);
+      const safeRight = Number.isFinite(Number(insets.right)) ? Math.max(0, Number(insets.right)) : (vw > 420 ? 16 : 12);
+      const availW = Math.max(1, vw - safeLeft - safeRight);
+      const availH = Math.max(1, vh - safeTop - safeBot);
+
+      const cb = layout.contentBounds && Number(layout.contentBounds.width) > 0 && Number(layout.contentBounds.height) > 0
+        ? layout.contentBounds
+        : { x: 0, y: 0, width: Math.max(1, Number(layout.width) || 1), height: Math.max(1, Number(layout.height) || 1) };
+      const cx0 = Number(cb.x) || 0;
+      const cy0 = Number(cb.y) || 0;
+      const cw = Math.max(1, Number(cb.width) || 1);
+      const ch = Math.max(1, Number(cb.height) || 1);
+      const isGlobal = Boolean(opts && opts.isGlobal);
+
+      if (layout.mode === 'vertical') {
+        const minZ = clamp(Number.isFinite(Number(opts.minZoom)) ? Number(opts.minZoom) : 0.68, ZOOM_MIN, ZOOM_MAX);
+        const maxZ = clamp(Number.isFinite(Number(opts.maxZoom)) ? Number(opts.maxZoom) : 1.22, minZ, ZOOM_MAX);
+        const zoom = clamp(availW / cw, minZ, maxZ);
+        const scaledW = cw * zoom;
+        const scaledH = ch * zoom;
+        const x = safeLeft + (availW - scaledW) / 2 - cx0 * zoom;
+        let y;
+        if (scaledH <= availH) {
+          y = safeTop + (availH - scaledH) / 2 - cy0 * zoom;
+        } else if (isGlobal || !layout.activeBlockRect) {
+          y = safeTop - cy0 * zoom;
+        } else {
+          const targetTop = Math.max(cy0, (Number(layout.activeBlockRect.y) || 0) - 10);
+          const minY = safeTop + availH - (cy0 + ch) * zoom;
+          const maxY = safeTop - cy0 * zoom;
+          y = clamp(safeTop - targetTop * zoom, minY, maxY);
+        }
+        return { x, y, zoom };
+      }
+
+      const baseMinZ = clamp(Number.isFinite(Number(opts.minZoom)) ? Number(opts.minZoom) : 0.45, ZOOM_MIN, ZOOM_MAX);
+      const isNarrowTall = cw <= BLOCK_W * 2 + BLOCK_GAP_X && availW / cw >= 1.15 && availH / ch < 0.62;
+      const minZ = isNarrowTall ? Math.max(baseMinZ, 0.72) : baseMinZ;
+      const maxZ = clamp(Number.isFinite(Number(opts.maxZoom)) ? Number(opts.maxZoom) : 1.25, minZ, ZOOM_MAX);
+      const zoom = clamp(Math.min(availW / cw, availH / ch), minZ, maxZ);
+      const scaledW = cw * zoom;
+      const scaledH = ch * zoom;
+      const x = scaledW <= availW
+        ? safeLeft + (availW - scaledW) / 2 - cx0 * zoom
+        : safeLeft - cx0 * zoom;
+      let y;
+      if (scaledH <= availH) {
+        y = safeTop + (availH - scaledH) / 2 - cy0 * zoom;
+      } else if (isGlobal || !layout.activeBlockRect) {
+        y = safeTop - cy0 * zoom;
+      } else {
+        const ab = layout.activeBlockRect;
+        const abCenterY = (Number(ab.y) || 0) + (Number(ab.h) || 0) / 2;
+        const minY = safeTop + availH - (cy0 + ch) * zoom;
+        const maxY = safeTop - cy0 * zoom;
+        y = clamp(safeTop + availH / 2 - abCenterY * zoom, minY, maxY);
+      }
       return { x, y, zoom };
     }
 
@@ -3418,6 +3486,12 @@
       if (!clean) return 0;
       const lines = Math.ceil(estimateVisualUnits(clean) / maxUnitsPerLine);
       return Math.max(1, Math.min(maxLines, lines));
+    }
+
+    function estimateDetourLabelWidth(label) {
+      const units = estimateVisualUnits(String(label || '').trim());
+      if (units <= 0) return 0;
+      return clamp(Math.ceil(units * 6.2 + 16), 44, 114);
     }
 
     /**
@@ -3854,6 +3928,8 @@
 
     function computeBoardLayout(boardVm, opts = {}) {
       const vw = Number(opts && opts.viewportW) || 380;
+      const vh = Number(opts && opts.viewportH) || 0;
+      const isGlobal = Boolean(boardVm && boardVm.boardKind === 'global');
       const requested = opts && opts.mode;
       const mode =
         requested === 'vertical' || requested === 'spatial'
@@ -3879,8 +3955,10 @@
         return {
           mode,
           detailMode,
+          cols: 1,
           width: BLOCK_W + OUTER_PAD * 2,
           height: 160,
+          contentBounds: { x: OUTER_PAD, y: OUTER_PAD, width: BLOCK_W, height: 112 },
           blocks: [],
           blockMap: {},
           cards: [],
@@ -4066,6 +4144,8 @@
 
       let maxRight = OUTER_PAD + BLOCK_W;
       let maxBottom = OUTER_PAD;
+      let chosenCols = 1;
+      let chosenOutcomeRect = null;
 
       if (mode === 'vertical') {
         let curY = OUTER_PAD;
@@ -4075,14 +4155,22 @@
           maxRight = Math.max(maxRight, OUTER_PAD + BLOCK_W);
           maxBottom = Math.max(maxBottom, curY - BLOCK_GAP_Y);
         }
-      } else {
-        const cols = Math.min(SPATIAL_COLS, Math.max(1, blockPlans.length));
-        const blockOfCard = new Map();
-        for (const bp of blockPlans) {
-          for (const sid of bp.blk.stepIds || []) blockOfCard.set(sid, bp.blk.id);
+        if (includeOutcome && boardVm && boardVm.outcome) {
+          const outH = estimateOutcomeHeight(boardVm.outcome, BLOCK_W);
+          chosenOutcomeRect = {
+            x: OUTER_PAD,
+            y: maxBottom + BLOCK_GAP_Y,
+            w: BLOCK_W,
+            h: outH
+          };
+          maxRight = Math.max(maxRight, chosenOutcomeRect.x + chosenOutcomeRect.w);
+          maxBottom = Math.max(maxBottom, chosenOutcomeRect.y + chosenOutcomeRect.h);
         }
+      } else {
+        const blockOfCard = new Map();
         const orderByBlock = {};
         for (const bp of blockPlans) {
+          for (const sid of bp.blk.stepIds || []) blockOfCard.set(sid, bp.blk.id);
           if (bp.isCollapsed) {
             orderByBlock[bp.blk.id] = [];
             continue;
@@ -4094,45 +4182,160 @@
           }
           orderByBlock[bp.blk.id] = ord;
         }
-        const colSkipEdges = new Array(cols).fill(0);
-        const colSkipLabeled = new Array(cols).fill(false);
-        for (let idx = 0; idx < blockPlans.length; idx += 1) {
-          const bp = blockPlans[idx];
-          if (bp.isCollapsed) continue;
-          const col = idx % cols;
-          const ord = orderByBlock[bp.blk.id] || [];
-          const posOf = (nid) => ord.findIndex((entry) => entry.ids.includes(nid));
-          for (const e of vmEdges) {
-            if (blockOfCard.get(e.fromNodeId) !== bp.blk.id || blockOfCard.get(e.toNodeId) !== bp.blk.id) continue;
-            if (e.type === 'branches_to' && dockedBranchIds.has(e.toNodeId)) continue;
-            const fi = posOf(e.fromNodeId);
-            const ti = posOf(e.toNodeId);
-            if (fi >= 0 && ti >= 0 && fi !== ti && ti !== fi + 1) {
-              colSkipEdges[col] += 1;
-              if (e.isSemantic && e.label) colSkipLabeled[col] = true;
+
+        const planSpatialGrid = (cols) => {
+          const colY = new Array(cols).fill(OUTER_PAD);
+          const colCount = new Array(cols).fill(0);
+          const assignments = [];
+          for (let idx = 0; idx < blockPlans.length; idx += 1) {
+            const bp = blockPlans[idx];
+            let col;
+            if (isGlobal && idx >= cols) {
+              col = 0;
+              for (let c = 1; c < cols; c += 1) {
+                if (colY[c] < colY[col]) col = c;
+              }
+            } else {
+              col = idx % cols;
+            }
+            const by = colCount[col] > 0 ? colY[col] + BLOCK_GAP_Y : colY[col];
+            assignments.push({ bp, col, by, idx });
+            colY[col] = by + bp.height;
+            colCount[col] += 1;
+          }
+
+          const colSkipEdges = new Array(cols).fill(0);
+          const colSkipLabeled = new Array(cols).fill(false);
+          for (const a of assignments) {
+            if (a.bp.isCollapsed) continue;
+            const ord = orderByBlock[a.bp.blk.id] || [];
+            const posOf = (nid) => ord.findIndex((entry) => entry.ids.includes(nid));
+            for (const e of vmEdges) {
+              if (blockOfCard.get(e.fromNodeId) !== a.bp.blk.id || blockOfCard.get(e.toNodeId) !== a.bp.blk.id) continue;
+              if (e.type === 'branches_to' && dockedBranchIds.has(e.toNodeId)) continue;
+              const fi = posOf(e.fromNodeId);
+              const ti = posOf(e.toNodeId);
+              if (fi >= 0 && ti >= 0 && fi !== ti && ti !== fi + 1) {
+                colSkipEdges[a.col] += 1;
+                if (e.isSemantic && e.label) colSkipLabeled[a.col] = true;
+              }
             }
           }
-        }
-        const colX = new Array(cols).fill(OUTER_PAD);
-        for (let col = 1; col < cols; col += 1) {
-          const prevSkips = colSkipEdges[col - 1];
-          const gap = prevSkips > 0
-            ? Math.max(BLOCK_GAP_X, (colSkipLabeled[col - 1] ? 148 : 56) + Math.min(prevSkips - 1, 3) * 16)
-            : BLOCK_GAP_X;
-          colX[col] = colX[col - 1] + BLOCK_W + gap;
-        }
-        let rowY = OUTER_PAD;
-        for (let i = 0; i < blockPlans.length; i += cols) {
-          const rowSlice = blockPlans.slice(i, i + cols);
-          const maxRowH = Math.max(...rowSlice.map((bp) => bp.height), 66);
-          for (let col = 0; col < rowSlice.length; col += 1) {
-            const bp = rowSlice[col];
-            const bx = colX[col];
-            placeBlockItems(bp, bx, rowY);
-            maxRight = Math.max(maxRight, bx + BLOCK_W);
-            maxBottom = Math.max(maxBottom, rowY + bp.height);
+
+          const colX = new Array(cols).fill(OUTER_PAD);
+          for (let col = 1; col < cols; col += 1) {
+            const prevSkips = colSkipEdges[col - 1];
+            const gap = prevSkips > 0
+              ? Math.max(BLOCK_GAP_X, (colSkipLabeled[col - 1] ? 148 : 56) + Math.min(prevSkips - 1, 3) * 16)
+              : BLOCK_GAP_X;
+            colX[col] = colX[col - 1] + BLOCK_W + gap;
           }
-          rowY += maxRowH + BLOCK_GAP_Y + 18;
+
+          const blocksRight = colX[cols - 1] + BLOCK_W;
+          const lastColSkips = colSkipEdges[cols - 1];
+          const trailingGutter = lastColSkips > 0
+            ? (colSkipLabeled[cols - 1] ? 120 : 56) + Math.min(lastColSkips - 1, 3) * 16
+            : 0;
+          const baseW = (blocksRight - OUTER_PAD) + trailingGutter;
+          const baseH = Math.max(...colY, OUTER_PAD + 66) - OUTER_PAD;
+
+          const outcomeCands = [];
+          if (includeOutcome && boardVm && boardVm.outcome) {
+            let shortCol = cols - 1;
+            for (let c = cols - 2; c >= 0; c -= 1) {
+              if (colY[c] < colY[shortCol] - 8) shortCol = c;
+            }
+            const colOutY = colCount[shortCol] > 0 ? colY[shortCol] + BLOCK_GAP_Y : colY[shortCol];
+            const colOutH = estimateOutcomeHeight(boardVm.outcome, BLOCK_W);
+            outcomeCands.push({
+              rect: { x: colX[shortCol], y: colOutY, w: BLOCK_W, h: colOutH },
+              cw: baseW,
+              ch: Math.max(baseH, colOutY + colOutH - OUTER_PAD)
+            });
+
+            if (blockPlans.length <= cols && cols < SPATIAL_MAX_COLS) {
+              const rightGap = lastColSkips > 0
+                ? Math.max(BLOCK_GAP_X, (colSkipLabeled[cols - 1] ? 148 : 56) + Math.min(lastColSkips - 1, 3) * 16)
+                : BLOCK_GAP_X;
+              const sideX = blocksRight + rightGap;
+              const sideH = estimateOutcomeHeight(boardVm.outcome, BLOCK_W);
+              outcomeCands.push({
+                rect: { x: sideX, y: OUTER_PAD, w: BLOCK_W, h: sideH },
+                cw: Math.max(baseW, sideX + BLOCK_W - OUTER_PAD),
+                ch: Math.max(baseH, sideH)
+              });
+            }
+
+            const spanW = Math.min(Math.max(BLOCK_W, blocksRight - OUTER_PAD), BLOCK_W * 3 + BLOCK_GAP_X * 2);
+            const botY = OUTER_PAD + baseH + BLOCK_GAP_Y;
+            const botH = estimateOutcomeHeight(boardVm.outcome, spanW);
+            outcomeCands.push({
+              rect: { x: OUTER_PAD, y: botY, w: spanW, h: botH },
+              cw: Math.max(baseW, spanW),
+              ch: baseH + BLOCK_GAP_Y + botH
+            });
+          }
+
+          return { cols, assignments, colX, baseW, baseH, outcomeCands };
+        };
+
+        let selectedPlan = null;
+        let selectedOutcome = null;
+
+        if (vh > 40) {
+          const estSafeTop = vw > 780 ? 54 : vw > 420 ? 80 : 72;
+          const estSafeBot = vw > 420 ? 58 : 48;
+          const estSafeX = vw > 420 ? 16 : 12;
+          const availW = Math.max(200, vw - estSafeX * 2);
+          const availH = Math.max(160, vh - estSafeTop - estSafeBot);
+          const minCols = blockPlans.length >= 2 ? 2 : 1;
+          const maxCols = Math.min(
+            blockPlans.length,
+            Math.max(SPATIAL_COLS, Math.min(SPATIAL_MAX_COLS, Math.floor((availW + BLOCK_GAP_X) / (BLOCK_W * 0.55))))
+          );
+          let bestScore = -Infinity;
+          for (let cols = minCols; cols <= Math.max(minCols, maxCols); cols += 1) {
+            const plan = planSpatialGrid(cols);
+            const cands = plan.outcomeCands.length > 0
+              ? plan.outcomeCands
+              : [{ rect: null, cw: plan.baseW, ch: plan.baseH }];
+            for (const cand of cands) {
+              const rawZ = Math.min(availW / Math.max(1, cand.cw), availH / Math.max(1, cand.ch));
+              const z = clamp(rawZ, 0.45, 1.25);
+              const covW = Math.min(1, (cand.cw * z) / availW);
+              const covH = Math.min(1, (cand.ch * z) / availH);
+              const areaFill = covW * covH;
+              const overflow = Math.max(1, (cand.cw * z) / availW) * Math.max(1, (cand.ch * z) / availH);
+              const lodBonus = z >= 0.58 ? 0.06 : 0;
+              const score = z * 0.65 + areaFill * 0.45 + lodBonus - (overflow - 1) * 0.6;
+              if (score > bestScore) {
+                bestScore = score;
+                selectedPlan = plan;
+                selectedOutcome = cand.rect;
+              }
+            }
+          }
+        } else {
+          const legacyCols = Math.min(SPATIAL_COLS, Math.max(1, blockPlans.length));
+          selectedPlan = planSpatialGrid(legacyCols);
+          if (selectedPlan.outcomeCands.length > 0) {
+            const colCand = selectedPlan.outcomeCands[0];
+            const botCand = selectedPlan.outcomeCands[selectedPlan.outcomeCands.length - 1];
+            selectedOutcome = colCand.ch <= selectedPlan.baseH ? colCand.rect : botCand.rect;
+          }
+        }
+
+        chosenCols = selectedPlan.cols;
+        for (const a of selectedPlan.assignments) {
+          const bx = selectedPlan.colX[a.col];
+          placeBlockItems(a.bp, bx, a.by);
+          maxRight = Math.max(maxRight, bx + BLOCK_W);
+          maxBottom = Math.max(maxBottom, a.by + a.bp.height);
+        }
+        if (selectedOutcome) {
+          chosenOutcomeRect = selectedOutcome;
+          maxRight = Math.max(maxRight, chosenOutcomeRect.x + chosenOutcomeRect.w);
+          maxBottom = Math.max(maxBottom, chosenOutcomeRect.y + chosenOutcomeRect.h);
         }
       }
 
@@ -4186,7 +4389,7 @@
               toRect.y + toRect.h / 2
             );
             routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight);
-            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 44);
+            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 18);
           } else {
             const bid = fromHit.blockId;
             if (!blockLaneIntervals[bid]) blockLaneIntervals[bid] = [];
@@ -4199,7 +4402,7 @@
             const laneOpts = { base: 20, step: 16 };
             const rightEdge = blkRect ? blkRect.x + blkRect.w : Math.max(fromRect.x + fromRect.w, toRect.x + toRect.w);
             routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, rightEdge, laneOpts);
-            maxLaneX = Math.max(maxLaneX, rightEdge + laneOpts.base + laneIdx * laneOpts.step + 56);
+            maxLaneX = Math.max(maxLaneX, rightEdge + laneOpts.base + laneIdx * laneOpts.step + 18);
           }
         } else if (mode === 'vertical') {
           const fromIdx = mainOrderIndex[fromHit.id];
@@ -4218,14 +4421,14 @@
               toRect.y + toRect.h / 2
             );
             routed = routeVerticalDetourEdge(fromRect, toRect, laneIdx, blockRight);
-            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 44);
+            maxLaneX = Math.max(maxLaneX, blockRight + LANE_OFFSET_BASE + laneIdx * LANE_STEP + 18);
           }
         } else {
           routed = routeSpatialEdge(fromRect, toRect, spatialObstacles);
         }
 
         if (routed && routed.lane >= 0 && e.isSemantic && e.label) {
-          maxLaneX = Math.max(maxLaneX, routed.labelPos.x + 120);
+          maxLaneX = Math.max(maxLaneX, routed.labelPos.x + estimateDetourLabelWidth(e.label) + 6);
         }
 
         layoutEdges.push({
@@ -4236,19 +4439,40 @@
         });
       }
 
-      let outcomeRect = null;
-      if (includeOutcome && boardVm && boardVm.outcome) {
-        const outW = mode === 'spatial' ? Math.min(Math.max(BLOCK_W, maxRight - OUTER_PAD), BLOCK_W * 2 + BLOCK_GAP_X) : BLOCK_W;
-        const outH = estimateOutcomeHeight(boardVm.outcome, outW);
-        outcomeRect = {
-          x: OUTER_PAD,
-          y: maxBottom + BLOCK_GAP_Y,
-          w: outW,
-          h: outH
-        };
-        maxRight = Math.max(maxRight, outcomeRect.x + outcomeRect.w);
-        maxBottom = Math.max(maxBottom, outcomeRect.y + outcomeRect.h);
+      const outcomeRect = chosenOutcomeRect;
+
+      let cbMinX = Infinity;
+      let cbMinY = Infinity;
+      let cbMaxX = -Infinity;
+      let cbMaxY = -Infinity;
+      for (const b of layoutBlocks) {
+        if (b.x < cbMinX) cbMinX = b.x;
+        if (b.y < cbMinY) cbMinY = b.y;
+        if (b.x + b.w > cbMaxX) cbMaxX = b.x + b.w;
+        if (b.y + b.h > cbMaxY) cbMaxY = b.y + b.h;
       }
+      if (outcomeRect) {
+        if (outcomeRect.x < cbMinX) cbMinX = outcomeRect.x;
+        if (outcomeRect.y < cbMinY) cbMinY = outcomeRect.y;
+        if (outcomeRect.x + outcomeRect.w > cbMaxX) cbMaxX = outcomeRect.x + outcomeRect.w;
+        if (outcomeRect.y + outcomeRect.h > cbMaxY) cbMaxY = outcomeRect.y + outcomeRect.h;
+      }
+      for (const le of layoutEdges) {
+        if (le.lane >= 0 && le.labelPos) {
+          const edgeX = le.isSemantic && le.label
+            ? le.labelPos.x + estimateDetourLabelWidth(le.label) + 6
+            : le.labelPos.x + 12;
+          if (edgeX > cbMaxX) cbMaxX = edgeX;
+        }
+      }
+      const contentBounds = Number.isFinite(cbMinX)
+        ? {
+            x: Math.floor(cbMinX),
+            y: Math.floor(cbMinY),
+            width: Math.max(1, Math.ceil(cbMaxX - cbMinX)),
+            height: Math.max(1, Math.ceil(cbMaxY - cbMinY))
+          }
+        : { x: OUTER_PAD, y: OUTER_PAD, width: BLOCK_W, height: 112 };
 
       const activeBlockId = (boardVm && boardVm.activeBlockId) || (layoutBlocks.length > 0 ? layoutBlocks[layoutBlocks.length - 1].id : null);
       const activeBlockRect = layoutBlocks.find((b) => b.id === activeBlockId) || layoutBlocks[layoutBlocks.length - 1] || null;
@@ -4258,8 +4482,10 @@
       return {
         mode,
         detailMode,
+        cols: chosenCols,
         width: Math.ceil(Math.max(maxRight, maxLaneX) + OUTER_PAD),
         height: Math.ceil(maxBottom + OUTER_PAD),
+        contentBounds,
         blocks: layoutBlocks,
         blockMap: blockRectMap,
         cards: layoutCards,
@@ -4701,7 +4927,7 @@
       });
     }
 
-    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
+    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
     })();
 
     function AttentionRuler({
@@ -5241,6 +5467,7 @@
       const layoutRef = useRef(null);
       const boardRef = useRef(board);
       const fittedOnceRef = useRef(false);
+      const userAdjustedCamRef = useRef(false);
       const panDragRef = useRef(null);
       const suppressClickUntilRef = useRef(0);
       const pendingFocusIdRef = useRef(null);
@@ -5301,6 +5528,7 @@
 
       useEffect(() => {
         fittedOnceRef.current = false;
+        userAdjustedCamRef.current = false;
         prevLayoutModeRef.current = '';
         pendingFocusIdRef.current = null;
         pendingFocusBlockIdRef.current = null;
@@ -5363,14 +5591,52 @@
         return BOARD_LAYOUT_HELPERS.computeBoardLayout(board, {
           mode: modeOverride || 'auto',
           viewportW: vpSize.w > 40 ? vpSize.w : 380,
+          viewportH: vpSize.h > 40 ? vpSize.h : 0,
           detailMode: effectiveDetailMode,
           expandedClusters,
           collapsedBlockIds,
           forceExpandCardIds: isFilterActive ? matchSet : null,
           includeOutcome: true
         });
-      }, [board, modeOverride, vpSize.w, effectiveDetailMode, expandedClusters, collapsedBlockIds, isFilterActive, matchSet]);
+      }, [board, modeOverride, vpSize.w, vpSize.h, effectiveDetailMode, expandedClusters, collapsedBlockIds, isFilterActive, matchSet]);
       layoutRef.current = layout;
+
+      const getHudSafeInsets = useCallback((w, h) => {
+        const fallbackTop = w > 780 ? 54 : w > 420 ? 80 : 72;
+        const fallbackBot = w > 420 ? 58 : 48;
+        const sidePad = w > 420 ? 16 : 12;
+        const vp = vpRef.current;
+        if (!vp || typeof vp.getBoundingClientRect !== 'function') {
+          return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
+        }
+        const vpRect = vp.getBoundingClientRect();
+        if (!vpRect || vpRect.width < 40 || vpRect.height < 40) {
+          return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
+        }
+        let top = 0;
+        for (const sel of ['.dsh-ol-board-crumb', '.dsh-ol-board-dpill', '.dsh-ol-board-quickhud']) {
+          const el = vp.querySelector(sel);
+          if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.bottom > vpRect.top) {
+            top = Math.max(top, Math.ceil(r.bottom - vpRect.top + 10));
+          }
+        }
+        let bottom = 0;
+        const dockEl = vp.querySelector('.dsh-ol-board-dock');
+        if (dockEl && typeof dockEl.getBoundingClientRect === 'function') {
+          const dr = dockEl.getBoundingClientRect();
+          if (dr.width > 0 && dr.height > 0 && dr.top < vpRect.bottom) {
+            bottom = Math.max(bottom, Math.ceil(vpRect.bottom - dr.top + 10));
+          }
+        }
+        return {
+          top: Math.min(Math.round(h * 0.28), top > 0 ? top : fallbackTop),
+          bottom: Math.min(Math.round(h * 0.22), bottom > 0 ? bottom : fallbackBot),
+          left: sidePad,
+          right: sidePad
+        };
+      }, []);
 
       const fitCamera = useCallback((lay) => {
         const target = lay || layoutRef.current;
@@ -5379,37 +5645,17 @@
         const w = el.clientWidth || 0;
         const h = el.clientHeight || 0;
         if (w < 40 || h < 40) return;
-        let nextCam;
-        if (target.mode === 'vertical') {
-          const focusY = target.activeBlockRect ? Math.max(0, target.activeBlockRect.y - 12) : 0;
-          nextCam = BOARD_LAYOUT_HELPERS.fitWidth(
-            { width: target.width, height: target.height },
-            w,
-            { pad: 16, minZoom: 0.65, maxZoom: 1.0, focusY }
-          );
-          const scaledH = target.height * nextCam.zoom;
-          if (scaledH + 32 <= h) {
-            nextCam.y = Math.max(16, (h - scaledH) / 2);
-          } else {
-            const minY = h - scaledH - 28;
-            if (nextCam.y < minY) nextCam.y = minY;
-            if (nextCam.y > 20) nextCam.y = 20;
-          }
-        } else {
-          nextCam = BOARD_LAYOUT_HELPERS.fitted(
-            { width: target.width, height: target.height },
-            w,
-            h,
-            { pad: 28, minZoom: 0.45, maxZoom: 1.0 }
-          );
-        }
+        const nextCam = BOARD_LAYOUT_HELPERS.fitBoardCamera(target, w, h, {
+          insets: getHudSafeInsets(w, h),
+          isGlobal: Boolean(boardRef.current && boardRef.current.boardKind === 'global')
+        });
         fittedOnceRef.current = true;
         applyCam(nextCam, { animate: false, clamp: true });
-      }, [applyCam]);
+      }, [applyCam, getHudSafeInsets]);
 
       useEffect(() => {
         if (!layout) return;
-        if (!fittedOnceRef.current || (prevLayoutModeRef.current && prevLayoutModeRef.current !== layout.mode)) {
+        if (!fittedOnceRef.current || !userAdjustedCamRef.current || (prevLayoutModeRef.current && prevLayoutModeRef.current !== layout.mode)) {
           prevLayoutModeRef.current = layout.mode;
           fitCamera(layout);
           return;
@@ -5429,7 +5675,10 @@
       }, [layout, vpSize.w, vpSize.h, fitCamera]);
 
       useEffect(() => {
-        if (fitTrigger > 0) fitCamera();
+        if (fitTrigger > 0) {
+          userAdjustedCamRef.current = false;
+          fitCamera();
+        }
       }, [fitTrigger, fitCamera]);
 
       useEffect(() => {
@@ -5448,6 +5697,7 @@
           const lay = layoutRef.current;
           if (!lay) return;
           stopCamAnim();
+          userAdjustedCamRef.current = true;
           e.preventDefault();
           const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;
           const dx = (Number(e.deltaX) || 0) * scale;
@@ -5515,6 +5765,7 @@
         const dy = e.clientY - drag.lastY;
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
+        userAdjustedCamRef.current = true;
         applyCam(BOARD_LAYOUT_HELPERS.panned(camRef.current, dx, dy));
       };
 
@@ -5547,6 +5798,7 @@
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         const targetZoom = Math.max(camRef.current.zoom, Math.min(1.0, lay.mode === 'vertical' ? 0.92 : 0.9));
+        userAdjustedCamRef.current = true;
         applyCam({
           x: w / 2 - (rect.x + rect.w / 2) * targetZoom,
           y: h / 2 - (rect.y + rect.h / 2) * targetZoom,
@@ -5564,6 +5816,7 @@
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         if (w < 40 || h < 40) return;
         lastFocusedBlockIdRef.current = blockId;
+        userAdjustedCamRef.current = true;
         applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 }), { animate: true });
         triggerPulse(blockId, null);
       }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
@@ -5578,6 +5831,7 @@
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         if (w < 40 || h < 40) return;
+        userAdjustedCamRef.current = true;
         if (blkRect && blkRect.h <= h * 1.15) {
           applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.58, maxZoom: 1.0 }), { animate: true });
         } else if (cardRect) {
@@ -5783,6 +6037,7 @@
         const activeId = board.activeBlockId || blocks[blocks.length - 1].id;
         const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
         fittedOnceRef.current = false;
+        userAdjustedCamRef.current = false;
         if (hasExpandedOther) {
           const next = new Set(blocks.filter((b) => b.id !== activeId).map((b) => b.id));
           next.delete(activeId);
@@ -5871,13 +6126,14 @@
         const r = lay.outcomeRect;
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        userAdjustedCamRef.current = true;
         applyCam(BOARD_LAYOUT_HELPERS.focusRect(r, w, h, { pad: 24, minZoom: 0.65, maxZoom: 1.0 }), { animate: true });
       }, [vpSize.w, vpSize.h, applyCam]);
 
       useEffect(() => {
         if (!boardApiRef) return undefined;
         boardApiRef.current = {
-          fitView: () => { setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); },
+          fitView: () => { userAdjustedCamRef.current = false; setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); },
           focusCurrent,
           focusNextAttention,
           focusNextPivot,
@@ -6500,9 +6756,9 @@
                   zoomPopOpen
                     ? h('div', { className: 'dsh-ol-board-zpop' },
                         h('div', { className: 'dsh-ol-board-zprow' },
-                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomOut, onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 0.84)); } }, ICON_MINUS()),
-                          h('button', { type: 'button', className: 'dsh-ol-board-zppct', title: i18n.boardZoomReset, onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1 / camRef.current.zoom), { animate: true }); } }, `${Math.round(cam.zoom * 100)}%`),
-                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomIn, onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1.19)); } }, ICON_PLUS())
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomOut, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 0.84)); } }, ICON_MINUS()),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zppct', title: i18n.boardZoomReset, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1 / camRef.current.zoom), { animate: true }); } }, `${Math.round(cam.zoom * 100)}%`),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomIn, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1.19)); } }, ICON_PLUS())
                         ),
                         h('div', { className: 'dsh-ol-board-zppresets' },
                           [0.5, 0.75, 1, 1.5].map((p) =>
@@ -6510,18 +6766,18 @@
                               key: p,
                               type: 'button',
                               className: `dsh-ol-board-zppreset${Math.abs(cam.zoom - p) < 0.04 ? ' active' : ''}`,
-                              onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, p / camRef.current.zoom), { animate: true }); }
+                              onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, p / camRef.current.zoom), { animate: true }); }
                             }, `${Math.round(p * 100)}%`)
                           )
                         ),
                         canToggleDetail
                           ? h('div', { className: 'dsh-ol-board-zpseg', role: 'tablist' },
-                              h('button', { type: 'button', className: `dsh-ol-board-zpsegbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`, onClick: () => { setZoomPopOpen(false); fittedOnceRef.current = false; setDetailModeOverride('spine'); } }, i18n.boardModeSpine),
-                              h('button', { type: 'button', className: `dsh-ol-board-zpsegbtn${effectiveDetailMode === 'full' ? ' active' : ''}`, onClick: () => { setZoomPopOpen(false); fittedOnceRef.current = false; setDetailModeOverride('full'); } }, i18n.boardModeFull)
+                              h('button', { type: 'button', className: `dsh-ol-board-zpsegbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`, onClick: () => { setZoomPopOpen(false); userAdjustedCamRef.current = false; fittedOnceRef.current = false; setDetailModeOverride('spine'); } }, i18n.boardModeSpine),
+                              h('button', { type: 'button', className: `dsh-ol-board-zpsegbtn${effectiveDetailMode === 'full' ? ' active' : ''}`, onClick: () => { setZoomPopOpen(false); userAdjustedCamRef.current = false; fittedOnceRef.current = false; setDetailModeOverride('full'); } }, i18n.boardModeFull)
                             )
                           : null,
                         h('div', { className: 'dsh-ol-board-zpacts' },
-                          h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); setSelectedId(null); fitCamera(); } }, ICON_FIT_VIEW(), h('span', null, i18n.boardFit)),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); userAdjustedCamRef.current = false; setSelectedId(null); fitCamera(); } }, ICON_FIT_VIEW(), h('span', null, i18n.boardFit)),
                           h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board, lang)); } }, ICON_MERMAID(), h('span', null, i18n.boardCopyMermaid))
                         )
                       )
@@ -6583,7 +6839,7 @@
                       type: 'button',
                       className: 'dsh-ol-board-dcount',
                       title: i18n.boardFit,
-                      onClick: () => { setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
+                      onClick: () => { userAdjustedCamRef.current = false; setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
                     }, focusedTickIdx >= 0 && ticks.length > 0 ? `${focusedTickIdx + 1}/${ticks.length}` : i18n.boardCardCount(ticks.length)),
                     h('button', { type: 'button', className: 'dsh-ol-board-dbtn', title: i18n.boardStepNext, disabled: !ticks.length, onClick: () => stepCard(1) }, CHEVRON_RIGHT()),
                     h('span', { className: 'dsh-ol-board-dsep' }),
@@ -6591,13 +6847,13 @@
                       type: 'button',
                       className: 'dsh-ol-board-dbtn',
                       title: layout.mode === 'vertical' ? i18n.boardToHorizontal : i18n.boardToVertical,
-                      onClick: () => { fittedOnceRef.current = false; setModeOverride(layout.mode === 'vertical' ? 'spatial' : 'vertical'); }
+                      onClick: () => { userAdjustedCamRef.current = false; fittedOnceRef.current = false; setModeOverride(layout.mode === 'vertical' ? 'spatial' : 'vertical'); }
                     }, layout.mode === 'vertical' ? ICON_ORIENT_HORIZONTAL() : ICON_ORIENT_VERTICAL()),
                     h('button', {
                       type: 'button',
                       className: 'dsh-ol-board-dbtn',
                       title: i18n.boardFit,
-                      onClick: () => { setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
+                      onClick: () => { userAdjustedCamRef.current = false; setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
                     }, ICON_OVERVIEW_EXPAND()),
                     h('span', { className: 'dsh-ol-board-dsep' }),
                     h('button', {
@@ -9067,7 +9323,7 @@
         isGlobal
           ? h(ThoughtBoard, {
               board: globalBoard,
-              sessionId: `global:${sessionId || ''}`,
+              sessionId: `global:${sessionId || ''}:${globalScope}:${globalTimeWindow}:${globalFilter}`,
               sessionTitle: i18n.viewGlobalTip,
               lang,
               i18n,
