@@ -55,11 +55,19 @@ const SYNC_MAP = [
   ['sidecars/outline_pane/sidecar.json', 'sidecars/outline_pane/sidecar.json'],
   ['sidecars/outline_pane/main.mjs', 'sidecars/outline_pane/main.mjs'],
   ['sidecars/outline_pane/index.html', 'sidecars/outline_pane/index.html'],
-  ['sidecars/outline_pane/styles.css', 'sidecars/outline_pane/styles.css'],
-  ['sidecars/outline_pane/icons.js', 'sidecars/outline_pane/icons.js'],
-  ['sidecars/outline_pane/ruler.js', 'sidecars/outline_pane/ruler.js'],
-  ['sidecars/outline_pane/board.js', 'sidecars/outline_pane/board.js'],
-  ['sidecars/outline_pane/app.js', 'sidecars/outline_pane/app.js']
+  ['sidecars/outline_pane/styles/01-design-tokens.css', 'sidecars/outline_pane/styles/01-design-tokens.css'],
+  ['sidecars/outline_pane/styles/02-shell-and-toolbar.css', 'sidecars/outline_pane/styles/02-shell-and-toolbar.css'],
+  ['sidecars/outline_pane/styles/03-outline-tree.css', 'sidecars/outline_pane/styles/03-outline-tree.css'],
+  ['sidecars/outline_pane/styles/04-attention-ruler.css', 'sidecars/outline_pane/styles/04-attention-ruler.css'],
+  ['sidecars/outline_pane/styles/05-thought-board-canvas.css', 'sidecars/outline_pane/styles/05-thought-board-canvas.css'],
+  ['sidecars/outline_pane/styles/06-board-semantic-zoom.css', 'sidecars/outline_pane/styles/06-board-semantic-zoom.css'],
+  ['sidecars/outline_pane/styles/07-board-floating-hud.css', 'sidecars/outline_pane/styles/07-board-floating-hud.css'],
+  ['sidecars/outline_pane/ui/status-icons.js', 'sidecars/outline_pane/ui/status-icons.js'],
+  ['sidecars/outline_pane/ui/attention-ruler.js', 'sidecars/outline_pane/ui/attention-ruler.js'],
+  ['sidecars/outline_pane/ui/outline-tree-renderer.js', 'sidecars/outline_pane/ui/outline-tree-renderer.js'],
+  ['sidecars/outline_pane/ui/thought-board-hud.js', 'sidecars/outline_pane/ui/thought-board-hud.js'],
+  ['sidecars/outline_pane/ui/thought-board-canvas.js', 'sidecars/outline_pane/ui/thought-board-canvas.js'],
+  ['sidecars/outline_pane/ui/outline-pane-controller.js', 'sidecars/outline_pane/ui/outline-pane-controller.js']
 ];
 
 const EXECUTABLE_TARGETS = new Set([

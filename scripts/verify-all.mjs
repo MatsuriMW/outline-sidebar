@@ -87,18 +87,27 @@ const sidecarJson = JSON.parse(
 assert.equal(sidecarJson.has_web_ui, true);
 assert.equal(sidecarJson.ui_config.views[0].entrypoint, 'SIDECAR_UI_ENTRYPOINT_AUX_PANE');
 
+const sidecarStylesDir = path.join(ROOT, 'sidecars/outline_pane/styles');
+const sidecarStyleFiles = fs.readdirSync(sidecarStylesDir).filter((f) => f.endsWith('.css')).sort();
+const sidecarStyles = sidecarStyleFiles.map((f) => fs.readFileSync(path.join(sidecarStylesDir, f), 'utf8')).join('\n\n');
 const sidecarHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
-const sidecarStyles = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
-const sidecarIcons = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
-const sidecarRuler = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ruler.js'), 'utf8');
-const sidecarApp = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+const sidecarIcons = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/status-icons.js'), 'utf8');
+const sidecarRuler = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/attention-ruler.js'), 'utf8');
+const sidecarTreeRenderer = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-tree-renderer.js'), 'utf8');
+const sidecarBoardHud = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-hud.js'), 'utf8');
+const sidecarBoardCanvas = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
+const sidecarBoard = `${sidecarBoardHud}\n${sidecarBoardCanvas}`;
+const sidecarAppCtrl = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
+const sidecarApp = `${sidecarAppCtrl}\n${sidecarTreeRenderer}`;
 for (const [label, text] of [
   ['index.html', sidecarHtml],
-  ['styles.css', sidecarStyles],
-  ['icons.js', sidecarIcons],
-  ['ruler.js', sidecarRuler],
-  ['board.js', fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8')],
-  ['app.js', sidecarApp]
+  ...sidecarStyleFiles.map((f) => [`styles/${f}`, fs.readFileSync(path.join(sidecarStylesDir, f), 'utf8')]),
+  ['ui/status-icons.js', sidecarIcons],
+  ['ui/attention-ruler.js', sidecarRuler],
+  ['ui/outline-tree-renderer.js', sidecarTreeRenderer],
+  ['ui/thought-board-hud.js', sidecarBoardHud],
+  ['ui/thought-board-canvas.js', sidecarBoardCanvas],
+  ['ui/outline-pane-controller.js', sidecarAppCtrl]
 ]) {
   assert(!text.includes('http://') && !text.includes('https://'), `Zero external URLs in sidecar ${label}`);
 }
@@ -109,6 +118,8 @@ assert(
     sidecarHtml.includes('__OUTLINE_DENSITY__') &&
     sidecarHtml.includes('__OUTLINE_BOARD_LAYOUT__') &&
     sidecarHtml.includes('__OUTLINE_RULER__') &&
+    sidecarHtml.includes('__OUTLINE_TREE_RENDERER__') &&
+    sidecarHtml.includes('__OUTLINE_BOARD_HUD__') &&
     sidecarHtml.includes('__OUTLINE_BOARD__') &&
     sidecarHtml.includes('__OUTLINE_APP__'),
   'sidecar index.html uses inline assembly markers'
@@ -3128,7 +3139,7 @@ for (const rel of [
   const dshClientSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   assert(dshClientSrc.includes('if (style.textContent !== STYLE_CSS)'), 'DSH ensureStylesMounted refreshes stale style element on reload');
   assert(dshClientSrc.includes('.dsh-ol-artbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'), 'DSH artifact button truncates cleanly on single line');
-  const agyCssSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+  const agyCssSrc = sidecarStyles;
   assert(agyCssSrc.includes('.meta-artifact-btn span {') && agyCssSrc.includes('text-overflow: ellipsis;'), 'AGY/Codex artifact button truncates cleanly on single line');
 
   // Softened dark lines & draggable 3-stop density slider parity checks
@@ -3167,7 +3178,7 @@ for (const rel of [
     2,
     'inlined density-model mirrors normalizeBranchFileConflictsMap'
   );
-  const agyAppSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const agyAppSrc = sidecarApp;
   assert(!agyAppSrc.includes('Array.isArray(payload.branchFileConflicts)'), 'AGY/Codex app.js accepts object-map branchFileConflicts');
   assert(agyAppSrc.includes('normalizeBranchFileConflictsMap'), 'AGY/Codex app.js uses normalizeBranchFileConflictsMap');
   assert(!dshClientSrc.includes('Array.isArray(payload.branchFileConflicts)'), 'DSH client.js accepts object-map branchFileConflicts');
@@ -3187,6 +3198,15 @@ for (const rel of [
   assert.equal(agyAsm1, agyAsm2, 'createPanelHtmlAssembler returns cached HTML when asset signatures match');
   assert(agyAsm1.includes('<script src="/preload.js"></script>'), 'AGY assembly keeps preload.js script tag');
   assert(agyAsm1.includes('window.__OUTLINE_I18N__') && agyAsm1.includes('window.__OUTLINE_DENSITY__') && agyAsm1.includes('window.__OUTLINE_BOARD_LAYOUT__'));
+  assert(agyAsm1.includes('window.__OUTLINE_TREE_RENDERER__') && agyAsm1.includes('window.__OUTLINE_BOARD_HUD__'), 'assembler injects extracted tree renderer & board HUD modules');
+  assert(Array.isArray(assemblerMod.PANEL_STYLE_LAYERS) && assemblerMod.PANEL_STYLE_LAYERS.length === 7, 'assembler exposes 7 ordered CSS layers');
+  assert(Array.isArray(assemblerMod.PANEL_UI_MODULES) && assemblerMod.PANEL_UI_MODULES.length === 6, 'assembler exposes 6 ordered UI modules');
+  assert(!/\/\*\s*__OUTLINE_[A-Z_]+__\s*\*\//.test(agyAsm1), 'assembled HTML leaves zero __OUTLINE_*__ placeholders');
+  const i18nUnitMod = await importRel('lib/browser/i18n-core.mjs');
+  assert.equal(i18nUnitMod.bindNumberUnit('3 话题 / 12 轮'), '3\u00A0话题 / 12\u00A0轮', 'bindNumberUnit binds digits and Chinese units');
+  assert.equal(i18nUnitMod.bindNumberUnit('5 cards · 2 open'), '5\u00A0cards · 2\u00A0open', 'bindNumberUnit binds digits and English units');
+  assert(!i18nUnitMod.UI_MESSAGES.zh.footer.includes('\u00A0'), 'UI_MESSAGES templates stay clean ASCII spaces');
+  assert(i18nUnitMod.createI18n('zh').footer(3, 12).includes('\u00A0'), 'createI18n footer applies non-breaking number-unit binding');
   const codexAsm = assemblerMod.createPanelHtmlAssembler({
     repoRoot: ROOT,
     shimPath: path.join(ROOT, 'codex/mcp-app-shim.js')
@@ -3473,7 +3493,7 @@ for (const rel of [
 
   // Verify UI markup, shims, action schemas & platform stateless update endpoints
   const sidecarHtmlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
-  const sidecarAppSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const sidecarAppSrc = sidecarApp;
   const dshClientSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   const codexShimSrc = fs.readFileSync(path.join(ROOT, 'codex/mcp-app-shim.js'), 'utf8');
   const wbShimSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/mcp-app-shim.js'), 'utf8');
@@ -3789,8 +3809,8 @@ for (const rel of [
 
     // Regression: Single pinned anchor uses <button type="button"> & icons.js exports normalizeClientStatus
     {
-      const sidecarIconsF = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
-      const sidecarAppF = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+      const sidecarIconsF = sidecarIcons;
+      const sidecarAppF = sidecarApp;
       const clientF = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
       assert(sidecarIconsF.includes('normalizeClientStatus,'), 'sidecars/outline_pane/icons.js exports normalizeClientStatus');
       assert(sidecarAppF.includes('<button type="button" class="resume-row" data-jump='), 'AGY/Codex single pinned anchor uses native button');
@@ -3886,8 +3906,8 @@ for (const rel of [
 
       // 6. Sidecar & DSH UI contract checks for Q&A lens & question surfacing
       const sidecarHtmlQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
-      const sidecarIconsQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/icons.js'), 'utf8');
-      const sidecarAppQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+      const sidecarIconsQa = sidecarIcons;
+      const sidecarAppQa = sidecarApp;
       const clientQa = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
       assert(sidecarHtmlQa.includes('data-lens="qa"') && sidecarHtmlQa.includes('id="lensQaBtn"'), 'Sidecar HTML renders Q&A lens button');
       assert(sidecarIconsQa.includes('ICON_QA'), 'Sidecar icons.js exports ICON_QA');
@@ -4607,13 +4627,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!src.includes('board_state') && !src.includes('board_annotate'), `${rel} must not add board write endpoints`);
   }
   // 10. UI single-source & accessibility checks
-  const boardUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8');
+  const boardUiSrc = sidecarBoard;
   assert(!boardUiSrc.includes('buildMermaidLocal') && boardUiSrc.includes('engine.boardToMermaid'), 'board.js reuses engine.boardToMermaid');
   assert(boardUiSrc.includes("addEventListener('keydown'"), 'board.js supports keyboard selection on cards');
-  const stylesUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+  const stylesUiSrc = sidecarStyles;
   assert(stylesUiSrc.includes('.toast.visible.has-action'), 'styles.css keeps action toast clickable in Tree view');
   assert(!/\.app-shell\.is-board-view\s+\.toast\s*\{[^}]*pointer-events\s*:\s*auto/.test(stylesUiSrc), 'hidden toast in board view does not intercept clicks');
-  const appUiSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const appUiSrc = sidecarApp;
   const setViewBody = appUiSrc.slice(appUiSrc.indexOf('function setViewMode('), appUiSrc.indexOf('const attentionRuler'));
   assert(!setViewBody.includes('thoughtBoard.render(') && setViewBody.includes('thoughtBoard.fitView()'), 'setViewMode avoids duplicate thoughtBoard.render');
   // 11. README showcase asset check, ordering & thought-chain extraction narrative
@@ -5869,8 +5889,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 
   // 7. UI markup invariants (3-tab switcher, global filter bar, zero external URLs)
   const indexHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
-  const sidecarBoardJs = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/board.js'), 'utf8');
-  const sidecarAppJs = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/app.js'), 'utf8');
+  const sidecarBoardJs = sidecarBoard;
+  const sidecarAppJs = sidecarApp;
   const dshClientJs = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   assert(indexHtml.includes('id="viewGlobalBtn"') && indexHtml.includes('id="globalFilterBar"'), 'index.html exposes global tab & filter bar');
   assert(sidecarBoardJs.includes('data-board-open-conv') && sidecarBoardJs.includes('file_handoff'), 'board.js supports cross-session jump and global edge dashes');
@@ -6042,7 +6062,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(diagCmd.failureHint || '', '', 'No spurious failureHint on successful command');
 
   // 8k. Global view suppresses single-session draft hint & header strips backticks
-  assert(sidecarBoardJs.includes('!hasRealContent && lastBoardVm.isFallback && !isGlobal'), 'board.js hides draft hint in global mode');
+  assert(sidecarBoardJs.includes('!hasRealContent && boardVm.isFallback && !isGlobal'), 'board.js hides draft hint in global mode');
   assert(dshClientJs.includes("board.isFallback && board.boardKind !== 'global'"), 'client.js hides draft hint in global mode');
   assert(sidecarAppJs.includes("replace(/`/g, '')") && dshClientJs.includes("replace(/`/g, '')"), 'Headers strip raw backticks');
 
@@ -6131,7 +6151,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       sidecarBoardJs.includes('.board-dock > .board-dock-btn[data-board-cmd="fit"]'),
       'board.js selects fitBtn via .board-dock-btn so icon does not overwrite dock-count'
     );
-    const sidecarCssForGuard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+    const sidecarCssForGuard = sidecarStyles;
     assert(
       /\.board-cards-layer\s*\{[^}]*pointer-events:\s*none/.test(sidecarCssForGuard) &&
         /\.board-cards-layer\s*>\s*\*\s*\{[^}]*pointer-events:\s*auto/.test(sidecarCssForGuard),
@@ -6381,7 +6401,9 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       [0.70, 'mid'],
       [0.85, 'mid'],
       [0.90, 'detail'],
-      [1.0, 'detail']
+      [1.0, 'detail'],
+      [1.35, 'closeup'],
+      [1.5, 'closeup']
     ];
     for (const [z, tier] of expectedTiers) {
       assert.equal(blMod.getZoomTier(z), tier, `board-layout getZoomTier(${z}) === ${tier}`);
@@ -6409,15 +6431,16 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       globalThis.window = prevWinLod;
     }
 
-    const sidecarCss = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+    const sidecarCss = sidecarStyles;
     for (const tok of ['--board-zoom', 'is-zoom-macro', 'is-short-card', '--card-st-color', 'is-out-deliv']) {
       assert(sidecarBoardJs.includes(tok), `board.js wires ${tok}`);
     }
-    assert(sidecarCss.includes('is-zoom-macro') && sidecarCss.includes('is-short-card') && sidecarCss.includes('is-out-deliv'), 'styles.css defines semantic zoom tiers');
+    assert(sidecarCss.includes('is-zoom-macro') && sidecarCss.includes('is-zoom-closeup') && sidecarCss.includes('board-card-closeup') && sidecarCss.includes('is-short-card') && sidecarCss.includes('is-out-deliv'), 'styles define 5-tier semantic zoom including closeup interior');
+    assert(sidecarBoardJs.includes('is-zoom-closeup') && sidecarBoardJs.includes('board-card-closeup'), 'thought-board-canvas.js wires closeup zoom tier and card interior');
     assert(!sidecarCss.includes('opacity: 0.08'), 'styles.css removes faint opacity:0.08 ghost text in overview');
     assert(/\.board-viewport\.is-zoom-overview \.board-card-head,[\s\S]{0,260}display:\s*none/.test(sidecarCss), 'styles.css hides card head/conc/cue/foot with display:none in overview');
 
-    for (const tok of ['--board-zoom', 'zoom-macro', 'short-card', '--card-st-color', 'osec-deliv', 'osec-open']) {
+    for (const tok of ['--board-zoom', 'zoom-macro', 'zoom-closeup', 'dsh-ol-board-closeup', 'short-card', '--card-st-color', 'osec-deliv', 'osec-open']) {
       assert(dshClientJs.includes(tok), `dsh-client.js wires ${tok}`);
     }
     assert(!dshClientJs.includes('opacity: 0.08'), 'dsh-client.js removes faint opacity:0.08 ghost text in overview');
