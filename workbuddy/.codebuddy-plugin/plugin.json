@@ -1,7 +1,7 @@
 {
   "name": "outline-sidebar",
   "displayName": "Outline Sidebar",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Lightweight 3-level topic cognitive map right-hand panel for WorkBuddy with automatic JSONL sync, pin/importance marks, staleness radar, and Attention Ruler.",
   "author": {
     "name": "MatsuriMW",
