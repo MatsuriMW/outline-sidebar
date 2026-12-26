@@ -43,7 +43,9 @@ window.__OUTLINE_BOARD__ = (function () {
       onOpenConversation,
       onCopyMermaid,
       onCopyHandoff,
-      onCopyOutcome
+      onCopyOutcome,
+      onDrillSession,
+      onExitDrill
     } = opts;
 
     let lastBoardVm = null;
@@ -51,6 +53,7 @@ window.__OUTLINE_BOARD__ = (function () {
     let lastTicks = [];
     let lastLang = 'zh';
     let lastSessionTitle = '';
+    let lastDrillContext = null;
     let lastMatchesFn = () => true;
     let lastFilterActive = false;
     let lastIsBound = false;
@@ -117,6 +120,8 @@ window.__OUTLINE_BOARD__ = (function () {
         globalQuoteToCurrent: d.globalQuoteToCurrent || (d.isZh ? '引用到当前对话' : 'Quote to current chat'),
         globalConflictBadge: d.globalConflictBadge || (d.isZh ? '冲突' : 'Conflict'),
         globalRoot: d.boardGlobalRoot || (d.isZh ? '全局白板' : 'Global Board'),
+        backToGlobal: d.boardBackToGlobal || (d.isZh ? '返回全局' : 'All sessions'),
+        drillSession: d.boardDrillSession || (d.isZh ? '进入白板' : 'Inspect board'),
         stepPrev: d.boardStepPrev || (d.isZh ? '上一张 (←)' : 'Previous card (←)'),
         stepNext: d.boardStepNext || (d.isZh ? '下一张 (→)' : 'Next card (→)'),
         cardCount: typeof d.boardCardCount === 'function' ? d.boardCardCount : (n) => `${n}`,
@@ -782,7 +787,13 @@ window.__OUTLINE_BOARD__ = (function () {
         : '';
 
       const crumbParts = [];
-      if (isGlobal) {
+      if (lastDrillContext && lastDrillContext.rootLabel) {
+        crumbParts.push(
+          `<span class="board-crumb-link" data-board-exit-drill="1" role="button" tabindex="0" title="${escapeHtml(l.backToGlobal)}">${escapeHtml(lastDrillContext.rootLabel)}</span>`
+        );
+        crumbParts.push('<span class="board-crumb-sep">/</span>');
+        crumbParts.push(`<span class="board-crumb-seg">${escapeHtml(lastDrillContext.sessionTitle || lastSessionTitle || '')}</span>`);
+      } else if (isGlobal) {
         crumbParts.push(`<span class="board-crumb-seg is-root">${escapeHtml(l.globalRoot)}</span>`);
         if (curBlkTitle) {
           crumbParts.push('<span class="board-crumb-sep">/</span>');
@@ -858,6 +869,9 @@ window.__OUTLINE_BOARD__ = (function () {
           if (g.activeCount > 0) statParts.push(l.statusActiveCount(g.activeCount));
           if (g.openCount > 0) statParts.push(l.statusOpenCount(g.openCount));
           const isCur = g.blockId === curBlkId;
+          const drillBtn = isGlobal && typeof onDrillSession === 'function' && g.sourceSessionId
+            ? `<button type="button" class="board-sw-drill-btn" data-board-drill-session="${escapeHtml(g.sourceSessionId)}" title="${escapeHtml(l.drillSession)}">${escapeHtml(l.drillSession)}</button>`
+            : '';
           return [
             `<div class="board-switcher-row${isCur ? ' is-current' : ''}${g.hasConflict ? ' is-conflict' : ''}" data-board-focus-block="${escapeHtml(g.blockId)}" role="button" tabindex="0">`,
             `  <div class="board-switcher-thumb">${renderMiniThumbSvg(g)}</div>`,
@@ -865,12 +879,16 @@ window.__OUTLINE_BOARD__ = (function () {
             `    <div class="board-switcher-title">${escapeHtml(title)}${g.hasConflict ? ` <span class="board-conflict-tag">${escapeHtml(l.globalConflictBadge)}</span>` : ''}</div>`,
             `    <div class="board-switcher-sub">${escapeHtml(statParts.join(' · '))}</div>`,
             `  </div>`,
+            drillBtn,
             `</div>`
           ].join('');
         }).join('');
         const footBtns = [];
         if (blocks.length >= 2) {
           footBtns.push(`<button type="button" class="board-sw-foot-btn" data-board-cmd="collapse-others">${escapeHtml(hasExpandedOther ? l.collapseOthers : l.expandAllBlocks)}</button>`);
+        }
+        if (lastDrillContext && typeof onExitDrill === 'function') {
+          footBtns.push(`<button type="button" class="board-sw-foot-btn is-back" data-board-exit-drill="1">← ${escapeHtml(l.backToGlobal)}</button>`);
         }
         switcherHtml = [
           `<div class="board-switcher-pop" data-board-switcher-pop role="dialog">`,
@@ -1114,6 +1132,9 @@ window.__OUTLINE_BOARD__ = (function () {
       const acts = [
         `<button type="button" class="board-insp-btn" data-insp-cmd="quote">${ICON_QUOTE}<span>${escapeHtml(isGlobal ? l.globalQuoteToCurrent : l.quote)}</span></button>`
       ];
+      if (isGlobal && typeof onDrillSession === 'function' && card.sourceSessionId) {
+        acts.push(`<button type="button" class="board-insp-btn" data-board-drill-session="${escapeHtml(card.sourceSessionId)}"><span>${escapeHtml(l.drillSession)}</span></button>`);
+      }
       if (!isOtherSession) {
         acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="reveal">${escapeHtml(l.reveal)}</button>`);
       }
@@ -1261,6 +1282,9 @@ window.__OUTLINE_BOARD__ = (function () {
           const conflictPillHtml = blk.hasConflict
             ? `<span class="board-conflict-tag">${escapeHtml(l.globalConflictBadge)}</span>`
             : '';
+          const drillBtnHtml = isGlobal && typeof onDrillSession === 'function' && blk.sourceSessionId
+            ? `<button type="button" class="board-block-drill-btn" data-board-drill-session="${escapeHtml(blk.sourceSessionId)}" title="${escapeHtml(l.drillSession)}" aria-label="${escapeHtml(l.drillSession)}">${escapeHtml(l.drillSession)}</button>`
+            : '';
           const openConvBtnHtml = isGlobal && blk.sourceSessionId
             ? `<button type="button" class="board-block-open-btn" data-board-open-conv="${escapeHtml(blk.sourceSessionId)}" title="${escapeHtml(l.globalOpenSession)}" aria-label="${escapeHtml(l.globalOpenSession)}">${ICON_EXTERNAL || '↗'}</button>`
             : '';
@@ -1273,13 +1297,14 @@ window.__OUTLINE_BOARD__ = (function () {
             const metaText = l.collapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
             return [
               `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" data-board-focus-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
-              `  <div class="board-block-head">`,
+              `  <div class="board-block-head"${isGlobal && blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''}>`,
               !isGlobal ? `    <span class="board-block-idx">${idxBadge}</span>` : '',
               phaseLbl && !isGlobal ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
               `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
               `    ${conflictPillHtml}`,
               `    ${activePillHtml}`,
               !isGlobal ? `    ${rangeHtml}` : '',
+              `    ${drillBtnHtml}`,
               `    ${openConvBtnHtml}`,
               `    ${foldBtnHtml}`,
               `  </div>`,
@@ -1292,13 +1317,14 @@ window.__OUTLINE_BOARD__ = (function () {
             : '';
           return [
             `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
-            `  <div class="board-block-head" data-board-focus-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.locateStageTip)}">`,
+            `  <div class="board-block-head" data-board-focus-block="${escapeHtml(blk.id)}"${isGlobal && blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''} title="${escapeHtml(l.locateStageTip)}">`,
             !isGlobal ? `    <span class="board-block-idx">${idxBadge}</span>` : '',
             phaseLbl && !isGlobal ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
             `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
             `    ${conflictPillHtml}`,
             `    ${activePillHtml}`,
             !isGlobal ? `    ${rangeHtml}` : '',
+            `    ${drillBtnHtml}`,
             `    ${openConvBtnHtml}`,
             `    ${foldBtnHtml}`,
             !isGlobal ? `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>` : '',
@@ -1526,7 +1552,7 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         stopCamAnimation();
-        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-open-btn, .board-outcome-copy-btn')) return;
+        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-drill-btn, .board-block-open-btn, .board-outcome-copy-btn')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
         );
@@ -1689,6 +1715,22 @@ window.__OUTLINE_BOARD__ = (function () {
 
       stageEl.addEventListener('click', (e) => {
         if (Date.now() < suppressClickUntil) return;
+        const exitDrillBtn = e.target.closest('[data-board-exit-drill]');
+        if (exitDrillBtn) {
+          e.stopPropagation();
+          switcherOpen = false;
+          if (typeof onExitDrill === 'function') onExitDrill();
+          return;
+        }
+        const drillBtn = e.target.closest('[data-board-drill-session]');
+        if (drillBtn) {
+          e.stopPropagation();
+          switcherOpen = false;
+          if (typeof onDrillSession === 'function') {
+            onDrillSession(drillBtn.getAttribute('data-board-drill-session'));
+          }
+          return;
+        }
         const switcherToggle = e.target.closest('[data-board-switcher-toggle]');
         if (switcherToggle) {
           switcherOpen = !switcherOpen;
@@ -1864,13 +1906,25 @@ window.__OUTLINE_BOARD__ = (function () {
       });
 
       stageEl.addEventListener('dblclick', (e) => {
+        const blkHead = e.target && e.target.closest && e.target.closest('[data-board-block-session]');
+        if (blkHead && isGlobalBoard() && typeof onDrillSession === 'function') {
+          e.preventDefault();
+          e.stopPropagation();
+          onDrillSession(blkHead.getAttribute('data-board-block-session'));
+          return;
+        }
         const cardEl = e.target && e.target.closest && e.target.closest('[data-board-card]');
         if (!cardEl) return;
         e.preventDefault();
         e.stopPropagation();
         const cid = cardEl.getAttribute('data-board-card');
         if (isGlobalBoard() && lastLayout && lastLayout.cardMap && lastLayout.cardMap[cid] && lastLayout.cardMap[cid].sourceSessionId) {
-          if (onOpenConversation) onOpenConversation(lastLayout.cardMap[cid].sourceSessionId);
+          const sid = lastLayout.cardMap[cid].sourceSessionId;
+          if (typeof onDrillSession === 'function') {
+            onDrillSession(sid);
+          } else if (onOpenConversation) {
+            onOpenConversation(sid);
+          }
           return;
         }
         if (onDoubleClickNode) onDoubleClickNode(cid);
@@ -1879,6 +1933,13 @@ window.__OUTLINE_BOARD__ = (function () {
       stageEl.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
         if (e.key !== 'Enter' && e.key !== ' ') return;
+        const exitEl = e.target && e.target.closest && e.target.closest('[data-board-exit-drill]');
+        if (exitEl && typeof onExitDrill === 'function') {
+          e.preventDefault();
+          e.stopPropagation();
+          onExitDrill();
+          return;
+        }
         const rowEl = e.target && e.target.closest && e.target.closest('.board-switcher-row[data-board-focus-block]');
         if (rowEl) {
           e.preventDefault();
@@ -1944,6 +2005,7 @@ window.__OUTLINE_BOARD__ = (function () {
         lastBoardVm = p.board || null;
         lastLang = p.lang || 'zh';
         lastSessionTitle = p.sessionTitle || '';
+        lastDrillContext = p.drillContext || null;
         lastMatchesFn = typeof p.matchesCard === 'function' ? p.matchesCard : () => true;
         lastFilterActive = Boolean(p.isFilterActive);
         lastIsBound = Boolean(p.isBound);

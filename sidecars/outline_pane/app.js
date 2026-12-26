@@ -174,6 +174,10 @@
           window.__ANTIGRAVITY_SIDECAR_SEARCH__) ||
         location.search;
       const searchParams = new URLSearchParams(rawSearch);
+      const IS_SIDEBAR_BOARD =
+        window.__OUTLINE_SIDECAR_SURFACE__ === 'sidebar-board' ||
+        (typeof location !== 'undefined' && location.pathname === '/board') ||
+        searchParams.get('surface') === 'sidebar-board';
 
       function getCurrentConvId() {
         return (
@@ -360,8 +364,9 @@
         ruler: null,
         flow: null,
         board: null,
-        viewMode: detectDefaultViewMode(),
-        userChoseViewMode: false,
+        viewMode: IS_SIDEBAR_BOARD ? 'global' : detectDefaultViewMode(),
+        userChoseViewMode: IS_SIDEBAR_BOARD,
+        drilledSessionId: '',
         compactions: [],
         contextUsage: null,
         branchFileConflicts: {},
@@ -407,8 +412,8 @@
         updateChecking: false,
         updateCheckStatus: '',
         updateCheckedAt: 0,
-        globalScope: 'workspace',
-        globalTimeWindow: 'today',
+        globalScope: IS_SIDEBAR_BOARD ? 'all' : 'workspace',
+        globalTimeWindow: IS_SIDEBAR_BOARD ? '7d' : 'today',
         globalFilter: 'all',
         globalBoard: null,
         globalMarkdown: '',
@@ -534,8 +539,8 @@
           state.ruler = null;
           state.flow = null;
           state.board = null;
-          state.viewMode = detectDefaultViewMode();
-          state.userChoseViewMode = false;
+          state.viewMode = IS_SIDEBAR_BOARD ? 'board' : detectDefaultViewMode();
+          state.userChoseViewMode = IS_SIDEBAR_BOARD;
           stopRefineMonitors();
           state.refining = false;
           state.refineStartedAt = 0;
@@ -678,6 +683,8 @@
             ICON_CHEVRON_LEFT,
             ICON_CHEVRON_UP,
             ICON_OVERVIEW_EXPAND,
+            onDrillSession: IS_SIDEBAR_BOARD ? (sid) => enterDrilledSession(sid) : undefined,
+            onExitDrill: IS_SIDEBAR_BOARD ? () => exitDrilledSession() : undefined,
             onQuoteNode: (nodeId) => {
               const i18n = t();
               if (state.viewMode === 'global' && state.globalBoard && Array.isArray(state.globalBoard.cards)) {
@@ -789,14 +796,57 @@
         }
       }
 
+      function enterDrilledSession(sessionId) {
+        const cleanId = String(sessionId || '').trim();
+        if (!cleanId) return;
+        state.drilledSessionId = cleanId;
+        state.viewMode = 'board';
+        state.userChoseViewMode = true;
+        applyBoundConversationId(cleanId, null);
+        if (thoughtBoard) {
+          requestAnimationFrame(() => thoughtBoard.fitView({ resetFocus: true }));
+        }
+      }
+
+      function exitDrilledSession() {
+        stopLivePoll();
+        stopRefineMonitors();
+        state.drilledSessionId = '';
+        state.conversationId = '';
+        state.title = '';
+        state.nodes = [];
+        state.board = null;
+        state.ruler = null;
+        state.flow = null;
+        state.refining = false;
+        state.refineProgress = null;
+        state.viewMode = 'global';
+        state.userChoseViewMode = true;
+        render();
+        void fetchGlobalOutline();
+        if (thoughtBoard) {
+          requestAnimationFrame(() => thoughtBoard.fitView({ resetFocus: true }));
+        }
+      }
+
       function renderGlobalFilterBar() {
         const el = document.getElementById('globalFilterBar');
         if (!el) return;
+        const i18n = t();
+        if (IS_SIDEBAR_BOARD && state.drilledSessionId && state.viewMode === 'board') {
+          el.style.display = 'flex';
+          el.innerHTML = [
+            `<button type="button" class="global-action-btn" data-g-cmd="exit-drill">← ${escapeHtml(i18n.boardBackToGlobal)}</button>`,
+            `<span class="global-stat-badge" style="overflow:hidden;text-overflow:ellipsis;max-width:48vw;">${escapeHtml(state.title || state.drilledSessionId.slice(0, 12))}</span>`,
+            `<span style="flex:1;min-width:2px;"></span>`,
+            `<button type="button" class="global-action-btn" data-g-cmd="open-drilled">${ICON_EXTERNAL || ''}<span>${escapeHtml(i18n.globalOpenSession)}</span></button>`
+          ].join('');
+          return;
+        }
         if (state.viewMode !== 'global') {
           el.style.display = 'none';
           return;
         }
-        const i18n = t();
         const st = (state.globalBoard && state.globalBoard.globalStats) || {};
         const countText = typeof i18n.globalSessionsCount === 'function'
           ? i18n.globalSessionsCount(st.totalSessions || 0)
@@ -1114,6 +1164,11 @@
       }
 
       async function handleRefreshClick() {
+        if (state.viewMode === 'global' && IS_SIDEBAR_BOARD) {
+          if (state.globalLoading) return;
+          void fetchGlobalOutline();
+          return;
+        }
         if (!state.conversationId || state.busy) return;
         clearPendingTitleClick();
         const i18n = t();
@@ -1860,6 +1915,7 @@
         if (shellEl) {
           shellEl.classList.toggle('is-board-view', isBoard);
           shellEl.classList.toggle('is-global-view', isGlobal);
+          shellEl.classList.toggle('is-sidebar-board', IS_SIDEBAR_BOARD);
         }
         const viewTreeBtn = document.getElementById('viewTreeBtn');
         const viewBoardBtn = document.getElementById('viewBoardBtn');
@@ -1893,7 +1949,10 @@
               state.refineProgress.sessionTitle ||
               ''
             : '';
-        titleEl.textContent = String(livePreviewTitle || state.title || i18n.defaultTitle).replace(/`/g, '');
+        titleEl.textContent =
+          IS_SIDEBAR_BOARD && isGlobal
+            ? i18n.boardSidebarTitle
+            : String(livePreviewTitle || state.title || i18n.defaultTitle).replace(/`/g, '');
         renderRefineProgressBar();
         if (canPickThread && isBound) {
           titleEl.style.cursor = 'pointer';
@@ -1911,8 +1970,8 @@
         const refreshEl = document.getElementById('refreshBtn');
         refreshEl.innerHTML = ICON_REFRESH;
         refreshEl.title = i18n.refresh;
-        refreshEl.disabled = !isBound;
-        refreshEl.classList.toggle('is-busy', state.busy);
+        refreshEl.disabled = IS_SIDEBAR_BOARD && isGlobal ? false : !isBound;
+        refreshEl.classList.toggle('is-busy', state.busy || (IS_SIDEBAR_BOARD && isGlobal && state.globalLoading));
         const refineEl = document.getElementById('refineBtn');
         if (isBound && state.nodes.length > 0) {
           refineEl.style.display = '';
@@ -2621,14 +2680,15 @@
           thoughtBoard.render({
             board: state.globalBoard,
             conversationId: state.conversationId,
-            sessionTitle: i18n.viewGlobalTip,
+            sessionTitle: IS_SIDEBAR_BOARD ? i18n.boardSidebarTitle : i18n.viewGlobalTip,
             lang: state.lang,
             isBound: true,
             nodesCount: state.globalBoard && Array.isArray(state.globalBoard.cards) ? state.globalBoard.cards.length : 0,
             isFilterActive: false,
             matchesCard: () => true,
             isRefining: state.globalSynthesizing,
-            isStreamingPreview: false
+            isStreamingPreview: false,
+            drillContext: null
           });
         } else if (isBoard && thoughtBoard) {
           const previewBoard =
@@ -2645,7 +2705,14 @@
             isFilterActive: Boolean(state.lens !== 'all' || state.query.trim() || state.fileFilter),
             matchesCard: matchesNode,
             isRefining: state.refining,
-            isStreamingPreview: Boolean(previewBoard)
+            isStreamingPreview: Boolean(previewBoard),
+            drillContext:
+              IS_SIDEBAR_BOARD && state.drilledSessionId
+                ? {
+                    rootLabel: i18n.boardGlobalRoot,
+                    sessionTitle: livePreviewTitle || state.title || state.drilledSessionId.slice(0, 12)
+                  }
+                : null
           });
         }
       }
@@ -2688,7 +2755,11 @@
         }
         if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();
-          setViewMode(state.viewMode === 'board' ? 'tree' : 'board');
+          if (IS_SIDEBAR_BOARD) {
+            if (state.drilledSessionId && state.viewMode === 'board') exitDrilledSession();
+          } else {
+            setViewMode(state.viewMode === 'board' ? 'tree' : 'board');
+          }
           return;
         }
         if (state.viewMode === 'board' || state.viewMode === 'global') {
@@ -3084,6 +3155,10 @@
             }
           } else if (cmd === 'synthesize') {
             void handleGlobalSynthesize();
+          } else if (cmd === 'exit-drill') {
+            exitDrilledSession();
+          } else if (cmd === 'open-drilled' && state.drilledSessionId) {
+            openConversationInHost(state.drilledSessionId);
           }
           return;
         }
@@ -3204,7 +3279,9 @@
       }
 
       render();
-      if (state.conversationId) {
+      if (IS_SIDEBAR_BOARD && !state.conversationId) {
+        void fetchGlobalOutline();
+      } else if (state.conversationId) {
         void fetchOutline(false);
         startLivePoll();
       }
