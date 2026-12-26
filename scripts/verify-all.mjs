@@ -6214,6 +6214,163 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const sidecarMainSrcForBoard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
     assert(sidecarMainSrcForBoard.includes("url.pathname === '/board/'") && sidecarApp.includes("location.pathname === '/board/'"), '/board/ trailing slash stays compatible');
   }
+
+  // 8o. Adaptive initial auto-fit, column packing & viewport space utilization
+  {
+    const blMod = await importRel('lib/browser/board-layout.mjs');
+    const makeFitVm = (numBlocks, cardsPerBlock, opts = {}) => {
+      const blocks = [];
+      const cards = [];
+      const edges = [];
+      let turn = 1;
+      for (let b = 0; b < numBlocks; b += 1) {
+        const bid = `fb-${b + 1}`;
+        const stepIds = [];
+        const nCards = Array.isArray(cardsPerBlock) ? cardsPerBlock[b % cardsPerBlock.length] : cardsPerBlock;
+        for (let c = 0; c < nCards; c += 1) {
+          const cid = `fc-${b + 1}-${c + 1}`;
+          stepIds.push(cid);
+          cards.push({
+            id: cid,
+            blockId: bid,
+            turn: turn++,
+            title: `步骤标题 ${b + 1}.${c + 1}`,
+            conclusion: c % 2 === 0 ? '简明扼要的阶段性结论描述' : '',
+            why: c === 1 ? '转向理由' : '',
+            effectiveStatus: b === numBlocks - 1 && c === nCards - 1 ? 'DOING' : 'DONE',
+            salience: 'spine',
+            touchedFiles: ['a.mjs']
+          });
+        }
+        blocks.push({ id: bid, title: `阶段 ${b + 1}`, colorKey: 'blue', stepIds, isActive: b === numBlocks - 1 });
+        if (opts.shortSkipLabel && stepIds.length >= 3) {
+          edges.push({ id: `fskip-${b}`, fromNodeId: stepIds[0], toNodeId: stepIds[2], type: 'pivots_to', isSemantic: true, label: '方案B' });
+        }
+      }
+      return {
+        boardKind: opts.isGlobal ? 'global' : 'session',
+        blocks,
+        cards,
+        edges,
+        activeBlockId: blocks[blocks.length - 1].id,
+        outcome: opts.withOutcome === false ? null : {
+          decisions: [{ nodeId: cards[0].id, turn: 1, title: '定论 A' }, { nodeId: cards[Math.min(1, cards.length - 1)].id, turn: 2, title: '定论 B' }],
+          files: ['a.mjs', 'b.mjs'],
+          totalFilesCount: 2,
+          artifacts: [],
+          deliverableRefs: ['PR #1'],
+          openItems: [{ nodeId: cards[0].id, turn: 1, text: '待确认' }],
+          verifiedCount: 1,
+          staleCount: 0
+        }
+      };
+    };
+
+    const assertNoOutcomeOverlap = (lay, label) => {
+      if (!lay.outcomeRect) return;
+      const o = lay.outcomeRect;
+      for (const b of lay.blocks) {
+        const hit = o.x < b.x + b.w && o.x + o.w > b.x && o.y < b.y + b.h && o.y + o.h > b.y;
+        assert.equal(hit, false, `${label}: outcomeRect overlaps block ${b.id}`);
+      }
+      for (const c of lay.cards) {
+        const hit = o.x < c.x + c.w && o.x + o.w > c.x && o.y < c.y + c.h && o.y + o.h > c.y;
+        assert.equal(hit, false, `${label}: outcomeRect overlaps card ${c.id}`);
+      }
+    };
+
+    // 1. Wide 1440x820, 4-block board picks 4 cols with crisp zoom & high width fill
+    const vm4 = makeFitVm(4, [3, 3, 3, 3]);
+    const lay4 = blMod.computeBoardLayout(vm4, { mode: 'auto', viewportW: 1440, viewportH: 820, includeOutcome: true });
+    assert.equal(lay4.cols, 4, '1440x820 4-block board selects 4 columns');
+    assertNoOutcomeOverlap(lay4, '4-block');
+    const cam4 = blMod.fitBoardCamera(lay4, 1440, 820);
+    assert(cam4.zoom >= 0.90, `4-block zoom should be >= 0.90, got ${cam4.zoom}`);
+    assert((lay4.contentBounds.width * cam4.zoom) / (1440 - 32) >= 0.85, '4-block fills >= 85% available width');
+
+    // 2. Wide 1440x820, 9-block & 12-block Global Board: >=5 cols, above overview LOD, zero top-clip
+    const vm9 = makeFitVm(9, [4, 3, 3, 4, 2, 3, 3, 2, 3], { isGlobal: true });
+    const lay9 = blMod.computeBoardLayout(vm9, { mode: 'auto', viewportW: 1440, viewportH: 820, includeOutcome: true });
+    assert(lay9.cols >= 5, `9-block global board should pick >=5 cols, got ${lay9.cols}`);
+    assertNoOutcomeOverlap(lay9, '9-block-global');
+    const cam9 = blMod.fitBoardCamera(lay9, 1440, 820, { isGlobal: true });
+    assert(cam9.zoom >= 0.60, `9-block global zoom should stay >= 0.60 (above overview LOD), got ${cam9.zoom}`);
+    assert((lay9.contentBounds.width * cam9.zoom) / (1440 - 32) >= 0.85, '9-block global fills >= 85% available width');
+    assert(cam9.y + lay9.contentBounds.y * cam9.zoom >= 52 - 1, '9-block global Row 1 never clips above safeTop');
+
+    const vm12 = makeFitVm(12, [4, 3, 3, 4, 2, 3, 3, 2, 3, 4, 2, 3], { isGlobal: true });
+    const lay12 = blMod.computeBoardLayout(vm12, { mode: 'auto', viewportW: 1440, viewportH: 820, includeOutcome: true });
+    assert(lay12.cols >= 5, `12-block global board should pick >=5 cols, got ${lay12.cols}`);
+    assertNoOutcomeOverlap(lay12, '12-block-global');
+    const cam12 = blMod.fitBoardCamera(lay12, 1440, 820, { isGlobal: true });
+    assert(cam12.zoom >= 0.60, `12-block global zoom should stay >= 0.60, got ${cam12.zoom}`);
+    assert((lay12.contentBounds.width * cam12.zoom) / (1440 - 32) >= 0.85, '12-block global fills >= 85% available width');
+    assert(cam12.y + lay12.contentBounds.y * cam12.zoom >= 52 - 1, '12-block global Row 1 never clips above safeTop');
+
+    // 3. Split-pane 660x820, 3-block board picks 2 cols with readable zoom >= 0.80
+    const vm3 = makeFitVm(3, [3, 3, 3]);
+    const lay3 = blMod.computeBoardLayout(vm3, { mode: 'auto', viewportW: 660, viewportH: 820, includeOutcome: true });
+    assert.equal(lay3.cols, 2, '660x820 3-block split-pane picks 2 columns');
+    assertNoOutcomeOverlap(lay3, 'split-3');
+    const cam3 = blMod.fitBoardCamera(lay3, 660, 820);
+    assert(cam3.zoom >= 0.80, `660x820 3-block zoom should be >= 0.80, got ${cam3.zoom}`);
+
+    // 4. Small 2-block + outcome on 1280x780 scales up cleanly (<= 1.25) with zero overlap
+    const vm2 = makeFitVm(2, [3, 2]);
+    const lay2 = blMod.computeBoardLayout(vm2, { mode: 'auto', viewportW: 1280, viewportH: 780, includeOutcome: true });
+    assertNoOutcomeOverlap(lay2, 'small-2');
+    const cam2 = blMod.fitBoardCamera(lay2, 1280, 780);
+    assert(cam2.zoom > 1.0 && cam2.zoom <= 1.25, `Small 2-block zoom should be in (1.0, 1.25], got ${cam2.zoom}`);
+    assert((lay2.contentBounds.width * cam2.zoom) / (1280 - 32) >= 0.75, 'Small 2-block fills >= 75% available width');
+
+    // 5. Skinny tall 1-block board on 1440x820 keeps readable zoom floor >= 0.72
+    const vm1 = makeFitVm(1, [14], { withOutcome: false });
+    const lay1 = blMod.computeBoardLayout(vm1, { mode: 'auto', viewportW: 1440, viewportH: 820 });
+    const cam1 = blMod.fitBoardCamera(lay1, 1440, 820);
+    assert(cam1.zoom >= 0.72, `Skinny tall 1-block zoom floor should be >= 0.72, got ${cam1.zoom}`);
+
+    // 6. Narrow vertical 380x760 with short detour label fills >= 82% width
+    const vmV = makeFitVm(2, [3, 3], { shortSkipLabel: true });
+    const layV = blMod.computeBoardLayout(vmV, { mode: 'auto', viewportW: 380, viewportH: 760, includeOutcome: true });
+    assert.equal(layV.mode, 'vertical');
+    const camV = blMod.fitBoardCamera(layV, 380, 760);
+    assert((layV.contentBounds.width * camV.zoom) / 380 >= 0.82, 'Narrow vertical board with short detour label fills >= 82% width');
+
+    // 7. DSH BOARD_LAYOUT_HELPERS parity on adaptive computeBoardLayout & fitBoardCamera
+    const prevWinFit = globalThis.window;
+    let dshModFit = null;
+    globalThis.window = {
+      __ModuleLoader__: { load: (def) => { dshModFit = def; } },
+      localStorage: { getItem: () => null, setItem: () => {} },
+      matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    try {
+      const fakeReq = (name) => name === 'react'
+        ? { Component: class {}, createElement: () => null, Fragment: 'f', useState: () => [null, () => {}], useEffect: () => {}, useMemo: (fn) => fn(), useRef: () => ({ current: null }), useCallback: (fn) => fn }
+        : {};
+      new vm.Script(dshClientJs, { filename: 'dsh-client.js' }).runInThisContext();
+      const dshBl = dshModFit.factory(fakeReq).BOARD_LAYOUT_HELPERS;
+      assert.equal(typeof dshBl.fitBoardCamera, 'function', 'DSH exports fitBoardCamera');
+      const dshLay9 = dshBl.computeBoardLayout(vm9, { mode: 'auto', viewportW: 1440, viewportH: 820, includeOutcome: true });
+      assert.equal(dshLay9.cols, lay9.cols, 'DSH cols matches board-layout.mjs');
+      assert.deepEqual(dshLay9.contentBounds, lay9.contentBounds, 'DSH contentBounds matches board-layout.mjs');
+      assert.deepEqual(
+        dshBl.fitBoardCamera(dshLay9, 1440, 820, { isGlobal: true }),
+        cam9,
+        'DSH fitBoardCamera matches board-layout.mjs'
+      );
+    } finally {
+      globalThis.window = prevWinFit;
+    }
+
+    // 8. Source wiring guards
+    assert(sidecarBoardJs.includes('fitBoardCamera') && sidecarBoardJs.includes('userAdjustedCamera') && sidecarBoardJs.includes('viewportH'), 'board.js wires fitBoardCamera, userAdjustedCamera, and viewportH');
+    assert(sidecarBoardJs.includes('boardFilterKey') && sidecarApp.includes('boardFilterKey'), 'sidecar resets global board fit on boardFilterKey change');
+    assert(dshClientJs.includes('fitBoardCamera') && dshClientJs.includes('userAdjustedCamRef') && dshClientJs.includes('viewportH'), 'dsh-client.js wires fitBoardCamera, userAdjustedCamRef, and viewportH');
+    assert(dshClientJs.includes('global:${sessionId || \'\'}:${globalScope}:${globalTimeWindow}:${globalFilter}'), 'dsh-client.js resets global board fit on filter change');
+  }
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

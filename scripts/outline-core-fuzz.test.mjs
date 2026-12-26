@@ -41,6 +41,7 @@ import {
   ZOOM_MIN,
   clampCamera,
   computeBoardLayout,
+  fitBoardCamera,
   fitWidth,
   fitted,
   focusRect,
@@ -521,17 +522,26 @@ test(`fuzz: thought-chain board flow normalization, view model & layout invarian
     }
 
     for (const mode of ["vertical", "spatial"]) {
-      const layout = computeBoardLayout(vm, { mode, viewportW: mode === "spatial" ? 760 : 360 });
+      const vpW = mode === "spatial" ? Math.floor(580 + rng() * 980) : Math.floor(300 + rng() * 220);
+      const vpH = Math.floor(480 + rng() * 520);
+      const layout = computeBoardLayout(vm, { mode, viewportW: vpW, viewportH: vpH, includeOutcome: rng() < 0.7 });
       assert.ok(Number.isFinite(layout.width) && layout.width > 0, `${label}: invalid layout width`);
       assert.ok(Number.isFinite(layout.height) && layout.height > 0, `${label}: invalid layout height`);
+      assert.ok(layout.contentBounds && layout.contentBounds.width > 0 && layout.contentBounds.height > 0, `${label}: invalid contentBounds`);
       for (let i = 0; i < layout.blocks.length; i += 1) {
         for (let j = i + 1; j < layout.blocks.length; j += 1) {
           assert.equal(rectsOverlap(layout.blocks[i], layout.blocks[j]), false, `${label}: overlapping blocks in ${mode}`);
+        }
+        if (layout.outcomeRect) {
+          assert.equal(rectsOverlap(layout.outcomeRect, layout.blocks[i]), false, `${label}: outcomeRect overlaps block in ${mode}`);
         }
       }
       for (let i = 0; i < layout.cards.length; i += 1) {
         for (let j = i + 1; j < layout.cards.length; j += 1) {
           assert.equal(rectsOverlap(layout.cards[i], layout.cards[j]), false, `${label}: overlapping cards in ${mode}`);
+        }
+        if (layout.outcomeRect) {
+          assert.equal(rectsOverlap(layout.outcomeRect, layout.cards[i]), false, `${label}: outcomeRect overlaps card in ${mode}`);
         }
       }
       const z1 = zoomedAt({ x: 0, y: 0, zoom: 1 }, 100, 100, pick(rng, [0.01, 0.5, 2, 100]));
@@ -540,6 +550,10 @@ test(`fuzz: thought-chain board flow normalization, view model & layout invarian
       assert.ok(Number.isFinite(fc.x) && Number.isFinite(fc.y) && fc.zoom >= 0.45 && fc.zoom <= 1.0, `${label}: fitted camera invalid`);
       const fw = fitWidth({ width: layout.width, height: layout.height }, 360);
       assert.ok(Number.isFinite(fw.x) && Number.isFinite(fw.y) && fw.zoom >= 0.65 && fw.zoom <= 1.0, `${label}: fitWidth camera invalid`);
+      const fbc = fitBoardCamera(layout, vpW, vpH, { isGlobal: rng() < 0.5 });
+      assert.ok(Number.isFinite(fbc.x) && Number.isFinite(fbc.y) && fbc.zoom >= ZOOM_MIN && fbc.zoom <= ZOOM_MAX, `${label}: fitBoardCamera invalid`);
+      const fbcGlobal = fitBoardCamera(layout, vpW, vpH, { isGlobal: true, insets: { top: 52, bottom: 58, left: 16, right: 16 } });
+      assert.ok(fbcGlobal.y + layout.contentBounds.y * fbcGlobal.zoom >= 51, `${label}: fitBoardCamera global top-clipped`);
       const cc = clampCamera({ x: pick(rng, [-9999, 0, 9999]), y: pick(rng, [-9999, 0, 9999]), zoom: z1.zoom }, { width: layout.width, height: layout.height }, 360, 640);
       assert.ok(Number.isFinite(cc.x) && Number.isFinite(cc.y) && cc.zoom >= ZOOM_MIN && cc.zoom <= ZOOM_MAX, `${label}: clampCamera invalid`);
       const tier = getZoomTier(cc.zoom);

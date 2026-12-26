@@ -2689,6 +2689,7 @@
           thoughtBoard.render({
             board: state.globalBoard,
             conversationId: state.conversationId,
+            boardFilterKey: `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}`,
             sessionTitle: IS_SIDEBAR_BOARD ? i18n.boardSidebarTitle : i18n.viewGlobalTip,
             lang: state.lang,
             isBound: true,

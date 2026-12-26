@@ -60,6 +60,10 @@ window.__OUTLINE_BOARD__ = (function () {
     let lastNodesLen = 0;
     let cam = { x: 24, y: 24, zoom: 1 };
     let hasFittedOnce = false;
+    let userAdjustedCamera = false;
+    let lastLayoutVp = { w: 0, h: 0 };
+    let lastFitStructSig = '';
+    let resizeRafId = 0;
     let layoutModeOverride = ''; // '' | 'vertical' | 'spatial'
     let detailModeOverride = ''; // '' | 'spine' | 'full'
     let expandedClusters = new Set();
@@ -380,6 +384,58 @@ window.__OUTLINE_BOARD__ = (function () {
       return Boolean(switcherOpen || zoomPopOpen);
     }
 
+    function getHudSafeInsets(vw, vh) {
+      const fallbackTop = vw > 780 ? 54 : vw > 420 ? 80 : 72;
+      const fallbackBot = vw > 420 ? 58 : 48;
+      const sidePad = vw > 420 ? 16 : 12;
+      if (!dom || !dom.viewport || typeof dom.viewport.getBoundingClientRect !== 'function') {
+        return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
+      }
+      const vpRect = dom.viewport.getBoundingClientRect();
+      if (!vpRect || vpRect.width < 40 || vpRect.height < 40) {
+        return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
+      }
+      let top = 0;
+      const topSelectors = ['.board-breadcrumb-pill', '.board-draft-pill'];
+      if (dom.topHud) {
+        for (const sel of topSelectors) {
+          const el = dom.topHud.querySelector(sel);
+          if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.bottom > vpRect.top) {
+            top = Math.max(top, Math.ceil(r.bottom - vpRect.top + 10));
+          }
+        }
+      }
+      if (dom.quickHud && dom.quickHud.style.display !== 'none' && typeof dom.quickHud.getBoundingClientRect === 'function') {
+        const qr = dom.quickHud.getBoundingClientRect();
+        if (qr.width > 0 && qr.height > 0 && qr.bottom > vpRect.top) {
+          top = Math.max(top, Math.ceil(qr.bottom - vpRect.top + 10));
+        }
+      }
+      let bottom = 0;
+      if (dom.dock && dom.controls && dom.controls.style.display !== 'none' && typeof dom.dock.getBoundingClientRect === 'function') {
+        const dr = dom.dock.getBoundingClientRect();
+        if (dr.width > 0 && dr.height > 0 && dr.top < vpRect.bottom) {
+          bottom = Math.max(bottom, Math.ceil(vpRect.bottom - dr.top + 10));
+        }
+      }
+      const maxTop = Math.round(vh * 0.28);
+      const maxBot = Math.round(vh * 0.22);
+      return {
+        top: Math.min(maxTop, top > 0 ? top : fallbackTop),
+        bottom: Math.min(maxBot, bottom > 0 ? bottom : fallbackBot),
+        left: sidePad,
+        right: sidePad
+      };
+    }
+
+    function computeLayoutStructSig(lay) {
+      if (!lay) return '';
+      const cb = lay.contentBounds || { width: lay.width, height: lay.height };
+      return `${lay.mode}:${lay.cols || 1}:${(lay.blocks || []).length}:${(lay.cards || []).length}:${lay.outcomeRect ? 1 : 0}:${Math.round((Number(cb.width) || 0) / 24)}:${Math.round((Number(cb.height) || 0) / 24)}`;
+    }
+
     function fitCamera(optsFit = {}) {
       const engine = getLayoutEngine();
       if (!engine || !lastLayout) return;
@@ -388,41 +444,57 @@ window.__OUTLINE_BOARD__ = (function () {
         pendingAutoFit = true;
         return;
       }
+      if (!optsFit._fromRender && lastBoardVm && (Math.abs(w - lastLayoutVp.w) >= 12 || Math.abs(h - lastLayoutVp.h) >= 12)) {
+        renderCanvas({
+          forceFit: true,
+          animateFit: Boolean(optsFit.animate),
+          resetFocus: Boolean(optsFit.resetFocus)
+        });
+        return;
+      }
       pendingAutoFit = false;
       if (optsFit.resetFocus) {
+        userAdjustedCamera = false;
         focusedTickIdx = -1;
         selectedCardId = null;
         switcherOpen = false;
         zoomPopOpen = false;
       }
-      const padTop = w >= 420 ? 64 : 52;
-      const padBot = w >= 420 ? 68 : 56;
-      const availH = Math.max(80, h - padTop - padBot);
-      if (lastLayout.mode === 'vertical') {
-        const focusY = lastLayout.activeBlockRect ? Math.max(0, lastLayout.activeBlockRect.y - 12) : 0;
-        cam = engine.fitWidth(
-          { width: lastLayout.width, height: lastLayout.height },
-          w,
-          { pad: 16, minZoom: 0.65, maxZoom: 1.0, focusY }
-        );
-        const scaledH = lastLayout.height * cam.zoom;
-        if (scaledH <= availH) {
-          cam.y = padTop + (availH - scaledH) / 2;
-        } else {
-          const minY = h - padBot - scaledH;
-          if (cam.y < minY) cam.y = minY;
-          if (cam.y > padTop) cam.y = padTop;
-        }
+      const insets = getHudSafeInsets(w, h);
+      if (typeof engine.fitBoardCamera === 'function') {
+        cam = engine.fitBoardCamera(lastLayout, w, h, {
+          insets,
+          isGlobal: isGlobalBoard()
+        });
       } else {
-        const fitCam = engine.fitted(
-          { width: lastLayout.width, height: lastLayout.height },
-          w,
-          availH,
-          { pad: 28, minZoom: 0.45, maxZoom: 1.0 }
-        );
-        cam = { x: fitCam.x, y: padTop + fitCam.y, zoom: fitCam.zoom };
+        const availH = Math.max(80, h - insets.top - insets.bottom);
+        if (lastLayout.mode === 'vertical') {
+          const focusY = lastLayout.activeBlockRect ? Math.max(0, lastLayout.activeBlockRect.y - 12) : 0;
+          cam = engine.fitWidth(
+            { width: lastLayout.width, height: lastLayout.height },
+            w,
+            { pad: 16, minZoom: 0.65, maxZoom: 1.0, focusY }
+          );
+          const scaledH = lastLayout.height * cam.zoom;
+          if (scaledH <= availH) {
+            cam.y = insets.top + (availH - scaledH) / 2;
+          } else {
+            const minY = h - insets.bottom - scaledH;
+            if (cam.y < minY) cam.y = minY;
+            if (cam.y > insets.top) cam.y = insets.top;
+          }
+        } else {
+          const fitCam = engine.fitted(
+            { width: lastLayout.width, height: lastLayout.height },
+            w,
+            availH,
+            { pad: 24, minZoom: 0.45, maxZoom: 1.0 }
+          );
+          cam = { x: fitCam.x, y: insets.top + fitCam.y, zoom: fitCam.zoom };
+        }
       }
       hasFittedOnce = true;
+      lastFitStructSig = computeLayoutStructSig(lastLayout);
       applyTransform({ animate: Boolean(optsFit.animate) });
       if (optsFit.resetFocus) {
         renderSelectionState();
@@ -482,6 +554,7 @@ window.__OUTLINE_BOARD__ = (function () {
         y: centerY - cy * targetZoom,
         zoom: targetZoom
       };
+      userAdjustedCamera = true;
       selectedCardId = nodeId;
       lastFocusedBlockId = rect.blockId || lastFocusedBlockId;
       syncFocusedTickFromCard(nodeId);
@@ -530,6 +603,7 @@ window.__OUTLINE_BOARD__ = (function () {
           ? engine.focusRect(blkRect, w, availH, { pad: 24, minZoom: 0.55, maxZoom: 1.0 })
           : { x: w / 2 - (blkRect.x + blkRect.w / 2) * cam.zoom, y: availH / 2 - (blkRect.y + blkRect.h / 2) * cam.zoom, zoom: cam.zoom };
       cam = { x: nextCam.x, y: padTop + nextCam.y, zoom: nextCam.zoom };
+      userAdjustedCamera = true;
       applyTransform({ animate: optsFocus.animate !== false });
       renderPivotStrip();
       if (optsFocus.pulse !== false) triggerPulse(blockId, null);
@@ -573,6 +647,7 @@ window.__OUTLINE_BOARD__ = (function () {
         cam = { x: nc.x, y: padTop + nc.y, zoom: nc.zoom };
       }
       lastFocusedBlockId = targetBlkId || lastFocusedBlockId;
+      userAdjustedCamera = true;
       applyTransform({ animate: true });
       renderPivotStrip();
       triggerPulse(targetBlkId, targetCardId);
@@ -605,6 +680,7 @@ window.__OUTLINE_BOARD__ = (function () {
         typeof engine.focusRect === 'function'
           ? engine.focusRect(r, w, h, { pad: 44, minZoom: 0.65, maxZoom: 1.0 })
           : { x: w / 2 - (r.x + r.w / 2), y: h / 2 - (r.y + r.h / 2), zoom: 1.0 };
+      userAdjustedCamera = true;
       applyTransform({ animate: true });
     }
 
@@ -629,6 +705,7 @@ window.__OUTLINE_BOARD__ = (function () {
         collapsedBlockIds.clear();
       }
       switcherOpen = false;
+      userAdjustedCamera = false;
       renderCanvas({ forceFit: true });
     }
 
@@ -1189,7 +1266,11 @@ window.__OUTLINE_BOARD__ = (function () {
       stageEl.classList.toggle('is-refining-board', Boolean(isRefiningFlag && !isStreamingPreviewFlag));
 
       const vp = getViewportSize();
+      if (vp.w < 40 || vp.h < 40) {
+        pendingAutoFit = true;
+      }
       const effectiveViewportW = vp.w > 40 ? vp.w : (stageEl.clientWidth || window.innerWidth || 380);
+      const effectiveViewportH = vp.h > 40 ? vp.h : (stageEl.clientHeight || window.innerHeight || 640);
       const prevMode = lastLayout ? lastLayout.mode : '';
 
       const matchSet = new Set();
@@ -1204,6 +1285,7 @@ window.__OUTLINE_BOARD__ = (function () {
         ? engine.computeBoardLayout(lastBoardVm, {
             mode: layoutModeOverride || 'auto',
             viewportW: effectiveViewportW,
+            viewportH: effectiveViewportH,
             detailMode: activeDetailMode,
             expandedClusters,
             collapsedBlockIds,
@@ -1212,6 +1294,7 @@ window.__OUTLINE_BOARD__ = (function () {
           })
         : null;
       if (!lastLayout) return;
+      lastLayoutVp = { w: effectiveViewportW, h: effectiveViewportH };
 
       lastTicks = engine && typeof engine.buildScrubberTicks === 'function'
         ? engine.buildScrubberTicks(lastLayout, lastBoardVm)
@@ -1470,8 +1553,19 @@ window.__OUTLINE_BOARD__ = (function () {
       renderSelectionState();
       renderInspector();
 
-      if (optsRender.forceFit || !hasFittedOnce || pendingAutoFit || (prevMode && prevMode !== lastLayout.mode)) {
-        fitCamera();
+      const nextStructSig = computeLayoutStructSig(lastLayout);
+      const shouldAutoFit =
+        optsRender.forceFit ||
+        !hasFittedOnce ||
+        pendingAutoFit ||
+        (prevMode && prevMode !== lastLayout.mode) ||
+        (!userAdjustedCamera && lastFitStructSig && nextStructSig !== lastFitStructSig);
+      if (shouldAutoFit) {
+        fitCamera({
+          _fromRender: true,
+          animate: Boolean(optsRender.animateFit),
+          resetFocus: Boolean(optsRender.resetFocus)
+        });
       } else {
         applyTransform();
       }
@@ -1512,6 +1606,7 @@ window.__OUTLINE_BOARD__ = (function () {
         const engine = getLayoutEngine();
         if (!engine || !lastLayout) return;
         stopCamAnimation();
+        userAdjustedCamera = true;
         e.preventDefault();
         const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;
         const dx = (Number(e.deltaX) || 0) * scale;
@@ -1581,6 +1676,7 @@ window.__OUTLINE_BOARD__ = (function () {
         const dy = e.clientY - panDrag.lastY;
         panDrag.lastX = e.clientX;
         panDrag.lastY = e.clientY;
+        userAdjustedCamera = true;
         cam = engine.panned(cam, dx, dy);
         applyTransform();
       });
@@ -1753,6 +1849,7 @@ window.__OUTLINE_BOARD__ = (function () {
           const targetZoom = Number(zoomPresetBtn.getAttribute('data-board-zoom-preset')) || 1;
           if (engine) {
             const { w, h } = getViewportSize();
+            userAdjustedCamera = true;
             cam = engine.zoomedAt(cam, w / 2, h / 2, targetZoom / cam.zoom);
             applyTransform({ animate: true });
           }
@@ -1796,6 +1893,7 @@ window.__OUTLINE_BOARD__ = (function () {
         if (detailBtn) {
           detailModeOverride = detailBtn.getAttribute('data-board-detail') === 'spine' ? 'spine' : 'full';
           zoomPopOpen = false;
+          userAdjustedCamera = false;
           renderCanvas({ forceFit: true });
           return;
         }
@@ -1826,15 +1924,18 @@ window.__OUTLINE_BOARD__ = (function () {
           const engine = getLayoutEngine();
           if (cmd === 'zoom-out' && engine) {
             const { w, h } = getViewportSize();
+            userAdjustedCamera = true;
             cam = engine.zoomedAt(cam, w / 2, h / 2, 0.84);
             applyTransform();
           } else if (cmd === 'zoom-in' && engine) {
             const { w, h } = getViewportSize();
+            userAdjustedCamera = true;
             cam = engine.zoomedAt(cam, w / 2, h / 2, 1.19);
             applyTransform();
           } else if (cmd === 'zoom-reset') {
             if (engine) {
               const { w, h } = getViewportSize();
+              userAdjustedCamera = true;
               cam = engine.zoomedAt(cam, w / 2, h / 2, 1 / cam.zoom);
               applyTransform({ animate: true });
             }
@@ -1855,6 +1956,7 @@ window.__OUTLINE_BOARD__ = (function () {
           } else if (cmd === 'toggle-mode') {
             const cur = (lastLayout && lastLayout.mode) || 'vertical';
             layoutModeOverride = cur === 'vertical' ? 'spatial' : 'vertical';
+            userAdjustedCamera = false;
             renderCanvas({ forceFit: true });
           } else if (cmd === 'copy-mermaid') {
             zoomPopOpen = false;
@@ -1955,18 +2057,26 @@ window.__OUTLINE_BOARD__ = (function () {
 
       if (typeof ResizeObserver === 'function') {
         resizeObs = new ResizeObserver(() => {
-          if (!stageEl || stageEl.style.display === 'none' || !lastBoardVm) return;
-          if (pendingAutoFit) {
-            fitCamera();
-            return;
-          }
-          if (!layoutModeOverride && lastLayout) {
-            const { w } = getViewportSize();
-            const wanted = w >= 560 ? 'spatial' : 'vertical';
-            if (w >= 40 && wanted !== lastLayout.mode) {
+          if (resizeRafId) return;
+          resizeRafId = requestAnimationFrame(() => {
+            resizeRafId = 0;
+            if (!stageEl || stageEl.style.display === 'none' || !lastBoardVm) return;
+            const { w, h } = getViewportSize();
+            if (w < 40 || h < 40) return;
+            if (pendingAutoFit) {
               renderCanvas({ forceFit: true });
+              return;
             }
-          }
+            const crossedMode = Boolean(
+              !layoutModeOverride && lastLayout && (w >= 560 ? 'spatial' : 'vertical') !== lastLayout.mode
+            );
+            const sizeChanged = Math.abs(w - lastLayoutVp.w) >= 12 || Math.abs(h - lastLayoutVp.h) >= 12;
+            if (crossedMode || (!userAdjustedCamera && sizeChanged)) {
+              renderCanvas({ forceFit: true });
+            } else if (lastLayout) {
+              applyTransform();
+            }
+          });
         });
         resizeObs.observe(dom.viewport);
       }
@@ -1977,10 +2087,13 @@ window.__OUTLINE_BOARD__ = (function () {
         const p = params || {};
         const isGlobalNext = Boolean(p.board && p.board.boardKind === 'global');
         lastRealConvId = String(p.conversationId || '');
-        const convKey = isGlobalNext ? `__global__:${lastRealConvId}` : lastRealConvId;
+        const convKey = isGlobalNext ? `__global__:${lastRealConvId}:${p.boardFilterKey || ''}` : lastRealConvId;
         if (convKey !== lastConvKey) {
           lastConvKey = convKey;
           hasFittedOnce = false;
+          userAdjustedCamera = false;
+          lastFitStructSig = '';
+          lastLayoutVp = { w: 0, h: 0 };
           selectedCardId = null;
           hoveredCardId = null;
           focusedTickIdx = -1;
