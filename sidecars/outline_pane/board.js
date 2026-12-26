@@ -1476,12 +1476,6 @@ window.__OUTLINE_BOARD__ = (function () {
         el.classList.toggle('is-hover', idx === scrubHoverIdx);
         el.classList.toggle('is-active', idx === focusedTickIdx);
       });
-      if (focusedTickIdx >= 0) {
-        const actEl = dom.ticksTrack.querySelector(`[data-tick-idx="${focusedTickIdx}"]`);
-        if (actEl && typeof actEl.scrollIntoView === 'function') {
-          actEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
-      }
     }
 
     function bindEvents() {
