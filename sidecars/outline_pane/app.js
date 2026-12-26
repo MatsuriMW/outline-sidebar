@@ -487,16 +487,144 @@
         return { startMs, endMs };
       }
 
+      const CLIENT_CACHE_PREFIX = 'ol-pane-cache:';
+      const CLIENT_CACHE_MAX = 20;
+      const CLIENT_CACHE_MAX_BYTES = 160 * 1024;
+      const sessionPayloadCache = new Map();
+      const globalBoardCache = new Map();
+
+      function lruMapSet(map, key, value, max) {
+        if (map.has(key)) map.delete(key);
+        else if (map.size >= max) {
+          const oldest = map.keys().next().value;
+          if (oldest !== undefined) map.delete(oldest);
+        }
+        map.set(key, value);
+      }
+
+      function pruneClientOutlineStorage(keepCount) {
+        if (typeof localStorage === 'undefined') return;
+        const entries = [];
+        try {
+          for (let i = 0; i < localStorage.length; i += 1) {
+            const k = localStorage.key(i);
+            if (!k || !k.startsWith(CLIENT_CACHE_PREFIX)) continue;
+            let at = 0;
+            try {
+              const parsed = JSON.parse(localStorage.getItem(k) || '');
+              at = Number(parsed && parsed.at) || 0;
+            } catch (_) {}
+            entries.push({ k, at });
+          }
+          if (entries.length <= keepCount) return;
+          entries.sort((a, b) => b.at - a.at);
+          for (const item of entries.slice(Math.max(0, keepCount))) {
+            try { localStorage.removeItem(item.k); } catch (_) {}
+          }
+        } catch (_) {}
+      }
+
+      function readClientOutlineCache(convId) {
+        const cid = String(convId || '').trim();
+        if (!cid) return null;
+        const mem = sessionPayloadCache.get(cid);
+        if (mem && Array.isArray(mem.nodes)) {
+          sessionPayloadCache.delete(cid);
+          sessionPayloadCache.set(cid, mem);
+          return mem;
+        }
+        try {
+          if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(CLIENT_CACHE_PREFIX + cid);
+            if (raw) {
+              const hit = JSON.parse(raw);
+              if (hit && hit.payload && Array.isArray(hit.payload.nodes)) {
+                lruMapSet(sessionPayloadCache, cid, hit.payload, 16);
+                return hit.payload;
+              }
+            }
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function writeClientOutlineCache(convId, payload) {
+        const cid = String(convId || '').trim();
+        if (!cid || !payload || !Array.isArray(payload.nodes)) return;
+        const slim = payload.markdown !== undefined ? { ...payload, markdown: undefined } : payload;
+        lruMapSet(sessionPayloadCache, cid, slim, 16);
+        try {
+          if (typeof localStorage === 'undefined') return;
+          const serialized = JSON.stringify({ at: Date.now(), payload: slim });
+          if (serialized.length > CLIENT_CACHE_MAX_BYTES) return;
+          const key = CLIENT_CACHE_PREFIX + cid;
+          try {
+            localStorage.setItem(key, serialized);
+          } catch (_) {
+            pruneClientOutlineStorage(Math.floor(CLIENT_CACHE_MAX / 2));
+            try { localStorage.setItem(key, serialized); } catch (_) {}
+          }
+          pruneClientOutlineStorage(CLIENT_CACHE_MAX);
+        } catch (_) {}
+      }
+
+      function getGlobalCacheKey() {
+        return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
+      }
+
+      const derivedIndexCache = { nodesRef: null, conflictsRef: null, result: null };
+      let staticIconsInitialized = false;
+      let lastFoldIconState = null;
+
       function computeDerivedIndexes(nodes) {
+        if (
+          derivedIndexCache.result &&
+          derivedIndexCache.nodesRef === nodes &&
+          derivedIndexCache.conflictsRef === state.branchFileConflicts
+        ) {
+          return derivedIndexCache.result;
+        }
         const densityIdx = buildDensityIndexes(nodes, getEffectiveStatus);
         const fileToNodes = new Map();
         const staleCauseMap = new Map();
+        let nonGroupCount = 0;
+        let qaCount = 0;
+        let concCount = 0;
+        let openOrStaleCount = 0;
 
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
+          nonGroupCount += 1;
+          if (isQuestionNode(n)) qaCount += 1;
+          if (n.question || n.conclusion) concCount += 1;
+          const effSt = getEffectiveStatus(n);
+          if (
+            n.isStale ||
+            (n.isStatusManual
+              ? isOpenStatus(effSt)
+              : isOpenStatus(effSt) || (n.openItems && n.openItems.length > 0))
+          ) {
+            openOrStaleCount += 1;
+          }
           for (const f of n.touchedFiles || []) {
             if (!fileToNodes.has(f)) fileToNodes.set(f, []);
             fileToNodes.get(f).push(n);
+          }
+        }
+        if (nonGroupCount === 0 && nodes.length > 0) {
+          for (const n of nodes) {
+            if (!n) continue;
+            if (isQuestionNode(n)) qaCount += 1;
+            if (n.question || n.conclusion) concCount += 1;
+            const effSt = getEffectiveStatus(n);
+            if (
+              n.isStale ||
+              (n.isStatusManual
+                ? isOpenStatus(effSt)
+                : isOpenStatus(effSt) || (n.openItems && n.openItems.length > 0))
+            ) {
+              openOrStaleCount += 1;
+            }
           }
         }
 
@@ -522,7 +650,17 @@
             ? normalizeBranchFileConflictsMap(state.branchFileConflicts)
             : new Map();
 
-        return { ...densityIdx, fileToNodes, staleCauseMap, branchFileConflicts };
+        const counts = {
+          countableCount: nonGroupCount > 0 ? nonGroupCount : nodes.length,
+          qaCount,
+          concCount,
+          openOrStaleCount
+        };
+        const result = { ...densityIdx, fileToNodes, staleCauseMap, branchFileConflicts, counts };
+        derivedIndexCache.nodesRef = nodes;
+        derivedIndexCache.conflictsRef = state.branchFileConflicts;
+        derivedIndexCache.result = result;
+        return result;
       }
 
       function applyBoundConversationId(nextConvId, initialPayload) {
@@ -582,8 +720,14 @@
         if (initialPayload && Array.isArray(initialPayload.nodes)) {
           ingestPayload(initialPayload);
         } else {
-          render();
-          void fetchOutline(false);
+          const cached = readClientOutlineCache(cleanId);
+          if (cached) {
+            ingestPayload(cached, { fromCache: true });
+            void fetchOutline(true, { useSince: true });
+          } else {
+            render();
+            void fetchOutline(false);
+          }
         }
         startLivePoll();
       }
@@ -740,6 +884,18 @@
 
       async function fetchGlobalOutline() {
         if (state.globalLoading) return;
+        const gKey = getGlobalCacheKey();
+        const cachedSnap = globalBoardCache.get(gKey);
+        const restoredSig =
+          cachedSnap && cachedSnap.board && cachedSnap.sig ? cachedSnap.sig : '';
+        if (cachedSnap && cachedSnap.board) {
+          state.globalBoard = cachedSnap.board;
+          state.globalMarkdown = cachedSnap.markdown || '';
+          state.globalPartialSync = Boolean(cachedSnap.partialSync);
+          state.globalHasSynthesis = Boolean(cachedSnap.hasSynthesis);
+          if (cachedSnap.host) state.globalHost = cachedSnap.host;
+          if (state.viewMode === 'global') render();
+        }
         state.globalLoading = true;
         renderGlobalFilterBar();
         try {
@@ -752,14 +908,30 @@
           if (state.conversationId) qs.set('conversationId', state.conversationId);
           const ws = state.workspace || state.hostWorkspaceRoot || '';
           if (ws) qs.set('workspace', ws);
+          if (restoredSig) qs.set('sinceSig', restoredSig);
           const res = await apiFetch(`/api/global-outline?${qs.toString()}`);
           const data = await res.json();
+          if (data && data.ok && data.unchanged) {
+            if (cachedSnap && data.globalSig) {
+              cachedSnap.sig = data.globalSig;
+            }
+            return;
+          }
           if (data && data.ok && data.value) {
-            state.globalBoard = data.value.board || null;
-            state.globalMarkdown = data.value.markdown || '';
-            state.globalPartialSync = Boolean(data.value.partialSync);
-            state.globalHasSynthesis = Boolean(data.value.hasSynthesis);
-            state.globalHost = data.value.host || '';
+            const val = data.value;
+            state.globalBoard = val.board || null;
+            state.globalMarkdown = val.markdown || '';
+            state.globalPartialSync = Boolean(val.partialSync);
+            state.globalHasSynthesis = Boolean(val.hasSynthesis);
+            state.globalHost = val.host || '';
+            lruMapSet(globalBoardCache, gKey, {
+              sig: val.globalSig || '',
+              board: state.globalBoard,
+              markdown: state.globalMarkdown,
+              partialSync: state.globalPartialSync,
+              hasSynthesis: state.globalHasSynthesis,
+              host: state.globalHost
+            }, 8);
           }
         } catch (err) {
           showToast((err && err.message) || t().failed);
@@ -774,6 +946,7 @@
         state.globalSynthesizing = true;
         renderGlobalFilterBar();
         try {
+          const gKey = getGlobalCacheKey();
           const res = await apiFetch('/api/global-action', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -789,10 +962,21 @@
           });
           const data = await res.json();
           if (data && data.ok && data.value) {
-            state.globalBoard = data.value.board || null;
-            state.globalMarkdown = data.value.markdown || '';
-            state.globalPartialSync = Boolean(data.value.partialSync);
-            state.globalHasSynthesis = Boolean(data.value.hasSynthesis);
+            const val = data.value;
+            state.globalBoard = val.board || null;
+            state.globalMarkdown = val.markdown || '';
+            state.globalPartialSync = Boolean(val.partialSync);
+            state.globalHasSynthesis = Boolean(val.hasSynthesis);
+            state.globalHost = val.host || state.globalHost || '';
+            globalBoardCache.clear();
+            lruMapSet(globalBoardCache, gKey, {
+              sig: val.globalSig || '',
+              board: state.globalBoard,
+              markdown: state.globalMarkdown,
+              partialSync: state.globalPartialSync,
+              hasSynthesis: state.globalHasSynthesis,
+              host: state.globalHost
+            }, 8);
             showToast(t().globalSynthesized);
           } else {
             showToast((data && data.error) || t().failed);
@@ -831,6 +1015,16 @@
         state.refineProgress = null;
         state.viewMode = 'global';
         state.userChoseViewMode = true;
+        if (!state.globalBoard) {
+          const cached = globalBoardCache.get(getGlobalCacheKey());
+          if (cached && cached.board) {
+            state.globalBoard = cached.board;
+            state.globalMarkdown = cached.markdown || '';
+            state.globalPartialSync = Boolean(cached.partialSync);
+            state.globalHasSynthesis = Boolean(cached.hasSynthesis);
+            if (cached.host) state.globalHost = cached.host;
+          }
+        }
         render();
         void fetchGlobalOutline();
         if (thoughtBoard) {
@@ -1646,7 +1840,7 @@
         }
       }
 
-      function ingestPayload(payload) {
+      function ingestPayload(payload, { fromCache = false } = {}) {
         if (!payload || typeof payload !== 'object') return;
         if (payload.conversationId && state.conversationId && payload.conversationId !== state.conversationId) {
           return;
@@ -1674,6 +1868,9 @@
           state.swarmParent = payload.swarmParent || null;
           state.resumeBanner = payload.resumeBanner || null;
           state.stats = payload.stats || state.stats;
+          if (!fromCache && state.conversationId) {
+            writeClientOutlineCache(state.conversationId, payload);
+          }
           recomputeUiLang();
 
           const indexes = computeDerivedIndexes(state.nodes);
@@ -1971,20 +2168,34 @@
           titleEl.title = '';
         }
         const mdEl = document.getElementById('copyMdQuickBtn');
-        mdEl.innerHTML = ICON_MD;
+        const refreshEl = document.getElementById('refreshBtn');
+        const upBtnEl = document.getElementById('updateCheckBtn');
+        if (!staticIconsInitialized) {
+          mdEl.innerHTML = ICON_MD;
+          refreshEl.innerHTML = ICON_REFRESH;
+          document.getElementById('lblAll').innerHTML = ICON_LENS_ALL;
+          const lblQaEl = document.getElementById('lblQa');
+          if (lblQaEl) lblQaEl.innerHTML = ICON_QA;
+          document.getElementById('lblConc').innerHTML = ICON_DECIDED;
+          document.getElementById('lblOpen').innerHTML = ICON_OPEN;
+          if (upBtnEl) upBtnEl.innerHTML = ICON_UPDATE;
+          const refineBtnInit = document.getElementById('refineBtn');
+          if (refineBtnInit) refineBtnInit.innerHTML = ICON_REFINE;
+          staticIconsInitialized = true;
+        }
         mdEl.title = i18n.copyMd;
         const foldEl = document.getElementById('foldAllBtn');
-        foldEl.innerHTML = state.foldAllChildren ? ICON_UNFOLD_ALL : ICON_FOLD_ALL;
+        if (lastFoldIconState !== state.foldAllChildren) {
+          foldEl.innerHTML = state.foldAllChildren ? ICON_UNFOLD_ALL : ICON_FOLD_ALL;
+          lastFoldIconState = state.foldAllChildren;
+        }
         foldEl.title = state.foldAllChildren ? i18n.unfoldSub : i18n.foldSub;
-        const refreshEl = document.getElementById('refreshBtn');
-        refreshEl.innerHTML = ICON_REFRESH;
         refreshEl.title = i18n.refresh;
         refreshEl.disabled = IS_SIDEBAR_BOARD && isGlobal ? false : !isBound;
         refreshEl.classList.toggle('is-busy', state.busy || (IS_SIDEBAR_BOARD && isGlobal && state.globalLoading));
         const refineEl = document.getElementById('refineBtn');
         if (isBound && state.nodes.length > 0) {
           refineEl.style.display = '';
-          refineEl.innerHTML = ICON_REFINE;
           refineEl.title = state.refining
             ? i18n.refining
             : state.refined && state.hasUnrefinedTurns
@@ -1996,11 +2207,6 @@
         } else {
           refineEl.style.display = 'none';
         }
-        document.getElementById('lblAll').innerHTML = ICON_LENS_ALL;
-        const lblQaEl = document.getElementById('lblQa');
-        if (lblQaEl) lblQaEl.innerHTML = ICON_QA;
-        document.getElementById('lblConc').innerHTML = ICON_DECIDED;
-        document.getElementById('lblOpen').innerHTML = ICON_OPEN;
         document.getElementById('lensAllBtn').title = i18n.all;
         const lensQaBtn = document.getElementById('lensQaBtn');
         if (lensQaBtn) lensQaBtn.title = i18n.qaTip;
@@ -2024,26 +2230,13 @@
           }
         }
 
-        const nonGroupNodes = nodes.filter((n) => !n.isTopicGroup);
-        const countableNodes = nonGroupNodes.length > 0 ? nonGroupNodes : nodes;
-        const qaCount = countableNodes.filter(isQuestionNode).length;
-        const concCount = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
-        const openOrStaleCount = countableNodes.filter((n) => {
-          const effSt = getEffectiveStatus(n);
-          return Boolean(
-            n.isStale ||
-              (n.isStatusManual
-                ? isOpenStatus(effSt)
-                : isOpenStatus(effSt) || (n.openItems && n.openItems.length > 0))
-          );
-        }).length;
-        document.getElementById('cntAll').textContent = String(countableNodes.length);
+        const counts = indexes.counts || { countableCount: nodes.length, qaCount: 0, concCount: 0, openOrStaleCount: 0 };
+        document.getElementById('cntAll').textContent = String(counts.countableCount);
         const cntQaEl = document.getElementById('cntQa');
-        if (cntQaEl) cntQaEl.textContent = String(qaCount);
-        document.getElementById('cntConc').textContent = String(concCount);
-        document.getElementById('cntOpen').textContent = String(openOrStaleCount);
+        if (cntQaEl) cntQaEl.textContent = String(counts.qaCount);
+        document.getElementById('cntConc').textContent = String(counts.concCount);
+        document.getElementById('cntOpen').textContent = String(counts.openOrStaleCount);
 
-        const upBtnEl = document.getElementById('updateCheckBtn');
         const activeUp =
           state.updateInfo && state.updateInfo.latestVersion && state.updateInfo.latestVersion !== state.dismissedUpdateVersion
             ? state.updateInfo
@@ -2052,7 +2245,6 @@
           ? state.dismissedUpdateInfo
           : null;
         if (upBtnEl) {
-          upBtnEl.innerHTML = ICON_UPDATE;
           upBtnEl.classList.toggle('has-update', Boolean(activeUp));
           upBtnEl.classList.toggle('has-dismissed-update', Boolean(dismissedUp));
           upBtnEl.classList.toggle('is-checking', state.updateChecking);
@@ -2124,7 +2316,11 @@
           spBar.style.display = 'none';
         }
 
-        const bannerEl = document.getElementById('resumeBanner');
+        if (isBoard) {
+          state._treeDomStale = true;
+        } else {
+          state._treeDomStale = false;
+          const bannerEl = document.getElementById('resumeBanner');
         const rb = state.resumeBanner;
         const pinnedAnchors = rb && Array.isArray(rb.pinnedAnchors) ? rb.pinnedAnchors : [];
         if (rb && (rb.activeTopic || rb.latestConclusion || rb.openAnchor || pinnedAnchors.length > 0)) {
@@ -2684,7 +2880,9 @@
         }
         syncInteractiveClasses(indexes);
         attentionRuler.updateViewportRail();
+        }
 
+        const filterStateKey = `${state.lens}|${state.query}|${state.fileFilter}`;
         if (isGlobal && thoughtBoard) {
           thoughtBoard.render({
             board: state.globalBoard,
@@ -2695,6 +2893,7 @@
             isBound: true,
             nodesCount: state.globalBoard && Array.isArray(state.globalBoard.cards) ? state.globalBoard.cards.length : 0,
             isFilterActive: false,
+            filterStateKey: '',
             matchesCard: () => true,
             isRefining: state.globalSynthesizing,
             isStreamingPreview: false,
@@ -2713,6 +2912,7 @@
             isBound,
             nodesCount: nodes.length,
             isFilterActive: Boolean(state.lens !== 'all' || state.query.trim() || state.fileFilter),
+            filterStateKey,
             matchesCard: matchesNode,
             isRefining: state.refining,
             isStreamingPreview: Boolean(previewBoard),
@@ -3301,11 +3501,20 @@
         }).catch(() => {});
       }
 
-      render();
       if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+        render();
         void fetchGlobalOutline();
       } else if (state.conversationId) {
-        void fetchOutline(false);
+        const cached = readClientOutlineCache(state.conversationId);
+        if (cached) {
+          ingestPayload(cached, { fromCache: true });
+          void fetchOutline(true, { useSince: true });
+        } else {
+          render();
+          void fetchOutline(false);
+        }
         startLivePoll();
+      } else {
+        render();
       }
     })();

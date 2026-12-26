@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { ensureDirSync } from '../lib/fs-utils.mjs';
 import {
   MAX_DEPTH,
   buildNodesFromMessages,
@@ -27,7 +28,7 @@ export function getWorkBuddyStoreDir() {
     process.env.OUTLINE_WORKBUDDY_DATA_DIR ||
     process.env.CODEBUDDY_PLUGIN_DATA ||
     path.join(getPrimaryWorkBuddyHome(), 'plugin-data', 'outline-sidebar');
-  fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
+  ensureDirSync(path.join(dir, 'sessions'));
   return dir;
 }
 
@@ -40,6 +41,7 @@ const persistence = createSessionPersistence({
 export const getWorkBuddySessionPath = persistence.getSessionPath;
 export const requireSessionId = persistence.requireId;
 export const loadWorkBuddySession = persistence.loadSession;
+export const loadWorkBuddySessionReadOnly = persistence.loadSessionReadOnly;
 export const saveWorkBuddySession = persistence.saveSession;
 
 function readTranscriptTurns(sessionId, roots) {

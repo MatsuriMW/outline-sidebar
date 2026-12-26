@@ -25,6 +25,7 @@ import {
   clearWorkBuddyOutlineSession,
   getWorkBuddyStoreDir,
   loadWorkBuddySession,
+  loadWorkBuddySessionReadOnly,
   recordWorkBuddyTurnNode,
   refineWorkBuddyOutline,
   regroupWorkBuddyOutlineNodes,
@@ -424,7 +425,7 @@ export async function handleRpcRequest(msg) {
         const sid = resolveRequiredSessionId(args, meta);
         const lens = args.lens || 'all';
         const wantsSync = args.sync === true || args.sync === '1' || args.sync === 'true';
-        const session = wantsSync ? syncWorkBuddySession(sid) : loadWorkBuddySession(sid);
+        const session = wantsSync ? syncWorkBuddySession(sid) : loadWorkBuddySessionReadOnly(sid);
         const since = Number(args.since);
         const updateInfo = updateChecker.getUpdateInfo();
         const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });

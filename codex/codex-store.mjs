@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ensureDirSync } from '../lib/fs-utils.mjs';
 import {
   MAX_DEPTH,
   buildNodesFromMessages,
@@ -32,7 +33,7 @@ export function getCodexStoreDir() {
   const dir =
     process.env.OUTLINE_CODEX_DATA_DIR ||
     path.join(os.homedir(), '.codex', 'plugin-data', 'outline-sidebar');
-  fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
+  ensureDirSync(path.join(dir, 'sessions'));
   return dir;
 }
 
@@ -45,6 +46,7 @@ const persistence = createSessionPersistence({
 export const getCodexSessionPath = persistence.getSessionPath;
 export const requireThreadId = persistence.requireId;
 export const loadCodexSession = persistence.loadSession;
+export const loadCodexSessionReadOnly = persistence.loadSessionReadOnly;
 export const saveCodexSession = persistence.saveSession;
 
 function readTranscriptTurns(threadId, roots, meta = undefined) {
@@ -146,12 +148,12 @@ const syncedStore = createSyncedOutlineStore({
     return { roots, meta: fullMeta };
   },
   readTranscriptTurns,
-  attachBranches(builtTurns, tid) {
-    const session = loadCodexSession(tid);
+  attachBranches(builtTurns, tid, sessionArg) {
+    const session = sessionArg || loadCodexSessionReadOnly(tid);
     return attachCodexBranchNodes(builtTurns, tid, { parentCwd: session.workspace || '' });
   },
-  mergeCuratedBranches(nodes, builtTurns, tid) {
-    const session = loadCodexSession(tid);
+  mergeCuratedBranches(nodes, builtTurns, tid, sessionArg) {
+    const session = sessionArg || loadCodexSessionReadOnly(tid);
     return mergeCodexBranchesIntoCuratedNodes(nodes, builtTurns, tid, { parentCwd: session.workspace || '' });
   },
   getPayloadExtras(session) {

@@ -6423,6 +6423,373 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!dshClientJs.includes('opacity: 0.08'), 'dsh-client.js removes faint opacity:0.08 ghost text in overview');
     assert(/\.dsh-ol-board-vp\.zoom-overview \.dsh-ol-board-chead,[\s\S]{0,260}display:\s*none/.test(dshClientJs), 'dsh-client.js hides card head/conc/cue/foot with display:none in overview');
   }
+
+  // 8q. Performance & caching regressions (incremental AGY transcript, stat-first global discovery,
+  //     branch & WorkBuddy stat-sig caches, readonly session/payload cache, frontend short-circuit & bounded storage)
+  {
+    const fsUtilsMod = await importRel('lib/fs-utils.mjs');
+    const agyParserMod = await importRel('lib/parsers/agy-transcript.mjs');
+    const agyBranchesMod = await importRel('agy/agy-branches.mjs');
+    const gDiscMod = await importRel('lib/global-discovery.mjs');
+    const sessionStoreMod = await importRel('lib/session-store.mjs');
+    const wbDbMod = await importRel('workbuddy/workbuddy-db.mjs');
+    const agyMainMod = await importRel('sidecars/outline_pane/main.mjs');
+
+    // 1. createLruCache evicts least-recently-used key
+    const lru = fsUtilsMod.createLruCache(2);
+    lru.set('a', 1);
+    lru.set('b', 2);
+    assert.equal(lru.get('a'), 1, 'LRU get returns value and refreshes recency');
+    lru.set('c', 3);
+    assert.equal(lru.has('b'), false, 'LRU evicts least recently used entry');
+    assert.equal(lru.get('a'), 1);
+    assert.equal(lru.get('c'), 3);
+
+    // 2. Incremental AGY transcript parser strictly matches full string parse across append, partial line, hit, truncate, overwrite
+    const perfTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-perf-test-'));
+    try {
+      const trPath = path.join(perfTmp, 'transcript.jsonl');
+      const line1 = JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: '2026-01-01T00:00:01Z', content: '<USER_REQUEST>Fix caching</USER_REQUEST>' });
+      const longThink = `${'a'.repeat(500)} 问题在于重复全量解析，因此决定改为增量追加缓存。 ${'b'.repeat(900)}`;
+      const line2 = JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-01-01T00:00:02Z',
+        input_tokens: 1200,
+        cache_read_tokens: 300,
+        thinking: longThink,
+        content: 'Editing file now.',
+        tool_calls: [
+          { name: 'read_file', args: { Path: '/repo/ignored.txt' } },
+          { name: 'write_file', args: { Path: '"/repo/src/cache.mjs"' } },
+          { name: 'run_command', args: { CommandLine: '"npm test"' } },
+          { name: 'invoke_subagent', args: { Role: '"Reviewer"', TypeName: '"research"', Model: '"flash"', Prompt: '"Check diff"' } }
+        ]
+      });
+      const g1 = JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'huge read_file payload '.repeat(20) });
+      const g2 = JSON.stringify({ type: 'GENERIC', status: 'DONE', content: 'Wrote file successfully.' });
+      const g3 = JSON.stringify({ type: 'GENERIC', status: 'DONE', content: `${'log\n'.repeat(100)}Command exited with code 0\n` });
+      const g4 = JSON.stringify({ type: 'GENERIC', status: 'DONE', content: '{"conversationId":"sub-11111111"}' });
+
+      const step1 = `${[line1, line2, g1, g2, g3, g4].join('\n')}\n`;
+      fs.writeFileSync(trPath, step1, 'utf8');
+      const r1Inc = agyParserMod.parseAntigravityTranscriptFileWithSignals(trPath, ['/repo']);
+      const r1Full = agyParserMod.parseAntigravityTranscriptWithSignals(step1, ['/repo']);
+      assert.deepEqual(r1Inc, r1Full, 'Incremental parse matches full parse on initial load');
+
+      // Exact cache hit returns identical object
+      const r1Hit = agyParserMod.parseAntigravityTranscriptFileWithSignals(trPath, ['/repo']);
+      assert.equal(r1Hit, r1Inc, 'Exact stat hit returns cached result reference');
+
+      // Append trailing line WITHOUT newline (partial write)
+      const sysWake = JSON.stringify({ type: 'SYSTEM_MESSAGE', content: 'sender=sub-11111111 content=Review passed cleanly.' });
+      const step2 = `${step1}${sysWake.slice(0, 35)}`;
+      fs.writeFileSync(trPath, step2, 'utf8');
+      const r2Inc = agyParserMod.parseAntigravityTranscriptFileWithSignals(trPath, ['/repo']);
+      const r2Full = agyParserMod.parseAntigravityTranscriptWithSignals(step2, ['/repo']);
+      assert.deepEqual(r2Inc, r2Full, 'Incremental parse matches full parse with trailing partial line');
+
+      // Complete trailing line and append CHECKPOINT + ERROR_MESSAGE + new turn
+      const lineCp = JSON.stringify({ type: 'CHECKPOINT', created_at: '2026-01-01T00:00:05Z', input_tokens: 4000 });
+      const lineErr = JSON.stringify({ type: 'ERROR_MESSAGE', error: 'Transient network error' });
+      const line3 = JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: '2026-01-01T00:00:06Z', content: '<USER_REQUEST>Retry tests</USER_REQUEST>' });
+      const line4 = JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-01-01T00:00:07Z', input_tokens: 2000, content: 'All green.' });
+      const step3 = `${step1}${sysWake}\n${lineCp}\n${lineErr}\n${line3}\n${line4}\n`;
+      fs.writeFileSync(trPath, step3, 'utf8');
+      const r3Inc = agyParserMod.parseAntigravityTranscriptFileWithSignals(trPath, ['/repo']);
+      const r3Full = agyParserMod.parseAntigravityTranscriptWithSignals(step3, ['/repo']);
+      assert.deepEqual(r3Inc, r3Full, 'Incremental parse matches full parse after completing partial line + appending turns/checkpoint/error');
+
+      // Truncate / shrink file -> falls back to full rebuild cleanly
+      const step4 = `${line1}\n`;
+      fs.writeFileSync(trPath, step4, 'utf8');
+      const r4Inc = agyParserMod.parseAntigravityTranscriptFileWithSignals(trPath, ['/repo']);
+      const r4Full = agyParserMod.parseAntigravityTranscriptWithSignals(step4, ['/repo']);
+      assert.deepEqual(r4Inc, r4Full, 'Incremental parse rebuilds cleanly after truncation');
+
+      // Same-size overwrite with bumped mtime
+      const altLine1 = JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: '2026-01-01T00:00:01Z', content: '<USER_REQUEST>Fix locking</USER_REQUEST>' });
+      assert.equal(altLine1.length, line1.length, 'Fixture lengths equal for same-size overwrite test');
+      const step5 = `${altLine1}\n`;
+      fs.writeFileSync(trPath, step5, 'utf8');
+      const future = new Date(Date.now() + 5000);
+      fs.utimesSync(trPath, future, future);
+      const r5Inc = agyParserMod.parseAntigravityTranscriptFileWithSignals(trPath, ['/repo']);
+      const r5Full = agyParserMod.parseAntigravityTranscriptWithSignals(step5, ['/repo']);
+      assert.deepEqual(r5Inc, r5Full, 'Incremental parse rebuilds cleanly after same-size overwrite');
+
+      // 3. Branch tail status cache hits & invalidates on update
+      const tailRes1 = agyBranchesMod.readTranscriptTailStatus(trPath);
+      const tailRes2 = agyBranchesMod.readTranscriptTailStatus(trPath);
+      assert.deepEqual(tailRes1, tailRes2);
+      const newLine = `${step5}${line4}\n`;
+      fs.writeFileSync(trPath, newLine, 'utf8');
+      const future2 = new Date(Date.now() + 8000);
+      fs.utimesSync(trPath, future2, future2);
+      const tailRes3 = agyBranchesMod.readTranscriptTailStatus(trPath);
+      assert.equal(tailRes3.status, 'done', 'readTranscriptTailStatus invalidates cache on file change');
+
+      // 4. Stat-first AGY global discovery (40 dirs + synthetic + swarm worker) & discoverSig stability
+      const gStore = path.join(perfTmp, 'g-store');
+      const gBrain = path.join(perfTmp, 'g-brain');
+      fs.mkdirSync(path.join(gStore, 'sessions'), { recursive: true });
+      const baseTime = Date.now() - 100000;
+      for (let i = 0; i < 40; i += 1) {
+        const cid = i === 38 ? 'syn-worker' : i === 39 ? 'swarm-child' : `sess-${String(i).padStart(2, '0')}`;
+        const tDir = path.join(gBrain, cid, '.system_generated', 'logs');
+        fs.mkdirSync(tDir, { recursive: true });
+        const tp = path.join(tDir, 'transcript.jsonl');
+        const txt = cid === 'syn-worker'
+          ? '{"type":"USER_INPUT","content":"You are an outline organizer"}\n'
+          : `{"type":"USER_INPUT","source":"USER_EXPLICIT","content":"task ${i}"}\n`;
+        fs.writeFileSync(tp, txt, 'utf8');
+        const ts = new Date(baseTime + i * 1000);
+        fs.utimesSync(tp, ts, ts);
+      }
+      let loadCalls = 0;
+      const gDisc = gDiscMod.createAgyGlobalDiscovery({
+        storeDir: gStore,
+        brainDir: gBrain,
+        maxSessions: 12,
+        loadSession: (id) => { loadCalls += 1; return { conversationId: id, title: id, workspace: '/repo', updatedAt: baseTime, nodes: [{ id: 'n1', turn: 1, title: id }] }; },
+        syncSession: null,
+        readSwarmParent: (id) => (id === 'swarm-child' ? { coordinatorId: 'sess-00' } : null)
+      });
+      const gd1 = gDisc();
+      assert.equal(gd1.sessions.length, 12, 'Stat-first discovery collects exact maxSessions valid candidates');
+      assert.equal(gd1.partialSync, true, 'First pass caps sync at maxSyncPerPoll=6');
+      assert(!gd1.sessions.some((s) => s.id === 'syn-worker'), 'Filters synthetic session');
+      assert(!gd1.sessions.some((s) => s.id === 'swarm-child'), 'Filters swarm child session');
+      assert(gd1.discoverSig && gd1.discoverSig.includes('sess-37'), 'Emits deterministic discoverSig');
+      const gd2 = gDisc();
+      assert.equal(gd2.partialSync, false, 'Second pass finishes caching remaining candidates');
+      const settledLoadCalls = loadCalls;
+      const gd3 = gDisc();
+      assert.equal(gd3.discoverSig, gd2.discoverSig, 'discoverSig stays stable once settled');
+      assert.equal(loadCalls, settledLoadCalls, 'Warm discovery skips loadSession for unchanged candidates');
+
+      // 4b. getPostSyncSig eliminates redundant double-sync when syncCandidate creates/updates session file
+      let postSyncCalls = 0;
+      const psFileSig = new Map([['ps-1', 't:100']]);
+      const psDisc = gDiscMod.createGlobalSessionDiscovery({
+        listCandidates: () => [{ id: 'ps-1', mtimeMs: baseTime, sig: psFileSig.get('ps-1') }],
+        syncCandidate: (cand) => {
+          postSyncCalls += 1;
+          psFileSig.set(cand.id, 's:200|t:100');
+          return { id: cand.id, title: 'PS', workspace: '/repo', updatedAt: baseTime, nodes: [{ id: 'n1', turn: 1, title: 'A' }] };
+        },
+        getPostSyncSig: (cand) => psFileSig.get(cand.id) || ''
+      });
+      const ps1 = psDisc();
+      assert.equal(postSyncCalls, 1);
+      assert(ps1.discoverSig.includes('s:200|t:100'), 'Emits post-sync sig after syncCandidate writes session');
+      const ps2 = psDisc();
+      assert.equal(postSyncCalls, 1, 'Does not double-sync candidate whose session file was just written');
+      assert.equal(ps2.discoverSig, ps1.discoverSig, 'discoverSig matches immediately on next poll');
+
+      // 5. discoverPersistedHostSessions excludeSubagentOrigin caching & invalidation
+      const pStore = path.join(perfTmp, 'p-store');
+      fs.mkdirSync(path.join(pStore, 'sessions'), { recursive: true });
+      const sMain = path.join(pStore, 'sessions', 'main.json');
+      const sSub = path.join(pStore, 'sessions', 'sub.json');
+      fs.writeFileSync(sMain, JSON.stringify({ sessionId: 'main', title: 'Main v1', workspace: '/repo', updatedAt: baseTime, nodes: [{ id: 'n1', turn: 1, title: 'A' }] }));
+      fs.writeFileSync(sSub, JSON.stringify({ sessionId: 'sub', origin: 'subagent', title: 'Sub', workspace: '/repo', updatedAt: baseTime, nodes: [{ id: 'n1', turn: 1, title: 'B' }] }));
+      const pr1 = gDiscMod.discoverPersistedHostSessions({ storeDir: pStore, idField: 'sessionId', excludeSubagentOrigin: true });
+      assert.equal(pr1.sessions.length, 1);
+      assert.equal(pr1.sessions[0].title, 'Main v1');
+      assert(pr1.discoverSig.length > 0);
+      fs.writeFileSync(sMain, JSON.stringify({ sessionId: 'main', title: 'Main v2 changed', workspace: '/repo', updatedAt: baseTime + 500, nodes: [{ id: 'n1', turn: 1, title: 'A' }] }));
+      const futureP = new Date(Date.now() + 3000);
+      fs.utimesSync(sMain, futureP, futureP);
+      const pr2 = gDiscMod.discoverPersistedHostSessions({ storeDir: pStore, idField: 'sessionId', excludeSubagentOrigin: true });
+      assert.equal(pr2.sessions[0].title, 'Main v2 changed', 'Persisted discovery invalidates cache on file change');
+
+      // 6. handleGlobalOutlineGet sinceSig negotiation
+      const gFull = agyMainMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: '7d', filter: 'all', lang: 'zh' });
+      assert.equal(gFull.status, 200);
+      assert(typeof gFull.body.value.globalSig === 'string' && gFull.body.value.globalSig.length > 0, 'AGY global outline returns globalSig');
+      const gSame = agyMainMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: '7d', filter: 'all', lang: 'zh', sinceSig: gFull.body.value.globalSig });
+      assert.equal(gSame.status, 200);
+      assert.equal(gSame.body.unchanged, true, 'AGY global outline returns unchanged: true for matching sinceSig');
+
+      // 7. WorkBuddy stat-sig caches (metaLite + locale)
+      const prevWbHome = process.env.OUTLINE_WORKBUDDY_HOME;
+      try {
+        const wbHome = path.join(perfTmp, 'wb-home');
+        const wbProj = path.join(wbHome, 'projects', 'p1');
+        fs.mkdirSync(path.join(wbHome, 'app'), { recursive: true });
+        fs.mkdirSync(wbProj, { recursive: true });
+        fs.writeFileSync(path.join(wbHome, 'app', 'app-config.json'), JSON.stringify({ locale: 'zh-CN' }));
+        const wbFile = path.join(wbProj, 'wb-sess-1.jsonl');
+        fs.writeFileSync(wbFile, `${JSON.stringify({ type: 'ai-title', aiTitle: 'Title One', cwd: '/repo' })}\n`);
+        process.env.OUTLINE_WORKBUDDY_HOME = wbHome;
+        assert.equal(wbDbMod.readWorkBuddyHostLocaleInfo().locale, 'zh');
+        const wp1 = wbDbMod.probeWorkBuddySessionSync('wb-sess-1');
+        assert.equal(wp1.meta.title, 'Title One');
+        fs.writeFileSync(path.join(wbHome, 'app', 'app-config.json'), JSON.stringify({ locale: 'en-US' }));
+        const futureWb = new Date(Date.now() + 4000);
+        fs.utimesSync(path.join(wbHome, 'app', 'app-config.json'), futureWb, futureWb);
+        assert.equal(wbDbMod.readWorkBuddyHostLocaleInfo().locale, 'en', 'WorkBuddy locale cache invalidates on config change');
+        fs.writeFileSync(wbFile, `${JSON.stringify({ type: 'ai-title', aiTitle: 'Title Two Updated', cwd: '/repo' })}\n`);
+        fs.utimesSync(wbFile, futureWb, futureWb);
+        const wp2 = wbDbMod.probeWorkBuddySessionSync('wb-sess-1');
+        assert.equal(wp2.meta.title, 'Title Two Updated', 'WorkBuddy metaLite cache invalidates on transcript change');
+      } finally {
+        if (prevWbHome === undefined) delete process.env.OUTLINE_WORKBUDDY_HOME;
+        else process.env.OUTLINE_WORKBUDDY_HOME = prevWbHome;
+      }
+
+      // 8. Monotonic saveSession updatedAt, loadSessionReadOnly, and WeakMap payload cache safety
+      const sStoreDir = path.join(perfTmp, 's-store');
+      const pers = sessionStoreMod.createSessionPersistence({
+        getStoreDir: () => sStoreDir,
+        idField: 'conversationId'
+      });
+      const synced = sessionStoreMod.createSyncedOutlineStore({
+        persistence: pers,
+        probeSync: () => ({ sig: '', branchSig: '', combinedSig: '' }),
+        readRootsForSync: () => ({ roots: [], meta: null }),
+        readTranscriptTurns: () => ({ turns: [] }),
+        attachBranches: (t) => t,
+        mergeCuratedBranches: (n) => n
+      });
+      const sObj = pers.makeFallbackSession('mono-1');
+      sObj.nodes = [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Initial' }];
+      pers.saveSession(sObj);
+      const tA = sObj.updatedAt;
+      pers.saveSession(sObj);
+      const tB = sObj.updatedAt;
+      assert(tB > tA, 'saveSession enforces strictly monotonic updatedAt');
+      const ro1 = pers.loadSessionReadOnly('mono-1');
+      const ro2 = pers.loadSessionReadOnly('mono-1');
+      assert.equal(ro1, ro2, 'loadSessionReadOnly returns shared reference without cloning');
+      const pay1 = synced.buildOutlinePayload(ro1, 'all', { includeMarkdown: false });
+      const pay2 = synced.buildOutlinePayload(ro1, 'all', { includeMarkdown: false });
+      assert.equal(pay1, pay2, 'buildOutlinePayload caches payload for readonly session refs');
+      // Mutable custom session object must NOT hit stale cache
+      const customObj = pers.loadSession('mono-1');
+      const cPay1 = synced.buildOutlinePayload(customObj, 'all', { includeMarkdown: false });
+      customObj.nodes[0].title = 'Mutated';
+      const cPay2 = synced.buildOutlinePayload(customObj, 'all', { includeMarkdown: false });
+      assert.notEqual(cPay1, cPay2, 'Mutable session objects bypass readonly payload cache');
+      assert.equal(cPay2.nodes[0].title, 'Mutated');
+
+      // 9. board.js render short-circuit skips duplicate DOM writes when inputs unchanged
+      const layoutMod = await importRel('lib/browser/board-layout.mjs');
+      const makeEl = () => ({
+        _html: '',
+        htmlWrites: 0,
+        style: { display: '', setProperty() {}, removeProperty() {} },
+        className: '',
+        classList: { add() {}, remove() {}, toggle() {} },
+        clientWidth: 900,
+        clientHeight: 600,
+        textContent: '',
+        attributes: {},
+        get innerHTML() { return this._html; },
+        set innerHTML(v) { this._html = v; this.htmlWrites += 1; },
+        setAttribute(k, v) { this.attributes[k] = v; },
+        getAttribute(k) { return this.attributes[k]; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        addEventListener() {},
+        getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
+      });
+      const stageKids = {
+        '[data-board-pivot]': makeEl(),
+        '[data-board-viewport]': makeEl(),
+        '[data-board-world]': makeEl(),
+        '[data-board-svg]': makeEl(),
+        '[data-board-blocks]': makeEl(),
+        '[data-board-edge-labels]': makeEl(),
+        '[data-board-cards]': makeEl(),
+        '[data-board-top-hud]': makeEl(),
+        '[data-board-quick-hud]': makeEl(),
+        '[data-board-empty]': makeEl(),
+        '[data-board-controls]': makeEl(),
+        '[data-board-dock]': makeEl(),
+        '[data-board-ticks]': makeEl(),
+        '[data-board-scrub-card]': makeEl(),
+        '[data-board-zoom-pop]': makeEl(),
+        '[data-board-dock-count]': makeEl(),
+        '[data-board-cmd="step-prev"]': makeEl(),
+        '[data-board-cmd="step-next"]': makeEl(),
+        '[data-board-pct-val]': makeEl(),
+        '[data-board-zoom-toggle="1"]': makeEl(),
+        '[data-board-zoom-caret]': makeEl(),
+        '.board-dock > .board-dock-btn[data-board-cmd="fit"]': makeEl(),
+        '[data-board-cmd="toggle-mode"]': makeEl(),
+        '[data-board-inspector]': makeEl()
+      };
+      const fakeStage = {
+        ...makeEl(),
+        querySelector(sel) { return stageKids[sel] || null; }
+      };
+      const boardWin = {
+        __OUTLINE_BOARD_LAYOUT__: layoutMod,
+        __OUTLINE_I18N__: null,
+        addEventListener() {},
+        removeEventListener() {},
+        ResizeObserver: undefined
+      };
+      const boardCtx = vm.createContext({
+        window: boardWin,
+        document: { addEventListener() {}, removeEventListener() {} },
+        requestAnimationFrame: (fn) => { fn(); return 1; },
+        setTimeout,
+        clearTimeout,
+        CSS: undefined,
+        innerWidth: 900,
+        innerHeight: 600
+      });
+      new vm.Script(sidecarBoardJs, { filename: 'board.js' }).runInContext(boardCtx);
+      const tb = boardWin.__OUTLINE_BOARD__.createThoughtBoard({
+        stageEl: fakeStage,
+        escapeHtml: (s) => String(s || ''),
+        renderStatusSvg: () => '',
+        getStatusMeta: () => ({ color: '#666', label: 'Todo', zhLabel: '待办' }),
+        formatTurn: (t) => `#${t}`,
+        ICON_PIN_FILLED: '', ICON_STALE: '', ICON_SUBAGENT: '', ICON_SWARM: '',
+        ICON_QUOTE: '', ICON_FILE: '', ICON_EXTERNAL: '', ICON_FIT_VIEW: '',
+        ICON_ORIENT_VERTICAL: '', ICON_ORIENT_HORIZONTAL: '', ICON_MERMAID: '',
+        ICON_COPY: '', ICON_MINUS: '', ICON_PLUS: '', ICON_TARGET: '',
+        ICON_CHEVRON_DOWN: '', ICON_CHEVRON_RIGHT: '', ICON_CHEVRON_LEFT: '',
+        ICON_CHEVRON_UP: '', ICON_OVERVIEW_EXPAND: ''
+      });
+      const sampleBoardVm = {
+        boardKind: 'session',
+        blocks: [{ id: 'b1', title: 'B1', colorKey: 'blue', stepIds: ['c1'], cardCount: 1 }],
+        cards: [{ id: 'c1', turn: 1, blockId: 'b1', title: 'Card 1', effectiveStatus: 'TODO', stepColorKey: 'blue' }],
+        edges: [],
+        pivots: []
+      };
+      const renderArgs = {
+        board: sampleBoardVm,
+        conversationId: 'conv-short',
+        sessionTitle: 'Demo',
+        lang: 'zh',
+        isBound: true,
+        nodesCount: 1,
+        isFilterActive: false,
+        filterStateKey: 'all||',
+        matchesCard: () => true
+      };
+      tb.render(renderArgs);
+      assert.equal(stageKids['[data-board-cards]'].htmlWrites, 1, 'First board render writes cards layer once');
+      tb.render(renderArgs);
+      assert.equal(stageKids['[data-board-cards]'].htmlWrites, 1, 'Duplicate board render with unchanged inputs skips DOM rewrite');
+      tb.render({ ...renderArgs, filterStateKey: 'open||' });
+      assert.equal(stageKids['[data-board-cards]'].htmlWrites, 2, 'Changing filterStateKey triggers board re-render');
+
+      // 10. Source guards for app.js & dsh-client.js bounded client caches + tree short-circuit
+      assert(sidecarApp.includes('CLIENT_CACHE_MAX = 20') && sidecarApp.includes('pruneClientOutlineStorage'), 'app.js has bounded client localStorage cache');
+      assert(sidecarApp.includes('derivedIndexCache') && sidecarApp.includes('state._treeDomStale = true'), 'app.js memoizes derived indexes and skips hidden tree DOM in board view');
+      assert(sidecarApp.includes('sinceSig') && !sidecarApp.includes('globalSigByKey'), 'app.js binds sinceSig inside globalBoardCache');
+      assert(dshClientJs.includes('CACHE_MAX_ENTRIES = 20') && dshClientJs.includes('pruneOutlineCache'), 'dsh-client.js has bounded localStorage eviction');
+      assert(dshClientJs.includes('sinceSig') && dshClientJs.includes('globalCacheRef'), 'dsh-client.js binds sinceSig inside globalCacheRef');
+    } finally {
+      fs.rmSync(perfTmp, { recursive: true, force: true });
+    }
+  }
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');
