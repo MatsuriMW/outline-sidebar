@@ -1,6 +1,6 @@
 {
   "name": "outline-sidebar",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "Per-thread 3-level topic cognitive map sidebar for Codex Desktop with zero-cost SQLite/rollout sync, Attention Ruler, 8-status icons, and silent background refinement.",
   "author": {
     "name": "MatsuriMW",

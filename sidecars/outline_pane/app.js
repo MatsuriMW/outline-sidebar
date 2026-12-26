@@ -1,5 +1,5 @@
     (function () {
-      const CLIENT_BUILD = '1.8.2';
+      const CLIENT_BUILD = '1.9.0';
       const MAX_SHOWN = 5;
       const TIME_GAP_MS = 30 * 60 * 1000;
       const {
