@@ -61,6 +61,7 @@ const LOCALES = {
   zh: loadLocaleJson('../locale/zh.json'),
   en: loadLocaleJson('../locale/en.json')
 };
+const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
 const globalPayloadCache = createLruCache(16);
 
 // 工具落库/读取的会话解析：显式参数 > 侧栏上报的可见聊天会话 > toolCtx 的 agent 会话。
@@ -617,7 +618,8 @@ export function apply(ctx) {
             idField: 'sessionId',
             excludeSubagentOrigin: true
           });
-          const globalSig = `${discoverSig}|${curSid}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
+          const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
+          const globalSig = `${discoverSig}|tb:${timeBucket}|${curSid}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
           const sinceSig = url.searchParams.get('sinceSig') || '';
           if (sinceSig && sinceSig === globalSig) {
             sendJson(res, 200, { ok: true, unchanged: true, globalSig });

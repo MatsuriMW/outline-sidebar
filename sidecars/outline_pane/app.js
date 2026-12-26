@@ -572,6 +572,7 @@
         return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
       }
 
+      // Invariant: state.nodes is always replaced as a fresh array reference on updates, never mutated in place.
       const derivedIndexCache = { nodesRef: null, conflictsRef: null, result: null };
       let staticIconsInitialized = false;
       let lastFoldIconState = null;

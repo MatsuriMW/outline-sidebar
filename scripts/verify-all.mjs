@@ -6586,6 +6586,26 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       assert.equal(postSyncCalls, 1, 'Does not double-sync candidate whose session file was just written');
       assert.equal(ps2.discoverSig, ps1.discoverSig, 'discoverSig matches immediately on next poll');
 
+      // 4c. Synthetic sessions cached as null still short-circuit subsequent polls until sig changes
+      let synCalls = 0;
+      let synSig = 'v1';
+      const synDisc = gDiscMod.createGlobalSessionDiscovery({
+        listCandidates: () => [{ id: 'syn-1', mtimeMs: baseTime, sig: synSig }],
+        syncCandidate: () => {
+          synCalls += 1;
+          return { id: 'syn-1', title: 'You are an outline organizer', workspace: '/repo', updatedAt: baseTime, nodes: [] };
+        }
+      });
+      const sr1 = synDisc();
+      assert.equal(sr1.sessions.length, 0, 'Synthetic session is excluded from discovered list');
+      assert.equal(synCalls, 1);
+      const sr2 = synDisc();
+      assert.equal(sr2.sessions.length, 0);
+      assert.equal(synCalls, 1, 'Null-cached synthetic session skips syncCandidate for same sig');
+      synSig = 'v2';
+      synDisc();
+      assert.equal(synCalls, 2, 'Synthetic session re-evaluates after sig changes');
+
       // 5. discoverPersistedHostSessions excludeSubagentOrigin caching & invalidation
       const pStore = path.join(perfTmp, 'p-store');
       fs.mkdirSync(path.join(pStore, 'sessions'), { recursive: true });
@@ -6607,6 +6627,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       const gFull = agyMainMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: '7d', filter: 'all', lang: 'zh' });
       assert.equal(gFull.status, 200);
       assert(typeof gFull.body.value.globalSig === 'string' && gFull.body.value.globalSig.length > 0, 'AGY global outline returns globalSig');
+      assert(gFull.body.value.globalSig.includes('|tb:'), 'AGY globalSig includes time-bucket segment');
       const gSame = agyMainMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: '7d', filter: 'all', lang: 'zh', sinceSig: gFull.body.value.globalSig });
       assert.equal(gSame.status, 200);
       assert.equal(gSame.body.unchanged, true, 'AGY global outline returns unchanged: true for matching sinceSig');

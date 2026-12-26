@@ -71,6 +71,7 @@ export function handleHealth() {
 
 let cachedGlobalDiscover = null;
 let cachedGlobalDirs = '';
+const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
 const globalPayloadCache = createLruCache(16);
 
 function statFileSigSafe(filePath) {
@@ -126,7 +127,8 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
     priorityIds: currentSessionId ? [currentSessionId] : []
   });
   const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
-  const globalSig = `${discoverSig}|syn:${synSig}|${currentSessionId}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
+  const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
+  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${currentSessionId}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
   if (typeof q.sinceSig === 'string' && q.sinceSig && q.sinceSig === globalSig) {
     return {
       status: 200,
