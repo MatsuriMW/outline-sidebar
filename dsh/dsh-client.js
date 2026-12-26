@@ -592,7 +592,8 @@
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-cfoot { opacity: 0.72; }
       .dsh-ol-board-svg { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; overflow: visible; }
       .dsh-ol-board-edge { color: var(--dsh-ol-faint); transition: opacity 0.15s ease; }
-      .dsh-ol-board-edge.backbone { color: var(--dsh-ol-border-strong); }
+      .dsh-ol-board-edge.backbone { color: var(--dsh-ol-border-strong); opacity: 0.48; }
+      .dsh-ol-board-edge.semantic { opacity: 0.68; }
       .dsh-ol-board-edge.e-pivots_to, .dsh-ol-board-edge.e-revises { color: var(--dsh-ol-b-orange); }
       .dsh-ol-board-edge.e-branches_to { color: var(--dsh-ol-b-blue); }
       .dsh-ol-board-edge.e-merges_into { color: var(--dsh-ol-b-violet); }
@@ -609,7 +610,13 @@
       .dsh-ol-board-edge.semantic .dsh-ol-board-eline { stroke-width: 1.75; }
       .dsh-ol-board-earrow { fill: currentColor; }
       .dsh-ol-board-edge.active .dsh-ol-board-eline { stroke-width: 2.35; }
-      .dsh-ol-board-edge.dim { opacity: 0.16; }
+      .dsh-ol-board-edge.hover-lineage { opacity: 0.92; color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-edge.hover-lineage .dsh-ol-board-eline { stroke-width: 2; }
+      .dsh-ol-board-edge.lineage-up { color: var(--dsh-ol-b-blue); opacity: 1; }
+      .dsh-ol-board-edge.lineage-up .dsh-ol-board-eline { stroke-width: 2.35; }
+      .dsh-ol-board-edge.lineage-down { color: var(--dsh-ol-b-violet); opacity: 0.96; }
+      .dsh-ol-board-edge.lineage-down .dsh-ol-board-eline { stroke-width: 2.1; }
+      .dsh-ol-board-edge.dim { opacity: 0.12; }
       .dsh-ol-board-elabels { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
       .dsh-ol-board-elabel { position: absolute; transform: translate(-50%, -50%); max-width: 132px; padding: 1px 6px; border-radius: 999px; background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border-strong); color: var(--dsh-ol-sec); font-size: 9.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
       .dsh-ol-board-elabel.detour { transform: translate(0, -50%); max-width: 112px; }
@@ -640,7 +647,8 @@
       .dsh-ol-c-red { --blk-fg: var(--dsh-ol-b-red); --blk-tint: var(--dsh-ol-b-red-tint); --blk-border: var(--dsh-ol-b-red-border); }
       .dsh-ol-c-violet { --blk-fg: var(--dsh-ol-b-violet); --blk-tint: var(--dsh-ol-b-violet-tint); --blk-border: var(--dsh-ol-b-violet-border); }
       .dsh-ol-c-yellow { --blk-fg: var(--dsh-ol-b-yellow); --blk-tint: var(--dsh-ol-b-yellow-tint); --blk-border: var(--dsh-ol-b-yellow-border); }
-      .dsh-ol-board-cards { position: absolute; inset: 0; z-index: 3; }
+      .dsh-ol-board-cards { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+      .dsh-ol-board-cards > * { pointer-events: auto; }
       .dsh-ol-board-card { position: absolute; border-radius: 8px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); padding: 8px 10px 7px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.045); transition: opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
       .dsh-ol-board-card:hover { border-color: var(--blk-border, var(--dsh-ol-muted)); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
       .dsh-ol-board-card.branch { border-style: dashed; border-color: var(--dsh-ol-b-blue-border); }
@@ -648,6 +656,9 @@
       .dsh-ol-board-card.tail { border-style: dashed; }
       .dsh-ol-board-card.selected { border-color: var(--dsh-ol-warn); box-shadow: 0 0 0 1.5px var(--dsh-ol-warn), 0 4px 14px rgba(0,0,0,0.10); z-index: 6; }
       .dsh-ol-board-card.neighbor { border-color: var(--blk-border, var(--dsh-ol-sec)); }
+      .dsh-ol-board-card.lineage-up { border-color: var(--dsh-ol-b-blue-border); box-shadow: 0 0 0 1px var(--dsh-ol-b-blue-border), 0 2px 8px rgba(0,0,0,0.06); }
+      .dsh-ol-board-card.lineage-down { border-color: var(--dsh-ol-b-violet-border); box-shadow: 0 0 0 1px var(--dsh-ol-b-violet-border), 0 2px 8px rgba(0,0,0,0.05); }
+      .dsh-ol-board-card.hover-lineage { border-color: var(--dsh-ol-b-blue-border); }
       .dsh-ol-board-card.spotlit { box-shadow: 0 0 0 1.5px var(--dsh-ol-warn-border); }
       .dsh-ol-board-card.dim { opacity: 0.28; }
       .dsh-ol-board-card.spotlit.nbdim { opacity: 0.72; }
@@ -668,6 +679,85 @@
       .dsh-ol-board-cpct { min-width: 38px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-sec); font-family: ui-monospace, Menlo, monospace; font-size: 10px; border-radius: 5px; cursor: pointer; padding: 0 3px; }
       .dsh-ol-board-cpct:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
       .dsh-ol-board-csep { width: 1px; height: 14px; background: var(--dsh-ol-border); margin: 0 2px; }
+      .dsh-ol-board-tophud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 16; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100% - 16px); pointer-events: none; }
+      .dsh-ol-board-tophud > * { pointer-events: auto; }
+      .dsh-ol-board-quickhud { position: absolute; top: 14px; right: 14px; z-index: 15; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px); pointer-events: none; }
+      .dsh-ol-board-quickhud > * { pointer-events: auto; }
+      @container dsh-ol-shell (max-width: 780px) {
+        .dsh-ol-board-quickhud { top: 48px; right: auto; left: 50%; transform: translateX(-50%); justify-content: center; }
+        .dsh-ol-board-tophud:has(.dsh-ol-board-dpill) ~ .dsh-ol-board-quickhud { top: 74px; }
+      }
+      .dsh-ol-board-crumb { display: inline-flex; align-items: center; gap: 6px; height: 30px; max-width: min(460px, calc(100vw - 32px)); padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(36,36,34,0.92); color: #f3f2ed; font-family: inherit; font-size: 11.5px; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,0.22); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer; white-space: nowrap; overflow: hidden; }
+      .dsh-ol-board-crumb:hover, .dsh-ol-board-crumb.open { background: rgba(28,28,26,0.96); border-color: rgba(255,255,255,0.24); }
+      .dsh-ol-board-ctrail { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+      .dsh-ol-board-cseg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; color: rgba(243,242,237,0.88); }
+      .dsh-ol-board-cseg.root { color: rgba(243,242,237,0.62); font-weight: 450; }
+      .dsh-ol-board-cseg.leaf { color: #ffffff; font-weight: 600; }
+      .dsh-ol-board-csep2 { color: rgba(243,242,237,0.34); font-size: 10px; flex-shrink: 0; }
+      .dsh-ol-board-hudchip { height: 22px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 90%, transparent); color: var(--dsh-ol-sec); font-family: inherit; font-size: 10px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+      .dsh-ol-board-hudchip:hover { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); }
+      .dsh-ol-board-hudchip svg { width: 10px; height: 10px; flex-shrink: 0; }
+      .dsh-ol-board-hudchip.current { border-color: var(--dsh-ol-b-blue-border); color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-hudchip.live { border-color: var(--dsh-ol-b-green-border); color: var(--dsh-ol-b-green); }
+      .dsh-ol-board-hudchip.attention { border-color: var(--dsh-ol-b-red-border); color: var(--dsh-ol-b-red); }
+      .dsh-ol-board-hudchip.pivots { border-color: var(--dsh-ol-b-orange-border); color: var(--dsh-ol-b-orange); }
+      .dsh-ol-board-hudchip.outcome { border-color: var(--dsh-ol-b-green-border); color: var(--dsh-ol-b-green); }
+      .dsh-ol-board-dpill { padding: 2px 9px; border-radius: 999px; border: 1px dashed var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 90%, transparent); color: var(--dsh-ol-muted); font-size: 10px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(6px); }
+      .dsh-ol-board-swpop { width: min(340px, calc(100vw - 24px)); max-height: min(380px, 56vh); display: flex; flex-direction: column; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(32,32,30,0.96); color: #f3f2ed; box-shadow: 0 18px 46px rgba(0,0,0,0.36); backdrop-filter: blur(16px); overflow: hidden; }
+      .dsh-ol-board-swlist { display: flex; flex-direction: column; gap: 2px; padding: 6px; overflow-y: auto; }
+      .dsh-ol-board-swrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; cursor: pointer; min-width: 0; }
+      .dsh-ol-board-swrow:hover { background: rgba(255,255,255,0.08); }
+      .dsh-ol-board-swrow.current { background: rgba(255,255,255,0.13); }
+      .dsh-ol-board-swthumb { flex-shrink: 0; width: 80px; height: 48px; border-radius: 6px; overflow: hidden; }
+      .dsh-ol-board-swmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .dsh-ol-board-swtitle { font-size: 11.5px; font-weight: 560; color: #f7f6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-board-swsub { font-size: 10px; color: rgba(243,242,237,0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dsh-ol-board-swfoot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid rgba(255,255,255,0.09); background: rgba(0,0,0,0.16); }
+      .dsh-ol-board-swfbtn { border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: rgba(243,242,237,0.88); border-radius: 6px; height: 22px; padding: 0 9px; font-family: inherit; font-size: 10px; cursor: pointer; }
+      .dsh-ol-board-swfbtn:hover { background: rgba(255,255,255,0.14); color: #ffffff; }
+      .dsh-ol-board-pfloat { max-width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 4px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 94%, transparent); box-shadow: 0 8px 24px rgba(0,0,0,0.14); backdrop-filter: blur(10px); }
+      .dsh-ol-board-dockwrap { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; flex-direction: column; align-items: center; max-width: calc(100% - 14px); pointer-events: none; }
+      .dsh-ol-board-dockwrap > * { pointer-events: auto; }
+      .dsh-ol-board-dock { display: inline-flex; align-items: center; gap: 3px; height: 34px; padding: 0 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(36,36,34,0.92); color: #f3f2ed; box-shadow: 0 8px 26px rgba(0,0,0,0.28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; }
+      .dsh-ol-board-dbtn { width: 22px; height: 22px; border: none; background: transparent; color: rgba(243,242,237,0.78); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+      .dsh-ol-board-dbtn:hover:not(:disabled) { background: rgba(255,255,255,0.12); color: #ffffff; }
+      .dsh-ol-board-dbtn:disabled { opacity: 0.35; cursor: default; }
+      .dsh-ol-board-ticks { display: inline-flex; align-items: center; height: 24px; gap: 2.5px; padding: 0 4px; cursor: pointer; touch-action: none; max-width: 160px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+      .dsh-ol-board-ticks::-webkit-scrollbar { display: none; }
+      .dsh-ol-board-tick { width: 2.5px; height: 10px; border: none; padding: 0; border-radius: 999px; background: rgba(243,242,237,0.38); cursor: pointer; flex-shrink: 0; transition: height 0.12s ease, background 0.12s ease, width 0.12s ease; }
+      .dsh-ol-board-tick.ok { background: #7eb598; }
+      .dsh-ol-board-tick.attention { background: #dc827e; }
+      .dsh-ol-board-tick.active { background: #80a9d8; }
+      .dsh-ol-board-tick.pivot { background: #d49658; }
+      .dsh-ol-board-tick.hover { height: 17px; width: 3px; }
+      .dsh-ol-board-tick.sel { height: 20px; width: 3.5px; background: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,0.28); }
+      .dsh-ol-board-dcount { border: none; background: transparent; color: rgba(243,242,237,0.86); font-family: ui-monospace, Menlo, monospace; font-size: 10px; padding: 0 4px; height: 22px; border-radius: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+      .dsh-ol-board-dcount:hover { background: rgba(255,255,255,0.1); color: #fff; }
+      .dsh-ol-board-dsep { width: 1px; height: 14px; background: rgba(255,255,255,0.16); margin: 0 2px; flex-shrink: 0; }
+      .dsh-ol-board-zbtn { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: none; background: transparent; color: rgba(243,242,237,0.88); font-family: ui-monospace, Menlo, monospace; font-size: 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+      .dsh-ol-board-zbtn:hover, .dsh-ol-board-zbtn.open { background: rgba(255,255,255,0.14); color: #fff; }
+      .dsh-ol-board-scrub { position: absolute; bottom: 44px; width: 212px; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(30,30,28,0.96); box-shadow: 0 12px 30px rgba(0,0,0,0.36); overflow: hidden; pointer-events: none; z-index: 20; }
+      .dsh-ol-board-scrubbody { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; border-left: 3px solid var(--blk-fg, var(--dsh-ol-border-strong)); }
+      .dsh-ol-board-scrubhead { display: flex; align-items: center; gap: 4px; }
+      .dsh-ol-board-scrubtitle { font-size: 10.5px; font-weight: 600; line-height: 1.3; color: var(--dsh-ol-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-board-scrubdesc { font-size: 9.5px; line-height: 1.3; color: var(--dsh-ol-sec); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .dsh-ol-board-scrubfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; font-size: 9.5px; color: rgba(243,242,237,0.88); }
+      .dsh-ol-board-scrubfootl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+      .dsh-ol-board-zpop { position: absolute; right: 0; bottom: 44px; width: 192px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(34,34,32,0.96); color: #f3f2ed; box-shadow: 0 14px 34px rgba(0,0,0,0.36); backdrop-filter: blur(14px); z-index: 20; }
+      .dsh-ol-board-zprow { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px; border-radius: 7px; background: rgba(255,255,255,0.06); }
+      .dsh-ol-board-zpbtn { width: 26px; height: 24px; border: none; background: transparent; color: rgba(243,242,237,0.88); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+      .dsh-ol-board-zpbtn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+      .dsh-ol-board-zppct { flex: 1; height: 24px; border: none; background: transparent; color: #fff; font-family: ui-monospace, Menlo, monospace; font-size: 11px; cursor: pointer; border-radius: 5px; }
+      .dsh-ol-board-zppresets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+      .dsh-ol-board-zppreset { border: 1px solid rgba(255,255,255,0.10); background: transparent; color: rgba(243,242,237,0.78); font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; height: 22px; border-radius: 5px; cursor: pointer; }
+      .dsh-ol-board-zppreset.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.28); color: #fff; font-weight: 600; }
+      .dsh-ol-board-zpseg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 7px; background: rgba(255,255,255,0.06); }
+      .dsh-ol-board-zpsegbtn { border: none; background: transparent; color: rgba(243,242,237,0.72); font-family: inherit; font-size: 10px; height: 22px; border-radius: 5px; cursor: pointer; }
+      .dsh-ol-board-zpsegbtn.active { background: rgba(255,255,255,0.20); color: #fff; font-weight: 600; }
+      .dsh-ol-board-zpacts { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgba(255,255,255,0.10); padding-top: 5px; }
+      .dsh-ol-board-zpitem { border: none; background: transparent; color: rgba(243,242,237,0.88); font-family: inherit; font-size: 10.5px; height: 26px; padding: 0 7px; border-radius: 6px; display: flex; align-items: center; gap: 7px; cursor: pointer; text-align: left; }
+      .dsh-ol-board-zpitem:hover { background: rgba(255,255,255,0.12); color: #fff; }
+      .dsh-ol-board-zpitem svg { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.85; }
       .dsh-ol-board-insp { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 9px; border-top: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); max-height: 168px; overflow-y: auto; }
       .dsh-ol-board-ihead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .dsh-ol-board-ititlewrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
@@ -1539,6 +1629,11 @@
         updateUpToDate: (v) => formatTpl(d.updateUpToDate, { v }),
         updateVersionDiff: (cur, next) => formatTpl(d.updateVersionDiff, { cur, next }),
         globalSessionsCount: (n) => formatTpl(d.globalSessionsCount, { n }),
+        boardCardCount: (n) => formatTpl(d.boardCardCount, { n }),
+        boardStatusDoneCount: (n) => formatTpl(d.boardStatusDoneCount, { n }),
+        boardStatusAttentionCount: (n) => formatTpl(d.boardStatusAttentionCount, { n }),
+        boardStatusActiveCount: (n) => formatTpl(d.boardStatusActiveCount, { n }),
+        boardStatusOpenCount: (n) => formatTpl(d.boardStatusOpenCount, { n }),
         boardStageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
         boardCollapsedSummary: (steps, decisions, pivots) => {
           const parts = [];
@@ -1575,6 +1670,15 @@
     ]);
     const CHEVRON_RIGHT = () => svgIcon(10, '0 0 10 10', [
       h('path', { key: 'a', d: 'M3.6 2.2L6.4 5L3.6 7.8', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
+    const ICON_CHEVRON_LEFT = () => svgIcon(12, '0 0 12 12', [
+      h('path', { key: 'a', d: 'M7.6 2.6L4.2 6L7.6 9.4', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
+    const ICON_CHEVRON_UP = () => svgIcon(10, '0 0 10 10', [
+      h('path', { key: 'a', d: 'M2.2 6.4L5 3.6L7.8 6.4', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round' })
+    ]);
+    const ICON_OVERVIEW_EXPAND = () => svgIcon(13, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M9.6 2.8h3.6v3.6M13.2 2.8L9.2 6.8M6.4 13.2H2.8V9.6M2.8 13.2l4-4', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round' })
     ]);
     const ICON_REFRESH = () => svgIcon(14, '0 0 16 16', [
       h('path', { key: 'a', d: 'M13.2 8a5.2 5.2 0 1 1-1.4-3.55', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
@@ -4399,7 +4503,205 @@
       return lines.join('\n').trim();
     }
 
-    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown };
+    function classifyCardTone(card) {
+      if (!card || typeof card !== 'object') return 'neutral';
+      const st = String(card.effectiveStatus || card.status || '').toUpperCase();
+      if (card.isStale || st === 'ERRORED' || st === 'NEEDOK' || st === 'TOREVIEW') return 'attention';
+      if (st === 'DOING') return 'active';
+      if (st === 'DONE' || (card.verifiedByCommand && !card.isStale)) return 'ok';
+      if (card.stepKind === 'pivot') return 'pivot';
+      return 'neutral';
+    }
+
+    function computeLineageGraph(edges, targetId) {
+      const tid = targetId ? String(targetId) : '';
+      const upstreamNodes = new Set();
+      const downstreamNodes = new Set();
+      const lineageNodes = new Set();
+      const upstreamEdgeIds = new Set();
+      const downstreamEdgeIds = new Set();
+      const activeEdgeIds = new Set();
+      if (!tid || !Array.isArray(edges) || edges.length === 0) {
+        return { targetId: tid, upstreamNodes, downstreamNodes, lineageNodes, upstreamEdgeIds, downstreamEdgeIds, activeEdgeIds };
+      }
+      const incoming = new Map();
+      const outgoing = new Map();
+      for (let i = 0; i < edges.length; i += 1) {
+        const e = edges[i];
+        if (!e || !e.fromNodeId || !e.toNodeId) continue;
+        if (!outgoing.has(e.fromNodeId)) outgoing.set(e.fromNodeId, []);
+        outgoing.get(e.fromNodeId).push(e);
+        if (!incoming.has(e.toNodeId)) incoming.set(e.toNodeId, []);
+        incoming.get(e.toNodeId).push(e);
+      }
+      lineageNodes.add(tid);
+      const upVisited = new Set([tid]);
+      const upQueue = [tid];
+      while (upQueue.length > 0) {
+        const cur = upQueue.shift();
+        const list = incoming.get(cur) || [];
+        for (let i = 0; i < list.length; i += 1) {
+          const e = list[i];
+          if (e.id) { upstreamEdgeIds.add(e.id); activeEdgeIds.add(e.id); }
+          const prev = e.fromNodeId;
+          if (!upVisited.has(prev)) {
+            upVisited.add(prev);
+            upstreamNodes.add(prev);
+            lineageNodes.add(prev);
+            upQueue.push(prev);
+          }
+        }
+      }
+      const downVisited = new Set([tid]);
+      const downQueue = [tid];
+      while (downQueue.length > 0) {
+        const cur = downQueue.shift();
+        const list = outgoing.get(cur) || [];
+        for (let i = 0; i < list.length; i += 1) {
+          const e = list[i];
+          if (e.id) { downstreamEdgeIds.add(e.id); activeEdgeIds.add(e.id); }
+          const next = e.toNodeId;
+          if (!downVisited.has(next)) {
+            downVisited.add(next);
+            downstreamNodes.add(next);
+            lineageNodes.add(next);
+            downQueue.push(next);
+          }
+        }
+      }
+      return { targetId: tid, upstreamNodes, downstreamNodes, lineageNodes, upstreamEdgeIds, downstreamEdgeIds, activeEdgeIds };
+    }
+
+    function buildScrubberTicks(layout, boardVm) {
+      const vmCards = boardVm && Array.isArray(boardVm.cards) ? boardVm.cards : [];
+      const vmCardById = new Map();
+      for (let i = 0; i < vmCards.length; i += 1) {
+        if (vmCards[i] && vmCards[i].id) vmCardById.set(vmCards[i].id, vmCards[i]);
+      }
+      const layBlocks = layout && Array.isArray(layout.blocks) ? layout.blocks : [];
+      const layCards = layout && Array.isArray(layout.cards) ? layout.cards : [];
+      const ordered = [];
+      const seen = new Set();
+      for (let i = 0; i < layBlocks.length; i += 1) {
+        const blk = layBlocks[i];
+        if (!blk) continue;
+        if (!blk.isCollapsed) {
+          const inBlock = layCards.filter((c) => c && c.blockId === blk.id);
+          const primary = inBlock.filter((c) => !c.isMiniBranch);
+          const picked = (primary.length > 0 ? primary : inBlock).slice().sort((a, b) => (a.y - b.y) || (a.x - b.x));
+          for (let j = 0; j < picked.length; j += 1) {
+            const c = picked[j];
+            if (!seen.has(c.id)) { seen.add(c.id); ordered.push({ card: c, block: blk }); }
+          }
+        } else {
+          const stepCards = (blk.stepIds || []).map((id) => vmCardById.get(id)).filter(Boolean);
+          const lead = stepCards.find((c) => classifyCardTone(c) === 'attention') || stepCards.find((c) => classifyCardTone(c) === 'active') || stepCards[0];
+          if (lead && !seen.has(lead.id)) { seen.add(lead.id); ordered.push({ card: lead, block: blk }); }
+        }
+      }
+      if (ordered.length === 0 && layCards.length > 0) {
+        const sorted = layCards.slice().sort((a, b) => (a.y - b.y) || (a.x - b.x));
+        for (let i = 0; i < sorted.length; i += 1) {
+          const c = sorted[i];
+          if (!seen.has(c.id)) { seen.add(c.id); ordered.push({ card: c, block: layBlocks.find((b) => b && b.id === c.blockId) || null }); }
+        }
+      }
+      return ordered.map(({ card, block }, index) => ({
+        index,
+        cardId: String(card.id),
+        blockId: String((block && block.id) || card.blockId || ''),
+        blockTitle: String((block && block.title) || ''),
+        blockColorKey: String((block && block.colorKey) || 'gray'),
+        turn: Number(card.turn) || 0,
+        title: String(card.title || ''),
+        conclusion: String(card.conclusion || ''),
+        why: String(card.why || ''),
+        effectiveStatus: String(card.effectiveStatus || card.status || 'TODO').toUpperCase(),
+        stepKind: String(card.stepKind || ''),
+        stepColorKey: String(card.stepColorKey || 'gray'),
+        isStale: Boolean(card.isStale),
+        verifiedByCommand: Boolean(card.verifiedByCommand),
+        touchedFilesCount: Array.isArray(card.touchedFiles) ? card.touchedFiles.length : 0,
+        openItemsCount: Array.isArray(card.openItems) ? card.openItems.length : 0,
+        isBranch: Boolean(card.isBranch),
+        sourceSessionId: String(card.sourceSessionId || ''),
+        sourceSessionTitle: String(card.sourceSessionTitle || ''),
+        tone: classifyCardTone(card)
+      }));
+    }
+
+    function buildSwitcherGroups(layout, boardVm) {
+      const vmCards = boardVm && Array.isArray(boardVm.cards) ? boardVm.cards : [];
+      const vmCardById = new Map();
+      for (let i = 0; i < vmCards.length; i += 1) {
+        if (vmCards[i] && vmCards[i].id) vmCardById.set(vmCards[i].id, vmCards[i]);
+      }
+      const layBlocks = layout && Array.isArray(layout.blocks) ? layout.blocks : [];
+      const layCards = layout && Array.isArray(layout.cards) ? layout.cards : [];
+      return layBlocks.map((blk, index) => {
+        const stepCards = Array.isArray(blk.stepIds) && blk.stepIds.length > 0
+          ? blk.stepIds.map((id) => vmCardById.get(id)).filter(Boolean)
+          : layCards.filter((c) => c && c.blockId === blk.id);
+        let doneCount = 0;
+        let attentionCount = 0;
+        let activeCount = 0;
+        let openCount = 0;
+        for (let i = 0; i < stepCards.length; i += 1) {
+          const tone = classifyCardTone(stepCards[i]);
+          if (tone === 'attention') attentionCount += 1;
+          else if (tone === 'active') activeCount += 1;
+          else if (tone === 'ok') doneCount += 1;
+          else openCount += 1;
+        }
+        let miniRects = [];
+        if (!blk.isCollapsed) {
+          const visible = layCards.filter((c) => c && c.blockId === blk.id).slice(0, 10);
+          const bw = Math.max(1, Number(blk.w) || BLOCK_W);
+          const bh = Math.max(1, Number(blk.h) || 120);
+          miniRects = visible.map((c) => ({
+            x: clamp((Number(c.x) - Number(blk.x)) / bw, 0.04, 0.92),
+            y: clamp((Number(c.y) - Number(blk.y)) / bh, 0.06, 0.9),
+            w: clamp((Number(c.w) || 60) / bw, 0.16, 0.92),
+            h: clamp((Number(c.h) || 24) / bh, 0.08, 0.42),
+            tone: classifyCardTone(c)
+          }));
+        } else {
+          const sample = stepCards.slice(0, 4);
+          const n = Math.max(1, sample.length);
+          const slotH = Math.min(0.18, 0.72 / n);
+          const gap = n > 1 ? Math.min(0.06, (0.76 - slotH * n) / (n - 1)) : 0;
+          const startY = Math.max(0.12, (1 - (slotH * n + gap * (n - 1))) / 2);
+          miniRects = (sample.length > 0 ? sample : [{}]).map((c, j) => ({
+            x: 0.08,
+            y: clamp(startY + j * (slotH + gap), 0.08, 0.86),
+            w: 0.84,
+            h: clamp(slotH, 0.1, 0.24),
+            tone: classifyCardTone(c)
+          }));
+        }
+        return {
+          blockId: String(blk.id),
+          index,
+          title: String(blk.title || ''),
+          phase: String(blk.phase || ''),
+          colorKey: String(blk.colorKey || 'gray'),
+          isActive: Boolean(blk.isActive),
+          isCollapsed: Boolean(blk.isCollapsed),
+          hasConflict: Boolean(blk.hasConflict),
+          sourceSessionId: String(blk.sourceSessionId || ''),
+          summary: String(blk.summary || ''),
+          turnRange: String(blk.turnRange || ''),
+          cardCount: stepCards.length,
+          doneCount,
+          attentionCount,
+          activeCount,
+          openCount,
+          miniRects
+        };
+      });
+    }
+
+    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
     })();
 
     function AttentionRuler({
@@ -4925,7 +5227,13 @@
       const [expandedClusters, setExpandedClusters] = useState(() => new Set());
       const [collapsedBlockIds, setCollapsedBlockIds] = useState(() => new Set());
       const [selectedId, setSelectedId] = useState(null);
+      const [hoveredId, setHoveredId] = useState(null);
+      const [scrubHoverIdx, setScrubHoverIdx] = useState(-1);
+      const [switcherOpen, setSwitcherOpen] = useState(false);
+      const [zoomPopOpen, setZoomPopOpen] = useState(false);
       const [pivotsDrawerOpen, setPivotsDrawerOpen] = useState(null);
+      const ticksTrackRef = useRef(null);
+      const scrubDragRef = useRef(null);
       const [isPanning, setIsPanning] = useState(false);
       const [camAnimating, setCamAnimating] = useState(false);
       const [pulseTarget, setPulseTarget] = useState({ blockId: null, cardId: null });
@@ -5005,6 +5313,10 @@
           pulseTimerRef.current = null;
         }
         setSelectedId(null);
+        setHoveredId(null);
+        setScrubHoverIdx(-1);
+        setSwitcherOpen(false);
+        setZoomPopOpen(false);
         setModeOverride('');
         setDetailModeOverride('');
         setExpandedClusters(new Set());
@@ -5169,7 +5481,7 @@
       const handlePointerDown = (e) => {
         if (e.button !== 0) return;
         stopCamAnim();
-        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-ocopy')) return;
+        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-tophud, .dsh-ol-board-quickhud, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-ocopy')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-dsh-board-card], .dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip, .dsh-ol-board-oitem')
         );
@@ -5222,6 +5534,8 @@
           suppressClickUntilRef.current = Date.now() + 250;
           return;
         }
+        setSwitcherOpen(false);
+        setZoomPopOpen(false);
         if (!drag.startedOnCard && selectedId) {
           setSelectedId(null);
         }
@@ -5492,21 +5806,64 @@
       const pivots = (board && Array.isArray(board.pivots) && board.pivots) || [];
       const summary = String((board && board.summary) || '').trim();
       const hasSel = Boolean(selectedId && layout && layout.cardMap && layout.cardMap[selectedId]);
+      const hasHover = !hasSel && Boolean(hoveredId && layout && layout.cardMap && layout.cardMap[hoveredId]);
 
-      const { neighbors, activeEdgeIds } = useMemo(() => {
-        const nSet = new Set();
-        const eSet = new Set();
-        if (!hasSel || !layout) return { neighbors: nSet, activeEdgeIds: eSet };
-        nSet.add(selectedId);
-        for (const e of layout.edges || []) {
-          if (e.fromNodeId === selectedId || e.toNodeId === selectedId) {
-            eSet.add(e.id);
-            nSet.add(e.fromNodeId);
-            nSet.add(e.toNodeId);
+      const lineage = useMemo(() => {
+        const target = hasSel ? selectedId : hasHover ? hoveredId : '';
+        return BOARD_LAYOUT_HELPERS.computeLineageGraph(layout ? layout.edges : [], target);
+      }, [hasSel, hasHover, selectedId, hoveredId, layout]);
+
+      const ticks = useMemo(() => {
+        if (!layout) return [];
+        return BOARD_LAYOUT_HELPERS.buildScrubberTicks(layout, board);
+      }, [layout, board]);
+
+      const focusedTickIdx = useMemo(() => {
+        if (!selectedId || !ticks.length) return -1;
+        return ticks.findIndex((tk) => tk.cardId === selectedId);
+      }, [selectedId, ticks]);
+
+      useEffect(() => {
+        if (focusedTickIdx < 0 || !ticksTrackRef.current) return;
+        const actEl = ticksTrackRef.current.querySelector(`[data-dsh-tick-idx="${focusedTickIdx}"]`);
+        if (actEl && typeof actEl.scrollIntoView === 'function') {
+          actEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      }, [focusedTickIdx, ticks.length]);
+
+      const pickTickIndex = useCallback((clientX) => {
+        const tr = ticksTrackRef.current;
+        if (!tr || !ticks.length) return -1;
+        const els = tr.querySelectorAll('[data-dsh-tick-idx]');
+        if (!els.length) return -1;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < els.length; i += 1) {
+          const r = els[i].getBoundingClientRect();
+          const dist = Math.abs(clientX - (r.left + r.width / 2));
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = Number(els[i].getAttribute('data-dsh-tick-idx'));
           }
         }
-        return { neighbors: nSet, activeEdgeIds: eSet };
-      }, [hasSel, selectedId, layout]);
+        return Number.isFinite(bestIdx) ? bestIdx : -1;
+      }, [ticks.length]);
+
+      const stepCard = useCallback((delta) => {
+        if (!ticks.length) return;
+        const len = ticks.length;
+        const nextIdx = focusedTickIdx < 0 ? (delta >= 0 ? 0 : len - 1) : (focusedTickIdx + delta + len) % len;
+        const tk = ticks[nextIdx];
+        if (tk && tk.cardId) focusCard(tk.cardId);
+      }, [ticks, focusedTickIdx, focusCard]);
+
+      const closePopovers = useCallback(() => {
+        const had = Boolean(switcherOpen || zoomPopOpen || scrubHoverIdx >= 0);
+        setSwitcherOpen(false);
+        setZoomPopOpen(false);
+        setScrubHoverIdx(-1);
+        return had;
+      }, [switcherOpen, zoomPopOpen, scrubHoverIdx]);
 
       const focusOutcome = useCallback(() => {
         const lay = layoutRef.current;
@@ -5520,15 +5877,19 @@
       useEffect(() => {
         if (!boardApiRef) return undefined;
         boardApiRef.current = {
-          fitView: () => fitCamera(),
+          fitView: () => { setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); },
           focusCurrent,
           focusNextAttention,
           focusNextPivot,
           focusOutcome,
-          focusAdjacentBlock
+          focusAdjacentBlock,
+          stepCard,
+          closePopovers,
+          hasPopoverOpen: () => Boolean(switcherOpen || zoomPopOpen),
+          closeInspector: () => { if (!selectedId) return false; setSelectedId(null); return true; }
         };
         return () => { boardApiRef.current = null; };
-      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusAdjacentBlock]);
+      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusAdjacentBlock, stepCard, closePopovers, switcherOpen, zoomPopOpen, selectedId]);
 
       const toggleCluster = (cid) => {
         setExpandedClusters((cur) => {
@@ -5554,13 +5915,42 @@
       const blocksList = (board && Array.isArray(board.blocks) && board.blocks) || [];
       const attentionIds = (board && Array.isArray(board.attentionCardIds) && board.attentionCardIds) || [];
       const isLive = Boolean(board && board.hasRunningTask);
-      const isDrawerOpen = pivotsDrawerOpen === null ? pivots.length > 0 : pivotsDrawerOpen;
+      const isDrawerOpen = pivotsDrawerOpen === null ? false : pivotsDrawerOpen;
       const zoomTier = BOARD_LAYOUT_HELPERS.getZoomTier(cam.zoom);
       const blkLayMap = (layout && layout.blockMap) || {};
       const canToggleDetail = Boolean(
         board && board.spineStats && (board.spineStats.routineCount > 0 || board.spineStats.branchCount > 0)
       );
       const hasOutcome = Boolean(board && board.outcome);
+      const isGlobalBoard = Boolean(board && board.boardKind === 'global');
+      const curBlkId = (selCard && selCard.blockId) || lastFocusedBlockIdRef.current || (board && board.activeBlockId) || (blocksList[0] && blocksList[0].id);
+      const curBlkIdx = Math.max(0, blocksList.findIndex((b) => b.id === curBlkId));
+      const curBlk = blocksList[curBlkIdx] || null;
+      const curBlkTitle = curBlk
+        ? (String(curBlk.title || '').trim() || i18n.boardStageFallback(curBlk.fallbackStageIndex > 0 ? curBlk.fallbackStageIndex : curBlkIdx + 1))
+        : '';
+      const switcherGroups = useMemo(() => {
+        if (!switcherOpen || !layout) return [];
+        return BOARD_LAYOUT_HELPERS.buildSwitcherGroups(layout, board);
+      }, [switcherOpen, layout, board]);
+      const renderMiniThumb = (g) => {
+        const toneColor = (t) => (t === 'attention' ? '#dc827e' : t === 'active' ? '#80a9d8' : t === 'ok' ? '#7eb598' : t === 'pivot' ? '#d49658' : '#8e8d87');
+        const borderColor = g.hasConflict ? 'rgba(220,130,126,0.85)' : g.isActive ? 'rgba(128,169,216,0.8)' : 'rgba(160,160,154,0.3)';
+        return h('svg', { width: 80, height: 48, viewBox: '0 0 80 48', 'aria-hidden': 'true', style: { display: 'block' } },
+          h('rect', { x: 0.75, y: 0.75, width: 78.5, height: 46.5, rx: 5.25, fill: 'var(--dsh-ol-board-surface)', stroke: borderColor, strokeWidth: 1.1 }),
+          (g.miniRects || []).map((r, j) => {
+            const rx = Math.max(4, r.x * 72 + 4);
+            const ry = Math.max(4, r.y * 40 + 4);
+            const rw = Math.max(12, Math.min(72, r.w * 72));
+            const rh = Math.max(6, Math.min(14, r.h * 40));
+            return h('g', { key: j },
+              h('rect', { x: rx, y: ry, width: rw, height: rh, rx: 1.6, fill: 'var(--dsh-ol-bg)', stroke: 'var(--dsh-ol-border-strong)', strokeWidth: 0.6 }),
+              h('rect', { x: rx, y: ry, width: 2.2, height: rh, rx: 1, fill: toneColor(r.tone) }),
+              h('line', { x1: rx + 4.2, y1: ry + rh * 0.5, x2: rx + 4.2 + Math.max(5, rw - 7) * 0.65, y2: ry + rh * 0.5, stroke: 'var(--dsh-ol-muted)', strokeWidth: 0.9, strokeOpacity: 0.55, strokeLinecap: 'round' })
+            );
+          })
+        );
+      };
       const branchClusterText = (cl) =>
         cl.expanded
           ? i18n.branchClusterExpanded(cl.count)
@@ -5569,116 +5959,6 @@
       return h(
         'div',
         { className: `dsh-ol-board-stage${isRefining && !isStreamingPreview ? ' is-refining' : ''}` },
-        nodesCount > 0
-          ? h('div', { className: 'dsh-ol-board-nav' },
-              h('div', { className: 'dsh-ol-board-locrow' },
-                blocksList.length > 0
-                  ? h('button', {
-                      type: 'button',
-                      className: `dsh-ol-board-locbtn current${isLive ? ' live' : ''}`,
-                      title: i18n.boardLocateCurrentTip,
-                      onClick: focusCurrent
-                    }, isLive ? h('span', { className: 'dsh-ol-board-livedot' }) : ICON_TARGET(), h('span', null, isLive ? i18n.boardLocateCurrentLive : i18n.boardLocateCurrent))
-                  : null,
-                attentionIds.length > 0
-                  ? h('button', {
-                      type: 'button',
-                      className: 'dsh-ol-board-locbtn attention',
-                      title: i18n.boardLocateAttentionTip,
-                      onClick: focusNextAttention
-                    }, h('span', null, i18n.boardLocateAttention), h('span', { className: 'dsh-ol-board-loccnt' }, attentionIds.length))
-                  : null,
-                hasRealPivot
-                  ? h('button', {
-                      type: 'button',
-                      className: `dsh-ol-board-locbtn pivots${isDrawerOpen ? ' open' : ''}`,
-                      title: isDrawerOpen ? i18n.boardCollapse : i18n.boardExpand,
-                      onClick: () => setPivotsDrawerOpen(!isDrawerOpen)
-                    }, isDrawerOpen ? CHEVRON_DOWN() : CHEVRON_RIGHT(), h('span', null, `${i18n.boardPivotsTitle}${pivots.length > 0 ? ` (${pivots.length})` : ''}`))
-                  : null,
-                hasOutcome
-                  ? h('button', {
-                      type: 'button',
-                      className: 'dsh-ol-board-locbtn outcome',
-                      onClick: focusOutcome
-                    }, i18n.boardOutcomeJump)
-                  : null,
-                h('span', { style: { flex: 1, minWidth: '4px' } }),
-                canToggleDetail
-                  ? h('div', { className: 'dsh-ol-board-mtoggle', role: 'tablist' },
-                      h('button', {
-                        type: 'button',
-                        className: `dsh-ol-board-mbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`,
-                        onClick: () => {
-                          if (effectiveDetailMode === 'spine') return;
-                          fittedOnceRef.current = false;
-                          setDetailModeOverride('spine');
-                        }
-                      }, i18n.boardModeSpine),
-                      h('button', {
-                        type: 'button',
-                        className: `dsh-ol-board-mbtn${effectiveDetailMode === 'full' ? ' active' : ''}`,
-                        onClick: () => {
-                          if (effectiveDetailMode === 'full') return;
-                          fittedOnceRef.current = false;
-                          setDetailModeOverride('full');
-                        }
-                      }, i18n.boardModeFull)
-                    )
-                  : null
-              ),
-              blocksList.length >= 2
-                ? (() => {
-                    const activeId = board.activeBlockId || blocksList[blocksList.length - 1].id;
-                    const hasExpandedOther = blocksList.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
-                    return h('div', { className: 'dsh-ol-board-stagerow' },
-                      h('div', { className: 'dsh-ol-board-stagerail' },
-                        blocksList.map((blk, idx) => {
-                          const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : idx + 1;
-                          const title = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
-                          const isCol = blkLayMap[blk.id] ? Boolean(blkLayMap[blk.id].isCollapsed) : collapsedBlockIds.has(blk.id);
-                          return h('button', {
-                            key: blk.id,
-                            type: 'button',
-                            className: `dsh-ol-board-spill dsh-ol-c-${blk.colorKey || 'gray'}${blk.id === activeId ? ' active' : ''}${isCol ? ' collapsed' : ''}`,
-                            title: `${i18n.boardLocateStageTip} · ${title}`,
-                            onClick: () => focusBlock(blk.id)
-                          }, h('span', { className: 'dsh-ol-board-sdot' }), h('span', { className: 'dsh-ol-board-spilltxt' }, `${idx + 1}. ${title}`));
-                        })
-                      ),
-                      blocksList.length >= 3
-                        ? h('button', {
-                            type: 'button',
-                            className: 'dsh-ol-board-focustog',
-                            onClick: toggleCollapseOthers
-                          }, hasExpandedOther ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
-                        : null
-                    );
-                  })()
-                : null,
-              !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
-                ? h('div', { className: 'dsh-ol-board-drafthint' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
-                : hasRealPivot && isDrawerOpen
-                  ? h('div', { className: 'dsh-ol-board-pdrawer' },
-                      summary ? h('span', { className: 'dsh-ol-board-psum' }, summary) : null,
-                      pivots.length > 0
-                        ? h('div', { className: 'dsh-ol-board-pchips' },
-                            pivots.map((p, idx) => {
-                              const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
-                              return h('button', {
-                                key: `${p.nodeId}-${idx}`,
-                                type: 'button',
-                                className: `dsh-ol-board-pchip${selectedId === p.nodeId ? ' active' : ''}`,
-                                title: p.reason || arrow,
-                                onClick: () => focusCard(p.nodeId)
-                              }, arrow);
-                            })
-                          )
-                        : null
-                    )
-                  : null
-            )
-          : null,
         h('div', {
           ref: vpRef,
           className: `dsh-ol-board-vp zoom-${zoomTier}${isPanning ? ' panning' : ''}`,
@@ -5712,13 +5992,19 @@
                   ),
                   orderedEdges.map((e) => {
                     const fDim = isFilterActive && !matchSet.has(e.fromNodeId) && !matchSet.has(e.toNodeId);
-                    const nAct = hasSel && activeEdgeIds.has(e.id);
+                    const nAct = hasSel && lineage.activeEdgeIds.has(e.id);
+                    const nUp = hasSel && lineage.upstreamEdgeIds.has(e.id);
+                    const nDown = hasSel && lineage.downstreamEdgeIds.has(e.id) && !nUp;
+                    const hAct = hasHover && lineage.activeEdgeIds.has(e.id);
                     const nDim = hasSel && !nAct;
                     const cls = [
                       'dsh-ol-board-edge',
                       `e-${e.type}`,
                       e.isSemantic ? 'semantic' : 'backbone',
                       nAct ? 'active' : '',
+                      nUp ? 'lineage-up' : '',
+                      nDown ? 'lineage-down' : '',
+                      hAct ? 'hover-lineage' : '',
                       fDim || nDim ? 'dim' : ''
                     ].filter(Boolean).join(' ');
                     return h('g', { key: e.id, className: cls },
@@ -5822,7 +6108,7 @@
                 h('div', { className: 'dsh-ol-board-elabels' },
                   orderedEdges.filter((e) => e.isSemantic && e.label).map((e) => {
                     const fDim = isFilterActive && !matchSet.has(e.fromNodeId) && !matchSet.has(e.toNodeId);
-                    const nAct = hasSel && activeEdgeIds.has(e.id);
+                    const nAct = hasSel && lineage.activeEdgeIds.has(e.id);
                     const nDim = hasSel && !nAct;
                     return h('span', {
                       key: e.id,
@@ -5838,7 +6124,11 @@
                     const stepLbl = c.stepKind ? (stepMap[c.stepKind] || '') : roleLbl;
                     const isMatch = !isFilterActive || matchSet.has(c.id);
                     const isSel = hasSel && c.id === selectedId;
-                    const isNb = hasSel && c.id !== selectedId && neighbors.has(c.id);
+                    const isUp = hasSel && lineage.upstreamNodes.has(c.id);
+                    const isDown = hasSel && lineage.downstreamNodes.has(c.id);
+                    const isLin = hasSel && lineage.lineageNodes.has(c.id);
+                    const isHovLin = hasHover && lineage.lineageNodes.has(c.id) && c.id !== hoveredId;
+                    const isNb = isLin && !isSel;
                     const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || '') : '';
                     const cls = [
                       'dsh-ol-board-card',
@@ -5853,8 +6143,11 @@
                       isSel ? 'selected' : '',
                       pulseTarget.cardId === c.id ? 'dsh-ol-locate-pulse' : '',
                       isNb ? 'neighbor' : '',
+                      isUp ? 'lineage-up' : '',
+                      isDown ? 'lineage-down' : '',
+                      isHovLin ? 'hover-lineage' : '',
                       isFilterActive ? (isMatch ? 'spotlit' : 'dim') : '',
-                      hasSel && !neighbors.has(c.id) ? (isFilterActive && isMatch ? 'nbdim' : 'dim') : ''
+                      hasSel && !isLin ? (isFilterActive && isMatch ? 'nbdim' : 'dim') : ''
                     ].filter(Boolean).join(' ');
                     return h('div', {
                       key: c.id,
@@ -5863,9 +6156,12 @@
                       style: { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px` },
                       role: 'button',
                       tabIndex: 0,
+                      onMouseEnter: () => { if (!hasSel) setHoveredId(c.id); },
+                      onMouseLeave: () => { if (!hasSel) setHoveredId((cur) => (cur === c.id ? null : cur)); },
                       onClick: (ev) => {
                         if (Date.now() < suppressClickUntilRef.current) return;
                         ev.stopPropagation();
+                        setHoveredId(null);
                         setSelectedId((cur) => (cur === c.id ? null : c.id));
                       },
                       onDoubleClick: (ev) => {
@@ -6058,64 +6354,261 @@
                     : null
                 )
               ),
-          layout
-            ? h('div', { className: 'dsh-ol-board-ctrls' },
+          layout && nodesCount > 0
+            ? h('div', { className: 'dsh-ol-board-tophud' },
                 h('button', {
                   type: 'button',
-                  className: 'dsh-ol-board-cbtn',
-                  title: i18n.boardZoomOut,
-                  onClick: () => {
-                    stopCamAnim();
-                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
-                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
-                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 0.84));
+                  className: `dsh-ol-board-crumb${switcherOpen ? ' open' : ''}`,
+                  title: i18n.boardSwitcherTip,
+                  'aria-expanded': switcherOpen ? 'true' : 'false',
+                  onClick: (ev) => {
+                    ev.stopPropagation();
+                    setSwitcherOpen((cur) => {
+                      const next = !cur;
+                      if (next) setZoomPopOpen(false);
+                      return next;
+                    });
                   }
-                }, ICON_MINUS()),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-ol-board-cpct',
-                  title: i18n.boardZoomReset,
-                  onClick: () => {
-                    stopCamAnim();
-                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
-                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
-                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 1 / camRef.current.zoom));
-                  }
-                }, `${Math.round(cam.zoom * 100)}%`),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-ol-board-cbtn',
-                  title: i18n.boardZoomIn,
-                  onClick: () => {
-                    stopCamAnim();
-                    const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w;
-                    const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h;
-                    applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, h / 2, 1.19));
-                  }
-                }, ICON_PLUS()),
-                h('span', { className: 'dsh-ol-board-csep' }),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-ol-board-cbtn',
-                  title: i18n.boardFit,
-                  onClick: () => fitCamera()
-                }, ICON_FIT_VIEW()),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-ol-board-cbtn',
-                  title: layout.mode === 'vertical' ? i18n.boardToHorizontal : i18n.boardToVertical,
-                  onClick: () => {
-                    fittedOnceRef.current = false;
-                    setModeOverride(layout.mode === 'vertical' ? 'spatial' : 'vertical');
-                  }
-                }, layout.mode === 'vertical' ? ICON_ORIENT_HORIZONTAL() : ICON_ORIENT_VERTICAL()),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-ol-board-cbtn',
-                  title: i18n.boardCopyMermaid,
-                  onClick: () => { if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board, lang)); }
-                }, ICON_MERMAID())
+                },
+                  h('span', { className: 'dsh-ol-board-ctrail' },
+                    h('span', { className: 'dsh-ol-board-cseg root' }, isGlobalBoard ? i18n.boardGlobalRoot : (sessionTitle || i18n.defaultTitle)),
+                    curBlkTitle ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
+                    curBlkTitle ? h('span', { className: 'dsh-ol-board-cseg' }, curBlkTitle) : null,
+                    selCard ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
+                    selCard ? h('span', { className: 'dsh-ol-board-cseg leaf' }, selCard.turn > 0 ? formatTurn(selCard.turn) : selCard.title) : null
+                  ),
+                  switcherOpen ? ICON_CHEVRON_UP() : CHEVRON_DOWN()
+                ),
+                switcherOpen
+                  ? h('div', { className: 'dsh-ol-board-swpop', role: 'dialog', onClick: (ev) => ev.stopPropagation() },
+                      h('div', { className: 'dsh-ol-board-swlist' },
+                        switcherGroups.map((g) => {
+                          const title = g.title || i18n.boardStageFallback(g.index + 1);
+                          const stats = [i18n.boardCardCount(g.cardCount)];
+                          if (g.doneCount > 0) stats.push(i18n.boardStatusDoneCount(g.doneCount));
+                          if (g.attentionCount > 0) stats.push(i18n.boardStatusAttentionCount(g.attentionCount));
+                          if (g.activeCount > 0) stats.push(i18n.boardStatusActiveCount(g.activeCount));
+                          if (g.openCount > 0) stats.push(i18n.boardStatusOpenCount(g.openCount));
+                          return h('div', {
+                            key: g.blockId,
+                            className: `dsh-ol-board-swrow${g.blockId === curBlkId ? ' current' : ''}`,
+                            role: 'button',
+                            tabIndex: 0,
+                            onClick: () => { setSwitcherOpen(false); focusBlock(g.blockId); },
+                            onKeyDown: (ev) => {
+                              if (ev.key === 'Enter' || ev.key === ' ') {
+                                ev.preventDefault();
+                                setSwitcherOpen(false);
+                                focusBlock(g.blockId);
+                              }
+                            }
+                          },
+                            h('div', { className: 'dsh-ol-board-swthumb' }, renderMiniThumb(g)),
+                            h('div', { className: 'dsh-ol-board-swmeta' },
+                              h('div', { className: 'dsh-ol-board-swtitle' }, title),
+                              h('div', { className: 'dsh-ol-board-swsub' }, stats.join(' · '))
+                            )
+                          );
+                        })
+                      ),
+                      blocksList.length >= 2
+                        ? h('div', { className: 'dsh-ol-board-swfoot' },
+                            h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-swfbtn',
+                              onClick: () => { setSwitcherOpen(false); toggleCollapseOthers(); }
+                            }, blocksList.some((b) => b.id !== (board.activeBlockId || blocksList[blocksList.length - 1].id) && !collapsedBlockIds.has(b.id)) ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
+                          )
+                        : null
+                    )
+                  : null,
+                hasRealPivot && isDrawerOpen && !switcherOpen
+                  ? h('div', { className: 'dsh-ol-board-pfloat', onClick: (ev) => ev.stopPropagation() },
+                      summary ? h('span', { className: 'dsh-ol-board-psum' }, summary) : null,
+                      pivots.length > 0
+                        ? h('div', { className: 'dsh-ol-board-pchips' },
+                            pivots.map((p, idx) => {
+                              const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+                              return h('button', {
+                                key: `${p.nodeId}-${idx}`,
+                                type: 'button',
+                                className: `dsh-ol-board-pchip${selectedId === p.nodeId ? ' active' : ''}`,
+                                title: p.reason || arrow,
+                                onClick: () => focusCard(p.nodeId)
+                              }, arrow);
+                            })
+                          )
+                        : null
+                    )
+                  : null,
+                !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
+                  ? h('div', { className: 'dsh-ol-board-dpill' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
+                  : null
               )
+            : null,
+          layout && nodesCount > 0
+            ? h('div', { className: 'dsh-ol-board-quickhud' },
+                blocksList.length > 0
+                  ? h('button', { type: 'button', className: `dsh-ol-board-hudchip current${isLive ? ' live' : ''}`, title: i18n.boardLocateCurrentTip, onClick: (ev) => { ev.stopPropagation(); focusCurrent(); } },
+                      isLive ? h('span', { className: 'dsh-ol-board-livedot' }) : ICON_TARGET(),
+                      h('span', null, isLive ? i18n.boardLocateCurrentLive : i18n.boardLocateCurrent)
+                    )
+                  : null,
+                attentionIds.length > 0
+                  ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip attention', title: i18n.boardLocateAttentionTip, onClick: (ev) => { ev.stopPropagation(); focusNextAttention(); } },
+                      h('span', null, i18n.boardLocateAttention),
+                      h('span', { className: 'dsh-ol-board-loccnt' }, attentionIds.length)
+                    )
+                  : null,
+                hasRealPivot
+                  ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip pivots', onClick: (ev) => { ev.stopPropagation(); setSwitcherOpen(false); setPivotsDrawerOpen(!isDrawerOpen); } },
+                      isDrawerOpen ? CHEVRON_DOWN() : CHEVRON_RIGHT(),
+                      h('span', null, `${i18n.boardPivotsTitle}${pivots.length > 0 ? ` (${pivots.length})` : ''}`)
+                    )
+                  : null,
+                hasOutcome
+                  ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip outcome', onClick: (ev) => { ev.stopPropagation(); focusOutcome(); } }, i18n.boardOutcomeJump)
+                  : null
+              )
+            : null,
+          layout
+            ? (() => {
+                const hovTk = scrubHoverIdx >= 0 && scrubHoverIdx < ticks.length && !zoomPopOpen ? ticks[scrubHoverIdx] : null;
+                return h('div', { className: 'dsh-ol-board-dockwrap', onClick: (ev) => ev.stopPropagation() },
+                  hovTk
+                    ? (() => {
+                        const stMeta = getStatusMeta(hovTk.effectiveStatus);
+                        const turnText = hovTk.isBranch ? '↳' : hovTk.turn > 0 ? formatTurn(hovTk.turn) : '';
+                        const stLabel = lang === 'zh' ? (stMeta.zhLabel || stMeta.label) : stMeta.label;
+                        return h('div', { className: 'dsh-ol-board-scrub' },
+                          h('div', { className: `dsh-ol-board-scrubbody dsh-ol-c-${hovTk.stepColorKey || hovTk.blockColorKey || 'gray'}` },
+                            h('div', { className: 'dsh-ol-board-scrubhead' },
+                              h('span', { style: { color: stMeta.color, display: 'inline-flex', flexShrink: 0 } }, renderStatusSvgEl(hovTk.effectiveStatus, false, 11)),
+                              turnText ? h('span', { className: 'dsh-ol-board-cturn' }, turnText) : null,
+                              hovTk.stepKind ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${hovTk.stepColorKey || 'gray'}` }, stepMap[hovTk.stepKind] || '') : null
+                            ),
+                            h('div', { className: 'dsh-ol-board-scrubtitle' }, hovTk.title),
+                            hovTk.conclusion || hovTk.why ? h('div', { className: 'dsh-ol-board-scrubdesc' }, hovTk.conclusion || hovTk.why) : null
+                          ),
+                          h('div', { className: 'dsh-ol-board-scrubfoot' },
+                            h('span', { className: 'dsh-ol-board-scrubfootl' }, `${turnText ? `${turnText} · ` : ''}${hovTk.blockTitle || hovTk.title}`),
+                            h('span', { style: { color: stMeta.color, fontWeight: 600, fontSize: '9px', flexShrink: 0 } }, stLabel)
+                          )
+                        );
+                      })()
+                    : null,
+                  zoomPopOpen
+                    ? h('div', { className: 'dsh-ol-board-zpop' },
+                        h('div', { className: 'dsh-ol-board-zprow' },
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomOut, onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 0.84)); } }, ICON_MINUS()),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zppct', title: i18n.boardZoomReset, onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1 / camRef.current.zoom), { animate: true }); } }, `${Math.round(cam.zoom * 100)}%`),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomIn, onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1.19)); } }, ICON_PLUS())
+                        ),
+                        h('div', { className: 'dsh-ol-board-zppresets' },
+                          [0.5, 0.75, 1, 1.5].map((p) =>
+                            h('button', {
+                              key: p,
+                              type: 'button',
+                              className: `dsh-ol-board-zppreset${Math.abs(cam.zoom - p) < 0.04 ? ' active' : ''}`,
+                              onClick: () => { stopCamAnim(); const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, p / camRef.current.zoom), { animate: true }); }
+                            }, `${Math.round(p * 100)}%`)
+                          )
+                        ),
+                        canToggleDetail
+                          ? h('div', { className: 'dsh-ol-board-zpseg', role: 'tablist' },
+                              h('button', { type: 'button', className: `dsh-ol-board-zpsegbtn${effectiveDetailMode === 'spine' ? ' active' : ''}`, onClick: () => { setZoomPopOpen(false); fittedOnceRef.current = false; setDetailModeOverride('spine'); } }, i18n.boardModeSpine),
+                              h('button', { type: 'button', className: `dsh-ol-board-zpsegbtn${effectiveDetailMode === 'full' ? ' active' : ''}`, onClick: () => { setZoomPopOpen(false); fittedOnceRef.current = false; setDetailModeOverride('full'); } }, i18n.boardModeFull)
+                            )
+                          : null,
+                        h('div', { className: 'dsh-ol-board-zpacts' },
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); setSelectedId(null); fitCamera(); } }, ICON_FIT_VIEW(), h('span', null, i18n.boardFit)),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board, lang)); } }, ICON_MERMAID(), h('span', null, i18n.boardCopyMermaid))
+                        )
+                      )
+                    : null,
+                  h('div', { className: 'dsh-ol-board-dock' },
+                    h('button', { type: 'button', className: 'dsh-ol-board-dbtn', title: i18n.boardStepPrev, disabled: !ticks.length, onClick: () => stepCard(-1) }, ICON_CHEVRON_LEFT()),
+                    h('div', {
+                      ref: ticksTrackRef,
+                      className: 'dsh-ol-board-ticks',
+                      role: 'slider',
+                      tabIndex: 0,
+                      onPointerMove: (ev) => { const idx = pickTickIndex(ev.clientX); if (idx >= 0) setScrubHoverIdx(idx); },
+                      onPointerLeave: () => { if (scrubDragRef.current === null) setScrubHoverIdx(-1); },
+                      onPointerDown: (ev) => {
+                        if (ev.button !== 0 || !ticks.length) return;
+                        ev.stopPropagation();
+                        scrubDragRef.current = ev.pointerId;
+                        try {
+                          if (ev.currentTarget && typeof ev.currentTarget.setPointerCapture === 'function') {
+                            ev.currentTarget.setPointerCapture(ev.pointerId);
+                          }
+                        } catch {}
+                        setZoomPopOpen(false);
+                        const idx = pickTickIndex(ev.clientX);
+                        if (idx >= 0) setScrubHoverIdx(idx);
+                      },
+                      onPointerUp: (ev) => {
+                        if (scrubDragRef.current === null || ev.pointerId !== scrubDragRef.current) return;
+                        scrubDragRef.current = null;
+                        try {
+                          if (ev.currentTarget && typeof ev.currentTarget.releasePointerCapture === 'function') {
+                            ev.currentTarget.releasePointerCapture(ev.pointerId);
+                          }
+                        } catch {}
+                        const idx = pickTickIndex(ev.clientX);
+                        setScrubHoverIdx(-1);
+                        if (idx >= 0 && ticks[idx]) focusCard(ticks[idx].cardId);
+                      },
+                      onPointerCancel: (ev) => {
+                        if (scrubDragRef.current !== null && ev && ev.currentTarget && typeof ev.currentTarget.releasePointerCapture === 'function') {
+                          try { ev.currentTarget.releasePointerCapture(ev.pointerId); } catch {}
+                        }
+                        scrubDragRef.current = null;
+                        setScrubHoverIdx(-1);
+                      }
+                    },
+                      ticks.map((tk, idx) =>
+                        h('button', {
+                          key: tk.cardId,
+                          type: 'button',
+                          'data-dsh-tick-idx': idx,
+                          className: `dsh-ol-board-tick ${tk.tone || 'neutral'}${idx === focusedTickIdx ? ' sel' : ''}${idx === scrubHoverIdx ? ' hover' : ''}`,
+                          title: `${tk.turn > 0 ? `${formatTurn(tk.turn)} ` : ''}${tk.title}`,
+                          onClick: (ev) => { ev.stopPropagation(); if (ev.detail === 0) focusCard(tk.cardId); }
+                        })
+                      )
+                    ),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-board-dcount',
+                      title: i18n.boardFit,
+                      onClick: () => { setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
+                    }, focusedTickIdx >= 0 && ticks.length > 0 ? `${focusedTickIdx + 1}/${ticks.length}` : i18n.boardCardCount(ticks.length)),
+                    h('button', { type: 'button', className: 'dsh-ol-board-dbtn', title: i18n.boardStepNext, disabled: !ticks.length, onClick: () => stepCard(1) }, CHEVRON_RIGHT()),
+                    h('span', { className: 'dsh-ol-board-dsep' }),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-board-dbtn',
+                      title: layout.mode === 'vertical' ? i18n.boardToHorizontal : i18n.boardToVertical,
+                      onClick: () => { fittedOnceRef.current = false; setModeOverride(layout.mode === 'vertical' ? 'spatial' : 'vertical'); }
+                    }, layout.mode === 'vertical' ? ICON_ORIENT_HORIZONTAL() : ICON_ORIENT_VERTICAL()),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-board-dbtn',
+                      title: i18n.boardFit,
+                      onClick: () => { setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
+                    }, ICON_OVERVIEW_EXPAND()),
+                    h('span', { className: 'dsh-ol-board-dsep' }),
+                    h('button', {
+                      type: 'button',
+                      className: `dsh-ol-board-zbtn${zoomPopOpen ? ' open' : ''}`,
+                      title: i18n.boardZoomMenuTip,
+                      onClick: () => setZoomPopOpen((cur) => { const next = !cur; if (next) { setSwitcherOpen(false); setScrubHoverIdx(-1); } return next; })
+                    }, h('span', null, `${Math.round(cam.zoom * 100)}%`), zoomPopOpen ? CHEVRON_DOWN() : ICON_CHEVRON_UP())
+                  )
+                );
+              })()
             : null
         ),
         selCard
@@ -7976,7 +8469,16 @@
             if (next === 'board') setBoardFitTrigger((v) => v + 1);
           } else if (viewMode === 'board' && !e.metaKey && !e.ctrlKey && !e.altKey) {
             const api = boardApiRef.current;
-            if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+            if (e.key === 'Escape' && api) {
+              if (api.closePopovers && api.closePopovers()) { e.preventDefault(); return; }
+              if (api.closeInspector && api.closeInspector()) { e.preventDefault(); return; }
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              if (api && api.stepCard) api.stepCard(-1);
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              if (api && api.stepCard) api.stepCard(1);
+            } else if (e.key === '0' || e.key === 'f' || e.key === 'F') {
               e.preventDefault();
               setBoardFitTrigger((v) => v + 1);
             } else if (e.key === 'g' || e.key === 'G' || e.key === 'c' || e.key === 'C') {
