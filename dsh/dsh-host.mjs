@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { createLruCache } from '../lib/fs-utils.mjs';
 import {
   backfillOutline,
   buildOutlinePayload,
   clearOutlineSession,
   getStoreDir,
   loadSession,
+  loadSessionReadOnly,
   markActiveSession,
   markVisibleSession,
   observeDshToolResult,
@@ -59,6 +61,8 @@ const LOCALES = {
   zh: loadLocaleJson('../locale/zh.json'),
   en: loadLocaleJson('../locale/en.json')
 };
+const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
+const globalPayloadCache = createLruCache(16);
 
 // 工具落库/读取的会话解析：显式参数 > 侧栏上报的可见聊天会话 > toolCtx 的 agent 会话。
 const sidFor = (args, toolCtx) =>
@@ -605,15 +609,38 @@ export function apply(ctx) {
           if (!curWs && curSid) {
             try {
               const dshSess = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(curSid) : undefined;
-              curWs = resolveDshCwd(ctx, dshSess) || (loadSession(curSid).workspace || '');
+              curWs = resolveDshCwd(ctx, dshSess) || (loadSessionReadOnly(curSid).workspace || '');
             } catch {}
           }
           const currentWorkspaceRoot = curWs ? resolveGitRepoRoot(curWs) : '';
-          const { sessions: discSessions, partialSync } = discoverPersistedHostSessions({
+          const { sessions: discSessions, partialSync, discoverSig } = discoverPersistedHostSessions({
             storeDir: getStoreDir(),
             idField: 'sessionId',
-            filterSession: (raw) => !(raw && raw.origin === 'subagent')
+            excludeSubagentOrigin: true
           });
+          const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
+          const globalSig = `${discoverSig}|tb:${timeBucket}|${curSid}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
+          const sinceSig = url.searchParams.get('sinceSig') || '';
+          if (sinceSig && sinceSig === globalSig) {
+            sendJson(res, 200, { ok: true, unchanged: true, globalSig });
+            return;
+          }
+          const cachedGlobal = globalPayloadCache.get(globalSig);
+          if (cachedGlobal) {
+            sendJson(res, 200, {
+              ok: true,
+              value: {
+                host: 'dsh',
+                board: cachedGlobal.board,
+                markdown: cachedGlobal.markdown,
+                partialSync: cachedGlobal.partialSync,
+                hasSynthesis: false,
+                globalSig,
+                updatedAt: cachedGlobal.updatedAt
+              }
+            });
+            return;
+          }
           const board = buildGlobalBoardViewModel(discSessions, {
             currentSessionId: curSid,
             currentWorkspaceRoot,
@@ -622,15 +649,19 @@ export function apply(ctx) {
             filter,
             partialSync
           });
+          const markdown = globalBoardToMarkdown(board, lang);
+          const updatedAt = Date.now();
+          globalPayloadCache.set(globalSig, { board, markdown, partialSync, updatedAt });
           sendJson(res, 200, {
             ok: true,
             value: {
               host: 'dsh',
               board,
-              markdown: globalBoardToMarkdown(board, lang),
+              markdown,
               partialSync,
               hasSynthesis: false,
-              updatedAt: Date.now()
+              globalSig,
+              updatedAt
             }
           });
           return;
@@ -661,7 +692,7 @@ export function apply(ctx) {
               agentTeam
             });
           } else {
-            session = loadSession(sessionId);
+            session = loadSessionReadOnly(sessionId);
           }
           const since = Number(url.searchParams.get('since'));
           const updateInfo = updateChecker.getUpdateInfo();

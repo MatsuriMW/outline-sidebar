@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createLruCache } from '../lib/fs-utils.mjs';
 import { clampParent, normalizeRelPath } from '../lib/outline-core.mjs';
 import {
   indexCuratedNodesBySourceTurn,
@@ -11,9 +12,10 @@ import { stripMarkdownNoise } from '../lib/transcript-parser.mjs';
 const TAIL_BYTES = 24576;
 const REVERSE_SCAN_TTL_MS = 60000;
 const REVERSE_SCAN_LIMIT = 20;
-const CHILD_SIGNAL_CACHE_MAX = 64;
 
-const childSignalCache = new Map();
+const childSignalCache = createLruCache(64);
+const tailStatusCache = createLruCache(64);
+const boardStatsCache = createLruCache(32);
 
 function unwrapArg(val) {
   if (typeof val !== 'string') return '';
@@ -40,11 +42,9 @@ export function scanChildTranscriptSignals(transcriptPath, workspaceRoots = []) 
   if (!sig) return empty;
   const roots = Array.isArray(workspaceRoots) ? workspaceRoots.filter(Boolean) : [];
   const cacheKey = `${transcriptPath}|${sig}|${roots.join(',')}`;
-  if (childSignalCache.has(cacheKey)) {
-    const val = childSignalCache.get(cacheKey);
-    childSignalCache.delete(cacheKey);
-    childSignalCache.set(cacheKey, val);
-    return val;
+  const cachedSignal = childSignalCache.get(cacheKey);
+  if (cachedSignal !== undefined) {
+    return cachedSignal;
   }
 
   let text = '';
@@ -129,10 +129,6 @@ export function scanChildTranscriptSignals(transcriptPath, workspaceRoots = []) 
   }
 
   const result = { touchedFiles, gateStatus, gateReason };
-  if (childSignalCache.size >= CHILD_SIGNAL_CACHE_MAX) {
-    const oldest = childSignalCache.keys().next().value;
-    if (oldest !== undefined) childSignalCache.delete(oldest);
-  }
   childSignalCache.set(cacheKey, result);
   return result;
 }
@@ -200,9 +196,16 @@ export function formatShortModel(raw) {
  */
 export function readTranscriptTailStatus(transcriptPath) {
   try {
-    if (!transcriptPath || !fs.existsSync(transcriptPath)) {
+    if (!transcriptPath) {
       return { exists: false, status: 'running', lastReply: '', mtimeMs: 0 };
     }
+    const sig = statSig(transcriptPath);
+    if (!sig) {
+      return { exists: false, status: 'running', lastReply: '', mtimeMs: 0 };
+    }
+    const cacheKey = `${transcriptPath}|${sig}`;
+    const cached = tailStatusCache.get(cacheKey);
+    if (cached !== undefined) return { ...cached };
     const st = fs.statSync(transcriptPath);
     const start = Math.max(0, st.size - TAIL_BYTES);
     const len = st.size - start;
@@ -265,7 +268,9 @@ export function readTranscriptTailStatus(transcriptPath) {
       }
     }
 
-    return { exists: true, status, lastReply, mtimeMs: Math.floor(st.mtimeMs) };
+    const result = { exists: true, status, lastReply, mtimeMs: Math.floor(st.mtimeMs) };
+    tailStatusCache.set(cacheKey, result);
+    return { ...result };
   } catch {
     return { exists: false, status: 'running', lastReply: '', mtimeMs: 0 };
   }
@@ -276,8 +281,12 @@ function getSwarmDir(brainDir, convId) {
 }
 
 function parseBoardStats(boardPath) {
+  const sig = statSig(boardPath);
+  if (!sig) return new Map();
+  const cacheKey = `${boardPath}|${sig}`;
+  const cached = boardStatsCache.get(cacheKey);
+  if (cached !== undefined) return cached;
   const byMember = new Map();
-  if (!fs.existsSync(boardPath)) return byMember;
   let text = '';
   try {
     text = fs.readFileSync(boardPath, 'utf8');
@@ -340,6 +349,7 @@ function parseBoardStats(boardPath) {
       }
     }
   }
+  boardStatsCache.set(cacheKey, byMember);
   return byMember;
 }
 

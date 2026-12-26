@@ -3214,6 +3214,30 @@
     }
 
     const CACHE_PREFIX = 'dsh-ol-cache:';
+    const CACHE_MAX_ENTRIES = 20;
+    const CACHE_MAX_BYTES = 160 * 1024;
+
+    function pruneOutlineCache(keepCount) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return;
+        const entries = [];
+        for (let i = 0; i < window.localStorage.length; i += 1) {
+          const k = window.localStorage.key(i);
+          if (!k || !k.startsWith(CACHE_PREFIX)) continue;
+          let at = 0;
+          try {
+            const parsed = JSON.parse(window.localStorage.getItem(k) || '');
+            at = Number(parsed && parsed.at) || 0;
+          } catch {}
+          entries.push({ k, at });
+        }
+        if (entries.length <= keepCount) return;
+        entries.sort((a, b) => b.at - a.at);
+        for (const item of entries.slice(Math.max(0, keepCount))) {
+          try { window.localStorage.removeItem(item.k); } catch {}
+        }
+      } catch {}
+    }
 
     function readOutlineCache(sessionId) {
       try {
@@ -3229,10 +3253,20 @@
 
     function writeOutlineCache(sessionId, payload) {
       try {
+        if (!sessionId || typeof window === 'undefined' || !window.localStorage) return;
         const slim = payload && payload.markdown !== undefined
           ? { ...payload, markdown: undefined }
           : payload;
-        window.localStorage.setItem(CACHE_PREFIX + sessionId, JSON.stringify({ at: Date.now(), payload: slim }));
+        const serialized = JSON.stringify({ at: Date.now(), payload: slim });
+        if (serialized.length > CACHE_MAX_BYTES) return;
+        const key = CACHE_PREFIX + sessionId;
+        try {
+          window.localStorage.setItem(key, serialized);
+        } catch {
+          pruneOutlineCache(Math.floor(CACHE_MAX_ENTRIES / 2));
+          try { window.localStorage.setItem(key, serialized); } catch {}
+        }
+        pruneOutlineCache(CACHE_MAX_ENTRIES);
       } catch {}
     }
 
@@ -8827,11 +8861,23 @@
         return () => window.removeEventListener('keydown', onKey);
       }, [viewMode]);
 
+      const globalCacheRef = useRef(new Map());
       const fetchGlobalOutline = useCallback(async (opts = {}) => {
         if (!sessionId) return;
         const sc = opts.scope || globalScope;
         const tw = opts.timeWindow || globalTimeWindow;
         const fl = opts.filter || globalFilter;
+        const ws = (payload && payload.workspace) || '';
+        const gKey = `${sessionId}:${sc}:${tw}:${fl}:${lang}:${ws}`;
+        const cached = globalCacheRef.current.get(gKey);
+        const restoredSig = cached && cached.board && cached.sig ? cached.sig : '';
+        if (cached && cached.board) {
+          globalCacheRef.current.delete(gKey);
+          globalCacheRef.current.set(gKey, cached);
+          setGlobalBoard(cached.board);
+          setGlobalMarkdown(cached.markdown || '');
+          setGlobalPartialSync(Boolean(cached.partialSync));
+        }
         setGlobalLoading(true);
         try {
           const qs = new URLSearchParams({
@@ -8841,13 +8887,32 @@
             filter: fl,
             lang
           });
-          if (payload && payload.workspace) qs.set('workspace', payload.workspace);
+          if (ws) qs.set('workspace', ws);
+          if (restoredSig) qs.set('sinceSig', restoredSig);
           const res = await fetch(apiUrl(`/global-outline?${qs.toString()}`), { cache: 'no-store' });
           const data = await res.json();
+          if (data && data.ok && data.unchanged) {
+            if (cached && data.globalSig) cached.sig = data.globalSig;
+            return;
+          }
           if (data && data.ok && data.value && aliveRef.current) {
-            setGlobalBoard(data.value.board || null);
-            setGlobalMarkdown(data.value.markdown || '');
-            setGlobalPartialSync(Boolean(data.value.partialSync));
+            const val = data.value;
+            const entry = {
+              sig: val.globalSig || '',
+              board: val.board || null,
+              markdown: val.markdown || '',
+              partialSync: Boolean(val.partialSync)
+            };
+            const map = globalCacheRef.current;
+            if (map.has(gKey)) map.delete(gKey);
+            else if (map.size >= 8) {
+              const oldest = map.keys().next().value;
+              if (oldest !== undefined) map.delete(oldest);
+            }
+            map.set(gKey, entry);
+            setGlobalBoard(entry.board);
+            setGlobalMarkdown(entry.markdown);
+            setGlobalPartialSync(entry.partialSync);
           }
         } catch {}
         finally {

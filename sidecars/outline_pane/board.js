@@ -50,6 +50,7 @@ window.__OUTLINE_BOARD__ = (function () {
 
     let lastBoardVm = null;
     let lastLayout = null;
+    let lastRenderSig = '';
     let lastTicks = [];
     let lastLang = 'zh';
     let lastSessionTitle = '';
@@ -2093,6 +2094,7 @@ window.__OUTLINE_BOARD__ = (function () {
         const convKey = isGlobalNext ? `__global__:${lastRealConvId}:${p.boardFilterKey || ''}` : lastRealConvId;
         if (convKey !== lastConvKey) {
           lastConvKey = convKey;
+          lastRenderSig = '';
           hasFittedOnce = false;
           userAdjustedCamera = false;
           lastFitStructSig = '';
@@ -2112,16 +2114,46 @@ window.__OUTLINE_BOARD__ = (function () {
           attentionCycleIdx = 0;
           pivotCycleIdx = 0;
         }
-        lastBoardVm = p.board || null;
-        lastLang = p.lang || 'zh';
-        lastSessionTitle = p.sessionTitle || '';
+        const nextDrillKey = p.drillContext
+          ? `${p.drillContext.rootLabel || ''}|${p.drillContext.sessionTitle || ''}`
+          : '';
+        const nextFilterKey = typeof p.filterStateKey === 'string' ? p.filterStateKey : '';
+        const nextIsBound = Boolean(p.isBound);
+        const nextNodesLen = Number(p.nodesCount) || 0;
+        const nextIsRefining = Boolean(p.isRefining);
+        const nextIsStreaming = Boolean(p.isStreamingPreview);
+        const nextLang = p.lang || 'zh';
+        const nextSessionTitle = p.sessionTitle || '';
+        const nextIsFilterActive = Boolean(p.isFilterActive);
+        const nextBoardVm = p.board || null;
+        const vpNow = getViewportSize();
+        const vpStable =
+          lastLayoutVp.w > 0 &&
+          lastLayoutVp.h > 0 &&
+          Math.abs(vpNow.w - lastLayoutVp.w) < 12 &&
+          Math.abs(vpNow.h - lastLayoutVp.h) < 12;
+        const nextRenderSig = `${convKey}\u0000${nextLang}\u0000${nextSessionTitle}\u0000${nextDrillKey}\u0000${nextIsFilterActive ? 1 : 0}\u0000${nextFilterKey}\u0000${nextIsBound ? 1 : 0}\u0000${nextNodesLen}\u0000${nextIsRefining ? 1 : 0}\u0000${nextIsStreaming ? 1 : 0}`;
+        if (
+          !p.forceFit &&
+          !p.scheduleFit &&
+          lastLayout &&
+          lastBoardVm === nextBoardVm &&
+          lastRenderSig === nextRenderSig &&
+          vpStable
+        ) {
+          return;
+        }
+        lastBoardVm = nextBoardVm;
+        lastLang = nextLang;
+        lastSessionTitle = nextSessionTitle;
         lastDrillContext = p.drillContext || null;
         lastMatchesFn = typeof p.matchesCard === 'function' ? p.matchesCard : () => true;
-        lastFilterActive = Boolean(p.isFilterActive);
-        lastIsBound = Boolean(p.isBound);
-        lastNodesLen = Number(p.nodesCount) || 0;
-        isRefiningFlag = Boolean(p.isRefining);
-        isStreamingPreviewFlag = Boolean(p.isStreamingPreview);
+        lastFilterActive = nextIsFilterActive;
+        lastIsBound = nextIsBound;
+        lastNodesLen = nextNodesLen;
+        isRefiningFlag = nextIsRefining;
+        isStreamingPreviewFlag = nextIsStreaming;
+        lastRenderSig = nextRenderSig;
         renderCanvas({ forceFit: Boolean(p.forceFit) });
         if (p.scheduleFit) {
           requestAnimationFrame(() => fitCamera());

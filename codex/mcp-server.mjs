@@ -24,6 +24,7 @@ import {
   clearCodexOutlineSession,
   getCodexStoreDir,
   loadCodexSession,
+  loadCodexSessionReadOnly,
   recordCodexTurnNode,
   refineCodexOutline,
   regroupCodexOutlineNodes,
@@ -454,7 +455,7 @@ export async function handleRpcRequest(msg) {
         const tid = resolveRequiredThreadId(args, meta);
         const lens = args.lens || 'all';
         const wantsSync = args.sync === true || args.sync === '1' || args.sync === 'true';
-        const session = wantsSync ? syncCodexSession(tid) : loadCodexSession(tid);
+        const session = wantsSync ? syncCodexSession(tid) : loadCodexSessionReadOnly(tid);
         const since = Number(args.since);
         const updateInfo = updateChecker.getUpdateInfo();
         const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });

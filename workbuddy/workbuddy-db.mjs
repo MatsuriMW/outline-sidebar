@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createLruCache } from '../lib/fs-utils.mjs';
 import {
   cleanWorkBuddyUserText,
   isWorkBuddyBoilerplateUserText,
@@ -9,8 +10,19 @@ import {
   readJsonSafe
 } from '../lib/outline-core.mjs';
 
-const transcriptPathCache = new Map();
+const transcriptPathCache = createLruCache(128);
+const metaLiteCache = createLruCache(64);
+const localeCache = { key: '', info: null };
 const SAFE_SESSION_ID_RE = /^[a-zA-Z0-9._-]+$/;
+
+function statFileSig(filePath) {
+  try {
+    const st = fs.statSync(filePath);
+    return `${st.ino}:${Math.floor(st.mtimeMs)}:${st.size}`;
+  } catch {
+    return '';
+  }
+}
 
 function isValidSessionIdSegment(raw) {
   const s = String(raw || '').trim();
@@ -44,18 +56,32 @@ export function getPrimaryWorkBuddyHome() {
 }
 
 export function readWorkBuddyHostLocaleInfo() {
-  for (const homeDir of getWorkBuddyHomes()) {
-    const cfg = readJsonSafe(path.join(homeDir, 'app', 'app-config.json'), null);
+  const homes = getWorkBuddyHomes();
+  const cfgPaths = homes.map((h) => path.join(h, 'app', 'app-config.json'));
+  const cfgSigs = cfgPaths.map((p) => statFileSig(p)).join('|');
+  const envLoc = String(process.env.LC_ALL || process.env.LANG || '').trim();
+  const cacheKey = `${homes.join('|')}|${cfgSigs}|${envLoc}`;
+  if (localeCache.key === cacheKey && localeCache.info) return localeCache.info;
+
+  let info = null;
+  for (const cfgPath of cfgPaths) {
+    const cfg = readJsonSafe(cfgPath, null);
     if (cfg && typeof cfg.locale === 'string' && cfg.locale.trim()) {
-      return {
+      info = {
         locale: /^zh/i.test(cfg.locale.trim()) ? 'zh' : 'en',
         explicit: true
       };
+      break;
     }
   }
-  const envLoc = String(process.env.LC_ALL || process.env.LANG || '').trim();
-  if (envLoc) return { locale: /^zh/i.test(envLoc) ? 'zh' : 'en', explicit: false };
-  return { locale: 'zh', explicit: false };
+  if (!info) {
+    info = envLoc
+      ? { locale: /^zh/i.test(envLoc) ? 'zh' : 'en', explicit: false }
+      : { locale: 'zh', explicit: false };
+  }
+  localeCache.key = cacheKey;
+  localeCache.info = info;
+  return info;
 }
 
 export function readWorkBuddyHostLocale() {
@@ -105,6 +131,12 @@ export function findWorkBuddyTranscriptFile(sessionId) {
 }
 
 function readTranscriptMetaLite(filePath, maxBytes = 64 * 1024) {
+  const sig = statFileSig(filePath);
+  if (!sig) return { cwd: '', title: '' };
+  const cacheKey = `${filePath}|${sig}|${maxBytes}`;
+  const cached = metaLiteCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   let cwd = '';
   let title = '';
   let firstUser = '';
@@ -167,7 +199,9 @@ function readTranscriptMetaLite(filePath, maxBytes = 64 * 1024) {
     if (cwd && title && firstUser) break;
   }
 
-  return { cwd, title: title || firstUser };
+  const result = { cwd, title: title || firstUser };
+  metaLiteCache.set(cacheKey, result);
+  return result;
 }
 
 export function probeWorkBuddySessionSync(sessionId) {

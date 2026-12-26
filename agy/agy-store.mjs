@@ -13,7 +13,7 @@ import {
   parseAntigravityTranscript,
   toMarkdown
 } from '../lib/outline-core.mjs';
-import { parseAntigravityTranscriptWithSignals } from '../lib/parsers/agy-transcript.mjs';
+import { parseAntigravityTranscriptFileWithSignals } from '../lib/parsers/agy-transcript.mjs';
 import { clearPendingEvidence, createSyncedOutlineStore } from '../lib/session-store.mjs';
 import {
   attachBranchNodes,
@@ -25,6 +25,8 @@ import {
   getSessionPath,
   getStoreDir,
   loadSession,
+  loadSessionReadOnly,
+  isReadOnlySessionRef,
   recordHookEvent,
   requireConversationId,
   saveSession
@@ -38,6 +40,7 @@ export {
   getNodeDepth,
   getStoreDir,
   loadSession,
+  loadSessionReadOnly,
   normalizeRelPath,
   recordHookEvent,
   requireConversationId,
@@ -67,16 +70,18 @@ function readTranscriptStatSig(transcriptPath) {
   }
 }
 
-function readTranscriptTurns(convId, roots) {
+function readTranscriptTurns(convId, roots, _meta = undefined, sessionArg = null) {
   try {
     const transcriptPath = getTranscriptPath(convId);
-    if (!fs.existsSync(transcriptPath)) return { turns: [], compactions: [], contextUsage: null };
-    const { messages, compactions, contextUsage, lastEntryAt } = parseAntigravityTranscriptWithSignals(
-      fs.readFileSync(transcriptPath, 'utf8'),
+    const { messages, compactions, contextUsage, lastEntryAt } = parseAntigravityTranscriptFileWithSignals(
+      transcriptPath,
       roots
     );
+    if (!messages || messages.length === 0) {
+      return { turns: [], compactions: compactions || [], contextUsage: contextUsage || null };
+    }
     const turns = buildNodesFromMessages(messages, roots);
-    const session = loadSession(convId);
+    const session = sessionArg || loadSessionReadOnly(convId);
     const stop = session && session.liveStopState;
     if (stop && turns.length > 0) {
       const stopAt = Number(stop.at) || 0;
@@ -113,8 +118,7 @@ function readTranscriptTurns(convId, roots) {
 export function readAntigravityTranscriptMessages(conversationId, workspaceRoots = []) {
   const transcriptPath = getTranscriptPath(conversationId);
   try {
-    if (!fs.existsSync(transcriptPath)) return [];
-    return parseAntigravityTranscript(fs.readFileSync(transcriptPath, 'utf8'), workspaceRoots);
+    return parseAntigravityTranscriptFileWithSignals(transcriptPath, workspaceRoots).messages;
   } catch {
     return [];
   }
@@ -125,6 +129,8 @@ const syncedStore = createSyncedOutlineStore({
     getSessionPath,
     requireId: requireConversationId,
     loadSession,
+    loadSessionReadOnly,
+    isReadOnlySessionRef,
     saveSession
   },
   probeSync(convId, session) {
@@ -142,16 +148,16 @@ const syncedStore = createSyncedOutlineStore({
     return { roots: session.workspace ? [session.workspace] : [], meta: null };
   },
   readTranscriptTurns,
-  attachBranches(builtTurns, convId) {
-    const session = loadSession(convId);
+  attachBranches(builtTurns, convId, sessionArg) {
+    const session = sessionArg || loadSessionReadOnly(convId);
     return attachBranchNodes(builtTurns, {
       conversationId: convId,
       brainDir: getBrainDir(),
       workspaceRoots: session.workspace ? [session.workspace] : []
     });
   },
-  mergeCuratedBranches(nodes, builtTurns, convId) {
-    const session = loadSession(convId);
+  mergeCuratedBranches(nodes, builtTurns, convId, sessionArg) {
+    const session = sessionArg || loadSessionReadOnly(convId);
     return mergeBranchesIntoCuratedNodes(nodes, builtTurns, {
       conversationId: convId,
       brainDir: getBrainDir(),

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { normalizeRelPath } from '../lib/fs-utils.mjs';
+import { ensureDirSync, normalizeRelPath } from '../lib/fs-utils.mjs';
 import {
   clearReverifiedStaleness,
   flagStaleNodesForFile,
@@ -17,7 +17,7 @@ export function getStoreDir() {
   const dir =
     process.env.OUTLINE_SIDEBAR_DATA_DIR ||
     path.join(os.homedir(), '.gemini', 'plugin-data', 'outline-sidebar');
-  fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
+  ensureDirSync(path.join(dir, 'sessions'));
   return dir;
 }
 
@@ -30,6 +30,8 @@ const persistence = createSessionPersistence({
 export const getSessionPath = persistence.getSessionPath;
 export const requireConversationId = persistence.requireId;
 export const loadSession = persistence.loadSession;
+export const loadSessionReadOnly = persistence.loadSessionReadOnly;
+export const isReadOnlySessionRef = persistence.isReadOnlySessionRef;
 export const saveSession = persistence.saveSession;
 
 export function recordHookEvent(payload) {

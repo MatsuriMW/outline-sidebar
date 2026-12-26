@@ -396,8 +396,29 @@ export async function synthesizeGlobalSessionsWithModel(
   return result;
 }
 
+const globalSynthesisCache = { path: '', sig: '', data: null };
+
 export function readCachedGlobalSynthesis(storeDir) {
   if (!storeDir) return null;
-  const raw = readJsonSafe(path.join(storeDir, 'global-synthesis.json'), null);
-  return raw && typeof raw === 'object' ? raw : null;
+  const synPath = path.join(storeDir, 'global-synthesis.json');
+  let sig = '';
+  try {
+    const st = fs.statSync(synPath);
+    sig = `${st.ino}:${Math.floor(st.mtimeMs)}:${st.size}`;
+  } catch {
+    if (globalSynthesisCache.path === synPath) {
+      globalSynthesisCache.sig = '';
+      globalSynthesisCache.data = null;
+    }
+    return null;
+  }
+  if (globalSynthesisCache.path === synPath && globalSynthesisCache.sig === sig) {
+    return globalSynthesisCache.data;
+  }
+  const raw = readJsonSafe(synPath, null);
+  const data = raw && typeof raw === 'object' ? raw : null;
+  globalSynthesisCache.path = synPath;
+  globalSynthesisCache.sig = sig;
+  globalSynthesisCache.data = data;
+  return data;
 }

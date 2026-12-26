@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ensureDirSync } from '../lib/fs-utils.mjs';
 import {
   MAX_DEPTH,
   STORE_KEEP,
@@ -60,19 +61,15 @@ export {
   toMarkdown
 };
 
-const ensuredDirs = new Set();
 const activeCache = new Map();
+const payloadCacheBySession = new WeakMap();
 
 export function getStoreDir() {
   const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
   const dir =
     process.env.DSH_OUTLINE_DATA_DIR ||
     path.join(dshHome, 'plugin-data', 'outline-sidebar');
-  const sessionsDir = path.join(dir, 'sessions');
-  if (!ensuredDirs.has(sessionsDir) || !fs.existsSync(sessionsDir)) {
-    fs.mkdirSync(sessionsDir, { recursive: true });
-    ensuredDirs.add(sessionsDir);
-  }
+  ensureDirSync(path.join(dir, 'sessions'));
   return dir;
 }
 
@@ -84,6 +81,7 @@ const persistence = createSessionPersistence({
 });
 
 export const loadSession = persistence.loadSession;
+export const loadSessionReadOnly = persistence.loadSessionReadOnly;
 export const saveSession = persistence.saveSession;
 
 function getActiveMapPath() {
@@ -278,17 +276,21 @@ export function syncSessionFromDsh(
   { dshSession, cwd = '', descendants = [], sessionsService = null, agentTeam = null, force = false } = {}
 ) {
   const sid = resolveSessionId(sessionId);
-  const session = loadSession(sid);
+  const roSession = loadSessionReadOnly(sid);
   if (!dshSession || typeof dshSession.deriveMessages !== 'function') {
-    return session;
+    return roSession;
   }
   const sig = computeDshSyncSig(dshSession, descendants, agentTeam);
-  if (!sig) return session;
+  if (!sig) return roSession;
 
   if (!force) {
-    if (session.transcriptSyncSig === sig) return session;
-    if (session.clearedTranscriptSig && session.clearedTranscriptSig === sig) return session;
+    if (roSession.transcriptSyncSig === sig) return roSession;
+    if (roSession.clearedTranscriptSig && roSession.clearedTranscriptSig === sig) return roSession;
   }
+
+  const session = persistence.isReadOnlySessionRef(roSession)
+    ? structuredClone(roSession)
+    : roSession;
 
   if (cwd) session.workspace = cwd;
   const roots = session.workspace ? [session.workspace] : [];
@@ -500,6 +502,16 @@ export function refineOutline(sessionId, topics, opts = {}) {
 }
 
 export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = true, parentSession = null } = {}) {
+  const useCache = persistence.isReadOnlySessionRef(session);
+  let cacheMap = null;
+  let cacheKey = '';
+  if (useCache) {
+    cacheKey = `${lens}|${includeMarkdown ? 1 : 0}|${parentSession ? `${parentSession.sessionId || ''}:${parentSession.label || ''}` : ''}`;
+    cacheMap = payloadCacheBySession.get(session);
+    if (cacheMap && cacheMap.has(cacheKey)) {
+      return cacheMap.get(cacheKey);
+    }
+  }
   const nodes = attachResolvedStatuses(session.nodes || [], {
     refined: Boolean(session.refined)
   });
@@ -534,6 +546,17 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
   };
   if (includeMarkdown) {
     payload.markdown = toMarkdown({ ...session, nodes }, lens);
+  }
+  if (useCache) {
+    if (!cacheMap) {
+      cacheMap = new Map();
+      payloadCacheBySession.set(session, cacheMap);
+    }
+    if (cacheMap.size >= 12) {
+      const oldest = cacheMap.keys().next().value;
+      if (oldest !== undefined) cacheMap.delete(oldest);
+    }
+    cacheMap.set(cacheKey, payload);
   }
   return payload;
 }

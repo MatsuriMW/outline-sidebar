@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createLruCache } from '../../lib/fs-utils.mjs';
 import { PANEL_CORE_ASSETS, createPanelHtmlAssembler } from '../../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../../lib/update-checker.mjs';
 import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../../lib/global-board-core.mjs';
@@ -12,6 +13,7 @@ import {
   clearOutlineSession,
   getStoreDir,
   loadSession,
+  loadSessionReadOnly,
   refineOutline,
   regroupOutlineNodes,
   requireConversationId,
@@ -69,16 +71,29 @@ export function handleHealth() {
 
 let cachedGlobalDiscover = null;
 let cachedGlobalDirs = '';
+const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
+const globalPayloadCache = createLruCache(16);
+
+function statFileSigSafe(filePath) {
+  try {
+    const st = fs.statSync(filePath);
+    return `${st.ino}:${Math.floor(st.mtimeMs)}:${st.size}`;
+  } catch {
+    return '';
+  }
+}
+
 function getAgyGlobalDiscover() {
   const storeDir = getStoreDir();
   const brainDir = getBrainDir();
   const sig = `${storeDir}|${brainDir}`;
   if (!cachedGlobalDiscover || cachedGlobalDirs !== sig) {
     cachedGlobalDirs = sig;
+    globalPayloadCache.clear();
     cachedGlobalDiscover = createAgyGlobalDiscovery({
       storeDir,
       brainDir,
-      loadSession,
+      loadSession: loadSessionReadOnly,
       syncSession: syncSessionFromTranscript,
       readSwarmParent
     });
@@ -97,7 +112,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   let currentWorkspace = typeof q.workspace === 'string' ? q.workspace.trim() : '';
   if (!currentWorkspace && currentSessionId) {
     try {
-      currentWorkspace = loadSession(currentSessionId).workspace || '';
+      currentWorkspace = loadSessionReadOnly(currentSessionId).workspace || '';
     } catch {
       currentWorkspace = '';
     }
@@ -108,9 +123,36 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const filter = q.filter === 'attention' || q.filter === 'conflicts' ? q.filter : 'all';
   const lang = q.lang === 'en' ? 'en' : 'zh';
   const storeDir = getStoreDir();
-  const { sessions, partialSync } = getAgyGlobalDiscover()({
+  const { sessions, partialSync, discoverSig } = getAgyGlobalDiscover()({
     priorityIds: currentSessionId ? [currentSessionId] : []
   });
+  const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
+  const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
+  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${currentSessionId}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
+  if (typeof q.sinceSig === 'string' && q.sinceSig && q.sinceSig === globalSig) {
+    return {
+      status: 200,
+      body: { ok: true, unchanged: true, globalSig }
+    };
+  }
+  const cached = globalPayloadCache.get(globalSig);
+  if (cached) {
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        value: {
+          host: 'agy',
+          board: cached.board,
+          markdown: cached.markdown,
+          partialSync: cached.partialSync,
+          hasSynthesis: cached.hasSynthesis,
+          globalSig,
+          updatedAt: cached.updatedAt
+        }
+      }
+    };
+  }
   const synthesis = readCachedGlobalSynthesis(storeDir);
   const board = buildGlobalBoardViewModel(sessions, {
     currentSessionId,
@@ -121,6 +163,10 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
     partialSync,
     synthesis
   });
+  const markdown = globalBoardToMarkdown(board, lang);
+  const hasSynthesis = Boolean(synthesis);
+  const updatedAt = Date.now();
+  globalPayloadCache.set(globalSig, { board, markdown, partialSync, hasSynthesis, updatedAt });
   return {
     status: 200,
     body: {
@@ -128,10 +174,11 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
       value: {
         host: 'agy',
         board,
-        markdown: globalBoardToMarkdown(board, lang),
+        markdown,
         partialSync,
-        hasSynthesis: Boolean(synthesis),
-        updatedAt: Date.now()
+        hasSynthesis,
+        globalSig,
+        updatedAt
       }
     }
   };
@@ -169,7 +216,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
   const lens = (query && query.lens) || 'all';
   const wantsSync =
     query && (query.sync === '1' || query.sync === 'true' || query.sync === true);
-  const session = wantsSync ? syncSessionFromTranscript(convId) : loadSession(convId);
+  const session = wantsSync ? syncSessionFromTranscript(convId) : loadSessionReadOnly(convId);
   const since = query && Number(query.since);
   const updateInfo = updateChecker.getUpdateInfo();
   const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
