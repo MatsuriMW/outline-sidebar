@@ -6137,6 +6137,25 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
         /\.board-cards-layer\s*>\s*\*\s*\{[^}]*pointer-events:\s*auto/.test(sidecarCssForGuard),
       'styles.css keeps .board-cards-layer click-through so block headers stay clickable'
     );
+    // Regression guards for PR #55 Gemini review fixes:
+    // (1) buildSwitcherGroups aligns doneCount with classifyCardTone ('ok' includes status:'DONE' & verifiedByCommand)
+    const parityVm = {
+      blocks: [{ id: 'pb1', title: 'Parity', colorKey: 'green', stepIds: ['p1', 'p2', 'p3'] }],
+      cards: [
+        { id: 'p1', blockId: 'pb1', turn: 1, title: 'Status-only done', status: 'DONE' },
+        { id: 'p2', blockId: 'pb1', turn: 2, title: 'Verified todo', effectiveStatus: 'TODO', verifiedByCommand: true, isStale: false },
+        { id: 'p3', blockId: 'pb1', turn: 3, title: 'Plain todo', effectiveStatus: 'TODO' }
+      ],
+      edges: []
+    };
+    const parityGroups = blMod.buildSwitcherGroups(blMod.computeBoardLayout(parityVm, { mode: 'vertical', viewportW: 400 }), parityVm);
+    assert.equal(parityGroups[0].doneCount, 2, 'buildSwitcherGroups counts status:DONE and verifiedByCommand under doneCount');
+    assert.equal(parityGroups[0].openCount, 1, 'buildSwitcherGroups keeps non-ok todo under openCount');
+    // (2) Tick track scrolls cleanly on long sessions & maps pointer via rendered tick centers
+    assert(/\.board-tick-track\s*\{[^}]*overflow-x:\s*auto/.test(sidecarCssForGuard), 'styles.css allows horizontal scrolling on .board-tick-track');
+    assert(sidecarBoardJs.includes("dom.ticksTrack.querySelectorAll('[data-tick-idx]')"), 'board.js matches tick index from rendered tick centers');
+    // (3) Dead scrubDragMoved removed
+    assert(!sidecarBoardJs.includes('scrubDragMoved'), 'board.js removes unused scrubDragMoved variable');
   }
 }
 

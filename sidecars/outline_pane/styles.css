@@ -4158,8 +4158,11 @@
       cursor: pointer;
       touch-action: none;
       max-width: 240px;
-      overflow: hidden;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
     }
+    .board-tick-track::-webkit-scrollbar { display: none; }
     .board-tick {
       width: 2.5px;
       height: 10px;

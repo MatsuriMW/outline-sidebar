@@ -66,7 +66,6 @@ window.__OUTLINE_BOARD__ = (function () {
     let focusedTickIdx = -1;
     let scrubHoverIdx = -1;
     let scrubDragging = false;
-    let scrubDragMoved = false;
     let scrubPointerId = null;
     let switcherOpen = false;
     let zoomPopOpen = false;
@@ -973,6 +972,12 @@ window.__OUTLINE_BOARD__ = (function () {
             return `<button type="button" class="${cls}" data-tick-idx="${idx}" data-tick-card="${escapeHtml(tk.cardId)}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></button>`;
           })
           .join('');
+        if (focusedTickIdx >= 0) {
+          const actEl = dom.ticksTrack.querySelector(`[data-tick-idx="${focusedTickIdx}"]`);
+          if (actEl && typeof actEl.scrollIntoView === 'function') {
+            actEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+        }
       }
       updateZoomReadout();
     }
@@ -1448,10 +1453,20 @@ window.__OUTLINE_BOARD__ = (function () {
 
     function pickTickIndexFromClientX(clientX) {
       if (!dom || !dom.ticksTrack || !lastTicks.length) return -1;
-      const rect = dom.ticksTrack.getBoundingClientRect();
-      if (rect.width <= 0) return -1;
-      const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
-      return Math.floor(ratio * lastTicks.length);
+      const els = dom.ticksTrack.querySelectorAll('[data-tick-idx]');
+      if (!els.length) return -1;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < els.length; i += 1) {
+        const r = els[i].getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const dist = Math.abs(clientX - cx);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = Number(els[i].getAttribute('data-tick-idx'));
+        }
+      }
+      return Number.isFinite(bestIdx) ? bestIdx : -1;
     }
 
     function syncTickHoverClasses() {
@@ -1461,6 +1476,12 @@ window.__OUTLINE_BOARD__ = (function () {
         el.classList.toggle('is-hover', idx === scrubHoverIdx);
         el.classList.toggle('is-active', idx === focusedTickIdx);
       });
+      if (focusedTickIdx >= 0) {
+        const actEl = dom.ticksTrack.querySelector(`[data-tick-idx="${focusedTickIdx}"]`);
+        if (actEl && typeof actEl.scrollIntoView === 'function') {
+          actEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      }
     }
 
     function bindEvents() {
@@ -1609,7 +1630,6 @@ window.__OUTLINE_BOARD__ = (function () {
         const idx = pickTickIndexFromClientX(e.clientX);
         if (idx >= 0 && idx !== scrubHoverIdx) {
           scrubHoverIdx = idx;
-          if (scrubDragging) scrubDragMoved = true;
           syncTickHoverClasses();
           renderScrubCard();
         }
@@ -1626,7 +1646,6 @@ window.__OUTLINE_BOARD__ = (function () {
         if (e.button !== 0 || !lastTicks.length) return;
         e.stopPropagation();
         scrubDragging = true;
-        scrubDragMoved = false;
         scrubPointerId = e.pointerId;
         zoomPopOpen = false;
         renderZoomPopover();
