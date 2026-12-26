@@ -6,7 +6,7 @@
 
 Outline Sidebar is a right-sidebar outline and **Heptabase-style bounded Thought-Chain Board** plugin for AI coding clients. It serves two complementary purposes: **knowing what you actually did** (edited files, settled decisions, verification status, and a Session Outcome ledger) and **extracting the conversation's spine and thought chain** (distilling exploration, hypotheses, pivots, trade-off `why` cues, and conclusions out of long threads into a 3-level tree, a single-session **Heptabase-style section whiteboard**, and a same-host **Global swimlane board** that opens directly in Board view when fullscreen), paired with a bottom Attention Ruler.
 
-Four active editions are maintained: **Google Antigravity (`v1.9.1`)**, **OpenAI Codex Desktop (`v1.6.1`)**, **WorkBuddy Desktop (`v1.5.1`)**, and **DeepSeek Harness (`v1.12.1`)**.
+Four active editions are maintained: **Google Antigravity (`v1.9.2`)**, **OpenAI Codex Desktop (`v1.6.2`)**, **WorkBuddy Desktop (`v1.5.2`)**, and **DeepSeek Harness (`v1.12.2`)**.
 
 ## Contents
 
@@ -33,10 +33,10 @@ Four active editions are maintained: **Google Antigravity (`v1.9.1`)**, **OpenAI
 
 | Client | Version | Highlights | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.9.1` | Per-session outline, left-sidebar fullscreen Board (`/board`) with cross-session drill-in, adaptive 2–6 column layout & 4-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip tick scrubber / lineage highlight, streaming Refine progress bar, 3 density levels, subagent branch tree | [Install](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.6.1` | Same sidebar UI and read-only Thought-Chain Board (auto-Board when fullscreen, adaptive 2–6 column layout, 4-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip scrubber / lineage highlight), streaming Refine progress bar, manual thread binding, subagent branch tree, double-click copy snippet for find lookup | [Install](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.5.1` | Native right-panel tab with read-only Thought-Chain Board (auto-Board when fullscreen, adaptive 2–6 column layout, 4-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip scrubber / lineage highlight), streaming Refine progress bar, automatic session binding, native composer quote pills, noise-free transcript filtering | [Install](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.12.1` | Native right-sidebar tab, full read-only Thought-Chain Board (auto-opens sidebar in Board view when fullscreen, adaptive 2–6 column layout, 4-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip scrubber / lineage highlight), streaming Refine progress bar, 3 density levels, double-click scroll & highlight in chat, one-click view export | [Install](#deepseek-harness) |
+| **Google Antigravity** | `v1.9.2` | Per-session outline, left-sidebar fullscreen Board (`/board`) with cross-session drill-in, adaptive 2–6 column layout & 5-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip tick scrubber / lineage highlight, streaming Refine progress bar, 3 density levels, subagent branch tree | [Install](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.6.2` | Same sidebar UI and read-only Thought-Chain Board (auto-Board when fullscreen, adaptive 2–6 column layout, 5-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip scrubber / lineage highlight), streaming Refine progress bar, manual thread binding, subagent branch tree, double-click copy snippet for find lookup | [Install](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.5.2` | Native right-panel tab with read-only Thought-Chain Board (auto-Board when fullscreen, adaptive 2–6 column layout, 5-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip scrubber / lineage highlight), streaming Refine progress bar, automatic session binding, native composer quote pills, noise-free transcript filtering | [Install](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.12.2` | Native right-sidebar tab, full read-only Thought-Chain Board (auto-opens sidebar in Board view when fullscreen, adaptive 2–6 column layout, 5-tier semantic zoom, breadcrumb thumbnail switcher / filmstrip scrubber / lineage highlight), streaming Refine progress bar, 3 density levels, double-click scroll & highlight in chat, one-click view export | [Install](#deepseek-harness) |
 
 The legacy **Claude Code** edition (`v0.15.0`) is no longer maintained and is archived at the bottom of this page.
 
@@ -72,7 +72,7 @@ In all four active clients (**Google Antigravity**, **OpenAI Codex Desktop**, **
   <img src="docs/components/board-live-subagents-flow.webp" alt="Live screenshot: Thought-Chain Board showing subagent branches, detour edge lanes, thinking cues, and zoom controls" width="340" />
 </p>
 
-- **Heptabase-style bounded whiteboard & 4-tier semantic zoom**: first-class phase sections (click headers to center, collapse sections into compact summary cards, or click **Focus active** to fold earlier stages), **4-tier progressive semantic zoom** (`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail >= 0.88`: low zoom hides body text and secondary metadata while enlarging card titles instead of shrinking unreadable text; zooming in progressively reveals status, conclusions, edited files, and command details), bounded camera panning (never get lost in empty dot-grid space), per-block right-gutter detour lanes, and **resting lineage highlight** (edges stay muted at rest; selecting or hovering a node highlights blue upstream and purple downstream chains while click-through card layers keep block headers clickable).
+- **Heptabase-style bounded whiteboard & 5-tier semantic zoom**: first-class phase sections (click headers to center, collapse sections into compact summary cards, or click **Focus active** to fold earlier stages), **5-tier progressive semantic zoom** (`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail < 1.32` / `closeup >= 1.32`: low zoom hides body text and secondary metadata while enlarging card titles instead of shrinking unreadable text; zooming in progressively reveals status, conclusions, edited files, and command details, and closeup expands reasoning cues, open items, and file chips), bounded camera panning (never get lost in empty dot-grid space), per-block right-gutter detour lanes, and **resting lineage highlight** (edges stay muted at rest; selecting or hovering a node highlights blue upstream and purple downstream chains while click-through card layers keep block headers clickable).
 - **Floating breadcrumb switcher, quick-locate & filmstrip scrubber**: a centered dark frosted breadcrumb pill paired with an `80×48` SVG thumbnail group switcher (`Enter` / `Space` to activate, `[` / `]` to step stages); top-right compact locate pills jump to **Current** (`G` / `C`, pulsing the active task block), **Attention** (`A` / `!`, cycling blocked / errored / stale cards), **Pivots** (`P`), and **Outcome** (`O`) (wrapping cleanly on narrow panes); a bottom horizontally scrollable **filmstrip tick scrubber** (`212px` live preview card, `< / >` and `← / →` stepping) plus an **upward zoom menu** (zoom presets, **`Spine | All`**, vertical/spatial switch, fit-to-view `0` / `F`, and **Copy Mermaid**).
 - **Pure stratified bilingual UI**: top-bar `中`/`EN` toggle follows conversation locale automatically with one-click lock (`Auto / ZH / EN`).
 - **Works before Refine**: flat long threads auto-group into dashed draft phase blocks at context compaction points, 30-minute gaps, or every 6 turns with zero extra model tokens.
@@ -101,7 +101,7 @@ Switch to the third header tab (**Global**) to reuse the same **Heptabase-style 
 - **Cross-session edge legend**: **Solid red (`Conflict`)** = same-repo parallel sessions editing the same file(s) (both open or within 2 h; multi-file pairs aggregate into one edge such as `main.mjs +30`) · **Dashed blue** = same-repo staggered file handoff · **Dashed amber** = shared `PR #N` or session-ID reference handoff · **Solid violet** = parent-child lineage.
 - **4-bucket priority sorting**: groups sessions automatically into **Needs me** (blocked / errored / stale / unread wakeup) → **Active** (running or updated within 15 min) → **Open** → **Settled**, normalizing git worktrees back to their main repository root.
 - **Zero-LLM hard-evidence links**: detects and highlights cross-session **same-file conflicts** (solid red line + `Conflict` badge), **file handoffs**, **parent-child lineage**, and **`PR #N` ref handoffs** (dashed amber line), with a rolled-up global situation ledger.
-- **Compact filters & quick jump**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`, jump to **Focus current**, or **Copy global Markdown**—sharing the same adaptive 2–6 column layout, 4-tier progressive semantic zoom, breadcrumb thumbnail switcher, and bottom filmstrip tick scrubber. On Antigravity, clicking **Link threads** runs an explicit on-demand synthesis pass, double-clicking jumps straight to that chat, and quoting sends a one-way reference into the current composer without auto-sending.
+- **Compact filters & quick jump**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`, jump to **Focus current**, or **Copy global Markdown**—sharing the same adaptive 2–6 column layout, 5-tier progressive semantic zoom, breadcrumb thumbnail switcher, and bottom filmstrip tick scrubber. On Antigravity, clicking **Link threads** runs an explicit on-demand synthesis pass, double-clicking jumps straight to that chat, and quoting sends a one-way reference into the current composer without auto-sending.
 - **Antigravity left-sidebar fullscreen Board (`Outline Board` / `/board`)**: open the Global Thought-Chain Board fullscreen directly from Antigravity's left sidebar, drill into any session's single-session board, and return cleanly to the global overview—keeping global scope isolated even across host session switches and focus changes.
 
 ### Header Update Button & Popover
@@ -218,19 +218,19 @@ Follow these steps:
 
 **Manual downloads:**
 
-- **Google Antigravity (`v1.9.1`)**: [`outline-sidebar-antigravity-v1.9.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.9.1.zip)
-- **OpenAI Codex Desktop (`v1.6.1`)**: [`outline-sidebar-codex-v1.6.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.6.1.zip)
-- **WorkBuddy Desktop (`v1.5.1`)**: [`outline-sidebar-workbuddy-v1.5.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.5.1.zip)
-- **DeepSeek Harness (`v1.12.1`)**: [`dsh-plugin-outline-sidebar-1.12.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.12.1.tgz)
-- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.9.1)
+- **Google Antigravity (`v1.9.2`)**: [`outline-sidebar-antigravity-v1.9.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.9.2.zip)
+- **OpenAI Codex Desktop (`v1.6.2`)**: [`outline-sidebar-codex-v1.6.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.6.2.zip)
+- **WorkBuddy Desktop (`v1.5.2`)**: [`outline-sidebar-workbuddy-v1.5.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.5.2.zip)
+- **DeepSeek Harness (`v1.12.2`)**: [`dsh-plugin-outline-sidebar-1.12.2.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.12.2.tgz)
+- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.9.2)
 
 ### Google Antigravity
 
 Requires **Node.js 18+** and the `agy` CLI. [How to open →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.9.1.zip
-unzip -o outline-sidebar-antigravity-v1.9.1.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.9.2.zip
+unzip -o outline-sidebar-antigravity-v1.9.2.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -258,7 +258,7 @@ Restart **Codex Desktop** once if an older version was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.6.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.6.1.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.6.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.6.2.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` automatically binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -294,7 +294,7 @@ Restart **WorkBuddy Desktop** once after installation.
 <details>
 <summary>Optional: standalone ZIP, international edition, and direct mode</summary>
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.5.1.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.5.1.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.5.2.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.5.2.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration (without local marketplace): `npm run sync:workbuddy -- --mcp-direct`
@@ -303,7 +303,7 @@ Restart **WorkBuddy Desktop** once after installation.
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.12.1.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.12.1.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.12.1.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.12.2.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.12.2.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.12.2.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
 
 <details>
 <summary>Web edition install</summary>
@@ -413,7 +413,7 @@ dsh web
 | Double-click jump | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Expand details + copy snippet for `Ctrl+F` (`Cmd+F`) | Scroll chat directly to message with highlight |
 | Quote behavior | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft and clipboard, no auto-send |
 | Refine | Silent streaming in background (progress bar + live preview + semantic graph) | Silent streaming in background (progress bar + live preview + semantic graph) | Silent streaming when local CLI is signed in; falls back to in-chat Refine otherwise | Uses the current session model with live streaming progress bar & preview |
-| Read-only Thought-Chain Board | Supported (auto-Board when fullscreen / `B`; adaptive 2–6 cols, 4-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) | Supported (auto-Board when fullscreen / `B`; adaptive 2–6 cols, 4-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) | Supported (auto-Board when fullscreen / `B`; adaptive 2–6 cols, 4-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) | Supported (auto-opens sidebar in Board view when fullscreen / `B`; adaptive 2–6 cols, 4-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) |
+| Read-only Thought-Chain Board | Supported (auto-Board when fullscreen / `B`; adaptive 2–6 cols, 5-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) | Supported (auto-Board when fullscreen / `B`; adaptive 2–6 cols, 5-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) | Supported (auto-Board when fullscreen / `B`; adaptive 2–6 cols, 5-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) | Supported (auto-opens sidebar in Board view when fullscreen / `B`; adaptive 2–6 cols, 5-tier semantic zoom, thumbnail switcher, filmstrip scrubber, lineage highlight) |
 | Global Thought Chain (same host) | Full (conflict links + explicit synthesis + chat jump + left-sidebar fullscreen `/board` drill-in) | Supported (conflict links + filters + ledger copy) | Supported (conflict links + filters + ledger copy) | Supported (conflict links + filters + ledger copy) |
 | Explicit update button & popover | Supported (header icon + highlights + one-way insert) | Supported (header icon + highlights + one-way insert) | Supported (header icon + highlights + one-way insert) | Supported (header icon + highlights + one-way insert) |
 
