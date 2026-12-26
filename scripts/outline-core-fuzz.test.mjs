@@ -557,7 +557,7 @@ test(`fuzz: thought-chain board flow normalization, view model & layout invarian
       const cc = clampCamera({ x: pick(rng, [-9999, 0, 9999]), y: pick(rng, [-9999, 0, 9999]), zoom: z1.zoom }, { width: layout.width, height: layout.height }, 360, 640);
       assert.ok(Number.isFinite(cc.x) && Number.isFinite(cc.y) && cc.zoom >= ZOOM_MIN && cc.zoom <= ZOOM_MAX, `${label}: clampCamera invalid`);
       const tier = getZoomTier(cc.zoom);
-      assert.ok(tier === "overview" || tier === "mid" || tier === "detail", `${label}: getZoomTier invalid`);
+      assert.ok(tier === "overview" || tier === "mid" || tier === "detail" || tier === "closeup", `${label}: getZoomTier invalid`);
       if (layout.blocks.length > 0) {
         const fr = focusRect(layout.blocks[0], 360, 640);
         assert.ok(Number.isFinite(fr.x) && Number.isFinite(fr.y) && fr.zoom >= ZOOM_MIN && fr.zoom <= ZOOM_MAX, `${label}: focusRect invalid`);

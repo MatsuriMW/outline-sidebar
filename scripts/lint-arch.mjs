@@ -8,14 +8,27 @@ import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXCLUDED_TOP_DIRS = new Set(["node_modules", ".git", "tests", "tools", "hooks", "bin", "dist", "out"]);
-const SHARED_SIDECAR_ASSETS = [
-  "sidecars/outline_pane/index.html",
-  "sidecars/outline_pane/styles.css",
-  "sidecars/outline_pane/icons.js",
-  "sidecars/outline_pane/ruler.js",
-  "sidecars/outline_pane/board.js",
-  "sidecars/outline_pane/app.js",
-];
+const SHARED_SIDECAR_ENTRY = ["sidecars/outline_pane/index.html"];
+const FS_TOKEN_NAMES = ["2xs", "xs", "sm", "md", "lg"];
+const ALLOWED_WEIGHTS = new Set(["400", "500", "600", "700"]);
+
+export function discoverSidecarStyleLayers(rootDir = DEFAULT_ROOT) {
+  const dir = path.join(rootDir, "sidecars/outline_pane/styles");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((ent) => ent.isFile() && ent.name.endsWith(".css"))
+    .map((ent) => `sidecars/outline_pane/styles/${ent.name}`)
+    .sort();
+}
+
+export function discoverSidecarUiModules(rootDir = DEFAULT_ROOT) {
+  const dir = path.join(rootDir, "sidecars/outline_pane/ui");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((ent) => ent.isFile() && (ent.name.endsWith(".js") || ent.name.endsWith(".mjs")))
+    .map((ent) => `sidecars/outline_pane/ui/${ent.name}`)
+    .sort();
+}
 const SHARED_ROOT_FILES = ["LICENSE", "NOTICE", "assets/logo.svg"];
 const SYNC_SCRIPTS = [
   "agy/sync-agy.mjs",
@@ -138,7 +151,12 @@ export function checkZeroImportGlobals(rootDir = DEFAULT_ROOT) {
 export function checkSyncMapsCompleteness(rootDir = DEFAULT_ROOT) {
   const errs = [];
   const sharedCore = discoverSharedCoreFiles(rootDir);
-  const required = [...sharedCore, ...SHARED_SIDECAR_ASSETS, ...SHARED_ROOT_FILES]
+  const sidecarAssets = [
+    ...SHARED_SIDECAR_ENTRY,
+    ...discoverSidecarStyleLayers(rootDir),
+    ...discoverSidecarUiModules(rootDir),
+  ];
+  const required = [...sharedCore, ...sidecarAssets, ...SHARED_ROOT_FILES]
     .filter((rel) => fs.existsSync(path.join(rootDir, rel)));
 
   for (const scriptRel of SYNC_SCRIPTS) {
@@ -225,14 +243,12 @@ export function checkDocsConsistency(rootDir = DEFAULT_ROOT) {
 
 export function checkSidecarNoExternalUrls(rootDir = DEFAULT_ROOT) {
   const errs = [];
-  for (const rel of [
-    "sidecars/outline_pane/index.html",
-    "sidecars/outline_pane/styles.css",
-    "sidecars/outline_pane/icons.js",
-    "sidecars/outline_pane/ruler.js",
-    "sidecars/outline_pane/board.js",
-    "sidecars/outline_pane/app.js",
-  ]) {
+  const staticAssets = [
+    ...SHARED_SIDECAR_ENTRY,
+    ...discoverSidecarStyleLayers(rootDir),
+    ...discoverSidecarUiModules(rootDir),
+  ];
+  for (const rel of staticAssets) {
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
     const lines = fs.readFileSync(abs, "utf8").split("\n");
@@ -293,7 +309,7 @@ export function checkFourPlatformVersionSync(rootDir = DEFAULT_ROOT) {
     [".antigravity-plugin/plugin.json", agyVer],
     ["agy/mcp-server.mjs", matchVersion(path.join(rootDir, "agy/mcp-server.mjs"), /\bversion\s*:\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]/)],
     ["sidecars/outline_pane/main.mjs", matchVersion(path.join(rootDir, "sidecars/outline_pane/main.mjs"), /\bVERSION\s*=\s*['"]([^'"]+)['"]/)],
-    ["sidecars/outline_pane/app.js", matchVersion(path.join(rootDir, "sidecars/outline_pane/app.js"), /\bCLIENT_BUILD\s*=\s*['"]([^'"]+)['"]/)],
+    ["sidecars/outline_pane/ui/outline-pane-controller.js", matchVersion(path.join(rootDir, "sidecars/outline_pane/ui/outline-pane-controller.js"), /\bCLIENT_BUILD\s*=\s*['"]([^'"]+)['"]/)],
   ]);
 
   const codexVer = fs.existsSync(path.join(rootDir, "codex/.codex-plugin/plugin.json"))
@@ -611,9 +627,11 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
   }
 
   for (const rel of [
-    "sidecars/outline_pane/app.js",
-    "sidecars/outline_pane/board.js",
-    "sidecars/outline_pane/ruler.js",
+    "sidecars/outline_pane/ui/outline-pane-controller.js",
+    "sidecars/outline_pane/ui/outline-tree-renderer.js",
+    "sidecars/outline_pane/ui/attention-ruler.js",
+    "sidecars/outline_pane/ui/thought-board-canvas.js",
+    "sidecars/outline_pane/ui/thought-board-hud.js",
   ]) {
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
@@ -630,42 +648,38 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
     const uiKeys = new Set(Object.keys(exported.UI_MESSAGES.zh));
     const coreKeys = new Set(Object.keys(exported.createI18n("zh")));
 
-    const appAbs = path.join(rootDir, "sidecars/outline_pane/app.js");
+    const appRel = "sidecars/outline_pane/ui/outline-pane-controller.js";
+    const appAbs = path.join(rootDir, appRel);
     if (fs.existsSync(appAbs)) {
       const appSrc = fs.readFileSync(appAbs, "utf8");
       const buildBlock = extractFunctionBody(appSrc, /\bfunction\s+buildAppI18n\s*\([^)]*\)\s*\{/);
       if (buildBlock) {
         for (const m of buildBlock.matchAll(/\bcore\.([a-zA-Z0-9_]+)\b/g)) {
           if (!coreKeys.has(m[1])) {
-            errs.push(`sidecars/outline_pane/app.js: [i18n-ref] unknown core.${m[1]} in buildAppI18n`);
+            errs.push(`${appRel}: [i18n-ref] unknown core.${m[1]} in buildAppI18n`);
           }
         }
         const appAliases = new Set([...buildBlock.matchAll(/^\s+([a-zA-Z0-9_]+)\s*:/gm)].map((m) => m[1]));
         const validAppKeys = new Set([...coreKeys, ...appAliases]);
-        const reported = new Set();
-        for (const re of [/\bi18n\.([a-zA-Z0-9_]+)\b/g, /\bt\(\)\.([a-zA-Z0-9_]+)\b/g]) {
-          for (const m of appSrc.matchAll(re)) {
-            if (!validAppKeys.has(m[1]) && !reported.has(m[1])) {
-              reported.add(m[1]);
-              errs.push(`sidecars/outline_pane/app.js: [i18n-ref] unknown i18n key "${m[1]}"`);
-            }
-          }
-        }
-        const rulerAbs = path.join(rootDir, "sidecars/outline_pane/ruler.js");
-        if (fs.existsSync(rulerAbs)) {
-          const rulerSrc = fs.readFileSync(rulerAbs, "utf8");
-          const rReported = new Set();
-          for (const m of rulerSrc.matchAll(/\bi18n\.([a-zA-Z0-9_]+)\b/g)) {
-            if (!validAppKeys.has(m[1]) && !rReported.has(m[1])) {
-              rReported.add(m[1]);
-              errs.push(`sidecars/outline_pane/ruler.js: [i18n-ref] unknown i18n key "${m[1]}"`);
+        for (const checkRel of [appRel, "sidecars/outline_pane/ui/outline-tree-renderer.js", "sidecars/outline_pane/ui/attention-ruler.js"]) {
+          const checkAbs = path.join(rootDir, checkRel);
+          if (!fs.existsSync(checkAbs)) continue;
+          const checkSrc = fs.readFileSync(checkAbs, "utf8");
+          const reported = new Set();
+          for (const re of [/\bi18n\.([a-zA-Z0-9_]+)\b/g, /\bt\(\)\.([a-zA-Z0-9_]+)\b/g]) {
+            for (const m of checkSrc.matchAll(re)) {
+              if (!validAppKeys.has(m[1]) && !reported.has(m[1])) {
+                reported.add(m[1]);
+                errs.push(`${checkRel}: [i18n-ref] unknown i18n key "${m[1]}"`);
+              }
             }
           }
         }
       }
     }
 
-    const boardAbs = path.join(rootDir, "sidecars/outline_pane/board.js");
+    const boardRel = "sidecars/outline_pane/ui/thought-board-canvas.js";
+    const boardAbs = path.join(rootDir, boardRel);
     if (fs.existsSync(boardAbs)) {
       const boardSrc = fs.readFileSync(boardAbs, "utf8");
       const labelsBlock = extractFunctionBody(boardSrc, /\bfunction\s+labels\s*\(\s*\)\s*\{/);
@@ -674,7 +688,7 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
         for (const m of labelsBlock.matchAll(/\bd\.([a-zA-Z0-9_]+)\b/g)) {
           if (!coreKeys.has(m[1]) && !bReported.has(m[1])) {
             bReported.add(m[1]);
-            errs.push(`sidecars/outline_pane/board.js: [i18n-ref] unknown d.${m[1]} in labels()`);
+            errs.push(`${boardRel}: [i18n-ref] unknown d.${m[1]} in labels()`);
           }
         }
       }
@@ -705,6 +719,119 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
+export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const asmAbs = path.join(rootDir, "lib/panel-assembler.mjs");
+  if (!fs.existsSync(asmAbs)) return errs;
+  const src = fs.readFileSync(asmAbs, "utf8");
+  const checkList = (constName, actualFiles) => {
+    const m = src.match(new RegExp(`export\\s+const\\s+${constName}\\s*=\\s*\\[([\\s\\S]*?)\\];`));
+    if (!m) {
+      errs.push(`lib/panel-assembler.mjs: [assembler-manifest] missing ${constName}`);
+      return;
+    }
+    const listed = [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
+    const listedSet = new Set(listed);
+    const actualSet = new Set(actualFiles);
+    for (const rel of listed) {
+      if (!fs.existsSync(path.join(rootDir, rel))) {
+        errs.push(`lib/panel-assembler.mjs: [assembler-manifest] ${constName} references missing file: ${rel}`);
+      } else if (!actualSet.has(rel)) {
+        errs.push(`lib/panel-assembler.mjs: [assembler-manifest] ${constName} has unexpected entry: ${rel}`);
+      }
+    }
+    for (const rel of actualFiles) {
+      if (!listedSet.has(rel)) {
+        errs.push(`lib/panel-assembler.mjs: [assembler-manifest] ${constName} missing file: ${rel}`);
+      }
+    }
+  };
+  checkList("PANEL_STYLE_LAYERS", discoverSidecarStyleLayers(rootDir));
+  checkList("PANEL_UI_MODULES", discoverSidecarUiModules(rootDir));
+  return errs;
+}
+
+function scanCssTypographyBlock(errs, label, cssText) {
+  const lines = String(cssText || "").split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.includes("font-size:") && !line.includes("clamp(")) {
+      const m = line.match(/font-size:\s*([0-9.]+)px/);
+      if (m) {
+        const val = Number(m[1]);
+        if (val < 10 || !Number.isInteger(val)) {
+          errs.push(`${label}:${i + 1}: [ui-typo-size] disallowed static font-size ${m[1]}px (use integer tokens >=10px)`);
+        }
+      }
+    }
+    const wm = line.match(/font-weight:\s*(\d+)/);
+    if (wm && !ALLOWED_WEIGHTS.has(wm[1])) {
+      errs.push(`${label}:${i + 1}: [ui-typo-weight] disallowed intermediate font-weight ${wm[1]} (use 400/500/600/700)`);
+    }
+    if (line.includes("word-break: break-word")) {
+      errs.push(`${label}:${i + 1}: [ui-typo-wrap] deprecated word-break: break-word (use overflow-wrap: break-word)`);
+    }
+  }
+}
+
+export function checkUiTypographyDiscipline(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const styleLayers = discoverSidecarStyleLayers(rootDir);
+  let combinedSidecarCss = "";
+  const sidecarFsTokens = {};
+
+  for (const rel of styleLayers) {
+    const css = fs.readFileSync(path.join(rootDir, rel), "utf8");
+    combinedSidecarCss += `\n${css}`;
+    scanCssTypographyBlock(errs, rel, css);
+    if (rel.endsWith("/01-design-tokens.css")) {
+      for (const name of FS_TOKEN_NAMES) {
+        const m = css.match(new RegExp(`--fs-${name}:\\s*([0-9.]+px)`));
+        if (m) sidecarFsTokens[name] = m[1];
+      }
+    }
+  }
+
+  if (styleLayers.length > 0) {
+    if (!combinedSidecarCss.includes("text-autospace: normal")) {
+      errs.push("sidecars/outline_pane/styles/*.css: [ui-typo-autospace] missing text-autospace: normal");
+    }
+    if (!combinedSidecarCss.includes("font-variant-numeric: tabular-nums")) {
+      errs.push("sidecars/outline_pane/styles/*.css: [ui-typo-tnum] missing font-variant-numeric: tabular-nums");
+    }
+  }
+
+  const dshAbs = path.join(rootDir, "dsh/dsh-client.js");
+  if (fs.existsSync(dshAbs)) {
+    const dshSrc = fs.readFileSync(dshAbs, "utf8");
+    const m = dshSrc.match(/const\s+STYLE_CSS\s*=\s*`([\s\S]*?)`;/);
+    if (m) {
+      const dshCss = m[1];
+      scanCssTypographyBlock(errs, "dsh/dsh-client.js:STYLE_CSS", dshCss);
+      if (!dshCss.includes("text-autospace: normal")) {
+        errs.push("dsh/dsh-client.js:STYLE_CSS: [ui-typo-autospace] missing text-autospace: normal");
+      }
+      if (!dshCss.includes("font-variant-numeric: tabular-nums")) {
+        errs.push("dsh/dsh-client.js:STYLE_CSS: [ui-typo-tnum] missing font-variant-numeric: tabular-nums");
+      }
+      const definedVars = new Set([...dshCss.matchAll(/(--dsh-ol-[a-z0-9-]+)\s*:/g)].map((x) => x[1]));
+      const usedVars = new Set([...dshCss.matchAll(/var\((--dsh-ol-[a-z0-9-]+)/g)].map((x) => x[1]));
+      for (const v of usedVars) {
+        if (!definedVars.has(v)) {
+          errs.push(`dsh/dsh-client.js:STYLE_CSS: [ui-typo-var] undefined custom property ${v}`);
+        }
+      }
+      for (const name of FS_TOKEN_NAMES) {
+        const dm = dshCss.match(new RegExp(`--dsh-ol-fs-${name}:\\s*([0-9.]+px)`));
+        if (sidecarFsTokens[name] && (!dm || dm[1] !== sidecarFsTokens[name])) {
+          errs.push(`dsh/dsh-client.js:STYLE_CSS: [ui-typo-parity] --dsh-ol-fs-${name}=${dm ? dm[1] : "missing"} != sidecar --fs-${name}=${sidecarFsTokens[name]}`);
+        }
+      }
+    }
+  }
+  return errs;
+}
+
 export function runArchLint(rootDir = DEFAULT_ROOT) {
   const files = discoverActiveJsFiles(rootDir);
   const errs = [];
@@ -723,6 +850,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
   }
   errs.push(...checkCoreLayerIsolation(rootDir));
   errs.push(...checkZeroImportGlobals(rootDir));
+  errs.push(...checkPanelAssemblerManifest(rootDir));
   errs.push(...checkSyncMapsCompleteness(rootDir));
   errs.push(...checkDocsConsistency(rootDir));
   errs.push(...checkSidecarNoExternalUrls(rootDir));
@@ -732,6 +860,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
   errs.push(...checkPluginManifests(rootDir));
   errs.push(...checkWindowsPathSafety(rootDir, files));
   errs.push(...checkI18nArchitecture(rootDir));
+  errs.push(...checkUiTypographyDiscipline(rootDir));
   return { ok: errs.length === 0, fileCount: files.length, errors: errs };
 }
 
@@ -743,5 +872,5 @@ if (isMain) {
     console.error(`FAIL lint-arch: ${res.errors.length} violation(s)`);
     process.exit(1);
   }
-  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/sync-maps/docs/sidecar/version-sync/paths/subprocess/manifests/win-paths/i18n OK`);
+  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/assembler/sync-maps/docs/sidecar/version-sync/paths/subprocess/manifests/win-paths/i18n/typography OK`);
 }

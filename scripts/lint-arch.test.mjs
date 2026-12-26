@@ -10,16 +10,20 @@ import {
   checkDocsConsistency,
   checkI18nArchitecture,
   checkNoPersonalPaths,
+  checkPanelAssemblerManifest,
   checkPluginManifests,
   checkSidecarNoExternalUrls,
   checkSubprocessSafety,
   checkSyncMapsCompleteness,
   checkFourPlatformVersionSync,
+  checkUiTypographyDiscipline,
   checkWindowsPathSafety,
   checkZeroImportGlobals,
   checkZeroRuntimeDeps,
   discoverActiveJsFiles,
   discoverSharedCoreFiles,
+  discoverSidecarStyleLayers,
+  discoverSidecarUiModules,
   runArchLint,
 } from "./lint-arch.mjs";
 
@@ -136,9 +140,9 @@ test("checkDocsConsistency catches version drift, missing assets, and broken #op
 test("checkSidecarNoExternalUrls blocks external URLs while allowing loopback in main.mjs", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-url-"));
   try {
-    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane/ui"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/index.html"), '<script src="https://cdn.example.com/a.js"></script>');
-    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/icons.js"), "const icon = 'https://cdn.example.com/i.svg';\n");
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/ui/status-icons.js"), "const icon = 'https://cdn.example.com/i.svg';\n");
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "const u = new URL('/', 'http://127.0.0.1');\n");
     assert.equal(checkSidecarNoExternalUrls(tmp).length, 2);
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "const u = 'https://evil.example.com';\n");
@@ -154,7 +158,7 @@ test("checkFourPlatformVersionSync catches version drift", () => {
     fs.mkdirSync(path.join(tmp, ".antigravity-plugin"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "agy"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
-    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane/ui"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "codex/.codex-plugin"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "workbuddy/.codebuddy-plugin"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ version: "1.0.0" }));
@@ -162,7 +166,7 @@ test("checkFourPlatformVersionSync catches version drift", () => {
     fs.writeFileSync(path.join(tmp, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "2.0.0" }));
     fs.writeFileSync(path.join(tmp, "agy/mcp-server.mjs"), "const x = { version: '2.0.0' };");
     fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/main.mjs"), "export const VERSION = '2.0.0';");
-    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/app.js"), "const CLIENT_BUILD = '2.0.0';");
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/ui/outline-pane-controller.js"), "const CLIENT_BUILD = '2.0.0';");
     fs.writeFileSync(path.join(tmp, "codex/.codex-plugin/plugin.json"), JSON.stringify({ version: "3.0.0" }));
     fs.writeFileSync(path.join(tmp, "codex/mcp-server.mjs"), "export const VERSION = '3.0.0';");
     fs.writeFileSync(path.join(tmp, "codex/mcp-app-shim.js"), "const s = { appInfo: { name: 'outline-sidebar', version: '3.0.0' } };");
@@ -264,7 +268,7 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
   try {
     fs.mkdirSync(path.join(tmp, "lib/browser"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
-    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane/ui"), { recursive: true });
     fs.mkdirSync(path.join(tmp, "locale"), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, "lib/browser/i18n-core.mjs"),
@@ -282,7 +286,7 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
     fs.writeFileSync(path.join(tmp, "locale/zh.json"), JSON.stringify({ a: "漂移值" }));
     fs.writeFileSync(path.join(tmp, "locale/en.json"), JSON.stringify({ a: "含中文" }));
     fs.writeFileSync(
-      path.join(tmp, "sidecars/outline_pane/app.js"),
+      path.join(tmp, "sidecars/outline_pane/ui/outline-pane-controller.js"),
       [
         "const I18N = {};",
         "function buildAppI18n(lang) {",
@@ -297,7 +301,7 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
       ].join("\n"),
     );
     fs.writeFileSync(
-      path.join(tmp, "sidecars/outline_pane/board.js"),
+      path.join(tmp, "sidecars/outline_pane/ui/thought-board-canvas.js"),
       "const PHASE_LABEL_ZH = {};\nfunction labels() {\n  const d = createI18n('zh');\n  return { ok: d.a, bad: d.missingBoard };\n}\n",
     );
     fs.writeFileSync(
@@ -320,14 +324,58 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
     assert.ok(errs.some((e) => e.includes("i18n-en-leak")));
     assert.ok(errs.some((e) => e.includes("i18n-keys")));
     assert.ok(errs.some((e) => e.includes("i18n-locale-drift")));
-    assert.ok(errs.some((e) => e.includes("app.js: [i18n-ssot]")));
-    assert.ok(errs.some((e) => e.includes("board.js: [i18n-ssot]")));
+    assert.ok(errs.some((e) => e.includes("outline-pane-controller.js: [i18n-ssot]")));
+    assert.ok(errs.some((e) => e.includes("thought-board-canvas.js: [i18n-ssot]")));
     assert.ok(errs.some((e) => e.includes("core.missingCore")));
     assert.ok(errs.some((e) => e.includes('unknown i18n key "ghostKey"')));
     assert.ok(errs.some((e) => e.includes("d.missingBoard")));
     assert.ok(errs.some((e) => e.includes("d.missingDsh")));
     assert.ok(errs.some((e) => e.includes('unknown i18n key "ghostClient"')));
     assert.ok(!errs.some((e) => e.includes("validAlias") || e.includes("okAlias")));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("checkPanelAssemblerManifest and checkUiTypographyDiscipline enforce layer completeness and typography invariants", () => {
+  assert.deepEqual(checkPanelAssemblerManifest(ROOT_DIR), []);
+  assert.deepEqual(checkUiTypographyDiscipline(ROOT_DIR), []);
+  assert.equal(discoverSidecarStyleLayers(ROOT_DIR).length, 7);
+  assert.equal(discoverSidecarUiModules(ROOT_DIR).length, 6);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-typo-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "lib"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane/styles"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "sidecars/outline_pane/ui"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/styles/01-design-tokens.css"), ":root { --fs-2xs: 10px; --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 14px; }\n");
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/styles/02-bad.css"), ".a { font-size: 9.5px; font-weight: 560; word-break: break-word; }\n");
+    fs.writeFileSync(path.join(tmp, "sidecars/outline_pane/ui/a.js"), "// ok\n");
+    fs.writeFileSync(
+      path.join(tmp, "lib/panel-assembler.mjs"),
+      [
+        "export const PANEL_STYLE_LAYERS = ['sidecars/outline_pane/styles/01-design-tokens.css'];",
+        "export const PANEL_UI_MODULES = ['sidecars/outline_pane/ui/missing.js'];",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-client.js"),
+      "const STYLE_CSS = `\n  .x { --dsh-ol-fs-2xs: 11px; font-size: 12.5px; color: var(--dsh-ol-ghost); }\n`;\n",
+    );
+    const asmErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(asmErrs.some((e) => e.includes("02-bad.css")));
+    assert.ok(asmErrs.some((e) => e.includes("missing.js")));
+    assert.ok(asmErrs.some((e) => e.includes("ui/a.js")));
+
+    const typoErrs = checkUiTypographyDiscipline(tmp);
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-size") && e.includes("9.5px")));
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-weight") && e.includes("560")));
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-wrap")));
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-autospace")));
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-tnum")));
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-var") && e.includes("--dsh-ol-ghost")));
+    assert.ok(typoErrs.some((e) => e.includes("ui-typo-parity") && e.includes("--dsh-ol-fs-2xs")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

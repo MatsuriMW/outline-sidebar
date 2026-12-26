@@ -283,6 +283,7 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.classList.toggle('is-zoom-overview', tier === 'overview');
       dom.viewport.classList.toggle('is-zoom-mid', tier === 'mid');
       dom.viewport.classList.toggle('is-zoom-detail', tier === 'detail');
+      dom.viewport.classList.toggle('is-zoom-closeup', tier === 'closeup');
     }
 
     function updateZoomReadout() {
@@ -791,38 +792,26 @@ window.__OUTLINE_BOARD__ = (function () {
       });
     }
 
-    function renderMiniThumbSvg(group) {
-      const rects = Array.isArray(group.miniRects) ? group.miniRects : [];
-      const toneAccent = (tone) => {
-        if (tone === 'attention') return '#dc827e';
-        if (tone === 'active') return '#80a9d8';
-        if (tone === 'ok') return '#7eb598';
-        if (tone === 'pivot') return '#d49658';
-        return '#8e8d87';
+    function getBoardHud() {
+      return window.__OUTLINE_BOARD_HUD__ || null;
+    }
+
+    function getHudIcons() {
+      return {
+        ICON_CHEVRON_DOWN,
+        ICON_CHEVRON_RIGHT,
+        ICON_CHEVRON_UP,
+        ICON_TARGET,
+        ICON_MINUS,
+        ICON_PLUS,
+        ICON_FIT_VIEW,
+        ICON_MERMAID,
+        ICON_QUOTE,
+        ICON_FILE,
+        ICON_EXTERNAL,
+        getStatusMeta,
+        renderStatusSvg
       };
-      const cards = rects.map((r) => {
-        const rx = Math.max(4, r.x * 72 + 4);
-        const ry = Math.max(4, r.y * 40 + 4);
-        const rw = Math.max(12, Math.min(72, r.w * 72));
-        const rh = Math.max(6, Math.min(14, r.h * 40));
-        const accent = toneAccent(r.tone);
-        const lineW = Math.max(5, rw - 7).toFixed(1);
-        const lineY = (ry + rh * 0.5).toFixed(1);
-        return (
-          `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" rx="1.6" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="0.6"/>` +
-          `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="2.2" height="${rh.toFixed(1)}" rx="1" fill="${accent}"/>` +
-          `<line x1="${(rx + 4.2).toFixed(1)}" y1="${lineY}" x2="${(rx + 4.2 + Number(lineW) * 0.65).toFixed(1)}" y2="${lineY}" stroke="var(--text-muted)" stroke-width="0.9" stroke-opacity="0.55" stroke-linecap="round"/>`
-        );
-      }).join('');
-      const borderColor = group.hasConflict
-        ? 'rgba(220,130,126,0.85)'
-        : group.isActive
-          ? 'rgba(128,169,216,0.8)'
-          : 'rgba(160,160,154,0.3)';
-      return `<svg class="board-switcher-svg" width="80" height="48" viewBox="0 0 80 48" aria-hidden="true">` +
-        `<rect x="0.75" y="0.75" width="78.5" height="46.5" rx="5.25" fill="var(--board-surface)" stroke="${borderColor}" stroke-width="1.1"/>` +
-        cards +
-        `</svg>`;
     }
 
     function renderPivotStrip() {
@@ -831,23 +820,31 @@ window.__OUTLINE_BOARD__ = (function () {
         dom.pivotStrip.style.display = 'none';
         dom.pivotStrip.innerHTML = '';
       }
-      if (!lastBoardVm) {
-        dom.topHud.style.display = 'none';
-        dom.topHud.innerHTML = '';
-        if (dom.quickHud) {
-          dom.quickHud.style.display = 'none';
-          dom.quickHud.innerHTML = '';
-        }
-        return;
-      }
-      const l = labels();
-      const isGlobal = isGlobalBoard();
-      const pivots = Array.isArray(lastBoardVm.pivots) ? lastBoardVm.pivots : [];
-      const blocks = Array.isArray(lastBoardVm.blocks) ? lastBoardVm.blocks : [];
-      const attentionIds = Array.isArray(lastBoardVm.attentionCardIds) ? lastBoardVm.attentionCardIds : [];
-      const summary = String(lastBoardVm.summary || '').trim();
-      const hasRealContent = Boolean(summary || pivots.length > 0);
-      if ((!isGlobal && (!lastIsBound || lastNodesLen === 0)) || (isGlobal && blocks.length === 0)) {
+      const hud = getBoardHud();
+      if (!hud || typeof hud.renderTopHudHtml !== 'function') return;
+      const out = hud.renderTopHudHtml({
+        boardVm: lastBoardVm,
+        layout: lastLayout,
+        isGlobal: isGlobalBoard(),
+        selectedCardId,
+        lastFocusedBlockId,
+        lastSessionTitle,
+        lastDrillContext,
+        pivotsDrawerOpen,
+        switcherOpen,
+        collapsedBlockIds,
+        isRefiningFlag,
+        hasDrillCallback: typeof onDrillSession === 'function',
+        hasExitDrillCallback: typeof onExitDrill === 'function',
+        lastIsBound,
+        lastNodesLen,
+        labels: labels(),
+        icons: getHudIcons(),
+        engine: getLayoutEngine(),
+        formatTurn,
+        escapeHtml
+      });
+      if (!out.visible) {
         dom.topHud.style.display = 'none';
         dom.topHud.innerHTML = '';
         if (dom.quickHud) {
@@ -857,153 +854,11 @@ window.__OUTLINE_BOARD__ = (function () {
         return;
       }
       dom.topHud.style.display = 'flex';
-
-      const selCard = selectedCardId && lastLayout && lastLayout.cardMap ? lastLayout.cardMap[selectedCardId] : null;
-      const curBlkId = (selCard && selCard.blockId) || lastFocusedBlockId || lastBoardVm.activeBlockId || (blocks[0] && blocks[0].id);
-      const curBlkIdx = Math.max(0, blocks.findIndex((b) => b.id === curBlkId));
-      const curBlk = blocks[curBlkIdx] || null;
-      const curBlkTitle = curBlk
-        ? (curBlk.title || l.stageFallback(curBlk.fallbackStageIndex > 0 ? curBlk.fallbackStageIndex : curBlkIdx + 1))
-        : '';
-
-      const crumbParts = [];
-      if (lastDrillContext && lastDrillContext.rootLabel) {
-        crumbParts.push(
-          `<span class="board-crumb-link" data-board-exit-drill="1" role="button" tabindex="0" title="${escapeHtml(l.backToGlobal)}">${escapeHtml(lastDrillContext.rootLabel)}</span>`
-        );
-        crumbParts.push('<span class="board-crumb-sep">/</span>');
-        crumbParts.push(`<span class="board-crumb-seg">${escapeHtml(lastDrillContext.sessionTitle || lastSessionTitle || '')}</span>`);
-      } else if (isGlobal) {
-        crumbParts.push(`<span class="board-crumb-seg is-root">${escapeHtml(l.globalRoot)}</span>`);
-        if (curBlkTitle) {
-          crumbParts.push('<span class="board-crumb-sep">/</span>');
-          crumbParts.push(`<span class="board-crumb-seg">${escapeHtml(curBlkTitle)}</span>`);
-        }
-      } else {
-        const rootTitle = String(lastSessionTitle || '').trim() || (l.zh ? '当前会话' : 'Session');
-        crumbParts.push(`<span class="board-crumb-seg is-root">${escapeHtml(rootTitle)}</span>`);
-        if (curBlkTitle) {
-          crumbParts.push('<span class="board-crumb-sep">/</span>');
-          crumbParts.push(`<span class="board-crumb-seg">${escapeHtml(curBlkTitle)}</span>`);
-        }
-      }
-      if (selCard) {
-        const cTag = selCard.turn > 0 ? formatTurn(selCard.turn) : (selCard.title || '');
-        crumbParts.push('<span class="board-crumb-sep">/</span>');
-        crumbParts.push(`<span class="board-crumb-seg is-leaf">${escapeHtml(cTag)}</span>`);
-      }
-
-      const isLive = Boolean(lastBoardVm.hasRunningTask);
-      const hasOutcome = Boolean(lastBoardVm && lastBoardVm.outcome);
-      const isDrawerOpen = pivotsDrawerOpen === null ? false : pivotsDrawerOpen;
-
-      const quickBtns = [];
-      if (blocks.length > 0) {
-        quickBtns.push(
-          `<button type="button" class="board-hud-chip is-current${isLive ? ' is-live' : ''}" data-board-cmd="focus-current" title="${escapeHtml(l.locateCurrentTip)}">` +
-            (isLive ? '<span class="board-live-dot"></span>' : (ICON_TARGET || '')) +
-            `<span>${escapeHtml(isLive ? l.locateCurrentLive : l.locateCurrent)}</span>` +
-          `</button>`
-        );
-      }
-      if (attentionIds.length > 0) {
-        quickBtns.push(
-          `<button type="button" class="board-hud-chip is-attention" data-board-cmd="focus-attention" title="${escapeHtml(l.locateAttentionTip)}">` +
-            `<span>${escapeHtml(l.locateAttention)}</span>` +
-            `<span class="board-loc-cnt">${attentionIds.length}</span>` +
-          `</button>`
-        );
-      }
-      if (hasRealContent) {
-        quickBtns.push(
-          `<button type="button" class="board-hud-chip is-pivots${isDrawerOpen ? ' is-open' : ''}" data-pivot-toggle="1" title="${escapeHtml(isDrawerOpen ? l.collapse : l.expand)}">` +
-            `${isDrawerOpen ? ICON_CHEVRON_DOWN : ICON_CHEVRON_RIGHT}` +
-            `<span>${escapeHtml(l.pivotsTitle)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span>` +
-          `</button>`
-        );
-      }
-      if (hasOutcome) {
-        quickBtns.push(
-          `<button type="button" class="board-hud-chip is-outcome" data-board-cmd="focus-outcome">${escapeHtml(l.outcomeJump)}</button>`
-        );
-      }
-
-      let draftHintHtml = '';
-      if (!hasRealContent && lastBoardVm.isFallback && !isGlobal) {
-        draftHintHtml = `<div class="board-draft-pill">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`;
-      }
-
-      let switcherHtml = '';
-      if (switcherOpen) {
-        const engine = getLayoutEngine();
-        const groups = engine && typeof engine.buildSwitcherGroups === 'function'
-          ? engine.buildSwitcherGroups(lastLayout, lastBoardVm)
-          : [];
-        const activeId = lastBoardVm.activeBlockId || (blocks[blocks.length - 1] && blocks[blocks.length - 1].id);
-        const hasExpandedOther = blocks.some((b) => b.id !== activeId && !collapsedBlockIds.has(b.id));
-        const rowsHtml = groups.map((g) => {
-          const title = g.title || l.stageFallback(g.index + 1);
-          const statParts = [l.cardCount(g.cardCount)];
-          if (g.doneCount > 0) statParts.push(l.statusDoneCount(g.doneCount));
-          if (g.attentionCount > 0) statParts.push(l.statusAttentionCount(g.attentionCount));
-          if (g.activeCount > 0) statParts.push(l.statusActiveCount(g.activeCount));
-          if (g.openCount > 0) statParts.push(l.statusOpenCount(g.openCount));
-          const isCur = g.blockId === curBlkId;
-          const drillBtn = isGlobal && typeof onDrillSession === 'function' && g.sourceSessionId
-            ? `<button type="button" class="board-sw-drill-btn" data-board-drill-session="${escapeHtml(g.sourceSessionId)}" title="${escapeHtml(l.drillSession)}">${escapeHtml(l.drillSession)}</button>`
-            : '';
-          return [
-            `<div class="board-switcher-row${isCur ? ' is-current' : ''}${g.hasConflict ? ' is-conflict' : ''}" data-board-focus-block="${escapeHtml(g.blockId)}" role="button" tabindex="0">`,
-            `  <div class="board-switcher-thumb">${renderMiniThumbSvg(g)}</div>`,
-            `  <div class="board-switcher-meta">`,
-            `    <div class="board-switcher-title">${escapeHtml(title)}${g.hasConflict ? ` <span class="board-conflict-tag">${escapeHtml(l.globalConflictBadge)}</span>` : ''}</div>`,
-            `    <div class="board-switcher-sub">${escapeHtml(statParts.join(' · '))}</div>`,
-            `  </div>`,
-            drillBtn,
-            `</div>`
-          ].join('');
-        }).join('');
-        const footBtns = [];
-        if (blocks.length >= 2) {
-          footBtns.push(`<button type="button" class="board-sw-foot-btn" data-board-cmd="collapse-others">${escapeHtml(hasExpandedOther ? l.collapseOthers : l.expandAllBlocks)}</button>`);
-        }
-        if (lastDrillContext && typeof onExitDrill === 'function') {
-          footBtns.push(`<button type="button" class="board-sw-foot-btn is-back" data-board-exit-drill="1">← ${escapeHtml(l.backToGlobal)}</button>`);
-        }
-        switcherHtml = [
-          `<div class="board-switcher-pop" data-board-switcher-pop role="dialog">`,
-          `  <div class="board-switcher-list">${rowsHtml}</div>`,
-          footBtns.length > 0 ? `  <div class="board-switcher-foot">${footBtns.join('')}</div>` : '',
-          `</div>`
-        ].join('');
-      }
-
-      let drawerHtml = '';
-      if (hasRealContent && isDrawerOpen && !switcherOpen) {
-        const chipsHtml = pivots
-          .map((p) => {
-            const arrowText = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
-            const isAct = selectedCardId === p.nodeId;
-            return `<button type="button" class="board-pivot-chip${isAct ? ' is-active' : ''}" data-pivot-node="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.reason || arrowText)}">${escapeHtml(arrowText)}</button>`;
-          })
-          .join('');
-        drawerHtml = `<div class="board-pivot-float" data-board-pivot-float>${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`;
-      }
-
-      dom.topHud.innerHTML = [
-        `<button type="button" class="board-breadcrumb-pill${switcherOpen ? ' is-open' : ''}" data-board-switcher-toggle="1" title="${escapeHtml(l.switcherTip)}" aria-expanded="${switcherOpen ? 'true' : 'false'}">`,
-        `  <span class="board-crumb-trail">${crumbParts.join('')}</span>`,
-        `  <span class="board-crumb-caret">${switcherOpen ? (ICON_CHEVRON_UP || ICON_CHEVRON_DOWN) : ICON_CHEVRON_DOWN}</span>`,
-        `</button>`,
-        switcherHtml,
-        drawerHtml,
-        draftHintHtml
-      ].join('');
-
+      dom.topHud.innerHTML = out.topHtml;
       if (dom.quickHud) {
-        if (quickBtns.length > 0) {
+        if (out.hasQuick) {
           dom.quickHud.style.display = 'flex';
-          dom.quickHud.innerHTML = `<div class="board-hud-chips">${quickBtns.join('')}</div>`;
+          dom.quickHud.innerHTML = out.quickHtml;
         } else {
           dom.quickHud.style.display = 'none';
           dom.quickHud.innerHTML = '';
@@ -1087,33 +942,17 @@ window.__OUTLINE_BOARD__ = (function () {
         dom.scrubCard.innerHTML = '';
         return;
       }
-      const tk = lastTicks[scrubHoverIdx];
-      const l = labels();
-      const stMeta = getStatusMeta(tk.effectiveStatus);
-      const stepLbl = tk.stepKind ? l.stepLabel(tk.stepKind) : '';
-      const turnText = tk.isBranch ? '↳' : tk.turn > 0 ? formatTurn(tk.turn) : '';
-      const bodyPreview = tk.conclusion || tk.why || '';
-      const footLeft = `${turnText ? turnText + ' · ' : ''}${tk.blockTitle || tk.sourceSessionTitle || tk.title}`;
-      const stText = l.zh ? (stMeta.zhLabel || stMeta.label) : stMeta.label;
-
+      const hud = getBoardHud();
+      if (!hud || typeof hud.renderScrubCardHtml !== 'function') return;
       dom.scrubCard.style.display = 'flex';
-      dom.scrubCard.innerHTML = [
-        `<div class="board-scrub-body is-c-${escapeHtml(tk.stepColorKey || tk.blockColorKey || 'gray')}">`,
-        `  <div class="board-scrub-head">`,
-        `    <span style="color:${stMeta.color};display:inline-flex;flex-shrink:0">${renderStatusSvg(tk.effectiveStatus, false, 11)}</span>`,
-        turnText ? `    <span class="board-scrub-turn">${escapeHtml(turnText)}</span>` : '',
-        stepLbl ? `    <span class="board-step-chip is-c-${escapeHtml(tk.stepColorKey || 'gray')}">${escapeHtml(stepLbl)}</span>` : '',
-        `  </div>`,
-        `  <div class="board-scrub-title">${escapeHtml(tk.title)}</div>`,
-        bodyPreview ? `  <div class="board-scrub-desc">${escapeHtml(bodyPreview)}</div>` : '',
-        `</div>`,
-        `<div class="board-scrub-foot">`,
-        `  <span class="board-scrub-foot-l">${escapeHtml(footLeft)}</span>`,
-        `  <span class="board-scrub-foot-st" style="color:${stMeta.color}">${escapeHtml(stText)}</span>`,
-        `</div>`
-      ].join('');
+      dom.scrubCard.innerHTML = hud.renderScrubCardHtml({
+        tick: lastTicks[scrubHoverIdx],
+        labels: labels(),
+        icons: getHudIcons(),
+        formatTurn,
+        escapeHtml
+      });
 
-      // Align preview directly above hovered tick, clamped inside dock-wrap/viewport
       const tickEl = dom.ticksTrack && dom.ticksTrack.querySelector(`[data-tick-idx="${scrubHoverIdx}"]`);
       const wrapRect = dom.controls && dom.controls.getBoundingClientRect();
       const vpRect = dom.viewport && dom.viewport.getBoundingClientRect();
@@ -1135,36 +974,22 @@ window.__OUTLINE_BOARD__ = (function () {
         dom.zoomPop.innerHTML = '';
         return;
       }
-      const l = labels();
-      const effectiveDetail = getEffectiveDetailMode();
+      const hud = getBoardHud();
+      if (!hud || typeof hud.renderZoomPopoverHtml !== 'function') return;
       const canToggleDetail = Boolean(
         lastBoardVm &&
           lastBoardVm.spineStats &&
           (lastBoardVm.spineStats.routineCount > 0 || lastBoardVm.spineStats.branchCount > 0)
       );
-      const pct = `${Math.round(cam.zoom * 100)}%`;
-      const presets = [0.5, 0.75, 1, 1.5];
       dom.zoomPop.style.display = 'flex';
-      dom.zoomPop.innerHTML = [
-        `<div class="board-zp-row">`,
-        `  <button type="button" class="board-zp-btn" data-board-cmd="zoom-out" title="${escapeHtml(l.zoomOut)}">${ICON_MINUS}</button>`,
-        `  <button type="button" class="board-zp-pct" data-board-cmd="zoom-reset" title="${escapeHtml(l.zoomReset)}">${pct}</button>`,
-        `  <button type="button" class="board-zp-btn" data-board-cmd="zoom-in" title="${escapeHtml(l.zoomIn)}">${ICON_PLUS}</button>`,
-        `</div>`,
-        `<div class="board-zp-presets">`,
-        presets.map((p) => `<button type="button" class="board-zp-preset${Math.abs(cam.zoom - p) < 0.04 ? ' is-active' : ''}" data-board-zoom-preset="${p}">${Math.round(p * 100)}%</button>`).join(''),
-        `</div>`,
-        canToggleDetail
-          ? `<div class="board-zp-seg" role="tablist">` +
-            `<button type="button" class="board-zp-seg-btn${effectiveDetail === 'spine' ? ' is-active' : ''}" data-board-detail="spine">${escapeHtml(l.modeSpine)}</button>` +
-            `<button type="button" class="board-zp-seg-btn${effectiveDetail === 'full' ? ' is-active' : ''}" data-board-detail="full">${escapeHtml(l.modeFull)}</button>` +
-            `</div>`
-          : '',
-        `<div class="board-zp-actions">`,
-        `  <button type="button" class="board-zp-item" data-board-cmd="fit">${ICON_FIT_VIEW}<span>${escapeHtml(l.fit)}</span></button>`,
-        `  <button type="button" class="board-zp-item" data-board-cmd="copy-mermaid">${ICON_MERMAID}<span>${escapeHtml(l.copyMermaid)}</span></button>`,
-        `</div>`
-      ].join('');
+      dom.zoomPop.innerHTML = hud.renderZoomPopoverHtml({
+        zoom: cam.zoom,
+        effectiveDetail: getEffectiveDetailMode(),
+        canToggleDetail,
+        labels: labels(),
+        icons: getHudIcons(),
+        escapeHtml
+      });
     }
 
     function renderControls() {
@@ -1181,65 +1006,20 @@ window.__OUTLINE_BOARD__ = (function () {
         stageEl.classList.remove('has-inspector');
         return;
       }
-      const card = lastLayout.cardMap[selectedCardId];
-      const l = labels();
-      const stMeta = getStatusMeta(card.effectiveStatus);
-      const stepLabel = card.stepKind ? l.stepLabel(card.stepKind) : '';
-      const turnText = card.isBranch ? '↳' : card.turn > 0 ? formatTurn(card.turn) : '';
-      const files = Array.isArray(card.touchedFiles) ? card.touchedFiles : [];
-      const firstFile = files[0] || '';
-      const isGlobal = isGlobalBoard();
-      const branchConvId = card.isBranch && card.branchMeta && card.branchMeta.conversationId
-        ? String(card.branchMeta.conversationId)
-        : '';
-      const globalConvId = isGlobal && card.sourceSessionId ? String(card.sourceSessionId) : '';
-      const targetConvId = branchConvId || globalConvId;
-      const isOtherSession = Boolean(isGlobal && card.sourceSessionId && card.sourceSessionId !== lastRealConvId);
-
-      const metaRows = [];
-      if (isGlobal && card.sourceSessionTitle) {
-        metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.zh ? '会话' : 'Chat')}</span><span class="board-insp-val">${escapeHtml(card.sourceSessionTitle)}</span></div>`);
-      }
-      if (card.conclusion) {
-        metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.concLabel)}</span><span class="board-insp-val">${escapeHtml(card.conclusion)}</span></div>`);
-      }
-      if (card.why) {
-        metaRows.push(`<div class="board-insp-line is-why"><span class="board-insp-key">${escapeHtml(l.whyLabel)}</span><span class="board-insp-val">${escapeHtml(card.why)}</span></div>`);
-      } else if (card.reasoningPreview) {
-        metaRows.push(`<div class="board-insp-line is-thinking"><span class="board-insp-key">${escapeHtml(l.thinkingLabel)}</span><span class="board-insp-val">${escapeHtml(card.reasoningPreview)}</span></div>`);
-      }
-
-      const acts = [
-        `<button type="button" class="board-insp-btn" data-insp-cmd="quote">${ICON_QUOTE}<span>${escapeHtml(isGlobal ? l.globalQuoteToCurrent : l.quote)}</span></button>`
-      ];
-      if (isGlobal && typeof onDrillSession === 'function' && card.sourceSessionId) {
-        acts.push(`<button type="button" class="board-insp-btn" data-board-drill-session="${escapeHtml(card.sourceSessionId)}"><span>${escapeHtml(l.drillSession)}</span></button>`);
-      }
-      if (!isOtherSession) {
-        acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="reveal">${escapeHtml(l.reveal)}</button>`);
-      }
-      if (firstFile) {
-        acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="open-file" data-insp-path="${escapeHtml(firstFile)}">${ICON_FILE}<span>${escapeHtml(l.openFile)}</span></button>`);
-      }
-      if (targetConvId) {
-        acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="open-conv" data-insp-conv="${escapeHtml(targetConvId)}">${ICON_EXTERNAL}<span>${escapeHtml(isGlobal ? l.globalOpenSession : l.openChat)}</span></button>`);
-      }
-
+      const hud = getBoardHud();
+      if (!hud || typeof hud.renderInspectorHtml !== 'function') return;
       dom.inspector.style.display = 'flex';
       stageEl.classList.add('has-inspector');
-      dom.inspector.innerHTML = [
-        `<div class="board-insp-head">`,
-        `  <span class="board-insp-title-wrap">`,
-        `    <span style="color:${stMeta.color};display:inline-flex;flex-shrink:0">${renderStatusSvg(card.effectiveStatus, false, 13)}</span>`,
-        turnText ? `<span class="board-insp-turn">${escapeHtml(turnText)}</span>` : '',
-        stepLabel ? `<span class="board-step-chip is-c-${escapeHtml(card.stepColorKey || 'gray')}">${escapeHtml(stepLabel)}</span>` : '',
-        `    <span class="board-insp-title">${escapeHtml(card.title)}</span>`,
-        `  </span>`,
-        `  <button type="button" class="board-insp-close" data-insp-cmd="close" aria-label="${escapeHtml(l.close)}">×</button>`,
-        `</div>`,
-        metaRows.length > 0 ? `<div class="board-insp-body">${metaRows.join('')}</div>` : '',
-        `<div class="board-insp-actions">${acts.join('')}</div>`
-      ].join('');
+      dom.inspector.innerHTML = hud.renderInspectorHtml({
+        card: lastLayout.cardMap[selectedCardId],
+        isGlobal: isGlobalBoard(),
+        lastRealConvId,
+        hasDrillCallback: typeof onDrillSession === 'function',
+        labels: labels(),
+        icons: getHudIcons(),
+        formatTurn,
+        escapeHtml
+      });
     }
 
     function renderCanvas(optsRender = {}) {
@@ -1473,6 +1253,27 @@ window.__OUTLINE_BOARD__ = (function () {
             }
           }
 
+          const closeupParts = [];
+          if (c.reasoningPreview && c.reasoningPreview !== c.why) {
+            closeupParts.push(`<div class="board-closeup-reason">${escapeHtml(c.reasoningPreview)}</div>`);
+          }
+          if (Array.isArray(c.openItems) && c.openItems.length > 0) {
+            for (const oi of c.openItems.slice(0, 2)) {
+              closeupParts.push(`<div class="board-closeup-open"><span class="board-closeup-open-dot"></span><span class="board-closeup-open-text">${escapeHtml(oi)}</span></div>`);
+            }
+          }
+          if (Array.isArray(c.touchedFiles) && c.touchedFiles.length > 0) {
+            const fChips = c.touchedFiles.slice(0, 2).map((fp) => {
+              const bn = String(fp).split(/[\\/]/).pop() || String(fp);
+              return `<button type="button" class="board-closeup-file" data-insp-cmd="open-file" data-insp-path="${escapeHtml(fp)}" title="${escapeHtml(fp)}">${ICON_FILE}<span>${escapeHtml(bn)}</span></button>`;
+            }).join('');
+            const moreBadge = c.touchedFiles.length > 2
+              ? `<span class="board-closeup-more">+${c.touchedFiles.length - 2}</span>`
+              : '';
+            closeupParts.push(`<div class="board-closeup-files">${fChips}${moreBadge}</div>`);
+          }
+          const closeupHtml = closeupParts.length > 0 ? `  <div class="board-card-closeup">${closeupParts.join('')}</div>` : '';
+
           return [
             `<div class="${cls}" data-board-card="${escapeHtml(c.id)}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--card-st-color:${stMeta.color};" tabindex="0" role="button">`,
             `  <div class="board-card-head">`,
@@ -1485,6 +1286,7 @@ window.__OUTLINE_BOARD__ = (function () {
             `  <div class="board-card-title">${escapeHtml(c.title)}</div>`,
             c.conclusion ? `  <div class="board-card-conc">${escapeHtml(c.conclusion)}</div>` : '',
             cueText ? `  <div class="board-card-cue ${cueCls}">${escapeHtml(cueText)}</div>` : '',
+            closeupHtml,
             footParts.length > 0 ? `  <div class="board-card-foot">${footParts.join('')}</div>` : '',
             `</div>`
           ].join('');
@@ -1986,6 +1788,7 @@ window.__OUTLINE_BOARD__ = (function () {
           } else if (cmd === 'reveal' && selectedCardId && onRevealInTree) {
             onRevealInTree(selectedCardId);
           } else if (cmd === 'open-file' && onOpenFile) {
+            e.stopPropagation();
             onOpenFile(inspBtn.getAttribute('data-insp-path'));
           } else if (cmd === 'open-conv' && onOpenConversation) {
             onOpenConversation(inspBtn.getAttribute('data-insp-conv'));
