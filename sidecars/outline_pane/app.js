@@ -3257,8 +3257,14 @@
       let lastFocusSyncAt = 0;
       const FOCUS_SYNC_COOLDOWN_MS = 1500;
       window.addEventListener('focus', () => {
-        if (!state.conversationId) return;
         const now = Date.now();
+        if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+          if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
+          lastFocusSyncAt = now;
+          void fetchGlobalOutline();
+          return;
+        }
+        if (!state.conversationId) return;
         if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
         lastFocusSyncAt = now;
         idlePollStreak = 0;
@@ -3266,7 +3272,14 @@
         scheduleNextPoll();
       });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && state.conversationId) {
+        if (document.visibilityState === 'visible' && IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+          const now = Date.now();
+          if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
+            lastFocusSyncAt = now;
+            void fetchGlobalOutline();
+          }
+          stopLivePoll();
+        } else if (document.visibilityState === 'visible' && state.conversationId) {
           const now = Date.now();
           if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
             lastFocusSyncAt = now;

@@ -6171,6 +6171,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(sidebarBoardHtml.includes("window.__OUTLINE_SIDECAR_SURFACE__ = 'sidebar-board'"), '/board HTML injects sidebar-board surface flag');
     assert(sidecarApp.includes('state.drilledSessionId === cleanId'), 'IS_SIDEBAR_BOARD host bind keeps global view unless actively drilled');
     assert(/if \(IS_SIDEBAR_BOARD && state\.viewMode === 'global'\) \{\s*state\.drilledSessionId = '';\s*stopLivePoll\(\);/.test(sidecarApp), 'applyBoundConversationId clears drilledSessionId and stops live poll when returning to global');
+    assert(/addEventListener\('focus'[\s\S]{0,220}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,160}fetchGlobalOutline\(\)/.test(sidecarApp), 'focus handler refreshes global board instead of polling single session in sidebar global mode');
+    assert(/addEventListener\('visibilitychange'[\s\S]{0,240}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,220}stopLivePoll\(\)/.test(sidecarApp), 'visibilitychange handler keeps live poll stopped in sidebar global mode');
     assert(sidecarApp.includes("IS_SIDEBAR_BOARD && state.viewMode === 'global'"), 'IS_SIDEBAR_BOARD startup loads global outline even when conversationId is present');
     const sidecarMainSrcForBoard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
     assert(sidecarMainSrcForBoard.includes("url.pathname === '/board/'") && sidecarApp.includes("location.pathname === '/board/'"), '/board/ trailing slash stays compatible');
