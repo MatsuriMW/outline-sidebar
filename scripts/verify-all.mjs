@@ -6445,6 +6445,16 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       assert(dshClientJs.includes(tok), `dsh-client.js wires ${tok}`);
     }
     assert(dshClientJs.includes('.dsh-ol-board-copen + .dsh-ol-board-copen') && !dshClientJs.includes('.dsh-ol-board-copen:nth-of-type'), 'dsh-client.js closeup keeps first open item visible even when preceded by reasoningPreview div');
+    assert(/\.sub-conclusion\s*\{[^}]*max-width:\s*var\(--measure-prose\)/.test(sidecarStyles), 'sidecar .sub-conclusion enforces --measure-prose');
+    assert(/\.dsh-ol-sconc\s*\{[^}]*max-width:\s*var\(--dsh-ol-measure-prose\)/.test(dshClientJs), 'DSH .dsh-ol-sconc enforces --dsh-ol-measure-prose');
+    assert(/\.evidence-file-btn\s*\{[^}]*text-overflow:\s*ellipsis/.test(sidecarStyles) && !/\.evidence-file-btn\s*\{[^}]*word-break:\s*break-all/.test(sidecarStyles), 'sidecar .evidence-file-btn truncates cleanly with ellipsis');
+    assert(/\.dsh-ol-evfile\s*\{[^}]*text-overflow:\s*ellipsis/.test(dshClientJs) && !/\.dsh-ol-evfile\s*\{[^}]*word-break:\s*break-all/.test(dshClientJs), 'DSH .dsh-ol-evfile truncates cleanly with ellipsis');
+    assert(/\.board-closeup-file\s*>\s*span\s*\{[^}]*text-overflow:\s*ellipsis/.test(sidecarStyles), 'sidecar .board-closeup-file > span truncates cleanly with ellipsis');
+    assert(/\.dsh-ol-board-cfile\s*>\s*span\s*\{[^}]*text-overflow:\s*ellipsis/.test(dshClientJs), 'DSH .dsh-ol-board-cfile > span truncates cleanly with ellipsis');
+    assert(/\.node-card\.density-3\s*\{[^}]*border-color:\s*transparent/.test(sidecarStyles), 'sidecar .node-card.density-3 uses borderless surface layering');
+    assert(/\.dsh-ol-ncard\.d3\s*\{[^}]*border-color:\s*transparent/.test(dshClientJs), 'DSH .dsh-ol-ncard.d3 uses borderless surface layering');
+    assert(/\.qa-tag\s*\{[^}]*border:\s*none/.test(sidecarStyles), 'sidecar .qa-tag uses borderless tonal pill');
+    assert(/\.dsh-ol-qa-tag\s*\{[^}]*border:\s*none/.test(dshClientJs), 'DSH .dsh-ol-qa-tag uses borderless tonal pill');
     assert(!dshClientJs.includes('opacity: 0.08'), 'dsh-client.js removes faint opacity:0.08 ghost text in overview');
     assert(/\.dsh-ol-board-vp\.zoom-overview \.dsh-ol-board-chead,[\s\S]{0,260}display:\s*none/.test(dshClientJs), 'dsh-client.js hides card head/conc/cue/foot with display:none in overview');
   }

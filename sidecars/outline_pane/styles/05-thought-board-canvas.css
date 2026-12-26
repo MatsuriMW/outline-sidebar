@@ -1390,6 +1390,12 @@
   gap: 3px;
   cursor: pointer;
 }
+.board-closeup-file > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .board-closeup-more {
   color: var(--text-muted);
   font-family: var(--font-mono);

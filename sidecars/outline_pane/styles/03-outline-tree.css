@@ -123,10 +123,11 @@
   line-height: var(--lh-snug);
 }
 .node-card.density-3 {
-  padding: 8px 7px;
-  margin: 2px -4px;
+  padding: 9px 8px;
+  margin: 4px -4px;
+  border-radius: 6px;
   background: var(--bg-elevated);
-  border-color: var(--border);
+  border-color: transparent;
 }
 .node-card.density-3 .node-title {
   font-size: var(--fs-md);
@@ -136,7 +137,7 @@
 .node-card.density-3.has-urgent-tint,
 .node-card.density-3.is-branch-running {
   background: var(--tone-err-soft);
-  border-color: rgba(200, 99, 95, 0.28);
+  border-color: transparent;
 }
 .node-card.density-3 .evidence-box {
   margin-top: 4px;
@@ -151,16 +152,16 @@
 .node-card.has-urgent-tint,
 .node-card.is-branch-running {
   background: var(--tone-err-soft);
-  border-color: rgba(200, 99, 95, 0.24);
+  border-color: transparent;
 }
 :root[data-theme="dark"] .node-card.has-urgent-tint,
 :root[data-theme="dark"] .node-card.is-branch-running {
-  border-color: rgba(200, 99, 95, 0.34);
+  border-color: transparent;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .node-card.has-urgent-tint,
   :root:not([data-theme="light"]) .node-card.is-branch-running {
-    border-color: rgba(200, 99, 95, 0.34);
+    border-color: transparent;
   }
 }
 .node-card.has-urgent-tint:hover,
@@ -586,6 +587,7 @@ mark.ol-match {
   align-items: baseline;
   justify-content: flex-start;
   gap: 5px;
+  max-width: var(--measure-prose);
 }
 .sub-answer {
   color: var(--text-conclusion);
@@ -593,6 +595,7 @@ mark.ol-match {
   align-items: baseline;
   justify-content: flex-start;
   gap: 5px;
+  max-width: var(--measure-prose);
 }
 .sub-answer.is-clamped-4 > span:last-child {
   display: -webkit-box;
@@ -610,11 +613,12 @@ mark.ol-match {
   font-size: var(--fs-2xs);
   letter-spacing: var(--ls-caps);
   line-height: var(--lh-snug);
-  padding: 0 3px;
+  padding: 0 4px;
   border-radius: 3px;
-  border: 1px solid var(--border-strong);
-  color: var(--text-muted);
-  background: var(--bg-elevated);
+  border: none;
+  color: var(--text-secondary);
+  opacity: 0.9;
+  background: var(--bg-active);
 }
 .mark-qa {
   font-family: var(--font-mono);
@@ -623,16 +627,19 @@ mark.ol-match {
   line-height: var(--lh-snug);
   padding: 0 4px;
   border-radius: 3px;
-  border: 1px solid var(--border-strong);
+  border: none;
   color: var(--text-secondary);
-  background: var(--bg-elevated);
+  background: var(--bg-active);
   flex-shrink: 0;
 }
 .node-card.is-qa-card {
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--text-muted) 45%, transparent);
   border-radius: 4px;
 }
-.sub-conclusion { color: var(--text-conclusion); }
+.sub-conclusion {
+  color: var(--text-conclusion);
+  max-width: var(--measure-prose);
+}
 .sub-conclusion.is-clamped-2 > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -645,6 +652,7 @@ mark.ol-match {
   display: flex;
   align-items: baseline;
   gap: 6px;
+  max-width: var(--measure-prose);
 }
 .open-dot-svg {
   flex-shrink: 0;
@@ -678,7 +686,7 @@ mark.ol-match {
 .artifact-card {
   padding: 5px 8px;
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   border-radius: 5px;
   display: flex;
   align-items: center;
@@ -709,6 +717,7 @@ mark.ol-match {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
+  min-width: 0;
 }
 .evidence-file-btn {
   border: none;
@@ -719,7 +728,12 @@ mark.ol-match {
   text-align: left;
   padding: 0;
   cursor: pointer;
-  word-break: break-all;
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .evidence-file-btn:hover {
   color: var(--text);
@@ -728,8 +742,8 @@ mark.ol-match {
 .evidence-file-btn.is-stale-file { color: var(--tone-warn); font-weight: var(--fw-medium); }
 .stale-cause-pill,
 .insp-turn-pill {
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
+  border: 1px solid transparent;
+  background: var(--bg-active);
   color: var(--text-secondary);
   border-radius: 3px;
   padding: 0 5px;
@@ -741,7 +755,7 @@ mark.ol-match {
 }
 .stale-cause-pill,
 .insp-turn-pill.is-cause {
-  border-color: var(--tone-warn-border);
+  border-color: transparent;
   background: var(--tone-warn-soft);
   color: var(--tone-warn);
 }

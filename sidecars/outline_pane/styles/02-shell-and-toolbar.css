@@ -28,7 +28,7 @@ html, body {
   position: relative;
   flex-shrink: 0;
   padding: 12px 14px 9px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
   background: var(--bg);
 }
 
