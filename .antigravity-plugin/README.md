@@ -40,7 +40,9 @@ Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录与�
 - **文件改动过期提示**：记录每轮改动的文件和命令结果，不额外消耗模型额度；后续轮次改动了旧结论依赖的文件时标出 `待复验`，测试重跑通过后自动清除。
 - **三档信息密度**：密度 1（默认，仅展开进行中）/ 密度 2（摘要）/ 密度 3（完整细节，含文件改动、命令记录和原始对话）。
 - **8 种任务状态与行内操作栏**：点击行首图标切换状态（支持恢复「自动」），`Shift+Click` 快捷切换；点 `…` 或右键在当前行下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 引用 / 折叠），「引用」不会自动发送。
-- **只读思维链白板（`目录 | 白板` / `B`）**：窗口全屏打开时默认直接进入白板，分屏保持目录。Refine 前自动按压缩点/30 分钟/6 轮分块；Refine 时顶栏常驻流式进度条并实时预览新阶段块（已精排新增轮次默认**增量 Refine**，`⇧点击`强制全量重排）；完成后展示阶段块、语义连线、同语言 `why` 因果理由（旧节点标 **已转向**）与关键转向条。支持 **`骨干 | 全部`** 分层折叠、子代理侧挂折叠簇（区分评测/审查/调研角色，避免误标红阻塞）、文末 **本场成果总账** 卡与一键复制阶段交接卡 / 总账。悬停在阶段块/卡片上滚动缩放，悬停空白处滚动平移，从任意处拖拽平移；支持 `0`/`F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
+- **只读思维链白板（`目录 | 白板` / `B`）**：窗口全屏打开时默认直接进入白板，分屏保持目录。支持依据视口宽高比自适应 **2–6 列** 排版与 HUD 安全留白首屏适应、**四档渐进语义缩放**（`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail >= 0.88`：总览态隐藏次要文本并放大标题，拉近逐级展开细节）、悬浮居中面包屑与 `80×48` 缩略图切换器、底部胶片刻度尺（`< / >`、`← / →` 步进与预览卡）+ 向上展开的缩放菜单，以及静息蓝紫血缘高亮（悬停/选中高亮上游蓝色与下游紫色全链路）。Refine 前自动按压缩点/30 分钟/6 轮分块；Refine 时顶栏常驻流式进度条并实时预览新阶段块（已精排新增轮次默认**增量 Refine**，`⇧点击`强制全量重排）；完成后展示阶段块、语义连线、同语言 `why` 因果理由（旧节点标 **已转向**）与关键转向条。支持 **`骨干 | 全部`** 分层折叠、子代理侧挂折叠簇、文末 **本场成果总账** 卡与一键复制阶段交接卡 / 总账；悬停在阶段块/卡片上滚动缩放，悬停空白处滚动平移，从任意处拖拽平移；支持 `0`/`F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
+- **全局思维链与左侧栏全屏白板（`Outline Board` / `/board`）**：汇总同宿主并行顶层会话（自动过滤子代理与后台 Refine 临时会话），以硬证据识别同文件冲突（红实线）、文件接力（蓝虚线）、`PR #N` 引用接力（琥珀虚线）与父子派生（紫实线），支持工作区/时间/状态筛选、显式点击 **串联脉络** 补全语义关联、双击直跳原对话与跨会话单向引用。从 Antigravity 左侧导航栏可直接打开全屏 `/board` 白板，支持钻入单会话白板并一键返回。
+- **顶栏版本更新按钮与浮层**：顶栏最右侧常驻版本更新图标，点击查看版本差与更新要点，支持重新检查（10 秒防刷冷却）、打开发布说明、忽略此版本或单向填入升级指令（绝不自动发送）。
 - **子代理分支与底部注意力刻度尺**：子代理和并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动和悬停预览，点击某一格只逐层展开那一条。
 
 ### 下载与安装
@@ -58,6 +60,7 @@ agy plugin list
 ### 怎么使用
 
 - **打开右侧栏**：新对话首次回复末尾会自动给出打开链接，也可随时输入 `/outline` 打开（建议右键标签页选择 **Pin Tab** 常驻）。
+- **打开左侧栏全屏白板**：在 Antigravity 左侧导航栏打开 **Outline Board**（`/board`），总览多条并行会话并支持点击钻入单会话白板后一键返回。
 - **双击定位原文**：双击普通条目或话题标题会展开该轮详情并自动复制定位文本片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位；双击分支直接打开子会话。
 - **斜杠命令**：
   - `/outline`：打开或刷新当前会话右侧栏。
@@ -93,7 +96,9 @@ Outline Sidebar keeps a live outline (capped at 3 levels) and read-only Thought-
 - **File-Change Staleness Notice**: Tracks edited files and command results without extra model tokens; later edits to files behind an earlier verified conclusion trigger a stale notice until re-verified.
 - **3 Density Levels**: Density 1 (default, active only) / Density 2 (summary) / Density 3 (full details including files, command logs, and raw conversation text).
 - **8 Task Statuses and Inline Action Bar**: Click the row status icon to pick a state (with **Auto** reset), or `Shift+Click` to cycle quickly; click `…` or right-click to expand the inline action bar (status / pin / importance `0–3` / quote / fold). **Quote** never auto-sends.
-- **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Opens directly in Board view when the window is fullscreen (keeps Outline when split-screen). Auto-chunks flat sessions before Refine; shows a live streaming progress bar & block preview during Refine (defaults to **incremental Refine** for new tail turns; `Shift+Click` forces full rebuild); displays phase blocks, semantic edges, causal `why` cues (superseded nodes marked **Revised**), and a collapsible pivot strip afterward. Includes **`Spine | All`** folding, collapsible side-attached subagent clusters with role badges, a bottom **Session Outcome** ledger card, and one-click stage handoff / recap copy. Scroll on blocks/cards to zoom, scroll outside to pan, drag from anywhere to pan, `0`/`F` fit view, Copy Mermaid, and click inspector (double-click reveals in outline at Density 3).
+- **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Opens directly in Board view when the window is fullscreen (keeps Outline when split-screen). Features adaptive **2–6 column** layout based on viewport aspect ratio with HUD-aware initial auto-fit, **4-tier progressive semantic zoom** (`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail >= 0.88`: hiding secondary text and enlarging titles at low zoom, revealing full evidence closer up), a centered breadcrumb pill with `80×48` SVG thumbnail switcher, a bottom filmstrip tick scrubber (`< / >`, `← / →` stepping & preview card) plus upward zoom menu, and resting blue/purple lineage highlight. Auto-chunks flat sessions before Refine; shows a live streaming progress bar & block preview during Refine (defaults to **incremental Refine** for new tail turns; `Shift+Click` forces full rebuild); displays phase blocks, semantic edges, causal `why` cues (superseded nodes marked **Revised**), and a pivot strip afterward. Includes **`Spine | All`** folding, collapsible side-attached subagent clusters, a bottom **Session Outcome** ledger card, and one-click stage handoff / recap copy. Scroll on blocks/cards to zoom, scroll outside to pan, drag from anywhere to pan, `0`/`F` fit view, Copy Mermaid, and click inspector (double-click reveals in outline at Density 3).
+- **Global Thought Chain & Left-Sidebar Fullscreen Board (`Outline Board` / `/board`)**: Maps parallel top-level sessions inside the same host (excluding subagents and internal Refine helpers) with hard-evidence links for same-file conflicts (solid red), file handoffs (dashed blue), `PR #N` handoffs (dashed amber), and parent-child lineage (solid violet). Supports workspace/time/status filters, explicit on-demand **Link threads** synthesis, double-click chat jump, and one-way cross-session quote. Open **Outline Board** (`/board`) from the left sidebar for a fullscreen multi-session canvas with drill-in and return to individual session boards.
+- **Header Update Button & Popover**: A persistent far-right update icon shows version diff and release highlights, with 10 s cooldown recheck, release-notes link, dismiss, and one-way upgrade prompt insert (never auto-sends).
 - **Subagent Branches and Bottom Attention Ruler**: Subagents and parallel branches fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
 ### Download and Install
@@ -111,6 +116,7 @@ agy plugin list
 ### How to Use
 
 - **Open the panel**: the first reply in a new conversation includes a link to open the right panel, and `/outline` opens it anytime (right-click the tab and select **Pin Tab** to keep it visible).
+- **Open the fullscreen Board**: launch **Outline Board** (`/board`) from Antigravity's left sidebar for a multi-session global whiteboard with drill-in/return to individual session boards.
 - **Double-click lookup**: double-clicking a regular row or topic expands its details and copies a snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate it; double-clicking a branch opens the child session directly.
 - **Slash commands**:
   - `/outline`: open or refresh the Outline panel for the current conversation.
