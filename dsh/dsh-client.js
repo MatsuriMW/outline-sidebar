@@ -736,7 +736,7 @@
       .dsh-ol-board-dsep { width: 1px; height: 14px; background: rgba(255,255,255,0.16); margin: 0 2px; flex-shrink: 0; }
       .dsh-ol-board-zbtn { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: none; background: transparent; color: rgba(243,242,237,0.88); font-family: ui-monospace, Menlo, monospace; font-size: 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
       .dsh-ol-board-zbtn:hover, .dsh-ol-board-zbtn.open { background: rgba(255,255,255,0.14); color: #fff; }
-      .dsh-ol-board-scrub { position: absolute; bottom: 44px; width: 212px; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(30,30,28,0.96); box-shadow: 0 12px 30px rgba(0,0,0,0.36); overflow: hidden; pointer-events: none; transition: left 0.08s ease-out; z-index: 20; }
+      .dsh-ol-board-scrub { position: absolute; bottom: 44px; width: 212px; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(30,30,28,0.96); box-shadow: 0 12px 30px rgba(0,0,0,0.36); overflow: hidden; pointer-events: none; z-index: 20; }
       .dsh-ol-board-scrubbody { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; border-left: 3px solid var(--blk-fg, var(--dsh-ol-border-strong)); }
       .dsh-ol-board-scrubhead { display: flex; align-items: center; gap: 4px; }
       .dsh-ol-board-scrubtitle { font-size: 10.5px; font-weight: 600; line-height: 1.3; color: var(--dsh-ol-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -6394,7 +6394,14 @@
                             className: `dsh-ol-board-swrow${g.blockId === curBlkId ? ' current' : ''}`,
                             role: 'button',
                             tabIndex: 0,
-                            onClick: () => { setSwitcherOpen(false); focusBlock(g.blockId); }
+                            onClick: () => { setSwitcherOpen(false); focusBlock(g.blockId); },
+                            onKeyDown: (ev) => {
+                              if (ev.key === 'Enter' || ev.key === ' ') {
+                                ev.preventDefault();
+                                setSwitcherOpen(false);
+                                focusBlock(g.blockId);
+                              }
+                            }
                           },
                             h('div', { className: 'dsh-ol-board-swthumb' }, renderMiniThumb(g)),
                             h('div', { className: 'dsh-ol-board-swmeta' },
@@ -6527,11 +6534,16 @@
                       role: 'slider',
                       tabIndex: 0,
                       onPointerMove: (ev) => { const idx = pickTickIndex(ev.clientX); if (idx >= 0) setScrubHoverIdx(idx); },
-                      onPointerLeave: () => { if (!scrubDragRef.current) setScrubHoverIdx(-1); },
+                      onPointerLeave: () => { if (scrubDragRef.current === null) setScrubHoverIdx(-1); },
                       onPointerDown: (ev) => {
                         if (ev.button !== 0 || !ticks.length) return;
                         ev.stopPropagation();
                         scrubDragRef.current = ev.pointerId;
+                        try {
+                          if (ev.currentTarget && typeof ev.currentTarget.setPointerCapture === 'function') {
+                            ev.currentTarget.setPointerCapture(ev.pointerId);
+                          }
+                        } catch {}
                         setZoomPopOpen(false);
                         const idx = pickTickIndex(ev.clientX);
                         if (idx >= 0) setScrubHoverIdx(idx);
@@ -6539,11 +6551,22 @@
                       onPointerUp: (ev) => {
                         if (scrubDragRef.current === null || ev.pointerId !== scrubDragRef.current) return;
                         scrubDragRef.current = null;
+                        try {
+                          if (ev.currentTarget && typeof ev.currentTarget.releasePointerCapture === 'function') {
+                            ev.currentTarget.releasePointerCapture(ev.pointerId);
+                          }
+                        } catch {}
                         const idx = pickTickIndex(ev.clientX);
                         setScrubHoverIdx(-1);
                         if (idx >= 0 && ticks[idx]) focusCard(ticks[idx].cardId);
                       },
-                      onPointerCancel: () => { scrubDragRef.current = null; setScrubHoverIdx(-1); }
+                      onPointerCancel: (ev) => {
+                        if (scrubDragRef.current !== null && ev && ev.currentTarget && typeof ev.currentTarget.releasePointerCapture === 'function') {
+                          try { ev.currentTarget.releasePointerCapture(ev.pointerId); } catch {}
+                        }
+                        scrubDragRef.current = null;
+                        setScrubHoverIdx(-1);
+                      }
                     },
                       ticks.map((tk, idx) =>
                         h('button', {
@@ -6552,7 +6575,7 @@
                           'data-dsh-tick-idx': idx,
                           className: `dsh-ol-board-tick ${tk.tone || 'neutral'}${idx === focusedTickIdx ? ' sel' : ''}${idx === scrubHoverIdx ? ' hover' : ''}`,
                           title: `${tk.turn > 0 ? `${formatTurn(tk.turn)} ` : ''}${tk.title}`,
-                          onClick: (ev) => { ev.stopPropagation(); focusCard(tk.cardId); }
+                          onClick: (ev) => { ev.stopPropagation(); if (ev.detail === 0) focusCard(tk.cardId); }
                         })
                       )
                     ),
