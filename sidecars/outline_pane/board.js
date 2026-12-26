@@ -278,6 +278,7 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!dom || !dom.viewport) return;
       const engine = getLayoutEngine();
       const tier = engine && typeof engine.getZoomTier === 'function' ? engine.getZoomTier(cam.zoom) : 'detail';
+      dom.viewport.classList.toggle('is-zoom-macro', cam.zoom < 0.48);
       dom.viewport.classList.toggle('is-zoom-overview', tier === 'overview');
       dom.viewport.classList.toggle('is-zoom-mid', tier === 'mid');
       dom.viewport.classList.toggle('is-zoom-detail', tier === 'detail');
@@ -315,6 +316,7 @@ window.__OUTLINE_BOARD__ = (function () {
       const gridStep = Math.max(10, Math.round(20 * cam.zoom));
       dom.viewport.style.backgroundSize = `${gridStep}px ${gridStep}px`;
       dom.viewport.style.backgroundPosition = `${Math.round(cam.x)}px ${Math.round(cam.y)}px`;
+      dom.viewport.style.setProperty('--board-zoom', cam.zoom.toFixed(4));
       updateZoomReadout();
       applyZoomTierClass();
     }
@@ -1435,6 +1437,7 @@ window.__OUTLINE_BOARD__ = (function () {
             c.isMiniBranch ? 'is-mini-branch' : '',
             c.salience === 'spine' ? 'is-spine-card' : '',
             c.isCompact ? 'is-compact-routine' : '',
+            c.h < 78 ? 'is-short-card' : '',
             c.isSuperseded ? 'is-superseded' : '',
             c.isTailUnrefined ? 'is-tail' : '',
             c.isStale ? 'is-stale' : '',
@@ -1470,7 +1473,7 @@ window.__OUTLINE_BOARD__ = (function () {
           }
 
           return [
-            `<div class="${cls}" data-board-card="${escapeHtml(c.id)}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;" tabindex="0" role="button">`,
+            `<div class="${cls}" data-board-card="${escapeHtml(c.id)}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--card-st-color:${stMeta.color};" tabindex="0" role="button">`,
             `  <div class="board-card-head">`,
             `    <span class="board-card-st" style="color:${stMeta.color}">${renderStatusSvg(c.effectiveStatus, false, 12)}</span>`,
             `    ${turnBadge}`,
@@ -1518,13 +1521,13 @@ window.__OUTLINE_BOARD__ = (function () {
         if (out.verifiedCount > 0) badgeParts.push(`<span class="board-out-ok">${out.verifiedCount} ✓</span>`);
         if (out.staleCount > 0) badgeParts.push(`<span class="board-out-stale">${out.staleCount} ${escapeHtml(l.staleBadge)}</span>`);
         const decHtml = (out.decisions || []).length > 0
-          ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeDecisions)}</div>` +
+          ? `<div class="board-out-sec is-out-decisions"><div class="board-out-sec-t">${escapeHtml(l.outcomeDecisions)}</div>` +
             out.decisions.map((d) => `<button type="button" class="board-out-item" data-pivot-node="${escapeHtml(d.nodeId)}"><span class="board-out-turn">${d.turn > 0 ? escapeHtml(formatTurn(d.turn)) : '•'}</span><span class="board-out-text">${escapeHtml(d.title)}</span></button>`).join('') +
             `</div>`
           : '';
         const hasDeliv = (out.deliverableRefs || []).length > 0 || (out.artifacts || []).length > 0 || (out.files || []).length > 0;
         const delivHtml = hasDeliv
-          ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeDeliverables)}</div><div class="board-out-chips">` +
+          ? `<div class="board-out-sec is-out-deliv"><div class="board-out-sec-t">${escapeHtml(l.outcomeDeliverables)}</div><div class="board-out-chips">` +
             (out.deliverableRefs || []).map((ref) => `<span class="board-out-ref">${escapeHtml(ref)}</span>`).join('') +
             (out.artifacts || []).map((a) => a.path ? `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(a.path)}">${escapeHtml(a.label)}</button>` : `<span class="board-out-tag">${escapeHtml(a.label)}</span>`).join('') +
             (out.files || []).slice(0, 6).map((f) => `<button type="button" class="board-out-chip" data-insp-cmd="open-file" data-insp-path="${escapeHtml(f)}">${escapeHtml(String(f).split(/[\\/]/).pop())}</button>`).join('') +
@@ -1532,7 +1535,7 @@ window.__OUTLINE_BOARD__ = (function () {
             `</div></div>`
           : '';
         const openHtml = (out.openItems || []).length > 0
-          ? `<div class="board-out-sec"><div class="board-out-sec-t">${escapeHtml(l.outcomeOpen)}</div>` +
+          ? `<div class="board-out-sec is-out-open"><div class="board-out-sec-t">${escapeHtml(l.outcomeOpen)}</div>` +
             out.openItems.slice(0, 4).map((o) => `<button type="button" class="board-out-item is-open" data-pivot-node="${escapeHtml(o.nodeId)}"><span class="board-out-turn">${o.turn > 0 ? escapeHtml(formatTurn(o.turn)) : '○'}</span><span class="board-out-text">${escapeHtml(o.text)}</span></button>`).join('') +
             `</div>`
           : '';

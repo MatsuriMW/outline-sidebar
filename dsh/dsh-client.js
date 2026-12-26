@@ -584,12 +584,75 @@
       .dsh-ol-board-world.cam-anim { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
       @keyframes dsh-ol-locate-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dsh-ol-warn) 55%, transparent); } 55% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--dsh-ol-warn) 0%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
       .dsh-ol-locate-pulse { animation: dsh-ol-locate-pulse 0.85s ease-out; border-color: var(--dsh-ol-warn) !important; }
-      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bhead { height: auto; min-height: 20px; }
-      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-btitle { font-size: 13px; font-weight: 700; line-height: 1.25; }
-      .dsh-ol-board-vp.zoom-overview .dsh-ol-b-pill { font-size: 10px; font-weight: 600; }
-      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cfoot, .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cconc, .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ccue { opacity: 0.08; }
-      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ctitle { font-size: 12px; font-weight: 650; }
-      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-cfoot { opacity: 0.72; }
+      /* Heptabase-style Zoom-Adaptive Semantic Density (4 progressive levels) */
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-bidx,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-brange,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-bsum { display: none; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-bcopy { display: none; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-blk:hover .dsh-ol-board-bcopy { display: inline-flex; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-btitle { font-size: clamp(13px, calc(11.5px / var(--board-zoom, 0.78)), 16px); font-weight: 650; line-height: 1.2; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card { padding: 7px 10px 6px 11px; border-left: 3px solid var(--card-st-color, var(--blk-fg, var(--dsh-ol-border-strong))); }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card.selected { border-left-color: var(--dsh-ol-warn); }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-chead .dsh-ol-b-pill,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-tailtag,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-suptag,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-ccue,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-cfoot { display: none; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-ctitle { font-size: clamp(13px, calc(10.8px / var(--board-zoom, 0.78)), 15.5px); font-weight: 600; line-height: 1.26; -webkit-line-clamp: 2; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-cconc { font-size: clamp(11px, calc(9.5px / var(--board-zoom, 0.78)), 13px); line-height: 1.26; -webkit-line-clamp: 1; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-otitle { font-size: clamp(13.5px, calc(11.5px / var(--board-zoom, 0.78)), 16.5px); }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-oitem { font-size: clamp(12px, calc(10.2px / var(--board-zoom, 0.78)), 14.5px); }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-ochip,
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-omore { display: none; }
+
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:not(.collapsed) { padding: 4px 11px 0; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:not(.collapsed) .dsh-ol-board-bhead { height: 44px; align-items: center; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bidx,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-b-pill,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-brange,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bsum,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bact,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bfold,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bcopy { display: none; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bfold { display: inline-flex; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-btitle { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(16px, calc(12.2px / var(--board-zoom, 0.6)), 20px); font-weight: 700; line-height: 1.1; letter-spacing: -0.015em; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card { padding: 6px 11px 6px 12px; justify-content: center; border-left: 4px solid var(--card-st-color, var(--blk-fg, var(--dsh-ol-border-strong))); }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.selected { border-left-color: var(--dsh-ol-warn); }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-chead,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cconc,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ccue,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cfoot { display: none; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ctitle { font-size: clamp(15px, calc(11.5px / var(--board-zoom, 0.6)), 21px); font-weight: 620; line-height: 1.22; -webkit-line-clamp: 3; letter-spacing: -0.01em; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.short-card .dsh-ol-board-ctitle { font-size: clamp(14.5px, calc(11px / var(--board-zoom, 0.6)), 19px); line-height: 1.16; -webkit-line-clamp: 2; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.compact .dsh-ol-board-ctitle,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.mini-branch .dsh-ol-board-ctitle { font-size: clamp(13.5px, calc(10px / var(--board-zoom, 0.6)), 18px); line-height: 1.2; -webkit-line-clamp: 1; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-outcome { padding: 10px 13px; gap: 6px; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-osec.osec-deliv,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-oturn,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ook,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ostale,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-ocopy { display: none; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-outcome:hover .dsh-ol-board-ocopy { display: inline-flex; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-otitle { font-size: clamp(16px, calc(12.2px / var(--board-zoom, 0.6)), 21px); font-weight: 700; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-osect { font-size: clamp(11px, calc(8.8px / var(--board-zoom, 0.6)), 14px); }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-oitem { font-size: clamp(14px, calc(10.8px / var(--board-zoom, 0.6)), 18.5px); line-height: 1.26; font-weight: 560; padding: 2px 2px; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cpdiv span { display: none; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-fpill-prev { display: none; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-fpill { justify-content: center; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-fpill-cnt,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bcluster { font-size: clamp(12.5px, calc(9.8px / var(--board-zoom, 0.6)), 16px); font-weight: 600; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-elabel { font-size: clamp(11.5px, calc(9.5px / var(--board-zoom, 0.6)), 15px); max-width: 156px; }
+
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-blk:not(.collapsed) .dsh-ol-board-bhead { height: 44px; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-btitle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(22px, calc(13.5px / var(--board-zoom, 0.4)), 34px); font-weight: 700; line-height: 44px; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card { padding: 5px 10px 5px 12px; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-ctitle { font-size: clamp(20px, calc(12px / var(--board-zoom, 0.4)), 28px); font-weight: 700; line-height: 1.12; -webkit-line-clamp: 2; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card.short-card .dsh-ol-board-ctitle,
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card.compact .dsh-ol-board-ctitle,
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card.mini-branch .dsh-ol-board-ctitle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(18px, calc(11.2px / var(--board-zoom, 0.4)), 26px); line-height: 1.2; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-elabel:not(.active):not(.hover-lineage) { display: none; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-osec.osec-open { display: none; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-otitle { font-size: clamp(22px, calc(13px / var(--board-zoom, 0.4)), 30px); }
       .dsh-ol-board-svg { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; overflow: visible; }
       .dsh-ol-board-edge { color: var(--dsh-ol-faint); transition: opacity 0.15s ease; }
       .dsh-ol-board-edge.backbone { color: var(--dsh-ol-border-strong); opacity: 0.48; }
@@ -3409,7 +3472,7 @@
 
     function getZoomTier(zoom) {
       const z = Number(zoom) || 1;
-      return z < 0.58 ? 'overview' : z < 0.85 ? 'mid' : 'detail';
+      return z < 0.68 ? 'overview' : z < 0.88 ? 'mid' : 'detail';
     }
 
     /**
@@ -4306,7 +4369,7 @@
               const covH = Math.min(1, (cand.ch * z) / availH);
               const areaFill = covW * covH;
               const overflow = Math.max(1, (cand.cw * z) / availW) * Math.max(1, (cand.ch * z) / availH);
-              const lodBonus = z >= 0.58 ? 0.06 : 0;
+              const lodBonus = z >= 0.68 ? 0.06 : 0;
               const score = z * 0.65 + areaFill * 0.45 + lodBonus - (overflow - 1) * 0.6;
               if (score > bestScore) {
                 bestScore = score;
@@ -6217,10 +6280,11 @@
         { className: `dsh-ol-board-stage${isRefining && !isStreamingPreview ? ' is-refining' : ''}` },
         h('div', {
           ref: vpRef,
-          className: `dsh-ol-board-vp zoom-${zoomTier}${isPanning ? ' panning' : ''}`,
+          className: `dsh-ol-board-vp zoom-${zoomTier}${cam.zoom < 0.48 ? ' zoom-macro' : ''}${isPanning ? ' panning' : ''}`,
           style: {
             backgroundSize: `${gridStep}px ${gridStep}px`,
-            backgroundPosition: `${Math.round(cam.x)}px ${Math.round(cam.y)}px`
+            backgroundPosition: `${Math.round(cam.x)}px ${Math.round(cam.y)}px`,
+            '--board-zoom': cam.zoom.toFixed(4)
           },
           onPointerDown: handlePointerDown,
           onPointerMove: handlePointerMove,
@@ -6393,6 +6457,7 @@
                       c.isMiniBranch ? 'mini-branch' : '',
                       c.salience === 'spine' ? 'spine' : '',
                       c.isCompact ? 'compact' : '',
+                      c.h < 78 ? 'short-card' : '',
                       c.isSuperseded ? 'superseded' : '',
                       c.isTailUnrefined ? 'tail' : '',
                       c.isStale ? 'stale' : '',
@@ -6409,7 +6474,7 @@
                       key: c.id,
                       'data-dsh-board-card': c.id,
                       className: cls,
-                      style: { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px` },
+                      style: { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px`, '--card-st-color': stMeta.color },
                       role: 'button',
                       tabIndex: 0,
                       onMouseEnter: () => { if (!hasSel) setHoveredId(c.id); },
@@ -6529,7 +6594,7 @@
                             }, ICON_COPY(), h('span', null, i18n.boardCopyOutcome))
                           ),
                           (out.decisions || []).length > 0
-                            ? h('div', { className: 'dsh-ol-board-osec' },
+                            ? h('div', { className: 'dsh-ol-board-osec osec-decisions' },
                                 h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeDecisions),
                                 out.decisions.map((d, idx) =>
                                   h('button', {
@@ -6549,7 +6614,7 @@
                               )
                             : null,
                           hasDeliv
-                            ? h('div', { className: 'dsh-ol-board-osec' },
+                            ? h('div', { className: 'dsh-ol-board-osec osec-deliv' },
                                 h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeDeliverables),
                                 h('div', { className: 'dsh-ol-board-ochips' },
                                   (out.deliverableRefs || []).map((ref) =>
@@ -6586,7 +6651,7 @@
                               )
                             : null,
                           (out.openItems || []).length > 0
-                            ? h('div', { className: 'dsh-ol-board-osec' },
+                            ? h('div', { className: 'dsh-ol-board-osec osec-open' },
                                 h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeOpen),
                                 out.openItems.slice(0, 4).map((o, idx) =>
                                   h('button', {
