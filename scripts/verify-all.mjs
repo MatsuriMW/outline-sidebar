@@ -6156,6 +6156,38 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(sidecarBoardJs.includes("dom.ticksTrack.querySelectorAll('[data-tick-idx]')"), 'board.js matches tick index from rendered tick centers');
     // (3) Dead scrubDragMoved removed
     assert(!sidecarBoardJs.includes('scrubDragMoved'), 'board.js removes unused scrubDragMoved variable');
+
+    // (4) DSH ThoughtBoard 1:1 parity checks
+    const dshClientSrcForParity = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
+    assert(/\.dsh-ol-board-cards\s*\{[^}]*pointer-events:\s*none/.test(dshClientSrcForParity), 'DSH keeps .dsh-ol-board-cards click-through');
+    assert(/\.dsh-ol-board-ticks\s*\{[^}]*overflow-x:\s*auto/.test(dshClientSrcForParity), 'DSH tick track supports horizontal scroll');
+    assert(dshClientSrcForParity.includes('computeLineageGraph') && dshClientSrcForParity.includes('buildScrubberTicks') && dshClientSrcForParity.includes('buildSwitcherGroups'), 'DSH exports and wires all 3 board-layout HUD helpers');
+    const prevWin = globalThis.window;
+    let dshMod = null;
+    globalThis.window = {
+      __ModuleLoader__: { load: (def) => { dshMod = def; } },
+      localStorage: { getItem: () => null, setItem: () => {} },
+      matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    try {
+      const fakeReq = (name) => name === 'react'
+        ? { Component: class {}, createElement: () => null, Fragment: 'f', useState: () => [null, () => {}], useEffect: () => {}, useMemo: (fn) => fn(), useRef: () => ({ current: null }), useCallback: (fn) => fn }
+        : {};
+      new vm.Script(dshClientSrcForParity, { filename: 'dsh-client.js' }).runInThisContext();
+      const loaded = dshMod.factory(fakeReq);
+      const dshBl = loaded.BOARD_LAYOUT_HELPERS;
+      assert.deepEqual(
+        Array.from(dshBl.computeLineageGraph(linEdges, 'b').lineageNodes).sort(),
+        Array.from(lg.lineageNodes).sort(),
+        'DSH computeLineageGraph matches lib/browser/board-layout.mjs'
+      );
+      assert.deepEqual(dshBl.buildScrubberTicks(mockLay, mockVm), ticks, 'DSH buildScrubberTicks matches lib/browser/board-layout.mjs');
+      assert.deepEqual(dshBl.buildSwitcherGroups(mockLay, mockVm), swGroups, 'DSH buildSwitcherGroups matches lib/browser/board-layout.mjs');
+    } finally {
+      globalThis.window = prevWin;
+    }
   }
 
   // 8n. Antigravity left-sidebar /board entrypoint & surface injection
