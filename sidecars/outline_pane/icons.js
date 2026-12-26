@@ -1,6 +1,9 @@
 window.__OUTLINE_ICONS__ = (function () {
 const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.2 3.6L5 6.4L7.8 3.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHEVRON_RIGHT = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3.6 2.2L6.4 5L3.6 7.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_CHEVRON_LEFT = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.6 2.6L4.2 6L7.6 9.4" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_CHEVRON_UP = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2.2 6.4L5 3.6L7.8 6.4" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_OVERVIEW_EXPAND = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.6 2.8h3.6v3.6M13.2 2.8L9.2 6.8M6.4 13.2H2.8V9.6M2.8 13.2l4-4" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const OPEN_RING_SVG = '<svg class="open-dot-svg" width="9" height="9" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="3.5" stroke="currentColor" stroke-width="1.35"/></svg>';
   const ICON_REFRESH = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M13.2 8a5.2 5.2 0 1 1-1.4-3.55" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M13.4 2.7v2.4H11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_UPDATE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.35"/><path d="M8 10.6V5.5M5.7 7.6L8 5.3l2.3 2.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -158,6 +161,9 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   return {
     CHEVRON_DOWN,
     CHEVRON_RIGHT,
+    ICON_CHEVRON_LEFT,
+    ICON_CHEVRON_UP,
+    ICON_OVERVIEW_EXPAND,
     OPEN_RING_SVG,
     ICON_REFRESH,
     ICON_UPDATE,

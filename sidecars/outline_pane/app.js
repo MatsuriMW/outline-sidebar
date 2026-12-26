@@ -5,6 +5,9 @@
       const {
         CHEVRON_DOWN,
         CHEVRON_RIGHT,
+        ICON_CHEVRON_LEFT,
+        ICON_CHEVRON_UP,
+        ICON_OVERVIEW_EXPAND,
         OPEN_RING_SVG,
         ICON_REFRESH,
         ICON_UPDATE,
@@ -672,6 +675,9 @@
             ICON_TARGET,
             ICON_CHEVRON_DOWN: CHEVRON_DOWN,
             ICON_CHEVRON_RIGHT: CHEVRON_RIGHT,
+            ICON_CHEVRON_LEFT,
+            ICON_CHEVRON_UP,
+            ICON_OVERVIEW_EXPAND,
             onQuoteNode: (nodeId) => {
               const i18n = t();
               if (state.viewMode === 'global' && state.globalBoard && Array.isArray(state.globalBoard.cards)) {
@@ -2657,10 +2663,13 @@
           }
           return;
         }
-        if (e.key === 'Escape' && (state.updatePopoverOpen || state.menuNodeId || state.statusPickerNodeId || state.fileFilter || ((state.viewMode === 'board' || state.viewMode === 'global') && thoughtBoard && thoughtBoard.hasInspectorOpen()))) {
+        if (e.key === 'Escape' && (state.updatePopoverOpen || state.menuNodeId || state.statusPickerNodeId || state.fileFilter || ((state.viewMode === 'board' || state.viewMode === 'global') && thoughtBoard && (thoughtBoard.hasPopoverOpen() || thoughtBoard.hasInspectorOpen())))) {
           if (state.updatePopoverOpen) {
             state.updatePopoverOpen = false;
             render();
+            return;
+          }
+          if ((state.viewMode === 'board' || state.viewMode === 'global') && thoughtBoard && thoughtBoard.closePopovers()) {
             return;
           }
           if ((state.viewMode === 'board' || state.viewMode === 'global') && thoughtBoard && thoughtBoard.closeInspector()) {
@@ -2684,9 +2693,15 @@
         }
         if (state.viewMode === 'board' || state.viewMode === 'global') {
           if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-            if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+            if (e.key === 'ArrowLeft') {
               e.preventDefault();
-              if (thoughtBoard) thoughtBoard.fitView();
+              if (thoughtBoard && typeof thoughtBoard.stepCard === 'function') thoughtBoard.stepCard(-1);
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              if (thoughtBoard && typeof thoughtBoard.stepCard === 'function') thoughtBoard.stepCard(1);
+            } else if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+              e.preventDefault();
+              if (thoughtBoard) thoughtBoard.fitView({ animate: true, resetFocus: true });
             } else if (e.key === 'g' || e.key === 'G' || e.key === 'c' || e.key === 'C') {
               e.preventDefault();
               if (thoughtBoard && typeof thoughtBoard.focusCurrent === 'function') thoughtBoard.focusCurrent();

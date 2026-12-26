@@ -6069,6 +6069,94 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     }
     assert(scriptCount >= 1, `${host.name} assembled HTML must contain at least one inline <script>`);
   }
+
+  // 8m. Video-inspired whiteboard HUD innovations (breadcrumb switcher, filmstrip scrubber, quiet lineage)
+  {
+    const blMod = await importRel('lib/browser/board-layout.mjs');
+    // Lineage BFS: linear + branching + cyclic graph safety
+    const linEdges = [
+      { id: 'e1', fromNodeId: 'a', toNodeId: 'b' },
+      { id: 'e2', fromNodeId: 'b', toNodeId: 'c' },
+      { id: 'e3', fromNodeId: 'b', toNodeId: 'd' },
+      { id: 'e4', fromNodeId: 'd', toNodeId: 'a' }
+    ];
+    const lg = blMod.computeLineageGraph(linEdges, 'b');
+    assert(lg.lineageNodes.has('a') && lg.lineageNodes.has('b') && lg.lineageNodes.has('c') && lg.lineageNodes.has('d'), 'computeLineageGraph traverses cycle safely');
+    assert(lg.upstreamEdgeIds.has('e1') && lg.downstreamEdgeIds.has('e2') && lg.downstreamEdgeIds.has('e3'), 'computeLineageGraph splits upstream & downstream edges');
+    const lgEmpty = blMod.computeLineageGraph(linEdges, '');
+    assert.equal(lgEmpty.lineageNodes.size, 0, 'computeLineageGraph returns empty sets for blank targetId');
+
+    // Scrubber ticks across expanded + collapsed blocks & all 5 tones
+    const mockVm = {
+      blocks: [
+        { id: 'blk1', title: 'Explore', colorKey: 'blue', stepIds: ['c1', 'c2', 'c3'] },
+        { id: 'blk2', title: 'Ship', colorKey: 'green', stepIds: ['c4', 'c5'] }
+      ],
+      cards: [
+        { id: 'c1', blockId: 'blk1', turn: 1, title: 'Done step', effectiveStatus: 'DONE' },
+        { id: 'c2', blockId: 'blk1', turn: 2, title: 'Pivot step', effectiveStatus: 'TODO', stepKind: 'pivot' },
+        { id: 'c3', blockId: 'blk1', turn: 3, title: 'Todo step', effectiveStatus: 'TODO' },
+        { id: 'c4', blockId: 'blk2', turn: 4, title: 'Active step', effectiveStatus: 'DOING' },
+        { id: 'c5', blockId: 'blk2', turn: 5, title: 'Stale step', effectiveStatus: 'DONE', isStale: true }
+      ],
+      edges: []
+    };
+    const mockLay = blMod.computeBoardLayout(mockVm, { mode: 'spatial', viewportW: 1200, collapsedBlockIds: ['blk2'] });
+    const ticks = blMod.buildScrubberTicks(mockLay, mockVm);
+    assert.equal(ticks.length, 4, 'buildScrubberTicks includes 3 expanded cards + 1 collapsed block lead card');
+    assert.equal(ticks[0].tone, 'ok');
+    assert.equal(ticks[1].tone, 'pivot');
+    assert.equal(ticks[2].tone, 'neutral');
+    assert.equal(ticks[3].tone, 'attention', 'collapsed block prefers attention card as lead tick');
+
+    // Switcher thumbnail groups normalize miniRects into [0..1]
+    const swGroups = blMod.buildSwitcherGroups(mockLay, mockVm);
+    assert.equal(swGroups.length, 2);
+    assert.equal(swGroups[0].doneCount, 1);
+    assert.equal(swGroups[0].openCount, 2);
+    assert.equal(swGroups[1].activeCount, 1);
+    assert.equal(swGroups[1].attentionCount, 1);
+    for (const g of swGroups) {
+      assert(g.miniRects.length >= 1, 'switcher group emits at least one thumbnail rect');
+      for (const r of g.miniRects) {
+        assert(r.x >= 0 && r.x <= 1 && r.y >= 0 && r.y <= 1 && r.w > 0 && r.w <= 1 && r.h > 0 && r.h <= 1, 'thumbnail rect stays normalized in [0..1]');
+      }
+    }
+
+    // UI wiring assertions in board.js & Shift-Left regression guards
+    for (const token of ['computeLineageGraph', 'buildScrubberTicks', 'buildSwitcherGroups', 'data-board-ticks', 'data-board-switcher-toggle', 'data-board-scrub-card', 'data-board-zoom-toggle', 'stepCard']) {
+      assert(sidecarBoardJs.includes(token), `board.js wires ${token}`);
+    }
+    assert(
+      sidecarBoardJs.includes('.board-dock > .board-dock-btn[data-board-cmd="fit"]'),
+      'board.js selects fitBtn via .board-dock-btn so icon does not overwrite dock-count'
+    );
+    const sidecarCssForGuard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles.css'), 'utf8');
+    assert(
+      /\.board-cards-layer\s*\{[^}]*pointer-events:\s*none/.test(sidecarCssForGuard) &&
+        /\.board-cards-layer\s*>\s*\*\s*\{[^}]*pointer-events:\s*auto/.test(sidecarCssForGuard),
+      'styles.css keeps .board-cards-layer click-through so block headers stay clickable'
+    );
+    // Regression guards for PR #55 Gemini review fixes:
+    // (1) buildSwitcherGroups aligns doneCount with classifyCardTone ('ok' includes status:'DONE' & verifiedByCommand)
+    const parityVm = {
+      blocks: [{ id: 'pb1', title: 'Parity', colorKey: 'green', stepIds: ['p1', 'p2', 'p3'] }],
+      cards: [
+        { id: 'p1', blockId: 'pb1', turn: 1, title: 'Status-only done', status: 'DONE' },
+        { id: 'p2', blockId: 'pb1', turn: 2, title: 'Verified todo', effectiveStatus: 'TODO', verifiedByCommand: true, isStale: false },
+        { id: 'p3', blockId: 'pb1', turn: 3, title: 'Plain todo', effectiveStatus: 'TODO' }
+      ],
+      edges: []
+    };
+    const parityGroups = blMod.buildSwitcherGroups(blMod.computeBoardLayout(parityVm, { mode: 'vertical', viewportW: 400 }), parityVm);
+    assert.equal(parityGroups[0].doneCount, 2, 'buildSwitcherGroups counts status:DONE and verifiedByCommand under doneCount');
+    assert.equal(parityGroups[0].openCount, 1, 'buildSwitcherGroups keeps non-ok todo under openCount');
+    // (2) Tick track scrolls cleanly on long sessions & maps pointer via rendered tick centers
+    assert(/\.board-tick-track\s*\{[^}]*overflow-x:\s*auto/.test(sidecarCssForGuard), 'styles.css allows horizontal scrolling on .board-tick-track');
+    assert(sidecarBoardJs.includes("dom.ticksTrack.querySelectorAll('[data-tick-idx]')"), 'board.js matches tick index from rendered tick centers');
+    // (3) Dead scrubDragMoved removed
+    assert(!sidecarBoardJs.includes('scrubDragMoved'), 'board.js removes unused scrubDragMoved variable');
+  }
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');
