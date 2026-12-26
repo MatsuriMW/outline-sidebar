@@ -573,6 +573,8 @@
           state.statusPickerNodeId = null;
         }
         if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+          state.drilledSessionId = '';
+          stopLivePoll();
           render();
           void fetchGlobalOutline();
           return;
