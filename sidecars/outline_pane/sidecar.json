@@ -17,6 +17,11 @@
         "path": "/",
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
         "title": "Outline"
+      },
+      {
+        "path": "/board",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "Outline Board"
       }
     ]
   }

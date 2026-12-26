@@ -2369,8 +2369,48 @@
     }
     .app-shell.is-global-view .controls-row,
     .app-shell.is-global-view .file-filter-bar,
-    .app-shell.is-global-view .swarm-parent-bar {
+    .app-shell.is-global-view .swarm-parent-bar,
+    .app-shell.is-sidebar-board #viewToggle,
+    .app-shell.is-sidebar-board .controls-row,
+    .app-shell.is-sidebar-board .file-filter-bar,
+    .app-shell.is-sidebar-board .swarm-parent-bar {
       display: none !important;
+    }
+    .app-shell.is-sidebar-board .top-zone {
+      padding: 7px 14px 6px;
+    }
+    .app-shell.is-sidebar-board .title-bar {
+      margin-bottom: 0;
+    }
+    .app-shell.is-sidebar-board .global-filter-bar {
+      margin-top: 4px;
+      padding: 2px 0 0;
+    }
+    @container ol-shell (min-width: 820px) {
+      .app-shell.is-sidebar-board .top-zone {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        padding: 6px 14px;
+      }
+      .app-shell.is-sidebar-board .title-bar {
+        flex: 0 0 auto;
+        min-width: 96px;
+        order: 1;
+      }
+      .app-shell.is-sidebar-board .global-filter-bar {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin-top: 0;
+        padding: 0;
+        order: 2;
+      }
+      .app-shell.is-sidebar-board .refine-progress-bar,
+      .app-shell.is-sidebar-board .update-bar {
+        flex: 1 0 100%;
+        order: 3;
+      }
     }
 
     .global-filter-bar {
@@ -3904,6 +3944,17 @@
       color: #ffffff;
       font-weight: 600;
     }
+    .board-crumb-link {
+      color: rgba(243, 242, 237, 0.68);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: color 0.12s ease;
+    }
+    .board-crumb-link:hover {
+      color: #ffffff;
+      text-decoration: underline;
+    }
     .board-crumb-sep {
       color: rgba(243, 242, 237, 0.34);
       flex-shrink: 0;
@@ -4057,6 +4108,23 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .board-sw-drill-btn {
+      flex-shrink: 0;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(128, 169, 216, 0.45);
+      background: rgba(128, 169, 216, 0.18);
+      color: #b7d3f2;
+      font-family: var(--font-sans);
+      font-size: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .board-sw-drill-btn:hover {
+      background: rgba(128, 169, 216, 0.30);
+      color: #ffffff;
+    }
     .board-switcher-foot {
       display: flex;
       align-items: center;
@@ -4094,6 +4162,28 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
+    }
+
+    .board-block-drill-btn {
+      pointer-events: auto;
+      flex-shrink: 0;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 4px;
+      border: 1px solid var(--b-blue-border);
+      background: var(--b-blue-tint);
+      color: var(--b-blue);
+      font-family: var(--font-sans);
+      font-size: 9px;
+      font-weight: 550;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .board-block-drill-btn:hover {
+      background: var(--bg);
+      border-color: var(--b-blue);
     }
 
     /* Bottom-Center Floating Filmstrip Tick-Scrubber Dock */

@@ -40,8 +40,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const readAssembledHtml = createPanelHtmlAssembler({ repoRoot: REPO_ROOT });
 
-export function readIndexHtml() {
-  return readAssembledHtml();
+export function readIndexHtml(opts = {}) {
+  const html = readAssembledHtml();
+  if (opts && opts.surface === 'sidebar-board') {
+    return html.replace(
+      '<script src="/preload.js"></script>',
+      () => '<script src="/preload.js"></script>\n  <script>window.__OUTLINE_SIDECAR_SURFACE__ = \'sidebar-board\';</script>'
+    );
+  }
+  return html;
 }
 
 function resolveConvOrError(input, fallbackConvId = '') {
@@ -356,6 +363,14 @@ if (!isNoListen && isSidecarRuntime) {
         headers: { 'Cache-Control': 'no-store' }
       })
   );
+  app.page(
+    '/board',
+    () =>
+      new Response(readIndexHtml({ surface: 'sidebar-board' }), {
+        contentType: 'text/html; charset=utf-8',
+        headers: { 'Cache-Control': 'no-store' }
+      })
+  );
   app.api('/api/health', () => handleHealth(), 'GET');
   app.api(
     '/api/outline',
@@ -390,6 +405,14 @@ if (!isNoListen && isSidecarRuntime) {
         'Cache-Control': 'no-store'
       });
       res.end(readIndexHtml());
+      return;
+    }
+    if (url.pathname === '/board') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+      res.end(readIndexHtml({ surface: 'sidebar-board' }));
       return;
     }
     if (url.pathname === '/preload.js') {
