@@ -6161,6 +6161,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const dshClientSrcForParity = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
     assert(/\.dsh-ol-board-cards\s*\{[^}]*pointer-events:\s*none/.test(dshClientSrcForParity), 'DSH keeps .dsh-ol-board-cards click-through');
     assert(/\.dsh-ol-board-ticks\s*\{[^}]*overflow-x:\s*auto/.test(dshClientSrcForParity), 'DSH tick track supports horizontal scroll');
+    assert(/\.dsh-ol-board-quickhud\s*\{[^}]*top:\s*14px;[^}]*right:\s*14px;/.test(dshClientSrcForParity), 'DSH quick HUD anchors top-right on wide viewports');
+    assert(dshClientSrcForParity.includes('@container dsh-ol-shell (max-width: 780px)'), 'DSH quick HUD stacks cleanly below breadcrumb on narrow viewports');
     assert(dshClientSrcForParity.includes('computeLineageGraph') && dshClientSrcForParity.includes('buildScrubberTicks') && dshClientSrcForParity.includes('buildSwitcherGroups'), 'DSH exports and wires all 3 board-layout HUD helpers');
     const prevWin = globalThis.window;
     let dshMod = null;

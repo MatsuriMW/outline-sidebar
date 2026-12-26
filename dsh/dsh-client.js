@@ -681,9 +681,12 @@
       .dsh-ol-board-csep { width: 1px; height: 14px; background: var(--dsh-ol-border); margin: 0 2px; }
       .dsh-ol-board-tophud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 16; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100% - 16px); pointer-events: none; }
       .dsh-ol-board-tophud > * { pointer-events: auto; }
-      .dsh-ol-board-quickhud { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 15; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px); pointer-events: none; }
+      .dsh-ol-board-quickhud { position: absolute; top: 14px; right: 14px; z-index: 15; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px); pointer-events: none; }
       .dsh-ol-board-quickhud > * { pointer-events: auto; }
-      .dsh-ol-board-tophud:has(.dsh-ol-board-dpill) ~ .dsh-ol-board-quickhud { top: 68px; }
+      @container dsh-ol-shell (max-width: 780px) {
+        .dsh-ol-board-quickhud { top: 48px; right: auto; left: 50%; transform: translateX(-50%); justify-content: center; }
+        .dsh-ol-board-tophud:has(.dsh-ol-board-dpill) ~ .dsh-ol-board-quickhud { top: 74px; }
+      }
       .dsh-ol-board-crumb { display: inline-flex; align-items: center; gap: 6px; height: 30px; max-width: min(460px, calc(100vw - 32px)); padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(36,36,34,0.92); color: #f3f2ed; font-family: inherit; font-size: 11.5px; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,0.22); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer; white-space: nowrap; overflow: hidden; }
       .dsh-ol-board-crumb:hover, .dsh-ol-board-crumb.open { background: rgba(28,28,26,0.96); border-color: rgba(255,255,255,0.24); }
       .dsh-ol-board-ctrail { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
