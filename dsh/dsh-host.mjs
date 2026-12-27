@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import {
+  applyDshActivityToTail,
   backfillOutline,
   buildOutlinePayload,
   clearOutlineSession,
@@ -36,6 +37,7 @@ import {
   parseDshMessages
 } from './dsh-sync.mjs';
 import { createRefineOrchestrator } from '../lib/refine-runner.mjs';
+import { completedTranscriptTurn } from '../lib/session-store.mjs';
 
 export const name = 'dsh-plugin-outline-sidebar';
 
@@ -194,7 +196,7 @@ function buildFreshTurns(dshSession, cwd) {
   const messages = dshSession.deriveMessages();
   const events = typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
   const parsed = parseDshMessages(messages, roots, events);
-  return buildNodesFromMessages(parsed, roots);
+  return applyDshActivityToTail(buildNodesFromMessages(parsed, roots), dshSession);
 }
 
 // ---------------------------------------------------------------------------
@@ -526,6 +528,16 @@ export function apply(ctx) {
   // 4. Optional Direct Human Slash Command (`/outline [export|qa|conclusions|open|clear]`)
   // Runs directly in DSH Web/Desktop/TUI without creating a model message or spending tokens.
   const commandListeners = new Map();
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      for (const set of commandListeners.values()) {
+        for (const client of set) {
+          try { client.end(); } catch {}
+        }
+      }
+      commandListeners.clear();
+    });
+  }
   const mountCommands = (cmdService) => {
     if (!cmdService || typeof cmdService.register !== 'function') return;
     return cmdService.register({
@@ -830,7 +842,6 @@ export function apply(ctx) {
                     })
                   : existing.nodes || [];
               const forceFull = Boolean(body.forceFull);
-              const before = computeDshSyncSig(dshSession, descendants, agentTeam);
               const payload = await refineOrchestrator.run({
                 sessionId: sid,
                 session: existing,
@@ -843,15 +854,16 @@ export function apply(ctx) {
                 executePrompt: ({ systemPrompt, userBody, hooks }) =>
                   refineWithLlm(llmSvc, dshSession, { systemPrompt, userBody }, hooks),
                 applyResult: ({ topics, sessionTitle, flow }) => {
-                  const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
-                  if (body.auto && (syncSig !== before || !loadSession(sid).nodes.length)) {
+                  const latestTurns = buildFreshTurns(dshSession, cwd);
+                  if (body.auto && (completedTranscriptTurn(latestTurns) !== body.auto.turn || !loadSession(sid).nodes.length)) {
                     throw new Error('Conversation changed during automatic Refine.');
                   }
+                  const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
                   return refineOutline(sid, topics, {
                     cwd,
                     sessionTitle,
                     flow,
-                    transcriptTurns: freshTurns,
+                    transcriptTurns: latestTurns,
                     descendants,
                     sessionsService: sessionsSvc,
                     agentTeam,

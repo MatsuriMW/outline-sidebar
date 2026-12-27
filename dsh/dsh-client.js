@@ -2240,6 +2240,12 @@
         if (!live || !Number.isInteger(live.turn)) return;
         if (session !== id || live.turn < after) stop();
         session = id;
+        if (run && live.turn > run.turn) {
+          clearInterval(heartbeat);
+          control(session, run, true);
+          after = run.after;
+          run = null;
+        }
         // Only turns completed while this panel was visible may start a model call.
         if (after === null) after = Math.max(0, live.turn - (live.complete ? 0 : 1));
         if (!live.pending && live.complete) after = live.turn;
@@ -7862,7 +7868,8 @@
           });
         } catch (err) {
           if (!aliveRef.current || sidRef.current !== reqSessionId) return;
-          if (!auto || isPanelVisibleRef.current) showNotice((err && err.message) || i18n.refineFail);
+          const isAborted = /abort/i.test(String((err && err.message) || err || ''));
+          if (!auto || (isPanelVisibleRef.current && !isAborted)) showNotice((err && err.message) || i18n.refineFail);
         } finally {
           if (aliveRef.current && sidRef.current === reqSessionId) {
             setRefining(false);

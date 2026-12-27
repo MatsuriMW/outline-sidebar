@@ -130,6 +130,7 @@ export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = sp
       windowsHide: true,
       env: { ...process.env }
     });
+    if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', () => {});
     let stdout = '';
     let streamText = '';
     let stderr = '';

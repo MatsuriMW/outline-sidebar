@@ -745,18 +745,16 @@
           void fetchGlobalOutline();
           return;
         }
-        if (initialPayload && Array.isArray(initialPayload.nodes)) {
-          ingestPayload(initialPayload);
-        } else {
-          const cached = readClientOutlineCache(cleanId);
-          if (cached) {
-            ingestPayload(cached, { fromCache: true });
-            void fetchOutline(true, { useSince: true });
-          } else {
-            render();
-            void fetchOutline(false);
-          }
-        }
+        loadBoundOutline(initialPayload);
+      }
+
+      function loadBoundOutline(initialPayload) {
+        // MCP hosts replay the original tool result on reopen, even after more turns have finished.
+        const cached = initialPayload && Array.isArray(initialPayload.nodes)
+          ? initialPayload
+          : readClientOutlineCache(state.conversationId);
+        if (cached) ingestPayload(cached, { fromCache: true });
+        void fetchOutline(Boolean(cached));
         startLivePoll();
       }
 
@@ -1681,7 +1679,8 @@
           });
         } catch (err) {
           if (state.conversationId !== reqConvId) return;
-          if (!auto || panelVisible()) showToast((err && err.message) || i18n.refineCopied);
+          const isAborted = /abort/i.test(String((err && err.message) || err || ''));
+          if (!auto || (panelVisible() && !isAborted)) showToast((err && err.message) || i18n.refineCopied);
         } finally {
           if (state.conversationId === reqConvId) {
             stopRefineMonitors();
@@ -3144,15 +3143,8 @@
         render();
         void fetchGlobalOutline();
       } else if (state.conversationId) {
-        const cached = readClientOutlineCache(state.conversationId);
-        if (cached) {
-          ingestPayload(cached, { fromCache: true });
-          void fetchOutline(true, { useSince: true });
-        } else {
-          render();
-          void fetchOutline(false);
-        }
-        startLivePoll();
+        if (searchParams.get('view') === 'global') setViewMode('global', { skipRender: true });
+        loadBoundOutline();
       } else {
         render();
       }

@@ -98,6 +98,11 @@ const sidecarBoardHud = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/u
 const sidecarBoardCanvas = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
 const sidecarBoard = `${sidecarBoardHud}\n${sidecarBoardCanvas}`;
 const sidecarAppCtrl = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
+for (const instructions of [skillMd, outlineRuleMd]) {
+  assert(instructions.includes('[Outline](sidecar://outline-sidebar/outline_pane/?view=global)'));
+  assert(!instructions.includes('sidecar://outline-sidebar/outline_pane/board'));
+}
+assert(sidecarAppCtrl.includes("searchParams.get('view') === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
 const sidecarApp = `${sidecarAppCtrl}\n${sidecarTreeRenderer}`;
 for (const [label, text] of [
   ['index.html', sidecarHtml],
@@ -1622,6 +1627,58 @@ mockDshMessages.push({ role: 'assistant', source: { kind: 'model' }, content: [{
 mockDshSeq += 1;
 const completedDsh = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
 assert.deepEqual(completedDsh.json.value.liveTurn, { turn: 3, complete: true, pending: true });
+{
+  const origPrepareCall = mockCtx.llm.prepareCall;
+  try {
+    // 1. Non-turn event seq bump (e.g. delivery-accepted) during DSH auto-refine must NOT discard result.
+    mockCtx.llm.prepareCall = async (cfg) => ({
+      config: cfg,
+      async *stream() {
+        mockDshSeq += 1;
+        yield { type: 'text-delta', index: 0, text: JSON.stringify({ topics: [{ title: '重跑全量测试', children: [{ title: '验证通过', sourceTurns: [3], status: 'DONE' }] }] }) };
+        yield { type: 'finish', reason: { kind: 'stop' } };
+      }
+    });
+    const autoOk = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+      action: 'refine', sessionId: 'sess-dsh-bc', auto: { id: 'auto-seq-ok', after: 2, turn: 3 }
+    });
+    assert.equal(autoOk.status, 200, 'DSH auto-refine survives non-turn seq bump');
+    assert.equal(autoOk.json.value.hasUnrefinedTurns, false);
+
+    // 2. A real new user turn starting during DSH auto-refine must reject and preserve existing outline.
+    mockDshSeq += 1;
+    mockDshMessages.push(
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '补个边界测试' }] },
+      { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '边界测试已补。' }] }
+    );
+    const synced4 = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
+    assert.deepEqual(synced4.json.value.liveTurn, { turn: 4, complete: true, pending: true });
+    const prevNodesJson = JSON.stringify(synced4.json.value.nodes);
+    const savedMsgs = mockDshMessages.slice();
+    mockCtx.llm.prepareCall = async (cfg) => ({
+      config: cfg,
+      async *stream() {
+        mockDshMessages.push({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '打断当前精排' }] });
+        yield { type: 'text-delta', index: 0, text: JSON.stringify({ topics: [{ title: '过期结果', children: [{ title: '不应写入', sourceTurns: [4], status: 'DONE' }] }] }) };
+        yield { type: 'finish', reason: { kind: 'stop' } };
+      }
+    });
+    const autoStale = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', {
+      action: 'refine', sessionId: 'sess-dsh-bc', auto: { id: 'auto-stale', after: 3, turn: 4 }
+    });
+    assert.equal(autoStale.status, 500, 'DSH auto-refine rejects when conversation advances mid-flight');
+    assert(/Conversation changed/i.test(autoStale.json.error || ''));
+    mockDshMessages = savedMsgs;
+    const afterStale = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc');
+    assert.equal(JSON.stringify(afterStale.json.value.nodes), prevNodesJson, 'Rejected auto-refine preserves outline');
+    mockDshMessages.pop();
+    mockDshMessages.pop();
+    mockDshSeq += 1;
+    await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
+  } finally {
+    mockCtx.llm.prepareCall = origPrepareCall;
+  }
+}
 assert.equal(dshAppended.json.value.hasUnrefinedTurns, true);
 assert.equal(dshAppended.json.value.nodes.filter((n) => n.kind === 'turn' && !n.isTopicGroup).length, 3);
 assert.equal(dshAppended.json.value.nodes[1].isStale, false, 'Passing verification in appended turn clears staleness');
@@ -2093,6 +2150,27 @@ for (const token of [
 }
 
 // Parser unit checks: parseCodexThreadItems + parseCodexRolloutJsonl
+{
+  const readSkill = 'cat /plugins/cache/outline-sidebar-local/outline-sidebar/1.6.2/skills/outline/SKILL.md';
+  for (const [command, expected] of [[readSkill, 0], [readSkill + ' && npm run verify', 1], ['cat /repo/notes.md', 1]]) {
+    const rows = [
+      { type: 'userMessage', content: [{ type: 'text', text: '/outline global' }] },
+      { type: 'commandExecution', command, exitCode: 0 },
+      { type: 'agentMessage', phase: 'final_answer', text: 'Opened.' }
+    ].map(item => ({ turn_id: 'wake', item_json: JSON.stringify(item) }));
+    assert.equal(buildNodesFromMessages(parseCodexThreadItems(rows)).length, expected);
+  }
+  // Rollout JSONL fallback: tool call after assistant text clears finalReply until a terminal reply arrives.
+  const { completedTranscriptTurn } = await importRel('lib/session-store.mjs');
+  const rolloutLines = [
+    JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Run check' }] } }),
+    JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'assistant', phase: 'final_answer', content: [{ type: 'output_text', text: 'Checking' }] } }),
+    JSON.stringify({ type: 'response_item', payload: { type: 'custom_tool_call', call_id: 'c1', name: 'exec', input: 'npm test' } })
+  ];
+  assert.equal(completedTranscriptTurn(buildNodesFromMessages(parseCodexRolloutJsonl(rolloutLines.join('\n')))), 0);
+  rolloutLines.push(JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'assistant', phase: 'final_answer', content: [{ type: 'output_text', text: 'Passed' }] } }));
+  assert.equal(completedTranscriptTurn(buildNodesFromMessages(parseCodexRolloutJsonl(rolloutLines.join('\n')))), 1);
+}
 const codexParsedMsgs = parseCodexThreadItems(
   [
     {
@@ -4153,6 +4231,10 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     assert(hookOut.hookSpecificOutput.additionalContext.includes('first substantive reply') && hookOut.hookSpecificOutput.additionalContext.includes('outline_open'), 'SessionStart instructs first-turn auto-open');
 
     // 2b. Semantic extraction & meta-turn isolation regression suite
+    const hostEnvelope = '<system-reminder><user_info>host</user_info><identity_context>internal</identity_context><product_identity>app</product_identity></system-reminder>';
+    const wakeEnvelope = '<command-message>outline</command-message><command-name>/outline</command-name><command-args>global</command-args>';
+    assert.equal(wbParser.cleanWorkBuddyUserText(hostEnvelope + 'actual question'), 'actual question');
+    assert(wbParser.isWorkBuddyBoilerplateUserText(wbParser.cleanWorkBuddyUserText(hostEnvelope + wakeEnvelope)));
     assert.equal(
       wbParser.cleanWorkBuddyUserText('<system-reminder data-role="user-context"><user_info>SOUL.md</user_info></system-reminder><user_query>解释 TCP 三次握手</user_query><image_local_path>/tmp/a.png</image_local_path>'),
       '解释 TCP 三次握手',
@@ -4780,13 +4862,15 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const wbRefMod = await importRel('workbuddy/workbuddy-refine-llm.mjs');
   assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"hi"}}}').kind, 'delta');
   assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","structured_output":{"topics":[]}}').kind, 'result');
-  assert.deepEqual(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","is_error":true,"errors":["401 Authentication required"]}'), { kind: 'error', error: '401 Authentication required' });
+  assert.deepEqual(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","is_error":true,"errors":["401 Authentication required"]}'), { kind: 'error', error: 'CodeBuddy CLI requires authentication. Run codebuddy and enter /login.' });
   const wbRefSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/workbuddy-refine-llm.mjs'), 'utf8');
   assert(wbRefSrc.includes("'--no-session-persistence'") && wbRefSrc.includes("'--strict-mcp-config'") && wbRefSrc.includes("'stream-json'") && wbRefSrc.includes('detachChildProcess') && wbRefSrc.includes('createRefineOrchestrator'), 'WorkBuddy refine disables persistence/MCP boot, streams, uses orchestrator, and early-resolves');
+  assert(wbRefSrc.includes("child.stdin.on('error'") && wbRefSrc.includes("child.kill('SIGTERM')"), 'WorkBuddy refine guards stdin EPIPE and terminates error child');
 
   const codexRefMod = await importRel('codex/codex-refine-llm.mjs');
   assert.deepEqual(codexRefMod.parseCodexExecJsonEvent('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}'), { kind: 'delta_full', text: '{}', done: true });
   const codexRefSrc = fs.readFileSync(path.join(ROOT, 'codex/codex-refine-llm.mjs'), 'utf8');
+  assert(codexRefSrc.includes("child.stdin.on('error'"), 'Codex refine guards stdin EPIPE on abort');
   for (const flag of ["'--ignore-rules'", "'--json'", "'--effort'", "'--no-read-memories'", "'--no-subagents'", "'--web-search'", "'--reasoning-summary'", "'--verbosity'"]) {
     assert(codexRefSrc.includes(flag), `Codex refine passes ${flag}`);
   }
@@ -5817,6 +5901,20 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       },
       control: (id, auto, cancel) => log.push([id, auto.turn, cancel])
     });
+    const loadBound = vm.runInNewContext('(' + sidecarAppCtrl.slice(
+      sidecarAppCtrl.indexOf('function loadBoundOutline('), sidecarAppCtrl.indexOf('async function loadAvailableThreads(')
+    ).trim() + ')', {
+      state: { conversationId: 'reopened' },
+      ingestPayload: (payload, opts) => {
+        if (!opts?.fromCache) panel.observe('reopened', payload.liveTurn);
+      },
+      fetchOutline: () => panel.observe('reopened', { turn: 5, complete: true, pending: true }),
+      startLivePoll: () => {}
+    });
+    loadBound({ nodes: [], liveTurn: { turn: 1, complete: true, pending: true } });
+    assert(panel.bound('reopened'));
+    assert.equal(timers.size, 0, 'A replayed MCP tool result must not queue turns completed while closed');
+    panel.stop();
     const observe = (id, turn, complete = true) => panel.observe(id, { turn, complete, pending: true });
     observe('A', 4);
     observe('A', 5, false);
@@ -5847,6 +5945,21 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     observe('B', 3);
     assert.equal(timers.size, 0, 'No replay when reopening a completed turn');
     assert.deepEqual(log.at(-1), ['refine', 2, 3]);
+    // Superseded-turn race: starting turn 4 while turn 3 auto-refine is in flight cancels 3 and restores after=2.
+    log.length = 0;
+    observe('B', 4, false);
+    observe('B', 4, true);
+    const run3 = flush();
+    assert.deepEqual(log, [['refine', 3, 4]]);
+    observe('B', 5, false);
+    assert.deepEqual(log, [['refine', 3, 4], ['B', 4, true]]);
+    finish();
+    await run3;
+    observe('B', 5, true);
+    const run5 = flush();
+    finish();
+    await run5;
+    assert.deepEqual(log.at(-1), ['refine', 3, 5], 'Superseded run restores after so turn 4+5 refine together');
     assert.equal((await importRel('lib/outline-core.mjs')).buildNodesFromMessages([{ role: 'user', source: { kind: 'user' }, content: '/outline global' }]).length, 0);
   }
   const gCore = await importRel('lib/global-board-core.mjs');

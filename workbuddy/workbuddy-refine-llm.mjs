@@ -55,6 +55,9 @@ export function parseWorkBuddyStreamJsonChunk(line) {
   if (ev.type === 'system') return { kind: 'init' };
   if (ev.type === 'result' && ev.is_error) {
     const msg = (Array.isArray(ev.errors) && ev.errors[0]) || ev.result || 'WorkBuddy CLI returned an error';
+    if (/\b401\b|authentication required|\/login\b/i.test(msg)) {
+      return { kind: 'error', error: 'CodeBuddy CLI requires authentication. Run codebuddy and enter /login.' };
+    }
     return { kind: 'error', error: String(msg).trim().slice(0, 240) };
   }
   if (ev.type === 'result' || ev.structured_output || (typeof ev.result === 'string' && ev.result.trim())) {
@@ -152,10 +155,10 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
       windowsHide: true,
       env
     });
+    if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', () => {});
     let rawStdout = '';
     let streamText = '';
     let finalResult = '';
-    let finalError = '';
     let sawStream = false;
     let stderr = '';
     let settled = false;
@@ -177,7 +180,17 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
         }
       } else if (parsed.kind === 'error') {
         sawStream = true;
-        if (parsed.error) finalError = parsed.error;
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          try {
+            child.kill('SIGTERM');
+          } catch {
+            // Ignore kill error
+          }
+          detachChildProcess(child);
+          reject(new Error(parsed.error));
+        }
       } else if (parsed.kind === 'result') {
         sawStream = true;
         if (parsed.rawResult) {
@@ -228,10 +241,6 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
       settled = true;
       clearTimeout(timer);
       splitter.flush();
-      if (finalError && !finalResult) {
-        reject(new Error(String(finalError).slice(0, 240)));
-        return;
-      }
       const outputText = sawStream ? (finalResult || streamText || rawStdout.trim()) : rawStdout.trim();
       if (code !== 0 && !outputText) {
         reject(

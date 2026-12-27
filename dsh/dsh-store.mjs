@@ -275,6 +275,19 @@ export function clearOutlineSession(sessionId, opts = {}) {
  * `subagents.listDescendants()` + optional `agentTeam` projection. Preserves refined trees
  * and appends new turns incrementally (or updates the latest turn in place).
  */
+export function applyDshActivityToTail(turns, dshSession) {
+  if (!Array.isArray(turns) || turns.length === 0 || !dshSession) return turns;
+  const tail = turns[turns.length - 1];
+  if (dshSession.activity === 'running' || dshSession.activity === 'working') {
+    if (tail.status !== 'NEEDOK' && tail.status !== 'ERRORED' && tail.status !== 'PAUSED') {
+      tail.status = 'DOING';
+    }
+  } else if (dshSession.activity === 'idle' && tail.status === 'DOING') {
+    tail.status = (!tail.conclusion && !tail.replyPreview) ? 'DONE' : '';
+  }
+  return turns;
+}
+
 export function syncSessionFromDsh(
   sessionId,
   { dshSession, cwd = '', descendants = [], sessionsService = null, agentTeam = null, force = false } = {}
@@ -306,17 +319,7 @@ export function syncSessionFromDsh(
     const messages = dshSession.deriveMessages();
     events = typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
     const parsed = parseDshMessagesWithSignals(messages, roots, events);
-    builtTurns = buildNodesFromMessages(parsed.messages, roots);
-    if (builtTurns.length > 0) {
-      const tail = builtTurns[builtTurns.length - 1];
-      if (dshSession.activity === 'running' || dshSession.activity === 'working') {
-        if (tail.status !== 'NEEDOK' && tail.status !== 'ERRORED' && tail.status !== 'PAUSED') {
-          tail.status = 'DOING';
-        }
-      } else if (dshSession.activity === 'idle' && tail.status === 'DOING') {
-        tail.status = (!tail.conclusion && !tail.replyPreview) ? 'DONE' : '';
-      }
-    }
+    builtTurns = applyDshActivityToTail(buildNodesFromMessages(parsed.messages, roots), dshSession);
     session.completedTurn = completedTranscriptTurn(builtTurns);
     signalsChanged = applySessionSignals(session, {
       hasCompactions: true,
