@@ -412,8 +412,6 @@
 .board-edge-group.is-edge-blocks { color: var(--b-red); }
 .board-edge-group.is-edge-raises { color: var(--b-yellow); }
 .board-edge-group.is-edge-resolves { color: var(--b-green); }
-.board-edge-group.is-edge-file_conflict { color: var(--b-red); }
-.board-edge-group.is-edge-file_handoff { color: var(--b-blue); }
 .board-edge-group.is-edge-lineage { color: var(--b-violet); }
 .board-edge-group.is-edge-ref_handoff { color: var(--b-orange); }
 .board-edge-group.is-edge-depends_on { color: var(--b-yellow); }
@@ -468,8 +466,6 @@
 .board-edge-label.is-edge-merges_into { border-color: var(--b-violet-border); color: var(--b-violet); }
 .board-edge-label.is-edge-raises { border-color: var(--b-yellow-border); color: var(--b-yellow); }
 .board-edge-label.is-edge-resolves { border-color: var(--b-green-border); color: var(--b-green); }
-.board-edge-label.is-edge-file_conflict { border-color: var(--b-red-border); color: var(--b-red); }
-.board-edge-label.is-edge-file_handoff { border-color: var(--b-blue-border); color: var(--b-blue); }
 .board-edge-label.is-edge-lineage { border-color: var(--b-violet-border); color: var(--b-violet); }
 .board-edge-label.is-edge-ref_handoff { border-color: var(--b-orange-border); color: var(--b-orange); }
 .board-edge-label.is-edge-depends_on { border-color: var(--b-yellow-border); color: var(--b-yellow); }

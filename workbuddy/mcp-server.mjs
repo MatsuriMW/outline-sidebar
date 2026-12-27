@@ -143,7 +143,7 @@ export const TOOLS = [
         sinceSig: { type: 'string' },
         scope: { type: 'string', enum: ['workspace', 'all'] },
         timeWindow: { type: 'string', enum: ['today', '7d'] },
-        filter: { type: 'string', enum: ['all', 'attention', 'conflicts'] },
+        filter: { type: 'string', enum: ['all', 'attention'] },
         lang: { type: 'string', enum: ['zh', 'en'] }
       }
     },

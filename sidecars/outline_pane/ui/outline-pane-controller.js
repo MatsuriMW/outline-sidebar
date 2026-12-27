@@ -1157,7 +1157,6 @@
           `<div class="global-filter-group">`,
           `  <button type="button" class="global-pill-btn${state.globalFilter === 'all' ? ' active' : ''}" data-g-filter="all">${escapeHtml(i18n.globalFilterAll)}</button>`,
           `  <button type="button" class="global-pill-btn is-warn${state.globalFilter === 'attention' ? ' active' : ''}" data-g-filter="attention">${escapeHtml(i18n.globalFilterAttention)}${st.attentionCount ? ` ${st.attentionCount}` : ''}</button>`,
-          `  <button type="button" class="global-pill-btn is-conflict${state.globalFilter === 'conflicts' ? ' active' : ''}" data-g-filter="conflicts">${escapeHtml(i18n.globalFilterConflicts)}${st.conflictCount ? ` ${st.conflictCount}` : ''}</button>`,
           `</div>`,
           `<span class="global-stat-badge">${escapeHtml(countText)}</span>`,
           state.globalPartialSync ? `<span class="global-partial-badge">${escapeHtml(i18n.globalPartialSync)}</span>` : '',

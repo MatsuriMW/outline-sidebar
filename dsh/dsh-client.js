@@ -563,13 +563,10 @@
       .dsh-ol-gbtn:hover { color: var(--dsh-ol-text); }
       .dsh-ol-gbtn.active { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: var(--dsh-ol-fw-semibold); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06); }
       .dsh-ol-gbtn.warn.active { color: var(--dsh-ol-b-orange); }
-      .dsh-ol-gbtn.conflict.active { color: var(--dsh-ol-b-red); }
       .dsh-ol-gact { height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: var(--dsh-ol-fs-2xs); line-height: 1; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; white-space: nowrap; }
       .dsh-ol-gact:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
       .dsh-ol-gstat { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); margin-left: 2px; white-space: nowrap; }
       .dsh-ol-gpartial { font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-b-orange); background: var(--dsh-ol-b-orange-tint); border: 1px solid var(--dsh-ol-b-orange-border); border-radius: 4px; padding: 1px 4px; white-space: nowrap; }
-      .dsh-ol-board-blk.conflict { border-color: var(--dsh-ol-b-red-border); box-shadow: 0 0 0 1px var(--dsh-ol-b-red-border); }
-      .dsh-ol-board-bconflict { font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-b-red); background: var(--dsh-ol-b-red-tint); border: 1px solid var(--dsh-ol-b-red-border); border-radius: 4px; padding: 0 4px; line-height: 14px; flex-shrink: 0; }
       .dsh-ol-toast-action { margin-left: 8px; border: 1px solid color-mix(in srgb, var(--dsh-ol-bg) 35%, transparent); background: color-mix(in srgb, var(--dsh-ol-bg) 16%, transparent); color: var(--dsh-ol-bg); font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
       .dsh-ol-toast.has-action { pointer-events: auto; }
       .dsh-ol-refinebar { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px 7px; margin-bottom: 7px; border-radius: 6px; border: 1px solid var(--dsh-ol-warn-border); background: var(--dsh-ol-warn-soft); font-size: var(--dsh-ol-fs-xs); line-height: 1.35; color: var(--dsh-ol-text); overflow: hidden; }
@@ -732,8 +729,6 @@
       .dsh-ol-board-edge.e-blocks { color: var(--dsh-ol-b-red); }
       .dsh-ol-board-edge.e-raises { color: var(--dsh-ol-b-yellow); }
       .dsh-ol-board-edge.e-resolves { color: var(--dsh-ol-b-green); }
-      .dsh-ol-board-edge.e-file_conflict { color: var(--dsh-ol-b-red); }
-      .dsh-ol-board-edge.e-file_handoff { color: var(--dsh-ol-b-blue); }
       .dsh-ol-board-edge.e-lineage { color: var(--dsh-ol-b-violet); }
       .dsh-ol-board-edge.e-ref_handoff { color: var(--dsh-ol-b-orange); }
       .dsh-ol-board-edge.e-depends_on { color: var(--dsh-ol-b-yellow); }
@@ -1219,15 +1214,13 @@
         globalTime7d: "近 7 天",
         globalFilterAll: "全部",
         globalFilterAttention: "待我介入",
-        globalFilterConflicts: "有冲突",
         globalFocusCurrent: "聚焦当前会话",
-        globalCopyMd: "复制全局态势 Markdown",
-        globalCopiedMd: "已复制全局态势 Markdown",
+        globalCopyMd: "复制全局思维链 Markdown",
+        globalCopiedMd: "已复制全局思维链 Markdown",
         globalEmpty: "当前筛选条件下暂无并行会话",
         globalOpenSession: "跳转对话 ↗",
         globalQuoteToCurrent: "引用到当前对话",
         globalPartialSync: "部分同步",
-        globalConflictBadge: "冲突",
         globalSessionsCount: "{n} 会话",
         globalSynthesizeBtn: "全局精排",
         globalSynthesizing: "精排中…",
@@ -1527,15 +1520,13 @@
         globalTime7d: "Last 7d",
         globalFilterAll: "All",
         globalFilterAttention: "Needs me",
-        globalFilterConflicts: "Conflicts",
         globalFocusCurrent: "Focus current",
-        globalCopyMd: "Copy global Markdown",
-        globalCopiedMd: "Copied global situation Markdown",
+        globalCopyMd: "Copy global thought-chain Markdown",
+        globalCopiedMd: "Copied global thought-chain Markdown",
         globalEmpty: "No parallel sessions match filters",
         globalOpenSession: "Jump to chat ↗",
         globalQuoteToCurrent: "Quote to current chat",
         globalPartialSync: "Partial sync",
-        globalConflictBadge: "Conflict",
         globalSessionsCount: "{n} sessions",
         globalSynthesizeBtn: "Refine global",
         globalSynthesizing: "Refining…",
@@ -5166,7 +5157,6 @@
           colorKey: String(blk.colorKey || 'gray'),
           isActive: Boolean(blk.isActive),
           isCollapsed: Boolean(blk.isCollapsed),
-          hasConflict: Boolean(blk.hasConflict),
           sourceSessionId: String(blk.sourceSessionId || ''),
           summary: String(blk.summary || ''),
           turnRange: String(blk.turnRange || ''),
@@ -5670,7 +5660,7 @@
       }
     }
 
-    const BOARD_EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'file_handoff', 'ref_handoff', 'parallel_explore']);
+    const BOARD_EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'ref_handoff', 'parallel_explore']);
     const BOARD_PHASE_ZH = { explore: '探索', hypothesize: '假设', pivot: '转向', build: '实现', verify: '验证', decide: '定论' };
     const BOARD_PHASE_EN = { explore: 'Explore', hypothesize: 'Hypothesize', pivot: 'Pivot', build: 'Build', verify: 'Verify', decide: 'Decide' };
     const BOARD_STEP_ZH = { goal: '目标', question: '提问', hypothesis: '假设', finding: '发现', pivot: '转向', decision: '定论', action: '行动', blocker: '阻塞' };
@@ -6445,7 +6435,7 @@
       }, [switcherOpen, layout, board]);
       const renderMiniThumb = (g) => {
         const toneColor = (t) => (t === 'attention' ? '#dc827e' : t === 'active' ? '#80a9d8' : t === 'ok' ? '#7eb598' : t === 'pivot' ? '#d49658' : '#8e8d87');
-        const borderColor = g.hasConflict ? 'rgba(220,130,126,0.85)' : g.isActive ? 'rgba(128,169,216,0.8)' : 'rgba(160,160,154,0.3)';
+        const borderColor = g.isActive ? 'rgba(128,169,216,0.8)' : 'rgba(160,160,154,0.3)';
         return h('svg', { width: 80, height: 48, viewBox: '0 0 80 48', 'aria-hidden': 'true', style: { display: 'block' } },
           h('rect', { x: 0.75, y: 0.75, width: 78.5, height: 46.5, rx: 5.25, fill: 'var(--dsh-ol-board-surface)', stroke: borderColor, strokeWidth: 1.1 }),
           (g.miniRects || []).map((r, j) => {
@@ -6536,7 +6526,7 @@
                     const blkTitle = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
                     const isCol = Boolean(blk.isCollapsed);
                     const isPulse = pulseTarget.blockId === blk.id;
-                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${blk.hasConflict ? ' conflict' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
+                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
                     if (isCol) {
                       const meta = i18n.boardCollapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
                       return h('div', {
@@ -6553,7 +6543,6 @@
                           h('span', { className: 'dsh-ol-board-bidx' }, idxBadge),
                           blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
                           h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
-                          blk.hasConflict ? h('span', { className: 'dsh-ol-board-bconflict' }, i18n.globalConflictBadge) : null,
                           blk.isActive ? h('span', { className: 'dsh-ol-board-bact' }, blk.hasDoing ? i18n.boardStageActiveBadge : i18n.boardStageCurrentBadge) : null,
                           blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
                           h('button', {
@@ -9665,8 +9654,7 @@
                   ),
                   h('div', { className: 'dsh-ol-ggroup' },
                     h('button', { type: 'button', className: `dsh-ol-gbtn${globalFilter === 'all' ? ' active' : ''}`, onClick: () => setGlobalFilter('all') }, i18n.globalFilterAll),
-                    h('button', { type: 'button', className: `dsh-ol-gbtn warn${globalFilter === 'attention' ? ' active' : ''}`, onClick: () => setGlobalFilter('attention') }, `${i18n.globalFilterAttention}${st.attentionCount ? ` ${st.attentionCount}` : ''}`),
-                    h('button', { type: 'button', className: `dsh-ol-gbtn conflict${globalFilter === 'conflicts' ? ' active' : ''}`, onClick: () => setGlobalFilter('conflicts') }, `${i18n.globalFilterConflicts}${st.conflictCount ? ` ${st.conflictCount}` : ''}`)
+                    h('button', { type: 'button', className: `dsh-ol-gbtn warn${globalFilter === 'attention' ? ' active' : ''}`, onClick: () => setGlobalFilter('attention') }, `${i18n.globalFilterAttention}${st.attentionCount ? ` ${st.attentionCount}` : ''}`)
                   ),
                   h('span', { className: 'dsh-ol-gstat' }, i18n.globalSessionsCount(st.totalSessions || 0)),
                   globalPartialSync ? h('span', { className: 'dsh-ol-gpartial' }, i18n.globalPartialSync) : null,

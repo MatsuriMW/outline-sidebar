@@ -820,9 +820,6 @@ button.resume-row {
 .global-pill-btn.is-warn.active {
   color: var(--b-orange);
 }
-.global-pill-btn.is-conflict.active {
-  color: var(--b-red);
-}
 .global-action-btn {
   height: 20px;
   padding: 0 6px;
@@ -863,21 +860,6 @@ button.resume-row {
   border-radius: 4px;
   padding: 1px 4px;
   white-space: nowrap;
-}
-.board-block.is-conflict {
-  border-color: var(--b-red-border);
-  box-shadow: 0 0 0 1px var(--b-red-border);
-}
-.board-conflict-tag {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  color: var(--b-red);
-  background: var(--b-red-tint);
-  border: 1px solid var(--b-red-border);
-  border-radius: 4px;
-  padding: 0 4px;
-  line-height: 14px;
-  flex-shrink: 0;
 }
 .board-block-open-btn {
   flex-shrink: 0;
