@@ -466,6 +466,23 @@ test("checkPanelAssemblerManifest and checkUiTypographyDiscipline enforce layer 
     assert.ok(typoErrs.some((e) => e.includes("ui-typo-tnum")));
     assert.ok(typoErrs.some((e) => e.includes("ui-typo-var") && e.includes("--dsh-ol-ghost")));
     assert.ok(typoErrs.some((e) => e.includes("ui-typo-parity") && e.includes("--dsh-ol-fs-2xs")));
+
+    // Adversarial test for [ui-no-title-truncation]
+    fs.writeFileSync(
+      path.join(tmp, "sidecars/outline_pane/styles/03-trunc.css"),
+      [
+        "@container ol-shell (max-width: 600px) {",
+        "  .board-block-title { white-space: nowrap; text-overflow: ellipsis; }",
+        "}",
+        ".board-card-title { display: -webkit-box; -webkit-line-clamp: 2; }",
+        ".node-title { white-space: normal; overflow: visible; }",
+      ].join("\n"),
+    );
+    const truncErrs = checkUiTypographyDiscipline(tmp);
+    assert.ok(truncErrs.some((e) => e.includes("ui-no-title-truncation") && e.includes(".board-block-title") && e.includes("white-space: nowrap")));
+    assert.ok(truncErrs.some((e) => e.includes("ui-no-title-truncation") && e.includes(".board-block-title") && e.includes("text-overflow: ellipsis")));
+    assert.ok(truncErrs.some((e) => e.includes("ui-no-title-truncation") && e.includes(".board-card-title") && e.includes("-webkit-line-clamp")));
+    assert.ok(!truncErrs.some((e) => e.includes("ui-no-title-truncation") && e.includes(".node-title")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -6316,6 +6316,53 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 
   // 8b. Multi-wakeup turn surfaces final summary instead of interim progress stub
   const turnBuilderMod = await importRel('lib/turn-builder.mjs');
+  // 8b-title. Clean boundary clipping & dynamic full-title layout geometry
+  assert.equal(
+    turnBuilderMod.clipTitleAtBoundary('我的 yty 的 gmail 这个账号的订阅可能掉了，你看要不要切到 Klauschen2799 去？我刚看了一下后台记录', 60),
+    '我的 yty 的 gmail 这个账号的订阅可能掉了，你看要不要切到 Klauschen2799 去？',
+    'clipTitleAtBoundary stops cleanly at sentence terminator instead of mid-sentence'
+  );
+  assert.equal(
+    turnBuilderMod.clipTitleAtBoundary('第一步完成，第二步完成，第三步完成，第四步还没有开始处理这个问题非常长需要换行', 30),
+    '第一步完成，第二步完成，第三步完成',
+    'clipTitleAtBoundary falls back to clause boundary'
+  );
+  const shortCardH = boardLayout.estimateCardHeight({ title: '短标题' });
+  const longTitle = '这是一个非常非常长的标题用来测试所有缩放档位下都不允许被截断或省略号裁掉';
+  const longCardH = boardLayout.estimateCardHeight({ title: longTitle });
+  assert(longCardH > shortCardH, 'Long title card height grows beyond short title card');
+  assert(
+    boardLayout.estimateCardHeight({ title: longTitle, salience: 'routine' }, { compactRoutine: true }) > 66,
+    'Compact routine card height grows for wrapped long titles'
+  );
+  assert(
+    boardLayout.estimateCardHeight({ title: longTitle, isBranch: true }, { miniBranch: true }) > 72,
+    'Mini-branch card height grows for wrapped long titles'
+  );
+  const wrappedBlockVm = {
+    boardKind: 'global',
+    blocks: [
+      { id: 'wb1', title: '这是一个超过两行用来验证块头部动态高度不会压住第一张卡片的长标题', stepIds: ['wc1', 'wc2'] }
+    ],
+    cards: [
+      { id: 'wc1', blockId: 'wb1', turn: 1, title: longTitle, effectiveStatus: 'DONE' },
+      { id: 'wc2', blockId: 'wb1', turn: 2, title: '第二个标题', effectiveStatus: 'DONE' }
+    ],
+    edges: [],
+    outcome: { decisions: [{ nodeId: 'wc1', turn: 1, title: longTitle }], openItems: [], files: [], totalFilesCount: 0 }
+  };
+  const wrappedLay = boardLayout.computeBoardLayout(wrappedBlockVm, { mode: 'spatial', viewportW: 900, detailMode: 'full', includeOutcome: true });
+  const wb1 = wrappedLay.blocks[0];
+  const wc1 = wrappedLay.cards.find((c) => c.id === 'wc1');
+  assert(wc1.y - wb1.y > 54, `Wrapped block header expands padTop dynamically (${wc1.y - wb1.y}px)`);
+  for (let i = 0; i < wrappedLay.cards.length; i += 1) {
+    for (let j = i + 1; j < wrappedLay.cards.length; j += 1) {
+      const a = wrappedLay.cards[i];
+      const b = wrappedLay.cards[j];
+      const hit = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      assert.equal(hit, false, `Wrapped title cards overlap (${a.id} vs ${b.id})`);
+    }
+  }
   const wakeupNodes = turnBuilderMod.buildNodesFromMessages([
     { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '全部做完并发版' }], createdAt: nowMs - 100_000 },
     { role: 'assistant', content: [{ type: 'text', text: '正在执行 pre-push 门禁验证，完成后继续等待 CI 与云端审查。' }], createdAt: nowMs - 90_000 },

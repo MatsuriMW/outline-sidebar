@@ -93,10 +93,6 @@
 .node-card.density-1 .node-title {
   font-size: var(--fs-sm);
   line-height: var(--lh-snug);
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .node-card.density-1 .node-title.is-root {
   font-size: var(--fs-md);
@@ -285,7 +281,7 @@
   color: var(--text);
   flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   text-wrap: balance;
   line-height: var(--lh-snug);
   cursor: pointer;
@@ -296,10 +292,8 @@
   letter-spacing: var(--ls-heading);
 }
 .node-title.is-clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: normal;
+  overflow: visible;
 }
 .node-title.is-cancelled {
   text-decoration: line-through;
@@ -708,9 +702,11 @@ mark.ol-match {
   flex-shrink: 0;
 }
 .artifact-title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 .ev-file-row {
   display: flex;
@@ -861,9 +857,11 @@ mark.ol-match {
   min-width: 80px;
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 .chip {
   font-size: var(--fs-2xs);
@@ -911,9 +909,11 @@ mark.ol-match {
 .status-picker-title {
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 .status-group-label {
   font-family: var(--font-mono);

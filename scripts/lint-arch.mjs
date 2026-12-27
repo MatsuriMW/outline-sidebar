@@ -836,6 +836,41 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
+const TITLE_SELECTOR_RE = /(?:\.(?:board-block-title|board-card-title|board-out-text|board-insp-title|board-switcher-title|board-scrub-title|board-crumb-seg|node-title|session-title|artifact-title|ab-title|status-picker-title|dsh-ol-board-btitle|dsh-ol-board-ctitle|dsh-ol-board-otext|dsh-ol-board-ititle|dsh-ol-board-swtitle|dsh-ol-board-scrubtitle|dsh-ol-board-cseg|dsh-ol-ntitle|dsh-ol-title|dsh-ol-ab-title|dsh-ol-sttitle)(?![a-zA-Z0-9_-])|\.(?:ol-sessions|dsh-ol-sessions)\s+span(?![a-zA-Z0-9_-]))/;
+
+function scanNoTitleTruncation(errs, label, cssText) {
+  const clean = String(cssText || "").replace(/\/\*[\s\S]*?\*\//g, "");
+  // Match leaf rule blocks (selector { declarations }) inside or outside @media/@container
+  const stack = [];
+  let tokenStart = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i];
+    if (ch === "{") {
+      const sel = clean.slice(tokenStart, i).trim();
+      stack.push({ sel, bodyStart: i + 1, hasChildBlock: false });
+      if (stack.length >= 2) stack[stack.length - 2].hasChildBlock = true;
+      tokenStart = i + 1;
+    } else if (ch === "}" && stack.length > 0) {
+      const frame = stack.pop();
+      if (!frame.hasChildBlock && !frame.sel.startsWith("@") && TITLE_SELECTOR_RE.test(frame.sel)) {
+        const decls = clean.slice(frame.bodyStart, i);
+        if (/text-overflow\s*:\s*ellipsis/i.test(decls)) {
+          errs.push(`${label}: [ui-no-title-truncation] "${frame.sel.replace(/\s+/g, " ")}" must not use text-overflow: ellipsis`);
+        }
+        if (/white-space\s*:\s*nowrap/i.test(decls)) {
+          errs.push(`${label}: [ui-no-title-truncation] "${frame.sel.replace(/\s+/g, " ")}" must not use white-space: nowrap`);
+        }
+        if (/-webkit-line-clamp\s*:/i.test(decls)) {
+          errs.push(`${label}: [ui-no-title-truncation] "${frame.sel.replace(/\s+/g, " ")}" must not use -webkit-line-clamp`);
+        }
+      }
+      tokenStart = i + 1;
+    } else if (ch === ";" && stack.length === 0) {
+      tokenStart = i + 1;
+    }
+  }
+}
+
 function scanCssTypographyBlock(errs, label, cssText) {
   const lines = String(cssText || "").split("\n");
   for (let i = 0; i < lines.length; i += 1) {
@@ -857,6 +892,7 @@ function scanCssTypographyBlock(errs, label, cssText) {
       errs.push(`${label}:${i + 1}: [ui-typo-wrap] deprecated word-break: break-word (use overflow-wrap: break-word)`);
     }
   }
+  scanNoTitleTruncation(errs, label, cssText);
 }
 
 export function checkUiTypographyDiscipline(rootDir = DEFAULT_ROOT) {
