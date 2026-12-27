@@ -23,6 +23,7 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
   const ICON_SWARM = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="4" r="2" stroke="currentColor" stroke-width="1.4"/><circle cx="3.8" cy="11.8" r="2" stroke="currentColor" stroke-width="1.4"/><circle cx="12.2" cy="11.8" r="2" stroke="currentColor" stroke-width="1.4"/><path d="M6.9 5.7L4.9 10.1M9.1 5.7l2 4.4M5.8 11.8h4.4" stroke="currentColor" stroke-width="1.2"/></svg>';
   const ICON_SUBAGENT = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><circle cx="4.5" cy="3.8" r="1.8" stroke="currentColor" stroke-width="1.4"/><circle cx="4.5" cy="12.2" r="1.8" stroke="currentColor" stroke-width="1.4"/><circle cx="11.8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 5.6v4.8M6.3 12.2c2.8 0 3.2-1.8 4-2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
   const ICON_EXTERNAL = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M6.5 3.5H4a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V9.5M9.5 3.5h3v3M12.3 3.7L7.2 8.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_DRILL_BOARD = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/><rect x="4.2" y="4.8" width="3" height="3.2" rx="0.6" fill="currentColor"/><rect x="8.8" y="4.8" width="3" height="6.4" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="4.2" y="9.4" width="3" height="1.8" rx="0.5" fill="currentColor"/></svg>';
   const ICON_PIN = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.3 2.5L13.5 6.7" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="M10.1 3.3L6.4 7Q4.6 6.2 3.4 6.8L9.2 12.6Q9.8 11.4 9 9.6L12.7 5.9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.3 9.7L2.5 13.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>';
   const ICON_PIN_FILLED = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.3 2.5L13.5 6.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10.1 3.3L6.4 7Q4.6 6.2 3.4 6.8L9.2 12.6Q9.8 11.4 9 9.6L12.7 5.9Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M6.3 9.7L2.5 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const ICON_QUOTE = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3.2 8.2c0-2.4 1.2-4 3.2-4.6M3.2 8.2h2.9v3.6H3.2V8.2zm6.4 0c0-2.4 1.2-4 3.2-4.6M9.6 8.2h2.9v3.6H9.6V8.2z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -183,6 +184,7 @@ const CHEVRON_DOWN = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none
     ICON_SWARM,
     ICON_SUBAGENT,
     ICON_EXTERNAL,
+    ICON_DRILL_BOARD,
     ICON_PIN,
     ICON_PIN_FILLED,
     ICON_QUOTE,

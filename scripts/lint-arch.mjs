@@ -689,6 +689,7 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
     "sidecars/outline_pane/ui/attention-ruler.js",
     "sidecars/outline_pane/ui/thought-board-canvas.js",
     "sidecars/outline_pane/ui/thought-board-hud.js",
+    "sidecars/outline_pane/ui/thought-board-renderer.js",
     "sidecars/outline_pane/ui/host-bridge.js",
     "sidecars/outline_pane/ui/global-view-bar.js",
   ]) {
@@ -841,10 +842,23 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
       errs.push("dsh/dsh-client.js: [dsh-live-panel-mirror] must mirror lib/browser/live-panel.mjs verbatim with 4-space indent");
     }
   }
+  const hudModelAbs = path.join(rootDir, "lib/browser/board-hud-model.mjs");
+  if (fs.existsSync(hudModelAbs) && fs.existsSync(dshClientAbs)) {
+    const hudSrc = fs.readFileSync(hudModelAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
+    const expectedHudMirror = hudSrc
+      .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice("export ".length))
+      .split("\n")
+      .map((l) => (l ? `    ${l}` : ""))
+      .join("\n");
+    const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
+    if (!dshSrc.includes(expectedHudMirror)) {
+      errs.push("dsh/dsh-client.js: [dsh-board-hud-model-mirror] must mirror lib/browser/board-hud-model.mjs verbatim with 4-space indent");
+    }
+  }
   return errs;
 }
 
-const TITLE_SELECTOR_RE = /(?:\.(?:board-block-title|board-card-title|board-out-text|board-insp-title|board-switcher-title|board-scrub-title|board-crumb-seg|node-title|session-title|artifact-title|ab-title|status-picker-title|dsh-ol-board-btitle|dsh-ol-board-ctitle|dsh-ol-board-otext|dsh-ol-board-ititle|dsh-ol-board-swtitle|dsh-ol-board-scrubtitle|dsh-ol-board-cseg|dsh-ol-ntitle|dsh-ol-title|dsh-ol-ab-title|dsh-ol-sttitle)(?![a-zA-Z0-9_-])|\.(?:ol-sessions|dsh-ol-sessions)\s+span(?![a-zA-Z0-9_-]))/;
+const TITLE_SELECTOR_RE = /(?:\.(?:board-block-title|board-block-ws|board-card-title|board-out-text|board-insp-title|board-switcher-title|board-rail-tip-title|board-rail-tip-ws|board-scrub-title|board-crumb-seg|node-title|session-title|artifact-title|ab-title|status-picker-title|dsh-ol-board-btitle|dsh-ol-board-bws|dsh-ol-board-ctitle|dsh-ol-board-otext|dsh-ol-board-ititle|dsh-ol-board-swtitle|dsh-ol-board-rtiptitle|dsh-ol-board-rtipws|dsh-ol-board-scrubtitle|dsh-ol-board-cseg|dsh-ol-ntitle|dsh-ol-title|dsh-ol-ab-title|dsh-ol-sttitle)(?![a-zA-Z0-9_-])|\.(?:ol-sessions|dsh-ol-sessions)\s+span(?![a-zA-Z0-9_-]))/;
 
 function scanNoTitleTruncation(errs, label, cssText) {
   const clean = String(cssText || "").replace(/\/\*[\s\S]*?\*\//g, "");

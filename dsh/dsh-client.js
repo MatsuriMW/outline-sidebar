@@ -84,6 +84,48 @@
         --dsh-ol-space-heading-gap: 4px;
         --dsh-ol-space-section-gap: 10px;
         --dsh-ol-measure-prose: 42ic;
+        --dsh-ol-hud-bar-bg: rgba(30, 30, 28, 0.94);
+        --dsh-ol-hud-sheet-bg: rgba(28, 28, 26, 0.96);
+        --dsh-ol-hud-pill-bg: rgba(30, 30, 28, 0.88);
+        --dsh-ol-hud-foot-bg: rgba(0, 0, 0, 0.16);
+        --dsh-ol-hud-border: rgba(255, 255, 255, 0.12);
+        --dsh-ol-hud-border-strong: rgba(255, 255, 255, 0.18);
+        --dsh-ol-hud-border-subtle: rgba(255, 255, 255, 0.08);
+        --dsh-ol-hud-border-muted: rgba(255, 255, 255, 0.10);
+        --dsh-ol-hud-border-chip: rgba(255, 255, 255, 0.14);
+        --dsh-ol-hud-ink: #f4f3ee;
+        --dsh-ol-hud-ink-strong: rgba(244, 243, 238, 0.92);
+        --dsh-ol-hud-ink-secondary: rgba(244, 243, 238, 0.78);
+        --dsh-ol-hud-ink-body: rgba(244, 243, 238, 0.86);
+        --dsh-ol-hud-ink-muted: rgba(244, 243, 238, 0.58);
+        --dsh-ol-hud-ink-faint: rgba(244, 243, 238, 0.52);
+        --dsh-ol-hud-ink-sep: rgba(244, 243, 238, 0.30);
+        --dsh-ol-hud-surface-subtle: rgba(255, 255, 255, 0.05);
+        --dsh-ol-hud-surface-hover: rgba(255, 255, 255, 0.08);
+        --dsh-ol-hud-surface-active: rgba(255, 255, 255, 0.12);
+        --dsh-ol-hud-surface-selected: rgba(255, 255, 255, 0.16);
+        --dsh-ol-hud-shadow: 0 14px 40px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14);
+        --dsh-ol-hud-blue: #b7d3f2;
+        --dsh-ol-hud-blue-solid: #80a9d8;
+        --dsh-ol-hud-blue-bg: rgba(128, 169, 216, 0.14);
+        --dsh-ol-hud-blue-bg-hover: rgba(128, 169, 216, 0.26);
+        --dsh-ol-hud-blue-border: rgba(128, 169, 216, 0.34);
+        --dsh-ol-hud-green: #9ecbb2;
+        --dsh-ol-hud-green-solid: #7eb598;
+        --dsh-ol-hud-green-bg: rgba(126, 181, 152, 0.13);
+        --dsh-ol-hud-green-bg-hover: rgba(126, 181, 152, 0.21);
+        --dsh-ol-hud-green-border: rgba(126, 181, 152, 0.29);
+        --dsh-ol-hud-amber: #e2a86b;
+        --dsh-ol-hud-amber-strong: #f0c08a;
+        --dsh-ol-hud-amber-bar: #d49658;
+        --dsh-ol-hud-amber-bg: rgba(212, 150, 88, 0.11);
+        --dsh-ol-hud-amber-bg-hover: rgba(212, 150, 88, 0.19);
+        --dsh-ol-hud-amber-border: rgba(212, 150, 88, 0.28);
+        --dsh-ol-hud-red: #e9a39f;
+        --dsh-ol-hud-red-solid: #dc827e;
+        --dsh-ol-hud-red-bg: rgba(220, 130, 126, 0.14);
+        --dsh-ol-hud-red-bg-hover: rgba(220, 130, 126, 0.22);
+        --dsh-ol-hud-red-border: rgba(220, 130, 126, 0.30);
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -594,7 +636,7 @@
       .dsh-ol-board-pchips::-webkit-scrollbar { display: none; }
       .dsh-ol-board-pchip { flex-shrink: 0; border: 1px solid var(--dsh-ol-b-orange-border); background: var(--dsh-ol-b-orange-tint); color: var(--dsh-ol-b-orange); font-family: inherit; font-size: var(--dsh-ol-fs-xs); line-height: var(--dsh-ol-lh-snug); padding: 2px 7px; border-radius: 999px; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .dsh-ol-board-pchip:hover, .dsh-ol-board-pchip.active { background: var(--dsh-ol-elevated); border-color: var(--dsh-ol-b-orange); color: var(--dsh-ol-text); }
-      .dsh-ol-board-vp { flex: 1; min-height: 0; position: relative; overflow: hidden; background-color: var(--dsh-ol-board-surface); background-image: radial-gradient(var(--dsh-ol-board-dot) 1.05px, transparent 1.05px); background-size: 20px 20px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+      .dsh-ol-board-vp { flex: 1; min-height: 0; position: relative; overflow: clip; background-color: var(--dsh-ol-board-surface); background-image: radial-gradient(var(--dsh-ol-board-dot) 1.05px, transparent 1.05px); background-size: 20px 20px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
       .dsh-ol-board-vp.panning, .dsh-ol-board-vp.panning .dsh-ol-board-card { cursor: grabbing !important; }
       .dsh-ol-board-nav { flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); min-width: 0; overflow: hidden; }
       .dsh-ol-board-locrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
@@ -632,6 +674,7 @@
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-bcopy { display: none; }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-blk:hover .dsh-ol-board-bcopy { display: inline-flex; }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-btitle { font-size: clamp(13px, calc(11px / var(--board-zoom, 0.78)), 15px); font-weight: var(--dsh-ol-fw-bold); line-height: 1.25; white-space: normal; overflow: visible; text-wrap: balance; }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-bws { font-size: clamp(10px, calc(9px / var(--board-zoom, 0.78)), 12px); line-height: 1.28; }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card { padding: 7px 10px 6px 11px; border-left: 3px solid var(--card-st-color, var(--blk-fg, var(--dsh-ol-border-strong))); }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card.selected { border-left-color: var(--dsh-ol-warn); }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-chead .dsh-ol-b-pill,
@@ -648,6 +691,8 @@
 
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:not(.collapsed) { padding: 4px 11px 0; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:not(.collapsed) .dsh-ol-board-bhead { height: auto; min-height: 36px; align-items: center; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk.global:not(.collapsed) .dsh-ol-board-bhead { min-height: 22px; align-items: flex-start; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bws { margin-top: 2px; font-size: clamp(11px, calc(8.5px / var(--board-zoom, 0.6)), 13px); line-height: 1.25; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bidx,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-b-pill,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-brange,
@@ -687,6 +732,8 @@
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-elabel { font-size: clamp(11.5px, calc(9.5px / var(--board-zoom, 0.6)), 15px); max-width: 156px; }
 
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-blk:not(.collapsed) .dsh-ol-board-bhead { height: auto; min-height: 36px; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-blk.global:not(.collapsed) .dsh-ol-board-bhead { min-height: 22px; align-items: flex-start; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-bws { font-size: clamp(12px, calc(8px / var(--board-zoom, 0.43)), 14px); line-height: 1.25; }
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-btitle { display: block; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: clamp(16px, calc(9.5px / var(--board-zoom, 0.43)), 20px); font-weight: var(--dsh-ol-fw-bold); line-height: 1.2; }
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card { padding: 5px 10px 5px 12px; }
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-ctitle { display: block; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: clamp(15px, calc(8.8px / var(--board-zoom, 0.43)), 19px); font-weight: var(--dsh-ol-fw-bold); line-height: 1.2; text-wrap: balance; }
@@ -754,7 +801,7 @@
       .dsh-ol-board-elabel.dim { opacity: 0.16; }
       .dsh-ol-board-elabel.active { opacity: 1; font-weight: var(--dsh-ol-fw-semibold); }
       .dsh-ol-board-blocks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-      .dsh-ol-board-blk { position: absolute; border-radius: 12px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); background: var(--blk-tint, var(--dsh-ol-b-gray-tint)); padding: 9px 12px 0; overflow: hidden; }
+      .dsh-ol-board-blk { position: absolute; pointer-events: auto; border-radius: 12px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); background: var(--blk-tint, var(--dsh-ol-b-gray-tint)); padding: 9px 12px 0; overflow: hidden; }
       .dsh-ol-board-blk.synthetic { border-style: dashed; }
       .dsh-ol-board-blk.active { box-shadow: 0 0 0 1.5px var(--blk-border, var(--dsh-ol-border-strong)); }
       .dsh-ol-board-blk.active:not(.collapsed) .dsh-ol-board-brange, .dsh-ol-board-blk.active:not(.collapsed) .dsh-ol-board-bidx { display: none; }
@@ -769,6 +816,7 @@
       .dsh-ol-board-btitle { flex: 1; min-width: 0; font-size: var(--dsh-ol-fs-sm); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-text); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
       .dsh-ol-board-brange { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); }
       .dsh-ol-board-bsum { font-size: var(--dsh-ol-fs-xs); line-height: var(--dsh-ol-lh-snug); color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+      .dsh-ol-board-bws { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-medium); color: var(--dsh-ol-sec); line-height: 1.3; margin-top: 3px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-b-pill { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); letter-spacing: var(--dsh-ol-ls-caps); line-height: var(--dsh-ol-lh-snug); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); color: var(--blk-fg, var(--dsh-ol-b-gray)); background: var(--dsh-ol-bg); white-space: nowrap; }
       .dsh-ol-c-ink { --blk-fg: var(--dsh-ol-b-ink); --blk-tint: var(--dsh-ol-b-ink-tint); --blk-border: var(--dsh-ol-b-ink-border); }
       .dsh-ol-c-gray { --blk-fg: var(--dsh-ol-b-gray); --blk-tint: var(--dsh-ol-b-gray-tint); --blk-border: var(--dsh-ol-b-gray-border); }
@@ -816,84 +864,157 @@
       .dsh-ol-board-cpct:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
       .dsh-ol-board-csep { width: 1px; height: 14px; background: var(--dsh-ol-border); margin: 0 2px; }
       /* === 07. Board Floating HUD === */
-      .dsh-ol-board-tophud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 16; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100% - 16px); pointer-events: none; }
-      .dsh-ol-board-tophud > * { pointer-events: auto; }
-      .dsh-ol-board-quickhud { position: absolute; top: 14px; right: 14px; z-index: 15; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px); pointer-events: none; }
-      .dsh-ol-board-quickhud > * { pointer-events: auto; }
-      @container dsh-ol-shell (max-width: 780px) {
-        .dsh-ol-board-quickhud { top: 48px; right: auto; left: 50%; transform: translateX(-50%); justify-content: center; }
-        .dsh-ol-board-tophud:has(.dsh-ol-board-dpill) ~ .dsh-ol-board-quickhud { top: 74px; }
+      .dsh-ol-board-thandle { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 44px; height: 13px; border: none; padding: 5px 0 0; background: transparent; z-index: 15; display: inline-flex; align-items: flex-start; justify-content: center; cursor: pointer; transition: opacity 0.18s ease; }
+      .dsh-ol-board-thpill { width: 36px; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--dsh-ol-text) 28%, transparent); transition: background 0.14s ease, transform 0.18s ease; }
+      .dsh-ol-board-thandle:hover .dsh-ol-board-thpill, .dsh-ol-board-thandle:focus-visible .dsh-ol-board-thpill { background: color-mix(in srgb, var(--dsh-ol-text) 50%, transparent); transform: scaleX(1.16); }
+      .dsh-ol-board-thandle.faded { opacity: 0; pointer-events: none; }
+      .dsh-ol-board-hudbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 16; pointer-events: none; transform: translateY(calc(-100% - 20px)); opacity: 0; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease; }
+      .dsh-ol-board-hudbar.revealed { transform: translateY(0); opacity: 1; }
+      .dsh-ol-board-tophud { position: relative; margin: 0 auto; width: 100%; max-width: 680px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+      .dsh-ol-board-hudbar:not(.revealed) .dsh-ol-board-tophud > * { pointer-events: none; }
+      .dsh-ol-board-hudbar.revealed .dsh-ol-board-tophud > * { pointer-events: auto; }
+      .dsh-ol-board-cmdbar { position: relative; width: 100%; max-width: 680px; min-height: 40px; padding: 5px 7px 5px 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); background: rgba(30,30,28,0.94); color: #f4f3ee; box-shadow: 0 14px 40px rgba(0,0,0,0.28), 0 2px 6px rgba(0,0,0,0.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; transition: border-color 0.16s ease, background 0.16s ease; }
+      .dsh-ol-board-cmdbar::before { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 14px; }
+      .dsh-ol-board-cmdbar.open { border-color: rgba(255,255,255,0.18); }
+      .dsh-ol-board-crumb { flex: 1 1 200px; min-width: 0; display: flex; align-items: flex-start; gap: 6px; min-height: 28px; height: auto; padding: 3px 6px; margin: -2px 0 -2px -6px; border-radius: 10px; border: none; background: transparent; color: #f4f3ee; font-family: inherit; font-size: var(--dsh-ol-fs-sm); font-weight: var(--dsh-ol-fw-medium); line-height: 1.4; text-align: left; cursor: pointer; white-space: normal; overflow: visible; transition: background 0.12s ease; }
+      .dsh-ol-board-crumb:hover, .dsh-ol-board-crumb.open { background: rgba(255,255,255,0.06); }
+      .dsh-ol-board-ctrail { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+      .dsh-ol-board-cseg { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; color: rgba(244,243,238,0.92); }
+      .dsh-ol-board-cseg.root { color: rgba(244,243,238,0.56); font-weight: var(--dsh-ol-fw-regular); }
+      .dsh-ol-board-cseg.leaf { color: #f4f3ee; font-weight: var(--dsh-ol-fw-semibold); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-sm); }
+      .dsh-ol-board-csep2 { color: rgba(244,243,238,0.30); font-size: var(--dsh-ol-fs-2xs); flex-shrink: 0; }
+      .dsh-ol-board-vdiv { width: 1px; height: 18px; background: var(--dsh-ol-hud-border); flex-shrink: 0; }
+      .dsh-ol-board-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex-shrink: 0; }
+      .dsh-ol-board-hudchip { height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--dsh-ol-hud-border-muted); background: var(--dsh-ol-hud-surface-subtle); color: var(--dsh-ol-hud-ink-body); font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-medium); line-height: 1; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
+      .dsh-ol-board-hudchip:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-hudchip svg { width: 11px; height: 11px; flex-shrink: 0; }
+      .dsh-ol-board-hudchip.current { background: var(--dsh-ol-hud-blue-bg); border-color: var(--dsh-ol-hud-blue-border); color: var(--dsh-ol-hud-blue); }
+      .dsh-ol-board-hudchip.current:hover { background: var(--dsh-ol-hud-blue-bg-hover); }
+      .dsh-ol-board-hudchip.live { background: var(--dsh-ol-hud-green-bg); border-color: var(--dsh-ol-hud-green-border); color: var(--dsh-ol-hud-green); }
+      .dsh-ol-board-hudchip.live:hover { background: var(--dsh-ol-hud-green-bg-hover); }
+      .dsh-ol-board-hudchip.live .dsh-ol-board-livedot { background: var(--dsh-ol-hud-green-solid); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsh-ol-hud-green-solid) 20%, transparent); }
+      .dsh-ol-board-hudchip.attention { background: var(--dsh-ol-hud-red-bg); border-color: var(--dsh-ol-hud-red-border); color: var(--dsh-ol-hud-red); }
+      .dsh-ol-board-hudchip.attention:hover { background: var(--dsh-ol-hud-red-bg-hover); }
+      .dsh-ol-board-hudchip.pivots { background: var(--dsh-ol-hud-amber-bg); border-color: var(--dsh-ol-hud-amber-border); color: var(--dsh-ol-hud-amber); }
+      .dsh-ol-board-hudchip.pivots:hover { background: var(--dsh-ol-hud-amber-bg-hover); }
+      .dsh-ol-board-hudchip.pivots.open { background: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 20%, transparent); border-color: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 48%, transparent); color: var(--dsh-ol-hud-amber-strong); }
+      .dsh-ol-board-hudchip.outcome { background: var(--dsh-ol-hud-green-bg); border-color: var(--dsh-ol-hud-green-border); color: var(--dsh-ol-hud-green); }
+      .dsh-ol-board-hudchip.outcome:hover { background: var(--dsh-ol-hud-green-bg-hover); }
+      .dsh-ol-board-dpill { padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--dsh-ol-hud-border-strong); background: var(--dsh-ol-hud-pill-bg); color: var(--dsh-ol-hud-ink-secondary); font-size: var(--dsh-ol-fs-2xs); white-space: normal; text-align: center; max-width: 100%; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+      .dsh-ol-board-swpop { width: 100%; max-width: 680px; max-height: min(520px, 58vh); display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); overflow: hidden; }
+      .dsh-ol-board-ovhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--dsh-ol-hud-border-subtle); flex-shrink: 0; }
+      .dsh-ol-board-ovtitle { font-size: var(--dsh-ol-fs-md); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-amber); }
+      .dsh-ol-board-ovstale { font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-medium); color: var(--dsh-ol-hud-amber); background: var(--dsh-ol-hud-amber-bg); border: 1px solid var(--dsh-ol-hud-amber-border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+      .dsh-ol-board-ovacts { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+      .dsh-ol-board-ovghost { border: none; background: transparent; color: var(--dsh-ol-hud-ink-muted); font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-medium); padding: 3px 7px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-ovghost:hover { background: var(--dsh-ol-hud-surface-hover); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-ovclose { width: 24px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-hud-ink-faint); border-radius: 7px; cursor: pointer; font-size: var(--dsh-ol-fs-lg); line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .dsh-ol-board-ovclose:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-ovnarr { padding: 10px 12px 11px; flex-shrink: 0; }
+      .dsh-ol-board-ovsum { margin: 0; font-size: var(--dsh-ol-fs-sm); line-height: 1.6; color: var(--dsh-ol-hud-ink-secondary); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-board-ovunmap { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 10px; flex-shrink: 0; }
+      .dsh-ol-board-ovsub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px 6px; border-top: 1px solid var(--dsh-ol-hud-border-subtle); flex-shrink: 0; }
+      .dsh-ol-board-ovsub.top { border-top: none; border-bottom: 1px solid var(--dsh-ol-hud-border-subtle); padding: 8px 12px; }
+      .dsh-ol-board-ovlbl { font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-ink-muted); letter-spacing: 0.02em; }
+      .dsh-ol-board-ovfilt { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 7px; background: var(--dsh-ol-hud-surface-subtle); }
+      .dsh-ol-board-ovfbtn { border: none; background: transparent; color: var(--dsh-ol-hud-ink-muted); font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-medium); padding: 2px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-ovfbtn:hover { color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-ovfbtn.active { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); font-weight: var(--dsh-ol-fw-semibold); }
+      .dsh-ol-board-swlist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dsh-ol-hud-border-strong) transparent; }
+      .dsh-ol-board-swrow { display: flex; align-items: flex-start; gap: 10px; padding: 8px 9px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; min-width: 0; }
+      .dsh-ol-board-swrow:hover { background: var(--dsh-ol-hud-surface-hover); }
+      .dsh-ol-board-swrow.current { background: var(--dsh-ol-hud-surface-active); border-color: var(--dsh-ol-hud-border); }
+      .dsh-ol-board-swthumb { flex-shrink: 0; width: 80px; height: 48px; border-radius: 7px; background: var(--dsh-ol-hud-surface-subtle); border: 1px solid var(--dsh-ol-hud-border-muted); overflow: hidden; margin-top: 1px; transition: border-color 0.14s ease, background 0.14s ease; }
+      .dsh-ol-board-swrow:hover .dsh-ol-board-swthumb { border-color: var(--dsh-ol-hud-border-strong); background: var(--dsh-ol-hud-surface-hover); }
+      .dsh-ol-board-swrow.current .dsh-ol-board-swthumb { border-color: color-mix(in srgb, var(--dsh-ol-hud-blue-solid) 55%, transparent); background: color-mix(in srgb, var(--dsh-ol-hud-blue-solid) 8%, transparent); }
+      .dsh-ol-board-beat { cursor: pointer; outline: none; }
+      .dsh-ol-board-beat-ring { fill: color-mix(in srgb, var(--dsh-ol-hud-ink) 12%, transparent); stroke: var(--dsh-ol-hud-ink-faint); stroke-width: 0.9; opacity: 0; transition: opacity 0.12s ease; }
+      .dsh-ol-board-beat:hover .dsh-ol-board-beat-ring, .dsh-ol-board-beat:focus-visible .dsh-ol-board-beat-ring { opacity: 1; }
+      .dsh-ol-board-beat.sel .dsh-ol-board-beat-ring { opacity: 1; fill: color-mix(in srgb, var(--dsh-ol-hud-blue-solid) 22%, transparent); stroke: var(--dsh-ol-hud-blue-solid); }
+      .dsh-ol-board-swmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .dsh-ol-board-swtitle { font-size: var(--dsh-ol-fs-md); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-ink); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.38; }
+      .dsh-ol-board-swsub { font-size: var(--dsh-ol-fs-xs); color: var(--dsh-ol-hud-ink-faint); white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+      .dsh-ol-board-swws { font-family: var(--dsh-ol-font-mono); font-weight: var(--dsh-ol-fw-medium); color: var(--dsh-ol-hud-ink-secondary); }
+      .dsh-ol-board-swsep { margin: 0 5px; color: var(--dsh-ol-hud-ink-sep); }
+      .dsh-ol-board-ipivot { margin-top: 3px; width: 100%; border: 1px solid var(--dsh-ol-hud-amber-border); border-left: 2px solid var(--dsh-ol-hud-amber-bar); background: var(--dsh-ol-hud-amber-bg); color: var(--dsh-ol-hud-amber); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: var(--dsh-ol-fs-xs); line-height: 1.45; text-align: left; cursor: pointer; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+      .dsh-ol-board-ipivot:hover { background: var(--dsh-ol-hud-amber-bg-hover); border-color: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 42%, transparent); }
+      .dsh-ol-board-ipivot.active { background: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 24%, transparent); border-color: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 56%, transparent); color: var(--dsh-ol-hud-amber-strong); }
+      .dsh-ol-board-swfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--dsh-ol-hud-border-subtle); background: var(--dsh-ol-hud-foot-bg); flex-shrink: 0; }
+      .dsh-ol-board-swfbtn { border: 1px solid var(--dsh-ol-hud-border-chip); background: var(--dsh-ol-hud-surface-subtle); color: var(--dsh-ol-hud-ink-body); border-radius: 7px; height: 24px; padding: 0 10px; font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-medium); cursor: pointer; white-space: nowrap; }
+      .dsh-ol-board-swfbtn:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-swfh { font-size: var(--dsh-ol-fs-xs); color: var(--dsh-ol-hud-ink-faint); }
+      .dsh-ol-board-lrail { --dsh-ol-rail-top: 12px; position: absolute; left: 12px; top: var(--dsh-ol-rail-top, 12px); z-index: 15; width: 104px; max-height: calc(100% - var(--dsh-ol-rail-top, 12px) - 24px); display: flex; flex-direction: column; padding: 6px; border-radius: 14px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); overflow: visible; transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+      .dsh-ol-board-lrailhead { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 1px 2px 5px; margin-bottom: 5px; border-bottom: 1px solid var(--dsh-ol-hud-border-subtle); flex-shrink: 0; }
+      .dsh-ol-board-lrailtitle { font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-ink-muted); white-space: nowrap; }
+      .dsh-ol-board-lrailacts { display: inline-flex; align-items: center; gap: 1px; flex-shrink: 0; }
+      .dsh-ol-board-lrailbtn { width: 20px; height: 20px; border: none; border-radius: 6px; background: transparent; color: var(--dsh-ol-hud-ink-muted); font-size: var(--dsh-ol-fs-md); line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
+      .dsh-ol-board-lrailbtn:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-lrailbtn svg { width: 11px; height: 11px; }
+      .dsh-ol-board-lraillist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+      .dsh-ol-board-lraillist::-webkit-scrollbar { display: none; }
+      .dsh-ol-board-lrailitem { display: flex; flex-direction: column; align-items: center; padding: 3px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; flex-shrink: 0; transition: background 0.12s ease, border-color 0.12s ease; }
+      .dsh-ol-board-lrailitem:hover { background: var(--dsh-ol-hud-surface-hover); }
+      .dsh-ol-board-lrailitem.current { background: var(--dsh-ol-hud-blue-bg); border-color: var(--dsh-ol-hud-blue-border); }
+      .dsh-ol-board-lrailitem .dsh-ol-board-swthumb { margin-top: 0; }
+      .dsh-ol-board-lrailitem.current .dsh-ol-board-swthumb { border-color: color-mix(in srgb, var(--dsh-ol-hud-blue-solid) 65%, transparent); background: color-mix(in srgb, var(--dsh-ol-hud-blue-solid) 10%, transparent); }
+      .dsh-ol-board-rtip { position: absolute; left: calc(100% + 8px); top: 32px; z-index: 30; max-width: 240px; width: max-content; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); pointer-events: none; }
+      .dsh-ol-board-rtiptitle { font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-ink); line-height: 1.35; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-board-rtipws { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-hud-ink-secondary); line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-board-rtipsub { font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-hud-ink-faint); line-height: 1.3; }
+      .dsh-ol-board-dhandle { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 44px; height: 13px; border: none; padding: 0 0 5px; background: transparent; z-index: 13; display: inline-flex; align-items: flex-end; justify-content: center; cursor: pointer; transition: opacity 0.18s ease; }
+      .dsh-ol-board-dhpill { width: 36px; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--dsh-ol-text) 28%, transparent); transition: background 0.14s ease, transform 0.18s ease; }
+      .dsh-ol-board-dhandle:hover .dsh-ol-board-dhpill, .dsh-ol-board-dhandle:focus-visible .dsh-ol-board-dhpill { background: color-mix(in srgb, var(--dsh-ol-text) 50%, transparent); transform: scaleX(1.16); }
+      .dsh-ol-board-dhandle.faded { opacity: 0; pointer-events: none; }
+      .dsh-ol-board-dockwrap { position: absolute; bottom: 10px; left: 50%; transform: translate(-50%, calc(100% + 20px)); opacity: 0; z-index: 14; display: flex; flex-direction: column; align-items: center; max-width: calc(100% - 14px); pointer-events: none; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease; }
+      .dsh-ol-board-dockwrap.revealed { transform: translate(-50%, 0); opacity: 1; }
+      .dsh-ol-board-dockwrap:not(.revealed) > * { pointer-events: none; }
+      .dsh-ol-board-dockwrap.revealed > * { pointer-events: auto; }
+      @media (prefers-reduced-motion: reduce) { .dsh-ol-board-hudbar, .dsh-ol-board-thandle, .dsh-ol-board-thpill, .dsh-ol-board-lrail, .dsh-ol-board-dockwrap, .dsh-ol-board-dhandle, .dsh-ol-board-dhpill { transition: none; } }
+      @container dsh-ol-shell (max-width: 600px) {
+        .dsh-ol-board-vdiv { display: none; }
+        .dsh-ol-board-crumb { flex: 1 0 100%; }
+        .dsh-ol-board-chips { width: 100%; padding-top: 4px; border-top: 1px solid var(--dsh-ol-hud-border-subtle); }
       }
-      .dsh-ol-board-crumb { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; height: auto; max-width: min(460px, calc(100vw - 32px)); padding: 5px 11px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.14); background: rgba(36,36,34,0.92); color: #f3f2ed; font-family: inherit; font-size: var(--dsh-ol-fs-sm); font-weight: var(--dsh-ol-fw-medium); box-shadow: 0 6px 20px rgba(0,0,0,0.22); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer; white-space: normal; overflow: hidden; }
-      .dsh-ol-board-crumb:hover, .dsh-ol-board-crumb.open { background: rgba(28,28,26,0.96); border-color: rgba(255,255,255,0.24); }
-      .dsh-ol-board-ctrail { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; row-gap: 2px; min-width: 0; overflow: visible; }
-      .dsh-ol-board-cseg { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; color: rgba(243,242,237,0.88); }
-      .dsh-ol-board-cseg.root { color: rgba(243,242,237,0.62); font-weight: var(--dsh-ol-fw-regular); }
-      .dsh-ol-board-cseg.leaf { color: #ffffff; font-weight: var(--dsh-ol-fw-semibold); }
-      .dsh-ol-board-csep2 { color: rgba(243,242,237,0.34); font-size: var(--dsh-ol-fs-2xs); flex-shrink: 0; }
-      .dsh-ol-board-hudchip { height: 22px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 90%, transparent); color: var(--dsh-ol-sec); font-family: inherit; font-size: var(--dsh-ol-fs-2xs); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-      .dsh-ol-board-hudchip:hover { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); }
-      .dsh-ol-board-hudchip svg { width: 10px; height: 10px; flex-shrink: 0; }
-      .dsh-ol-board-hudchip.current { border-color: var(--dsh-ol-b-blue-border); color: var(--dsh-ol-b-blue); }
-      .dsh-ol-board-hudchip.live { border-color: var(--dsh-ol-b-green-border); color: var(--dsh-ol-b-green); }
-      .dsh-ol-board-hudchip.attention { border-color: var(--dsh-ol-b-red-border); color: var(--dsh-ol-b-red); }
-      .dsh-ol-board-hudchip.pivots { border-color: var(--dsh-ol-b-orange-border); color: var(--dsh-ol-b-orange); }
-      .dsh-ol-board-hudchip.outcome { border-color: var(--dsh-ol-b-green-border); color: var(--dsh-ol-b-green); }
-      .dsh-ol-board-dpill { padding: 2px 9px; border-radius: 999px; border: 1px dashed var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 90%, transparent); color: var(--dsh-ol-muted); font-size: var(--dsh-ol-fs-2xs); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(6px); }
-      .dsh-ol-board-swpop { width: min(340px, calc(100vw - 24px)); max-height: min(380px, 56vh); display: flex; flex-direction: column; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(32,32,30,0.96); color: #f3f2ed; box-shadow: 0 18px 46px rgba(0,0,0,0.36); backdrop-filter: blur(16px); overflow: hidden; }
-      .dsh-ol-board-swlist { display: flex; flex-direction: column; gap: 2px; padding: 6px; overflow-y: auto; }
-      .dsh-ol-board-swrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; cursor: pointer; min-width: 0; }
-      .dsh-ol-board-swrow:hover { background: rgba(255,255,255,0.08); }
-      .dsh-ol-board-swrow.current { background: rgba(255,255,255,0.13); }
-      .dsh-ol-board-swthumb { flex-shrink: 0; width: 80px; height: 48px; border-radius: 6px; overflow: hidden; }
-      .dsh-ol-board-swmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-      .dsh-ol-board-swtitle { font-size: var(--dsh-ol-fs-sm); font-weight: var(--dsh-ol-fw-semibold); color: #f7f6f2; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
-      .dsh-ol-board-swsub { font-size: var(--dsh-ol-fs-2xs); color: rgba(243,242,237,0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .dsh-ol-board-swfoot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid rgba(255,255,255,0.09); background: rgba(0,0,0,0.16); }
-      .dsh-ol-board-swfbtn { border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: rgba(243,242,237,0.88); border-radius: 6px; height: 22px; padding: 0 9px; font-family: inherit; font-size: var(--dsh-ol-fs-2xs); cursor: pointer; }
-      .dsh-ol-board-swfbtn:hover { background: rgba(255,255,255,0.14); color: #ffffff; }
-      .dsh-ol-board-pfloat { max-width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 4px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--dsh-ol-border-strong); background: color-mix(in srgb, var(--dsh-ol-bg) 94%, transparent); box-shadow: 0 8px 24px rgba(0,0,0,0.14); backdrop-filter: blur(10px); }
-      .dsh-ol-board-dockwrap { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; flex-direction: column; align-items: center; max-width: calc(100% - 14px); pointer-events: none; }
-      .dsh-ol-board-dockwrap > * { pointer-events: auto; }
-      .dsh-ol-board-dock { display: inline-flex; align-items: center; gap: 3px; height: 34px; padding: 0 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(36,36,34,0.92); color: #f3f2ed; box-shadow: 0 8px 26px rgba(0,0,0,0.28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; }
-      .dsh-ol-board-dbtn { width: 22px; height: 22px; border: none; background: transparent; color: rgba(243,242,237,0.78); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
-      .dsh-ol-board-dbtn:hover:not(:disabled) { background: rgba(255,255,255,0.12); color: #ffffff; }
+      .dsh-ol-board-dock { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 34px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-bar-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); max-width: 100%; }
+      .dsh-ol-board-dock::after { content: ''; position: absolute; left: 0; right: 0; bottom: -16px; height: 16px; }
+      .dsh-ol-board-dbtn { width: 22px; height: 22px; border: none; background: transparent; color: var(--dsh-ol-hud-ink-secondary); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+      .dsh-ol-board-dbtn:hover:not(:disabled) { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
       .dsh-ol-board-dbtn:disabled { opacity: 0.35; cursor: default; }
       .dsh-ol-board-ticks { display: inline-flex; align-items: center; height: 24px; gap: 2.5px; padding: 0 4px; cursor: pointer; touch-action: none; max-width: 160px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
       .dsh-ol-board-ticks::-webkit-scrollbar { display: none; }
-      .dsh-ol-board-tick { width: 2.5px; height: 10px; border: none; padding: 0; border-radius: 999px; background: rgba(243,242,237,0.38); cursor: pointer; flex-shrink: 0; transition: height 0.12s ease, background 0.12s ease, width 0.12s ease; }
-      .dsh-ol-board-tick.ok { background: #7eb598; }
-      .dsh-ol-board-tick.attention { background: #dc827e; }
-      .dsh-ol-board-tick.active { background: #80a9d8; }
-      .dsh-ol-board-tick.pivot { background: #d49658; }
+      .dsh-ol-board-tick { width: 2.5px; height: 10px; border: none; padding: 0; border-radius: 999px; background: color-mix(in srgb, var(--dsh-ol-hud-ink) 38%, transparent); cursor: pointer; flex-shrink: 0; transition: height 0.12s ease, background 0.12s ease, width 0.12s ease; }
+      .dsh-ol-board-tick.ok { background: var(--dsh-ol-hud-green-solid); }
+      .dsh-ol-board-tick.attention { background: var(--dsh-ol-hud-red-solid); }
+      .dsh-ol-board-tick.active { background: var(--dsh-ol-hud-blue-solid); }
+      .dsh-ol-board-tick.pivot { background: var(--dsh-ol-hud-amber-bar); }
       .dsh-ol-board-tick.hover { height: 17px; width: 3px; }
-      .dsh-ol-board-tick.sel { height: 20px; width: 3.5px; background: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,0.28); }
-      .dsh-ol-board-dcount { border: none; background: transparent; color: rgba(243,242,237,0.86); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); padding: 0 4px; height: 22px; border-radius: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-      .dsh-ol-board-dcount:hover { background: rgba(255,255,255,0.1); color: #fff; }
-      .dsh-ol-board-dsep { width: 1px; height: 14px; background: rgba(255,255,255,0.16); margin: 0 2px; flex-shrink: 0; }
-      .dsh-ol-board-zbtn { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: none; background: transparent; color: rgba(243,242,237,0.88); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); border-radius: 999px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-      .dsh-ol-board-zbtn:hover, .dsh-ol-board-zbtn.open { background: rgba(255,255,255,0.14); color: #fff; }
-      .dsh-ol-board-scrub { position: absolute; bottom: 44px; width: 212px; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(30,30,28,0.96); box-shadow: 0 12px 30px rgba(0,0,0,0.36); overflow: hidden; pointer-events: none; z-index: 20; }
+      .dsh-ol-board-tick.sel { height: 20px; width: 3.5px; background: var(--dsh-ol-hud-ink); box-shadow: 0 0 0 1px var(--dsh-ol-hud-border-strong); }
+      .dsh-ol-board-dcount { border: none; background: transparent; color: var(--dsh-ol-hud-ink-body); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); padding: 0 4px; height: 22px; border-radius: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+      .dsh-ol-board-dcount:hover { background: var(--dsh-ol-hud-surface-hover); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-dsep { width: 1px; height: 14px; background: var(--dsh-ol-hud-border-chip); margin: 0 2px; flex-shrink: 0; }
+      .dsh-ol-board-zbtn { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: none; background: transparent; color: var(--dsh-ol-hud-ink-body); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); border-radius: 999px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+      .dsh-ol-board-zbtn:hover, .dsh-ol-board-zbtn.open { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-scrub { position: absolute; bottom: 44px; width: 212px; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); box-shadow: var(--dsh-ol-hud-shadow); overflow: hidden; pointer-events: none; z-index: 20; }
       .dsh-ol-board-scrubbody { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; border-left: 3px solid var(--blk-fg, var(--dsh-ol-border-strong)); }
       .dsh-ol-board-scrubhead { display: flex; align-items: center; gap: 4px; }
       .dsh-ol-board-scrubtitle { font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); line-height: var(--dsh-ol-lh-snug); text-wrap: balance; color: var(--dsh-ol-text); display: block; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
       .dsh-ol-board-scrubdesc { font-size: var(--dsh-ol-fs-xs); line-height: var(--dsh-ol-lh-snug); color: var(--dsh-ol-sec); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      .dsh-ol-board-scrubfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; font-size: var(--dsh-ol-fs-2xs); color: rgba(243,242,237,0.88); }
+      .dsh-ol-board-scrubfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-hud-ink-body); }
       .dsh-ol-board-scrubfootl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-      .dsh-ol-board-zpop { position: absolute; right: 0; bottom: 44px; width: 192px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(34,34,32,0.96); color: #f3f2ed; box-shadow: 0 14px 34px rgba(0,0,0,0.36); backdrop-filter: blur(14px); z-index: 20; }
-      .dsh-ol-board-zprow { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px; border-radius: 7px; background: rgba(255,255,255,0.06); }
-      .dsh-ol-board-zpbtn { width: 26px; height: 24px; border: none; background: transparent; color: rgba(243,242,237,0.88); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-      .dsh-ol-board-zpbtn:hover { background: rgba(255,255,255,0.12); color: #fff; }
-      .dsh-ol-board-zppct { flex: 1; height: 24px; border: none; background: transparent; color: #fff; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-xs); cursor: pointer; border-radius: 5px; }
+      .dsh-ol-board-zpop { position: absolute; right: 0; bottom: 44px; width: 192px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); z-index: 20; }
+      .dsh-ol-board-zprow { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px; border-radius: 7px; background: var(--dsh-ol-hud-surface-subtle); }
+      .dsh-ol-board-zpbtn { width: 26px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-hud-ink-body); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+      .dsh-ol-board-zpbtn:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
+      .dsh-ol-board-zppct { flex: 1; height: 24px; border: none; background: transparent; color: var(--dsh-ol-hud-ink); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-xs); cursor: pointer; border-radius: 5px; }
       .dsh-ol-board-zppresets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
-      .dsh-ol-board-zppreset { border: 1px solid rgba(255,255,255,0.10); background: transparent; color: rgba(243,242,237,0.78); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); height: 22px; border-radius: 5px; cursor: pointer; }
-      .dsh-ol-board-zppreset.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.28); color: #fff; font-weight: var(--dsh-ol-fw-semibold); }
-      .dsh-ol-board-zpseg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 7px; background: rgba(255,255,255,0.06); }
-      .dsh-ol-board-zpsegbtn { border: none; background: transparent; color: rgba(243,242,237,0.72); font-family: inherit; font-size: var(--dsh-ol-fs-2xs); height: 22px; border-radius: 5px; cursor: pointer; }
-      .dsh-ol-board-zpsegbtn.active { background: rgba(255,255,255,0.20); color: #fff; font-weight: var(--dsh-ol-fw-semibold); }
-      .dsh-ol-board-zpacts { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgba(255,255,255,0.10); padding-top: 5px; }
-      .dsh-ol-board-zpitem { border: none; background: transparent; color: rgba(243,242,237,0.88); font-family: inherit; font-size: var(--dsh-ol-fs-xs); height: 26px; padding: 0 7px; border-radius: 6px; display: flex; align-items: center; gap: 7px; cursor: pointer; text-align: left; }
-      .dsh-ol-board-zpitem:hover { background: rgba(255,255,255,0.12); color: #fff; }
+      .dsh-ol-board-zppreset { border: 1px solid var(--dsh-ol-hud-border-muted); background: transparent; color: var(--dsh-ol-hud-ink-secondary); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); height: 22px; border-radius: 5px; cursor: pointer; }
+      .dsh-ol-board-zppreset.active { background: var(--dsh-ol-hud-surface-selected); border-color: var(--dsh-ol-hud-border-strong); color: var(--dsh-ol-hud-ink); font-weight: var(--dsh-ol-fw-semibold); }
+      .dsh-ol-board-zpseg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 7px; background: var(--dsh-ol-hud-surface-subtle); }
+      .dsh-ol-board-zpsegbtn { border: none; background: transparent; color: var(--dsh-ol-hud-ink-muted); font-family: inherit; font-size: var(--dsh-ol-fs-2xs); height: 22px; border-radius: 5px; cursor: pointer; }
+      .dsh-ol-board-zpsegbtn.active { background: var(--dsh-ol-hud-surface-selected); color: var(--dsh-ol-hud-ink); font-weight: var(--dsh-ol-fw-semibold); }
+      .dsh-ol-board-zpacts { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--dsh-ol-hud-border-muted); padding-top: 5px; }
+      .dsh-ol-board-zpitem { border: none; background: transparent; color: var(--dsh-ol-hud-ink-body); font-family: inherit; font-size: var(--dsh-ol-fs-xs); height: 26px; padding: 0 7px; border-radius: 6px; display: flex; align-items: center; gap: 7px; cursor: pointer; text-align: left; }
+      .dsh-ol-board-zpitem:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
       .dsh-ol-board-zpitem svg { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.85; }
       .dsh-ol-board-insp { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 9px; border-top: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); max-height: min(260px, 34vh); overflow-y: auto; scrollbar-gutter: stable; }
       .dsh-ol-board-ihead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -1254,6 +1375,19 @@
         boardStatusAttentionCount: "待处理 {n}",
         boardStatusActiveCount: "进行中 {n}",
         boardStatusOpenCount: "待定 {n}",
+        boardOverviewSessions: "会话",
+        boardOverviewStages: "阶段",
+        boardOverviewAllCount: "全部 {n}",
+        boardOverviewPivotsOnly: "仅看转向 {n}",
+        boardOverviewHideSummary: "收起总述",
+        boardOverviewShowSummary: "展开总述",
+        boardOverviewEvoShort: "演进",
+        boardOverviewFootStats: "{groups} 个会话 · {pivots} 处判断转向",
+        boardOverviewStageFootStats: "{groups} 个阶段 · {pivots} 处关键转向",
+        boardRailTitle: "思维链",
+        boardRailExpandTip: "展开总览",
+        boardTopRevealTip: "悬停或点击唤出顶部工具条",
+        boardDockRevealTip: "悬停或点击唤出底部工具条",
         langBtnLabel: "中",
         langAutoTip: "界面语言：自动（当前中文）· 点击切换",
         langLockedTip: "界面语言：已锁定中文 · 点击切换",
@@ -1562,6 +1696,19 @@
         boardStatusAttentionCount: "{n} attention",
         boardStatusActiveCount: "{n} active",
         boardStatusOpenCount: "{n} open",
+        boardOverviewSessions: "Sessions",
+        boardOverviewStages: "Stages",
+        boardOverviewAllCount: "All {n}",
+        boardOverviewPivotsOnly: "Pivots {n}",
+        boardOverviewHideSummary: "Hide summary",
+        boardOverviewShowSummary: "Show summary",
+        boardOverviewEvoShort: "Evolution",
+        boardOverviewFootStats: "{groups} sessions · {pivots} pivots",
+        boardOverviewStageFootStats: "{groups} stages · {pivots} pivots",
+        boardRailTitle: "Chains",
+        boardRailExpandTip: "Expand overview",
+        boardTopRevealTip: "Hover or click to show top toolbar",
+        boardDockRevealTip: "Hover or click to show toolbar",
         langBtnLabel: "EN",
         langAutoTip: "Language: Auto (English) · Click to switch",
         langLockedTip: "Language: English (locked) · Click to switch",
@@ -1787,6 +1934,10 @@
         boardStatusAttentionCount: (n) => bindNumberUnit(formatTpl(d.boardStatusAttentionCount, { n })),
         boardStatusActiveCount: (n) => bindNumberUnit(formatTpl(d.boardStatusActiveCount, { n })),
         boardStatusOpenCount: (n) => bindNumberUnit(formatTpl(d.boardStatusOpenCount, { n })),
+        boardOverviewAllCount: (n) => bindNumberUnit(formatTpl(d.boardOverviewAllCount, { n })),
+        boardOverviewPivotsOnly: (n) => bindNumberUnit(formatTpl(d.boardOverviewPivotsOnly, { n })),
+        boardOverviewFootStats: (groups, pivots) => bindNumberUnit(formatTpl(d.boardOverviewFootStats, { groups, pivots })),
+        boardOverviewStageFootStats: (groups, pivots) => bindNumberUnit(formatTpl(d.boardOverviewStageFootStats, { groups, pivots })),
         boardStageFallback: (n) => formatTpl(d.boardStageFallback, { n }),
         boardCollapsedSummary: (steps, decisions, pivots) => {
           const parts = [];
@@ -3779,10 +3930,14 @@
       const title = String((blk && blk.title) || '').trim();
       const hasSummary = Boolean(blk && blk.summary);
       if (isGlobal) {
+        const wsText = String((blk && (blk.workspaceName || blk.summary)) || '').trim();
         const detailLines = Math.max(1, estimateWrappedLines(title, 24, 6));
-        const detailPad = 12 + detailLines * 19 + 28;
+        const wsDetailLines = wsText ? estimateWrappedLines(wsText, 22, 3) : 0;
+        const subbarDetailH = wsText ? Math.max(24, 6 + wsDetailLines * 15) : 24;
+        const detailPad = 12 + detailLines * 19 + subbarDetailH + 6;
         const macroLines = Math.max(1, estimateWrappedLines(title, 20, 6));
-        const macroPad = 14 + macroLines * 25;
+        const wsMacroLines = wsText ? estimateWrappedLines(wsText, 24, 3) : 0;
+        const macroPad = 14 + macroLines * 25 + (wsText ? 8 + wsMacroLines * 19 : 0);
         return Math.max(BLOCK_PAD_TOP, detailPad, macroPad);
       }
       const detailLines = Math.max(1, estimateWrappedLines(title, 15, 6));
@@ -5188,9 +5343,30 @@
       for (let i = 0; i < vmCards.length; i += 1) {
         if (vmCards[i] && vmCards[i].id) vmCardById.set(vmCards[i].id, vmCards[i]);
       }
+      const vmBlocks = boardVm && Array.isArray(boardVm.blocks) ? boardVm.blocks : [];
+      const vmBlockById = new Map();
+      for (let i = 0; i < vmBlocks.length; i += 1) {
+        if (vmBlocks[i] && vmBlocks[i].id) vmBlockById.set(vmBlocks[i].id, vmBlocks[i]);
+      }
+      const vmPivots = boardVm && Array.isArray(boardVm.pivots) ? boardVm.pivots : [];
+      const pivotNodeIds = new Set();
+      const pivotSessionIds = new Set();
+      for (let i = 0; i < vmPivots.length; i += 1) {
+        const p = vmPivots[i];
+        if (!p || typeof p !== 'object') continue;
+        if (p.nodeId) pivotNodeIds.add(String(p.nodeId));
+        if (p.sessionId) pivotSessionIds.add(String(p.sessionId));
+      }
+      for (let i = 0; i < vmBlocks.length; i += 1) {
+        const fps = vmBlocks[i] && Array.isArray(vmBlocks[i].flowPivots) ? vmBlocks[i].flowPivots : [];
+        for (let j = 0; j < fps.length; j += 1) {
+          if (fps[j] && fps[j].nodeId) pivotNodeIds.add(String(fps[j].nodeId));
+        }
+      }
       const layBlocks = layout && Array.isArray(layout.blocks) ? layout.blocks : [];
       const layCards = layout && Array.isArray(layout.cards) ? layout.cards : [];
-      return layBlocks.map((blk, index) => {
+      const groups = layBlocks.map((blk, index) => {
+        const vmBlk = vmBlockById.get(blk.id) || blk;
         const stepCards = Array.isArray(blk.stepIds) && blk.stepIds.length > 0
           ? blk.stepIds.map((id) => vmCardById.get(id)).filter(Boolean)
           : layCards.filter((c) => c && c.blockId === blk.id);
@@ -5205,6 +5381,99 @@
           else if (tone === 'ok') doneCount += 1;
           else openCount += 1;
         }
+        const rawTR = String(blk.turnRange || vmBlk.turnRange || '').trim();
+        let turnDepth = Math.max(1, stepCards.length);
+        let depthLabel = stepCards.length > 0 ? `${stepCards.length}t` : '';
+        const mTurns = rawTR.match(/^(\d+)\s*t$/i);
+        const mRange = rawTR.match(/^#(\d+)\s*[–-]\s*#?(\d+)$/);
+        const mSingle = rawTR.match(/^#(\d+)$/);
+        if (mTurns) {
+          turnDepth = Math.max(1, Number(mTurns[1]));
+          depthLabel = `${turnDepth}t`;
+        } else if (mRange) {
+          const lo = Number(mRange[1]);
+          const hi = Number(mRange[2]);
+          turnDepth = Math.max(stepCards.length, hi - lo + 1, 1);
+          depthLabel = lo === hi ? `#${lo}` : `#${lo}–${hi}`;
+        } else if (mSingle) {
+          turnDepth = Math.max(stepCards.length, 1);
+          depthLabel = `#${mSingle[1]}`;
+        }
+        const flowPivotIds = new Set();
+        const blkFps = Array.isArray(vmBlk.flowPivots) ? vmBlk.flowPivots : [];
+        for (let i = 0; i < blkFps.length; i += 1) {
+          if (blkFps[i] && blkFps[i].nodeId) flowPivotIds.add(String(blkFps[i].nodeId));
+        }
+        const hasExplicitPivotCard = stepCards.some(
+          (c) => c && (c.stepKind === 'pivot' || pivotNodeIds.has(String(c.id)) || flowPivotIds.has(String(c.id)))
+        );
+        const needsFallbackPivot =
+          !hasExplicitPivotCard &&
+          ((blk.sourceSessionId && pivotSessionIds.has(String(blk.sourceSessionId))) || flowPivotIds.size > 0);
+        const fallbackPivotCard = needsFallbackPivot
+          ? stepCards.find((c) => c && c.why) || stepCards[stepCards.length - 1] || null
+          : null;
+        const rawBeats = stepCards.map((c) => {
+          const tone = classifyCardTone(c);
+          const cid = String(c.id || '');
+          const isPivot = c.stepKind === 'pivot' || pivotNodeIds.has(cid) || flowPivotIds.has(cid) || c === fallbackPivotCard;
+          const isBlocker = tone === 'attention' || c.stepKind === 'blocker';
+          const isDecision =
+            c.stepKind === 'decision' ||
+            (Array.isArray(c.decisionChoices) && c.decisionChoices.some((dc) => dc && dc.chosen));
+          const isQuestion = c.stepKind === 'question' || c.stepKind === 'hypothesis' || (Boolean(c.question) && !c.conclusion);
+          const kind = isBlocker ? 'blocker' : isPivot ? 'pivot' : isDecision ? 'decision' : isQuestion ? 'question' : 'dot';
+          const branch = Boolean(c.isBranch || (Array.isArray(c.subagents) && c.subagents.length > 0));
+          return {
+            cardId: cid,
+            turn: Number(c.turn) || 0,
+            title: String(c.title || '').trim().slice(0, 64),
+            kind,
+            tone,
+            branch
+          };
+        });
+        let sampledBeats = rawBeats;
+        if (rawBeats.length > 7) {
+          const score = (b) => {
+            if (b.kind === 'pivot') return 4;
+            if (b.kind === 'blocker') return 3;
+            if (b.kind === 'decision') return 2;
+            if (b.branch) return 2;
+            if (b.tone === 'active') return 1;
+            return 0;
+          };
+          const midIdx = [];
+          for (let i = 1; i < rawBeats.length - 1; i += 1) midIdx.push(i);
+          midIdx.sort((a, b) => score(rawBeats[b]) - score(rawBeats[a]) || a - b);
+          const picked = [0, ...midIdx.slice(0, 5), rawBeats.length - 1].sort((a, b) => a - b);
+          sampledBeats = picked.map((i) => rawBeats[i]);
+        }
+        let baseY = 0.56;
+        let pivotSeen = 0;
+        const beats = sampledBeats.length > 0
+          ? sampledBeats.map((b) => {
+              let y = baseY;
+              if (b.kind === 'pivot') {
+                pivotSeen += 1;
+                y = pivotSeen % 2 === 1 ? 0.26 : 0.44;
+                baseY = pivotSeen % 2 === 1 ? 0.34 : 0.48;
+              } else if (b.kind === 'blocker') {
+                y = Math.min(0.7, baseY + 0.14);
+              }
+              return { cardId: b.cardId, turn: b.turn, title: b.title, kind: b.kind, tone: b.tone, y: Math.round(y * 100) / 100, branch: b.branch };
+            })
+          : [{ cardId: '', turn: 0, title: '', kind: 'dot', tone: 'neutral', y: 0.52, branch: false }];
+        const hasPivotBeat = beats.some((b) => b.kind === 'pivot');
+        const statusTone = attentionCount > 0
+          ? 'attention'
+          : activeCount > 0 || Boolean(vmBlk.hasDoing) || vmBlk.bucket === 'active'
+            ? 'active'
+            : (hasPivotBeat && doneCount < stepCards.length) || blk.phase === 'pivot'
+              ? 'pivot'
+              : doneCount > 0 && (doneCount >= stepCards.length || vmBlk.bucket === 'settled')
+                ? 'ok'
+                : 'neutral';
         let miniRects = [];
         if (!blk.isCollapsed) {
           const visible = layCards.filter((c) => c && c.blockId === blk.id).slice(0, 10);
@@ -5240,6 +5509,7 @@
           isActive: Boolean(blk.isActive),
           isCollapsed: Boolean(blk.isCollapsed),
           sourceSessionId: String(blk.sourceSessionId || ''),
+          workspaceName: String(blk.workspaceName || vmBlk.workspaceName || blk.summary || '').trim(),
           summary: String(blk.summary || ''),
           turnRange: String(blk.turnRange || ''),
           cardCount: stepCards.length,
@@ -5247,13 +5517,234 @@
           attentionCount,
           activeCount,
           openCount,
+          turnDepth,
+          depthRatio: 1,
+          depthLabel,
+          statusTone,
+          beats,
           miniRects
         };
       });
+      const maxTurnDepth = Math.max(1, ...groups.map((g) => g.turnDepth));
+      for (let i = 0; i < groups.length; i += 1) {
+        groups[i].depthRatio = Math.round(clamp(groups[i].turnDepth / maxTurnDepth, 0.14, 1) * 1000) / 1000;
+      }
+      return groups;
     }
 
     return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
     })();
+
+    // Zero-import pure view-model & sparkline geometry helpers for the dark frosted Board HUD.
+    // Shared across AGY, Codex, WorkBuddy (wrapped as window.__OUTLINE_BOARD_HUD_MODEL__) and mirrored verbatim in dsh/dsh-client.js.
+
+    const HUD_TONE_COLORS = {
+      attention: '#dc827e',
+      active: '#80a9d8',
+      ok: '#7eb598',
+      pivot: '#e2a86b',
+      question: '#9fb3c8',
+      neutral: 'rgba(244,243,238,0.56)'
+    };
+
+    const HANDLE_HIT_WIDTH_PX = 44;
+    const HANDLE_HIT_HEIGHT_PX = 13;
+    const DOCK_HIDE_DELAY_MS = 280;
+    const LEFT_RAIL_WIDTH_PX = 104;
+    const LEFT_RAIL_OFFSET_PX = 12;
+
+    function computeDockRevealState({
+      handleHovered = false,
+      hoveringDock = false,
+      focusWithin = false,
+      scrubDragging = false,
+      zoomPopOpen = false
+    } = {}) {
+      return Boolean(handleHovered || hoveringDock || focusWithin || scrubDragging || zoomPopOpen);
+    }
+
+    function computeTopHudRevealState({
+      handleHovered = false,
+      hoveringTop = false,
+      focusWithin = false,
+      overviewSheetOpen = false
+    } = {}) {
+      return Boolean(handleHovered || hoveringTop || focusWithin || overviewSheetOpen);
+    }
+
+    function isPointInHandleZone(vpRect, clientX, clientY, edge = 'top') {
+      if (!vpRect || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return false;
+      const centerX = vpRect.left + vpRect.width / 2;
+      const halfW = HANDLE_HIT_WIDTH_PX / 2 + 4;
+      if (Math.abs(clientX - centerX) > halfW) return false;
+      const reachY = HANDLE_HIT_HEIGHT_PX + 4;
+      if (edge === 'bottom') {
+        return clientY <= vpRect.bottom && clientY >= vpRect.bottom - reachY;
+      }
+      return clientY >= vpRect.top && clientY <= vpRect.top + reachY;
+    }
+
+    function computeLeftRailTopOffset({
+      viewportW = 0,
+      topHudRevealed = false,
+      cmdWidth = 0,
+      cmdHeight = 0
+    } = {}) {
+      const vw = Math.max(0, Number(viewportW) || 0);
+      const baseTop = vw > 0 && vw <= 420 ? 8 : 12;
+      if (!topHudRevealed) return baseTop;
+      const railLeft = vw > 0 && vw <= 420 ? 8 : 12;
+      const effCmdW = cmdWidth > 0 ? cmdWidth : Math.min(680, Math.max(0, vw - baseTop * 2));
+      const cmdLeftRel = vw > 0 ? (vw - effCmdW) / 2 : 0;
+      if (cmdLeftRel >= railLeft + LEFT_RAIL_WIDTH_PX + 8) return baseTop;
+      return baseTop + (cmdHeight > 0 ? Math.ceil(cmdHeight) : 40) + 8;
+    }
+
+    function computeLeftRailClearance(viewportW, measuredRailRightPx = 0) {
+      const vw = Math.max(0, Number(viewportW) || 0);
+      const raw = measuredRailRightPx > 0
+        ? Math.ceil(measuredRailRightPx + 10)
+        : LEFT_RAIL_OFFSET_PX + LEFT_RAIL_WIDTH_PX + 10;
+      return vw > 0 ? Math.min(Math.round(vw * 0.42), raw) : raw;
+    }
+
+    function getHudToneColor(tone) {
+      return HUD_TONE_COLORS[tone] || HUD_TONE_COLORS.neutral;
+    }
+
+    function getHudBeatColor(beat) {
+      if (!beat) return HUD_TONE_COLORS.neutral;
+      if (beat.kind === 'pivot') return HUD_TONE_COLORS.pivot;
+      if (beat.kind === 'blocker' || beat.tone === 'attention') return HUD_TONE_COLORS.attention;
+      if (beat.tone === 'active') return HUD_TONE_COLORS.active;
+      if (beat.tone === 'ok') return HUD_TONE_COLORS.ok;
+      if (beat.kind === 'question') return HUD_TONE_COLORS.question;
+      return HUD_TONE_COLORS.neutral;
+    }
+
+    function getBeatKindLabel(kind, isZh) {
+      if (kind === 'pivot') return isZh ? '转向' : 'Pivot';
+      if (kind === 'blocker') return isZh ? '阻塞' : 'Blocker';
+      if (kind === 'decision') return isZh ? '定论' : 'Decision';
+      if (kind === 'question') return isZh ? '提问' : 'Question';
+      return isZh ? '推进' : 'Step';
+    }
+
+    function buildTrajectorySparklineModel(group, opts = {}) {
+      const g = group && typeof group === 'object' ? group : {};
+      const selectedCardId = opts && opts.selectedCardId ? String(opts.selectedCardId) : '';
+      const fmtTurn = opts && typeof opts.formatTurn === 'function' ? opts.formatTurn : (t) => `#${t}`;
+      const isZh = opts && opts.isZh !== undefined ? Boolean(opts.isZh) : true;
+      const rawBeats = Array.isArray(g.beats) && g.beats.length > 0
+        ? g.beats
+        : [{ cardId: '', turn: 0, title: '', kind: 'dot', tone: 'neutral', y: 0.52, branch: false }];
+      const n = rawBeats.length;
+      const hitR = n >= 6 ? 4.8 : 6.0;
+      const hasInteractiveBeat = rawBeats.some((b) => Boolean(b && b.cardId));
+      const left = 10;
+      const right = 70;
+      const top = 7;
+      const plotH = 28;
+      const pts = rawBeats.map((b, i) => {
+        const x = n === 1 ? 40 : left + (i / (n - 1)) * (right - left);
+        const y = top + (typeof b.y === 'number' ? b.y : 0.52) * plotH;
+        const tip = b && b.cardId
+          ? [b.turn > 0 ? fmtTurn(b.turn) : '', getBeatKindLabel(b.kind, isZh), b.title || ''].filter(Boolean).join(' · ')
+          : '';
+        return {
+          beat: b,
+          x,
+          y,
+          color: getHudBeatColor(b),
+          isSelected: Boolean(selectedCardId && b && b.cardId && selectedCardId === b.cardId),
+          tip,
+          branchX: Math.min(75, x + 2.8),
+          branchY: Math.max(3.5, y - 7.2)
+        };
+      });
+      const polyPath = n > 1
+        ? pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+        : '';
+      return {
+        width: 80,
+        height: 48,
+        hitR,
+        hasInteractiveBeat,
+        polyPath,
+        pts,
+        depthW: Math.max(8, Math.round((Number(g.depthRatio) || 0.3) * 68)),
+        barColor: getHudToneColor(g.statusTone || 'neutral'),
+        depthLabel: String(g.depthLabel || '').trim()
+      };
+    }
+
+    function formatTrajectoryThumbTitle(group, isZh) {
+      const beats = group && Array.isArray(group.beats) ? group.beats : [];
+      const pivotCount = beats.filter((b) => b && b.kind === 'pivot').length;
+      const blockerCount = beats.filter((b) => b && b.kind === 'blocker').length;
+      const hasBranch = beats.some((b) => b && b.branch);
+      const parts = [];
+      if (group && group.depthLabel) parts.push(String(group.depthLabel));
+      if (pivotCount > 0) parts.push(isZh ? `${pivotCount} 转向` : `${pivotCount} pivot${pivotCount > 1 ? 's' : ''}`);
+      if (blockerCount > 0) parts.push(isZh ? `${blockerCount} 阻塞` : `${blockerCount} blocked`);
+      if (hasBranch) parts.push(isZh ? '含子分支' : 'branch');
+      return parts.join(' · ');
+    }
+
+    function buildOverviewPivotIndex({
+      groups = [],
+      pivots = [],
+      layout = null,
+      boardVm = null,
+      isGlobal = false,
+      filter = 'all'
+    } = {}) {
+      const cardBlockMap = new Map();
+      if (layout && layout.cardMap) {
+        for (const [cid, c] of Object.entries(layout.cardMap)) {
+          if (c && c.blockId) cardBlockMap.set(cid, c.blockId);
+        }
+      }
+      if (boardVm && Array.isArray(boardVm.cards)) {
+        for (const c of boardVm.cards) {
+          if (c && c.id && c.blockId && !cardBlockMap.has(c.id)) {
+            cardBlockMap.set(c.id, c.blockId);
+          }
+        }
+      }
+      const pivotsByBlockId = new Map();
+      const unmappedPivots = [];
+      for (const p of Array.isArray(pivots) ? pivots : []) {
+        if (!p) continue;
+        let matched = null;
+        if (isGlobal && p.sessionId) {
+          matched = groups.find((g) => g.sourceSessionId && g.sourceSessionId === p.sessionId) || null;
+        }
+        if (!matched && p.nodeId) {
+          const bid = cardBlockMap.get(p.nodeId);
+          if (bid) matched = groups.find((g) => g.blockId === bid) || null;
+        }
+        if (matched) {
+          let arr = pivotsByBlockId.get(matched.blockId);
+          if (!arr) {
+            arr = [];
+            pivotsByBlockId.set(matched.blockId, arr);
+          }
+          arr.push(p);
+        } else {
+          unmappedPivots.push(p);
+        }
+      }
+      let groupsWithPivotsCount = 0;
+      for (const g of groups) {
+        if ((pivotsByBlockId.get(g.blockId) || []).length > 0) groupsWithPivotsCount += 1;
+      }
+      const effectiveFilter = filter === 'pivots' && groupsWithPivotsCount > 0 ? 'pivots' : 'all';
+      const visibleGroups = effectiveFilter === 'pivots'
+        ? groups.filter((g) => (pivotsByBlockId.get(g.blockId) || []).length > 0)
+        : groups;
+      return { pivotsByBlockId, unmappedPivots, groupsWithPivotsCount, effectiveFilter, visibleGroups };
+    }
 
     function AttentionRuler({
       ruler,
@@ -5780,11 +6271,35 @@
       const [selectedId, setSelectedId] = useState(null);
       const [hoveredId, setHoveredId] = useState(null);
       const [scrubHoverIdx, setScrubHoverIdx] = useState(-1);
-      const [switcherOpen, setSwitcherOpen] = useState(false);
+      const [overviewSheetOpen, setOverviewSheetOpen] = useState(false);
+      const [focusedBlockId, setFocusedBlockId] = useState(null);
+      const [railTopPx, setRailTopPx] = useState(12);
+      const [hoveredRailItem, setHoveredRailItem] = useState(null);
+      const [narrativeCollapsed, setNarrativeCollapsed] = useState(false);
+      const [overviewListFilter, setOverviewListFilter] = useState('all');
       const [zoomPopOpen, setZoomPopOpen] = useState(false);
-      const [pivotsDrawerOpen, setPivotsDrawerOpen] = useState(null);
+      const [topHudRevealed, setTopHudRevealed] = useState(false);
+      const [dockRevealed, setDockRevealed] = useState(false);
       const ticksTrackRef = useRef(null);
       const scrubDragRef = useRef(null);
+      const railRef = useRef(null);
+      const overviewSheetOpenRef = useRef(false);
+      const topHudRevealedRef = useRef(false);
+      const topHandleRef = useRef(false);
+      const topHoverRef = useRef(false);
+      const topFocusRef = useRef(false);
+      const topHideTimerRef = useRef(null);
+      const dockRevealedRef = useRef(false);
+      const dockHandleRef = useRef(false);
+      const dockHoverRef = useRef(false);
+      const dockFocusRef = useRef(false);
+      const scrubDraggingRef = useRef(false);
+      const zoomPopOpenRef = useRef(false);
+      const dockHideTimerRef = useRef(null);
+      overviewSheetOpenRef.current = Boolean(overviewSheetOpen);
+      topHudRevealedRef.current = topHudRevealed;
+      dockRevealedRef.current = dockRevealed;
+      zoomPopOpenRef.current = zoomPopOpen;
       const [isPanning, setIsPanning] = useState(false);
       const [camAnimating, setCamAnimating] = useState(false);
       const [pulseTarget, setPulseTarget] = useState({ blockId: null, cardId: null });
@@ -5846,9 +6361,91 @@
         setCam(bounded);
       }, [vpSize.w, vpSize.h]);
 
+      const syncDockVisibility = useCallback((optsVis = {}) => {
+        const show = computeDockRevealState({
+          handleHovered: dockHandleRef.current,
+          hoveringDock: dockHoverRef.current,
+          focusWithin: dockFocusRef.current,
+          scrubDragging: scrubDraggingRef.current,
+          zoomPopOpen: zoomPopOpenRef.current
+        });
+        if (dockHideTimerRef.current) {
+          clearTimeout(dockHideTimerRef.current);
+          dockHideTimerRef.current = null;
+        }
+        if (show) {
+          dockRevealedRef.current = true;
+          setDockRevealed(true);
+        } else if (optsVis.immediate) {
+          dockRevealedRef.current = false;
+          setDockRevealed(false);
+        } else {
+          dockHideTimerRef.current = setTimeout(() => {
+            dockHideTimerRef.current = null;
+            const stillShow = computeDockRevealState({
+              handleHovered: dockHandleRef.current,
+              hoveringDock: dockHoverRef.current,
+              focusWithin: dockFocusRef.current,
+              scrubDragging: scrubDraggingRef.current,
+              zoomPopOpen: zoomPopOpenRef.current
+            });
+            if (!stillShow) {
+              dockRevealedRef.current = false;
+              setDockRevealed(false);
+            }
+          }, DOCK_HIDE_DELAY_MS);
+        }
+      }, []);
+
+      const syncTopHudVisibility = useCallback((optsVis = {}) => {
+        const show = computeTopHudRevealState({
+          handleHovered: topHandleRef.current,
+          hoveringTop: topHoverRef.current,
+          focusWithin: topFocusRef.current,
+          overviewSheetOpen: overviewSheetOpenRef.current
+        });
+        if (topHideTimerRef.current) {
+          clearTimeout(topHideTimerRef.current);
+          topHideTimerRef.current = null;
+        }
+        if (show) {
+          topHudRevealedRef.current = true;
+          setTopHudRevealed(true);
+        } else if (optsVis.immediate) {
+          topHudRevealedRef.current = false;
+          setTopHudRevealed(false);
+        } else {
+          topHideTimerRef.current = setTimeout(() => {
+            topHideTimerRef.current = null;
+            const stillShow = computeTopHudRevealState({
+              handleHovered: topHandleRef.current,
+              hoveringTop: topHoverRef.current,
+              focusWithin: topFocusRef.current,
+              overviewSheetOpen: overviewSheetOpenRef.current
+            });
+            if (!stillShow) {
+              topHudRevealedRef.current = false;
+              setTopHudRevealed(false);
+            }
+          }, DOCK_HIDE_DELAY_MS);
+        }
+      }, []);
+
+      useEffect(() => {
+        overviewSheetOpenRef.current = Boolean(overviewSheetOpen);
+        syncTopHudVisibility();
+      }, [overviewSheetOpen, syncTopHudVisibility]);
+
+      useEffect(() => {
+        zoomPopOpenRef.current = zoomPopOpen;
+        syncDockVisibility();
+      }, [zoomPopOpen, syncDockVisibility]);
+
       useEffect(() => () => {
         if (camAnimTimerRef.current) clearTimeout(camAnimTimerRef.current);
         if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+        if (topHideTimerRef.current) clearTimeout(topHideTimerRef.current);
+        if (dockHideTimerRef.current) clearTimeout(dockHideTimerRef.current);
       }, []);
 
       useEffect(() => {
@@ -5868,13 +6465,36 @@
         setSelectedId(null);
         setHoveredId(null);
         setScrubHoverIdx(-1);
-        setSwitcherOpen(false);
+        setOverviewSheetOpen(false);
+        overviewSheetOpenRef.current = false;
+        setFocusedBlockId(null);
+        setHoveredRailItem(null);
+        setNarrativeCollapsed(false);
+        setOverviewListFilter('all');
         setZoomPopOpen(false);
+        topHandleRef.current = false;
+        topHoverRef.current = false;
+        topFocusRef.current = false;
+        if (topHideTimerRef.current) {
+          clearTimeout(topHideTimerRef.current);
+          topHideTimerRef.current = null;
+        }
+        topHudRevealedRef.current = false;
+        setTopHudRevealed(false);
+        dockHandleRef.current = false;
+        dockHoverRef.current = false;
+        dockFocusRef.current = false;
+        scrubDraggingRef.current = false;
+        if (dockHideTimerRef.current) {
+          clearTimeout(dockHideTimerRef.current);
+          dockHideTimerRef.current = null;
+        }
+        dockRevealedRef.current = false;
+        setDockRevealed(false);
         setModeOverride('');
         setDetailModeOverride('');
         setExpandedClusters(new Set());
         setCollapsedBlockIds(new Set());
-        setPivotsDrawerOpen(null);
         lastFocusedBlockIdRef.current = null;
         attentionIdxRef.current = 0;
         pivotIdxRef.current = 0;
@@ -5927,38 +6547,53 @@
       layoutRef.current = layout;
 
       const getHudSafeInsets = useCallback((w, h) => {
-        const fallbackTop = w > 780 ? 54 : w > 420 ? 80 : 72;
-        const fallbackBot = w > 420 ? 58 : 48;
+        const fallbackTop = 22;
+        const fallbackBot = 22;
         const sidePad = w > 420 ? 16 : 12;
+        const railVisible = !overviewSheetOpenRef.current;
         const vp = vpRef.current;
         if (!vp || typeof vp.getBoundingClientRect !== 'function') {
-          return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
+          return { top: fallbackTop, bottom: fallbackBot, left: railVisible ? computeLeftRailClearance(w, 0) : sidePad, right: sidePad };
         }
         const vpRect = vp.getBoundingClientRect();
         if (!vpRect || vpRect.width < 40 || vpRect.height < 40) {
-          return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
+          return { top: fallbackTop, bottom: fallbackBot, left: railVisible ? computeLeftRailClearance(w, 0) : sidePad, right: sidePad };
         }
         let top = 0;
-        for (const sel of ['.dsh-ol-board-crumb', '.dsh-ol-board-dpill', '.dsh-ol-board-quickhud']) {
-          const el = vp.querySelector(sel);
-          if (!el || typeof el.getBoundingClientRect !== 'function') continue;
-          const r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0 && r.bottom > vpRect.top) {
-            top = Math.max(top, Math.ceil(r.bottom - vpRect.top + 10));
+        if (topHudRevealedRef.current) {
+          for (const sel of ['.dsh-ol-board-cmdbar', '.dsh-ol-board-dpill']) {
+            const el = vp.querySelector(sel);
+            if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && r.bottom > vpRect.top) {
+              top = Math.max(top, Math.ceil(r.bottom - vpRect.top + 10));
+            }
           }
         }
         let bottom = 0;
-        const dockEl = vp.querySelector('.dsh-ol-board-dock');
-        if (dockEl && typeof dockEl.getBoundingClientRect === 'function') {
-          const dr = dockEl.getBoundingClientRect();
-          if (dr.width > 0 && dr.height > 0 && dr.top < vpRect.bottom) {
-            bottom = Math.max(bottom, Math.ceil(vpRect.bottom - dr.top + 10));
+        if (dockRevealedRef.current) {
+          const dockEl = vp.querySelector('.dsh-ol-board-dock');
+          if (dockEl && typeof dockEl.getBoundingClientRect === 'function') {
+            const dr = dockEl.getBoundingClientRect();
+            if (dr.width > 0 && dr.height > 0 && dr.top < vpRect.bottom) {
+              bottom = Math.max(bottom, Math.ceil(vpRect.bottom - dr.top + 10));
+            }
           }
+        }
+        let left = sidePad;
+        if (railVisible) {
+          let measuredRight = 0;
+          const rEl = railRef.current;
+          if (rEl && typeof rEl.getBoundingClientRect === 'function') {
+            const rr = rEl.getBoundingClientRect();
+            if (rr.width > 0 && rr.right > vpRect.left) measuredRight = rr.right - vpRect.left;
+          }
+          left = Math.max(sidePad, computeLeftRailClearance(w, measuredRight));
         }
         return {
           top: Math.min(Math.round(h * 0.28), top > 0 ? top : fallbackTop),
           bottom: Math.min(Math.round(h * 0.22), bottom > 0 ? bottom : fallbackBot),
-          left: sidePad,
+          left,
           right: sidePad
         };
       }, []);
@@ -6019,6 +6654,7 @@
         const vp = vpRef.current;
         if (!vp) return undefined;
         const onWheel = (e) => {
+          if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-swpop, .dsh-ol-board-zpop, .dsh-ol-board-lrail')) return;
           const lay = layoutRef.current;
           if (!lay) return;
           stopCamAnim();
@@ -6056,10 +6692,11 @@
       const handlePointerDown = (e) => {
         if (e.button !== 0) return;
         stopCamAnim();
-        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-tophud, .dsh-ol-board-quickhud, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-ocopy')) return;
+        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-dhandle, .dsh-ol-board-thandle, .dsh-ol-board-lrail, .dsh-ol-board-hudbar, .dsh-ol-board-cmdbar, .dsh-ol-board-swpop, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-ocopy')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-dsh-board-card], .dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip, .dsh-ol-board-oitem')
         );
+        const startedOnBlock = Boolean(e.target && e.target.closest && e.target.closest('.dsh-ol-board-blk'));
         panDragRef.current = {
           pointerId: e.pointerId,
           startX: e.clientX,
@@ -6068,13 +6705,40 @@
           lastY: e.clientY,
           moved: false,
           captured: false,
-          startedOnCard
+          startedOnCard,
+          startedOnBlock
         };
       };
 
       const handlePointerMove = (e) => {
         const drag = panDragRef.current;
-        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (!drag || e.pointerId !== drag.pointerId) {
+          if (!topHandleRef.current && !topHoverRef.current && !dockHandleRef.current && !dockHoverRef.current) return;
+          const vp = vpRef.current;
+          if (vp && typeof vp.getBoundingClientRect === 'function') {
+            const rect = vp.getBoundingClientRect();
+            if (rect && rect.height >= 40) {
+              const target = e.target && typeof e.target.closest === 'function' ? e.target : null;
+              if (topHandleRef.current || topHoverRef.current) {
+                const inTop = Boolean((target && target.closest('.dsh-ol-board-tophud, .dsh-ol-board-thandle')) || isPointInHandleZone(rect, e.clientX, e.clientY, 'top'));
+                if (!inTop) {
+                  topHandleRef.current = false;
+                  topHoverRef.current = false;
+                  syncTopHudVisibility();
+                }
+              }
+              if (dockHandleRef.current || dockHoverRef.current) {
+                const inDock = Boolean((target && target.closest('.dsh-ol-board-dockwrap, .dsh-ol-board-dhandle')) || isPointInHandleZone(rect, e.clientX, e.clientY, 'bottom'));
+                if (!inDock) {
+                  dockHandleRef.current = false;
+                  dockHoverRef.current = false;
+                  syncDockVisibility();
+                }
+              }
+            }
+          }
+          return;
+        }
         if (!drag.moved) {
           if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 4) return;
           drag.moved = true;
@@ -6110,9 +6774,9 @@
           suppressClickUntilRef.current = Date.now() + 250;
           return;
         }
-        setSwitcherOpen(false);
+        setOverviewSheetOpen(false);
         setZoomPopOpen(false);
-        if (!drag.startedOnCard && selectedId) {
+        if (!drag.startedOnCard && !drag.startedOnBlock && selectedId) {
           setSelectedId(null);
         }
       };
@@ -6123,16 +6787,32 @@
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         const targetZoom = Math.max(camRef.current.zoom, Math.min(1.0, lay.mode === 'vertical' ? 0.92 : 0.9));
+        const insets = getHudSafeInsets(w, h);
+        const availW = Math.max(120, w - insets.left - insets.right);
         userAdjustedCamRef.current = true;
         applyCam({
-          x: w / 2 - (rect.x + rect.w / 2) * targetZoom,
+          x: insets.left + availW / 2 - (rect.x + rect.w / 2) * targetZoom,
           y: h / 2 - (rect.y + rect.h / 2) * targetZoom,
           zoom: targetZoom
         }, { animate: true });
         setSelectedId(nodeId);
+        setOverviewSheetOpen(false);
         lastFocusedBlockIdRef.current = rect.blockId || lastFocusedBlockIdRef.current;
+        if (rect.blockId) setFocusedBlockId(rect.blockId);
         triggerPulse(null, nodeId);
-      }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
+      }, [vpSize.w, vpSize.h, applyCam, triggerPulse, getHudSafeInsets]);
+
+      const selectActiveBlock = useCallback((blockId) => {
+        if (!blockId) return;
+        const lay = layoutRef.current;
+        lastFocusedBlockIdRef.current = blockId;
+        setFocusedBlockId(blockId);
+        setSelectedId((cur) => {
+          if (!cur) return cur;
+          const owner = lay && lay.cardMap && lay.cardMap[cur] ? lay.cardMap[cur].blockId : '';
+          return owner === blockId ? cur : null;
+        });
+      }, []);
 
       const centerBlock = useCallback((lay, blockId) => {
         const blkRect = lay && lay.blockMap && lay.blockMap[blockId];
@@ -6141,10 +6821,21 @@
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         if (w < 40 || h < 40) return;
         lastFocusedBlockIdRef.current = blockId;
+        setFocusedBlockId(blockId);
+        setSelectedId((cur) => {
+          if (!cur) return cur;
+          const owner = lay && lay.cardMap && lay.cardMap[cur] ? lay.cardMap[cur].blockId : '';
+          return owner === blockId ? cur : null;
+        });
+        const insets = getHudSafeInsets(w, h);
+        const availW = Math.max(120, w - insets.left - insets.right);
+        const availH = Math.max(80, h - insets.top - insets.bottom);
+        setOverviewSheetOpen(false);
         userAdjustedCamRef.current = true;
-        applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 }), { animate: true });
+        const nc = BOARD_LAYOUT_HELPERS.focusRect(blkRect, availW, availH, { pad: 24, minZoom: 0.55, maxZoom: 1.0 });
+        applyCam({ x: insets.left + nc.x, y: insets.top + nc.y, zoom: nc.zoom }, { animate: true });
         triggerPulse(blockId, null);
-      }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
+      }, [vpSize.w, vpSize.h, applyCam, triggerPulse, getHudSafeInsets]);
 
       const centerCurrent = useCallback((lay) => {
         const curBoard = boardRef.current;
@@ -6156,17 +6847,25 @@
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
         if (w < 40 || h < 40) return;
+        const insets = getHudSafeInsets(w, h);
+        const availW = Math.max(120, w - insets.left - insets.right);
+        const availH = Math.max(80, h - insets.top - insets.bottom);
         userAdjustedCamRef.current = true;
-        if (blkRect && blkRect.h <= h * 1.15) {
-          applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.58, maxZoom: 1.0 }), { animate: true });
+        if (blkRect && blkRect.h <= availH * 1.15) {
+          const nc = BOARD_LAYOUT_HELPERS.focusRect(blkRect, availW, availH, { pad: 24, minZoom: 0.58, maxZoom: 1.0 });
+          applyCam({ x: insets.left + nc.x, y: insets.top + nc.y, zoom: nc.zoom }, { animate: true });
         } else if (cardRect) {
-          applyCam(BOARD_LAYOUT_HELPERS.focusRect(cardRect, w, h, { pad: 44, minZoom: 0.85, maxZoom: 1.0, preferZoom: 0.92 }), { animate: true });
+          const nc = BOARD_LAYOUT_HELPERS.focusRect(cardRect, availW, availH, { pad: 44, minZoom: 0.85, maxZoom: 1.0, preferZoom: 0.92 });
+          applyCam({ x: insets.left + nc.x, y: insets.top + nc.y, zoom: nc.zoom }, { animate: true });
         } else if (blkRect) {
-          applyCam(BOARD_LAYOUT_HELPERS.focusRect(blkRect, w, h, { pad: 24, minZoom: 0.55, maxZoom: 1.0 }), { animate: true });
+          const nc = BOARD_LAYOUT_HELPERS.focusRect(blkRect, availW, availH, { pad: 24, minZoom: 0.55, maxZoom: 1.0 });
+          applyCam({ x: insets.left + nc.x, y: insets.top + nc.y, zoom: nc.zoom }, { animate: true });
         }
         lastFocusedBlockIdRef.current = targetBlkId || lastFocusedBlockIdRef.current;
+        if (targetBlkId) setFocusedBlockId(targetBlkId);
+        setOverviewSheetOpen(false);
         triggerPulse(targetBlkId, targetCardId);
-      }, [vpSize.w, vpSize.h, applyCam, triggerPulse]);
+      }, [vpSize.w, vpSize.h, applyCam, triggerPulse, getHudSafeInsets]);
 
       useEffect(() => {
         if (!layout) return;
@@ -6340,7 +7039,7 @@
         const curBoard = boardRef.current;
         const list = (curBoard && Array.isArray(curBoard.pivots) && curBoard.pivots) || [];
         if (list.length === 0) return;
-        setPivotsDrawerOpen(true);
+        setOverviewSheetOpen(false);
         const target = list[pivotIdxRef.current % list.length];
         pivotIdxRef.current = (pivotIdxRef.current + 1) % list.length;
         focusCard(target.nodeId);
@@ -6405,9 +7104,13 @@
 
       useEffect(() => {
         if (focusedTickIdx < 0 || !ticksTrackRef.current) return;
-        const actEl = ticksTrackRef.current.querySelector(`[data-dsh-tick-idx="${focusedTickIdx}"]`);
-        if (actEl && typeof actEl.scrollIntoView === 'function') {
-          actEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const tr = ticksTrackRef.current;
+        const actEl = tr.querySelector(`[data-dsh-tick-idx="${focusedTickIdx}"]`);
+        if (actEl && typeof actEl.offsetLeft === 'number') {
+          const left = actEl.offsetLeft;
+          const right = left + (actEl.offsetWidth || 4);
+          if (left < tr.scrollLeft) tr.scrollLeft = left;
+          else if (right > tr.scrollLeft + tr.clientWidth) tr.scrollLeft = right - tr.clientWidth;
         }
       }, [focusedTickIdx, ticks.length]);
 
@@ -6437,13 +7140,15 @@
         if (tk && tk.cardId) focusCard(tk.cardId);
       }, [ticks, focusedTickIdx, focusCard]);
 
+      const isSheetOpenNow = Boolean(overviewSheetOpen);
+
       const closePopovers = useCallback(() => {
-        const had = Boolean(switcherOpen || zoomPopOpen || scrubHoverIdx >= 0);
-        setSwitcherOpen(false);
+        const had = Boolean(isSheetOpenNow || zoomPopOpen || scrubHoverIdx >= 0);
+        setOverviewSheetOpen(false);
         setZoomPopOpen(false);
         setScrubHoverIdx(-1);
         return had;
-      }, [switcherOpen, zoomPopOpen, scrubHoverIdx]);
+      }, [isSheetOpenNow, zoomPopOpen, scrubHoverIdx]);
 
       const focusOutcome = useCallback(() => {
         const lay = layoutRef.current;
@@ -6451,14 +7156,19 @@
         const r = lay.outcomeRect;
         const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w || 380;
         const h = (vpRef.current && vpRef.current.clientHeight) || vpSize.h || 480;
+        const insets = getHudSafeInsets(w, h);
+        const availW = Math.max(120, w - insets.left - insets.right);
+        const availH = Math.max(80, h - insets.top - insets.bottom);
+        setOverviewSheetOpen(false);
         userAdjustedCamRef.current = true;
-        applyCam(BOARD_LAYOUT_HELPERS.focusRect(r, w, h, { pad: 24, minZoom: 0.65, maxZoom: 1.0 }), { animate: true });
-      }, [vpSize.w, vpSize.h, applyCam]);
+        const nc = BOARD_LAYOUT_HELPERS.focusRect(r, availW, availH, { pad: 24, minZoom: 0.65, maxZoom: 1.0 });
+        applyCam({ x: insets.left + nc.x, y: insets.top + nc.y, zoom: nc.zoom }, { animate: true });
+      }, [vpSize.w, vpSize.h, applyCam, getHudSafeInsets]);
 
       useEffect(() => {
         if (!boardApiRef) return undefined;
         boardApiRef.current = {
-          fitView: () => { userAdjustedCamRef.current = false; setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); },
+          fitView: () => { userAdjustedCamRef.current = false; setSelectedId(null); setOverviewSheetOpen(false); setZoomPopOpen(false); fitCamera(); },
           focusCurrent,
           focusNextAttention,
           focusNextPivot,
@@ -6467,11 +7177,11 @@
           focusAdjacentBlock,
           stepCard,
           closePopovers,
-          hasPopoverOpen: () => Boolean(switcherOpen || zoomPopOpen),
+          hasPopoverOpen: () => Boolean(isSheetOpenNow || zoomPopOpen),
           closeInspector: () => { if (!selectedId) return false; setSelectedId(null); return true; }
         };
         return () => { boardApiRef.current = null; };
-      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, switcherOpen, zoomPopOpen, selectedId]);
+      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, isSheetOpenNow, zoomPopOpen, selectedId]);
 
       const toggleCluster = (cid) => {
         setExpandedClusters((cur) => {
@@ -6497,42 +7207,107 @@
       const blocksList = (board && Array.isArray(board.blocks) && board.blocks) || [];
       const attentionIds = (board && Array.isArray(board.attentionCardIds) && board.attentionCardIds) || [];
       const isLive = Boolean(board && board.hasRunningTask);
-      const isDrawerOpen = pivotsDrawerOpen === null ? false : pivotsDrawerOpen;
+      const isGlobalBoard = Boolean(board && board.boardKind === 'global');
+      const isSheetOpen = isSheetOpenNow;
       const zoomTier = BOARD_LAYOUT_HELPERS.getZoomTier(cam.zoom);
       const blkLayMap = (layout && layout.blockMap) || {};
       const canToggleDetail = Boolean(
         board && board.spineStats && (board.spineStats.routineCount > 0 || board.spineStats.branchCount > 0)
       );
       const hasOutcome = Boolean(board && board.outcome);
-      const isGlobalBoard = Boolean(board && board.boardKind === 'global');
-      const curBlkId = (selCard && selCard.blockId) || lastFocusedBlockIdRef.current || (board && board.activeBlockId) || (blocksList[0] && blocksList[0].id);
+      const curBlkId = (selCard && selCard.blockId) || focusedBlockId || lastFocusedBlockIdRef.current || (board && board.activeBlockId) || (blocksList[0] && blocksList[0].id);
       const curBlkIdx = Math.max(0, blocksList.findIndex((b) => b.id === curBlkId));
       const curBlk = blocksList[curBlkIdx] || null;
       const curBlkTitle = curBlk
         ? (String(curBlk.title || '').trim() || i18n.boardStageFallback(curBlk.fallbackStageIndex > 0 ? curBlk.fallbackStageIndex : curBlkIdx + 1))
         : '';
       const switcherGroups = useMemo(() => {
-        if (!switcherOpen || !layout) return [];
+        if (!layout) return [];
         return BOARD_LAYOUT_HELPERS.buildSwitcherGroups(layout, board);
-      }, [switcherOpen, layout, board]);
+      }, [layout, board]);
+      useEffect(() => {
+        if (isSheetOpen) {
+          setHoveredRailItem(null);
+          return;
+        }
+        const vp = vpRef.current;
+        if (vp) {
+          vp.scrollTop = 0;
+          const vw = vp.clientWidth || vpSize.w || 0;
+          const cmdEl = vp.querySelector('.dsh-ol-board-cmdbar');
+          const cmdWidth = cmdEl && cmdEl.offsetWidth > 0 ? cmdEl.offsetWidth : 0;
+          const cmdHeight = cmdEl && cmdEl.offsetHeight > 0 ? cmdEl.offsetHeight : 0;
+          setRailTopPx(computeLeftRailTopOffset({ viewportW: vw, topHudRevealed, cmdWidth, cmdHeight }));
+        }
+        const railEl = railRef.current;
+        const listEl = railEl && railEl.querySelector('.dsh-ol-board-lraillist');
+        const curItem = railEl && railEl.querySelector('.dsh-ol-board-lrailitem.current');
+        if (listEl && curItem && typeof curItem.offsetTop === 'number') {
+          const top = curItem.offsetTop;
+          const bottom = top + (curItem.offsetHeight || 54);
+          if (top < listEl.scrollTop) listEl.scrollTop = top;
+          else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight;
+        }
+      }, [topHudRevealed, isSheetOpen, vpSize.w, vpSize.h, curBlkId, selectedId]);
       const renderMiniThumb = (g) => {
-        const toneColor = (t) => (t === 'attention' ? '#dc827e' : t === 'active' ? '#80a9d8' : t === 'ok' ? '#7eb598' : t === 'pivot' ? '#d49658' : '#8e8d87');
-        const borderColor = g.isActive ? 'rgba(128,169,216,0.8)' : 'rgba(160,160,154,0.3)';
-        return h('svg', { width: 80, height: 48, viewBox: '0 0 80 48', 'aria-hidden': 'true', style: { display: 'block' } },
-          h('rect', { x: 0.75, y: 0.75, width: 78.5, height: 46.5, rx: 5.25, fill: 'var(--dsh-ol-board-surface)', stroke: borderColor, strokeWidth: 1.1 }),
-          (g.miniRects || []).map((r, j) => {
-            const rx = Math.max(4, r.x * 72 + 4);
-            const ry = Math.max(4, r.y * 40 + 4);
-            const rw = Math.max(12, Math.min(72, r.w * 72));
-            const rh = Math.max(6, Math.min(14, r.h * 40));
-            return h('g', { key: j },
-              h('rect', { x: rx, y: ry, width: rw, height: rh, rx: 1.6, fill: 'var(--dsh-ol-bg)', stroke: 'var(--dsh-ol-border-strong)', strokeWidth: 0.6 }),
-              h('rect', { x: rx, y: ry, width: 2.2, height: rh, rx: 1, fill: toneColor(r.tone) }),
-              h('line', { x1: rx + 4.2, y1: ry + rh * 0.5, x2: rx + 4.2 + Math.max(5, rw - 7) * 0.65, y2: ry + rh * 0.5, stroke: 'var(--dsh-ol-muted)', strokeWidth: 0.9, strokeOpacity: 0.55, strokeLinecap: 'round' })
+        const spark = buildTrajectorySparklineModel(g, { selectedCardId: selectedId, formatTurn, isZh: lang !== 'en' });
+        return h('svg', { width: spark.width, height: spark.height, viewBox: `0 0 ${spark.width} ${spark.height}`, role: spark.hasInteractiveBeat ? 'group' : undefined, 'aria-hidden': spark.hasInteractiveBeat ? undefined : 'true', style: { display: 'block' } },
+          spark.polyPath ? h('path', { d: spark.polyPath, fill: 'none', stroke: 'rgba(244,243,238,0.24)', strokeWidth: 1.35, strokeLinejoin: 'round', strokeLinecap: 'round' }) : null,
+          spark.pts.map(({ beat: b, x, y, color: col, isSelected, tip, branchX, branchY }, j) => {
+            const nodeEl = b.kind === 'question'
+              ? h('circle', { cx: x, cy: y, r: 2.6, fill: '#1e1e1c', stroke: col, strokeWidth: 1.35 })
+              : b.kind === 'pivot'
+                ? h('polygon', { points: `${x.toFixed(1)},${(y - 3.5).toFixed(1)} ${(x + 3.5).toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${(y + 3.5).toFixed(1)} ${(x - 3.5).toFixed(1)},${y.toFixed(1)}`, fill: '#e2a86b' })
+                : b.kind === 'decision'
+                  ? h('rect', { x: x - 2.6, y: y - 2.6, width: 5.2, height: 5.2, rx: 1.2, fill: col })
+                  : b.kind === 'blocker'
+                    ? h('g', null,
+                        h('circle', { cx: x, cy: y, r: 4.2, fill: 'rgba(220,130,126,0.24)', stroke: '#dc827e', strokeWidth: 0.85 }),
+                        h('circle', { cx: x, cy: y, r: 1.9, fill: '#dc827e' })
+                      )
+                    : h('circle', { cx: x, cy: y, r: 2.4, fill: col });
+            const visualEl = !b.branch
+              ? nodeEl
+              : h('g', null,
+                  nodeEl,
+                  h('path', { d: `M ${x.toFixed(1)} ${(y - 2.2).toFixed(1)} Q ${x.toFixed(1)} ${(branchY + 1.8).toFixed(1)}, ${branchX.toFixed(1)} ${branchY.toFixed(1)}`, fill: 'none', stroke: '#80a9d8', strokeWidth: 1.15, strokeLinecap: 'round' }),
+                  h('circle', { cx: branchX, cy: branchY, r: 1.45, fill: '#80a9d8' })
+                );
+            if (!b.cardId) return h('g', { key: j }, visualEl);
+            const jumpBeat = (ev) => {
+              ev.stopPropagation();
+              setOverviewSheetOpen(false);
+              focusCard(b.cardId);
+            };
+            return h('g', {
+              key: j,
+              className: `dsh-ol-board-beat${isSelected ? ' sel' : ''}`,
+              'data-dsh-beat-card': b.cardId,
+              role: 'button',
+              tabIndex: 0,
+              'aria-label': tip,
+              onClick: jumpBeat,
+              onKeyDown: (ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault();
+                  jumpBeat(ev);
+                }
+              }
+            },
+              h('title', null, tip),
+              h('circle', { cx: x, cy: y, r: spark.hitR, fill: 'transparent' }),
+              h('circle', { className: 'dsh-ol-board-beat-ring', cx: x, cy: y, r: 5.4 }),
+              visualEl
             );
-          })
+          }),
+          h('rect', { x: 6, y: 42, width: 68, height: 2, rx: 1, fill: 'rgba(255,255,255,0.08)' }),
+          h('rect', { x: 6, y: 42, width: spark.depthW, height: 2, rx: 1, fill: spark.barColor, fillOpacity: 0.88 }),
+          spark.depthLabel
+            ? h('text', { x: 74, y: 39.5, textAnchor: 'end', fill: 'rgba(244,243,238,0.72)', fontSize: 10, fontFamily: 'var(--dsh-ol-font-mono)', fontWeight: 600 }, spark.depthLabel)
+            : null
         );
       };
+      const formatThumbTip = (g) => formatTrajectoryThumbTitle(g, lang !== 'en');
       const branchClusterText = (cl) =>
         cl.expanded
           ? i18n.branchClusterExpanded(cl.count)
@@ -6552,7 +7327,19 @@
           onPointerDown: handlePointerDown,
           onPointerMove: handlePointerMove,
           onPointerUp: handlePointerUp,
-          onPointerCancel: handlePointerUp
+          onPointerCancel: handlePointerUp,
+          onPointerLeave: () => {
+            if (topHandleRef.current || topHoverRef.current) {
+              topHandleRef.current = false;
+              topHoverRef.current = false;
+              syncTopHudVisibility();
+            }
+            if (dockHandleRef.current || dockHoverRef.current) {
+              dockHandleRef.current = false;
+              dockHoverRef.current = false;
+              syncDockVisibility();
+            }
+          }
         },
           !layout
             ? h('div', { className: 'dsh-ol-board-empty' }, board && board.boardKind === 'global' ? i18n.globalEmpty : i18n.boardEmptyWait)
@@ -6603,12 +7390,14 @@
                 ),
                 h('div', { className: 'dsh-ol-board-blocks' },
                   layout.blocks.map((blk, blkIdx) => {
+                    const isGlobalBlk = Boolean(board && board.boardKind === 'global');
+                    const globalWs = isGlobalBlk ? String(blk.workspaceName || blk.summary || '').trim() : '';
                     const stageNum = blk.fallbackStageIndex > 0 ? blk.fallbackStageIndex : blkIdx + 1;
                     const idxBadge = blkIdx + 1 < 10 ? `0${blkIdx + 1}` : String(blkIdx + 1);
                     const blkTitle = String(blk.title || '').trim() || i18n.boardStageFallback(stageNum);
                     const isCol = Boolean(blk.isCollapsed);
                     const isPulse = pulseTarget.blockId === blk.id;
-                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
+                    const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${isGlobalBlk ? ' global' : ''}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
                     if (isCol) {
                       const meta = i18n.boardCollapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
                       return h('div', {
@@ -6638,13 +7427,19 @@
                             }
                           }, CHEVRON_RIGHT())
                         ),
-                        h('div', { className: 'dsh-ol-board-bcmeta' }, `${meta}${blk.summary ? ` · ${blk.summary}` : ''}`)
+                        isGlobalBlk && globalWs ? h('div', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null,
+                        h('div', { className: 'dsh-ol-board-bcmeta' }, `${meta}${!isGlobalBlk && blk.summary ? ` · ${blk.summary}` : ''}`)
                       );
                     }
                     return h('div', {
                       key: blk.id,
                       className: cls,
-                      style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` }
+                      style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` },
+                      onClick: (ev) => {
+                        if (Date.now() < suppressClickUntilRef.current) return;
+                        ev.stopPropagation();
+                        selectActiveBlock(blk.id);
+                      }
                     },
                       h('div', {
                         className: 'dsh-ol-board-bhead',
@@ -6683,7 +7478,9 @@
                           }
                         }, ICON_COPY())
                       ),
-                      blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null
+                      isGlobalBlk
+                        ? (globalWs ? h('div', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null)
+                        : (blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null)
                     );
                   })
                 ),
@@ -6749,6 +7546,10 @@
                         if (Date.now() < suppressClickUntilRef.current) return;
                         ev.stopPropagation();
                         setHoveredId(null);
+                        if (c.blockId) {
+                          lastFocusedBlockIdRef.current = c.blockId;
+                          setFocusedBlockId(c.blockId);
+                        }
                         setSelectedId((cur) => (cur === c.id ? null : c.id));
                       },
                       onDoubleClick: (ev) => {
@@ -6760,6 +7561,10 @@
                         if (ev.target !== ev.currentTarget || ev.isComposing || (ev.key !== 'Enter' && ev.key !== ' ')) return;
                         ev.preventDefault();
                         ev.stopPropagation();
+                        if (c.blockId) {
+                          lastFocusedBlockIdRef.current = c.blockId;
+                          setFocusedBlockId(c.blockId);
+                        }
                         setSelectedId((cur) => (cur === c.id ? null : c.id));
                       }
                     },
@@ -6990,126 +7795,340 @@
                 )
               ),
           layout && nodesCount > 0
-            ? h('div', { className: 'dsh-ol-board-tophud' },
-                h('button', {
-                  type: 'button',
-                  className: `dsh-ol-board-crumb${switcherOpen ? ' open' : ''}`,
-                  title: i18n.boardSwitcherTip,
-                  'aria-expanded': switcherOpen ? 'true' : 'false',
-                  onClick: (ev) => {
-                    ev.stopPropagation();
-                    setSwitcherOpen((cur) => {
-                      const next = !cur;
-                      if (next) setZoomPopOpen(false);
-                      return next;
-                    });
-                  }
-                },
-                  h('span', { className: 'dsh-ol-board-ctrail' },
-                    h('span', { className: 'dsh-ol-board-cseg root' }, isGlobalBoard ? i18n.boardGlobalRoot : (sessionTitle || i18n.defaultTitle)),
-                    curBlkTitle ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
-                    curBlkTitle ? h('span', { className: 'dsh-ol-board-cseg' }, curBlkTitle) : null,
-                    selCard ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
-                    selCard ? h('span', { className: 'dsh-ol-board-cseg leaf' }, selCard.turn > 0 ? formatTurn(selCard.turn) : selCard.title) : null
-                  ),
-                  switcherOpen ? ICON_CHEVRON_UP() : CHEVRON_DOWN()
-                ),
-                switcherOpen
-                  ? h('div', { className: 'dsh-ol-board-swpop', role: 'dialog', onClick: (ev) => ev.stopPropagation() },
-                      h('div', { className: 'dsh-ol-board-swlist' },
-                        switcherGroups.map((g) => {
-                          const title = g.title || i18n.boardStageFallback(g.index + 1);
-                          const stats = [i18n.boardCardCount(g.cardCount)];
-                          if (g.doneCount > 0) stats.push(i18n.boardStatusDoneCount(g.doneCount));
-                          if (g.attentionCount > 0) stats.push(i18n.boardStatusAttentionCount(g.attentionCount));
-                          if (g.activeCount > 0) stats.push(i18n.boardStatusActiveCount(g.activeCount));
-                          if (g.openCount > 0) stats.push(i18n.boardStatusOpenCount(g.openCount));
-                          return h('div', {
-                            key: g.blockId,
-                            className: `dsh-ol-board-swrow${g.blockId === curBlkId ? ' current' : ''}`,
-                            role: 'button',
-                            tabIndex: 0,
-                            onClick: () => { setSwitcherOpen(false); focusBlock(g.blockId); },
-                            onKeyDown: (ev) => {
-                              if (ev.key === 'Enter' || ev.key === ' ') {
-                                ev.preventDefault();
-                                setSwitcherOpen(false);
-                                focusBlock(g.blockId);
-                              }
-                            }
-                          },
-                            h('div', { className: 'dsh-ol-board-swthumb' }, renderMiniThumb(g)),
-                            h('div', { className: 'dsh-ol-board-swmeta' },
-                              h('div', { className: 'dsh-ol-board-swtitle' }, title),
-                              h('div', { className: 'dsh-ol-board-swsub' }, stats.join(' · '))
-                            )
-                          );
-                        })
-                      ),
-                      blocksList.length >= 2
-                        ? h('div', { className: 'dsh-ol-board-swfoot' },
-                            h('button', {
-                              type: 'button',
-                              className: 'dsh-ol-board-swfbtn',
-                              onClick: () => { setSwitcherOpen(false); toggleCollapseOthers(); }
-                            }, blocksList.some((b) => b.id !== (board.activeBlockId || blocksList[blocksList.length - 1].id) && !collapsedBlockIds.has(b.id)) ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
-                          )
-                        : null
-                    )
-                  : null,
-                hasRealPivot && isDrawerOpen && !switcherOpen
-                  ? h('div', { className: 'dsh-ol-board-pfloat', onClick: (ev) => ev.stopPropagation() },
-                      summary ? h('span', { className: 'dsh-ol-board-psum' }, summary) : null,
-                      pivots.length > 0
-                        ? h('div', { className: 'dsh-ol-board-pchips' },
-                            pivots.map((p, idx) => {
-                              const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
-                              return h('button', {
-                                key: `${p.nodeId}-${idx}`,
-                                type: 'button',
-                                className: `dsh-ol-board-pchip${selectedId === p.nodeId ? ' active' : ''}`,
-                                title: p.reason || arrow,
-                                onClick: () => focusCard(p.nodeId)
-                              }, arrow);
-                            })
-                          )
-                        : null
-                    )
-                  : null,
-                !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
-                  ? h('div', { className: 'dsh-ol-board-dpill' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
-                  : null
-              )
+            ? h('button', {
+                type: 'button',
+                className: `dsh-ol-board-thandle${topHudRevealed ? ' faded' : ''}`,
+                title: i18n.boardTopRevealTip,
+                'aria-label': i18n.boardTopRevealTip,
+                onPointerEnter: () => { topHandleRef.current = true; syncTopHudVisibility(); },
+                onFocus: () => { topHandleRef.current = true; syncTopHudVisibility(); },
+                onBlur: () => { topHandleRef.current = false; syncTopHudVisibility(); },
+                onClick: (ev) => { ev.stopPropagation(); topHandleRef.current = true; syncTopHudVisibility(); }
+              }, h('span', { className: 'dsh-ol-board-thpill', 'aria-hidden': 'true' }))
             : null,
           layout && nodesCount > 0
-            ? h('div', { className: 'dsh-ol-board-quickhud' },
-                blocksList.length > 0
-                  ? h('button', { type: 'button', className: `dsh-ol-board-hudchip current${isLive ? ' live' : ''}`, title: i18n.boardLocateCurrentTip, onClick: (ev) => { ev.stopPropagation(); focusCurrent(); } },
-                      isLive ? h('span', { className: 'dsh-ol-board-livedot' }) : ICON_TARGET(),
-                      h('span', null, isLive ? i18n.boardLocateCurrentLive : i18n.boardLocateCurrent)
+            ? (() => {
+                const toggleSheet = (ev) => {
+                  ev.stopPropagation();
+                  const next = !isSheetOpen;
+                  setOverviewSheetOpen(next);
+                  if (next) {
+                    setHoveredRailItem(null);
+                    setZoomPopOpen(false);
+                  }
+                };
+                const { pivotsByBlockId, unmappedPivots, groupsWithPivotsCount, effectiveFilter: effFilter, visibleGroups } =
+                  isSheetOpen
+                    ? buildOverviewPivotIndex({ groups: switcherGroups, pivots, layout, boardVm: board, isGlobal: isGlobalBoard, filter: overviewListFilter })
+                    : { pivotsByBlockId: new Map(), unmappedPivots: [], groupsWithPivotsCount: 0, effectiveFilter: 'all', visibleGroups: switcherGroups };
+                const overviewTitle = isGlobalBoard ? i18n.globalEvolutionTitle : i18n.boardPivotsTitle;
+                const overviewChipLabel = isGlobalBoard ? i18n.boardOverviewEvoShort : i18n.boardPivotsTitle;
+                const sectionLabel = isGlobalBoard ? i18n.boardOverviewSessions : i18n.boardOverviewStages;
+                const hasAnyChip = blocksList.length > 0 || attentionIds.length > 0 || hasRealPivot || hasOutcome;
+                const activeBlockFallbackId = (board && board.activeBlockId) || (blocksList.length > 0 ? blocksList[blocksList.length - 1].id : '');
+                const hasExpandedOther = blocksList.some((b) => b.id !== activeBlockFallbackId && !collapsedBlockIds.has(b.id));
+                const footHint = pivots.length > 0
+                  ? (isGlobalBoard ? i18n.boardOverviewFootStats(switcherGroups.length, pivots.length) : i18n.boardOverviewStageFootStats(switcherGroups.length, pivots.length))
+                  : '';
+
+                return h('div', { className: `dsh-ol-board-hudbar${topHudRevealed ? ' revealed' : ''}` },
+                  h('div', {
+                    className: 'dsh-ol-board-tophud',
+                    onPointerEnter: () => { topHoverRef.current = true; syncTopHudVisibility(); },
+                    onPointerLeave: () => { topHoverRef.current = false; syncTopHudVisibility(); },
+                    onFocus: (ev) => {
+                      let isVis = true;
+                      try {
+                        isVis = Boolean(ev && ev.target && typeof ev.target.matches === 'function' && ev.target.matches(':focus-visible'));
+                      } catch {}
+                      if (isVis) {
+                        topFocusRef.current = true;
+                        syncTopHudVisibility();
+                      }
+                    },
+                    onBlur: (ev) => {
+                      const next = ev && ev.relatedTarget;
+                      if (!ev.currentTarget || !next || !ev.currentTarget.contains(next)) {
+                        topFocusRef.current = false;
+                        syncTopHudVisibility();
+                      }
+                    }
+                  },
+                    h('div', { className: `dsh-ol-board-cmdbar${isSheetOpen ? ' open' : ''}` },
+                      h('button', {
+                        type: 'button',
+                        className: `dsh-ol-board-crumb${isSheetOpen ? ' open' : ''}`,
+                        title: i18n.boardSwitcherTip,
+                        'aria-expanded': isSheetOpen ? 'true' : 'false',
+                        onClick: toggleSheet
+                      },
+                        h('span', { className: 'dsh-ol-board-ctrail' },
+                          h('span', { className: 'dsh-ol-board-cseg root' }, isGlobalBoard ? i18n.boardGlobalRoot : (sessionTitle || i18n.defaultTitle)),
+                          curBlkTitle ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
+                          curBlkTitle ? h('span', { className: 'dsh-ol-board-cseg' }, curBlkTitle) : null,
+                          selCard ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
+                          selCard ? h('span', { className: 'dsh-ol-board-cseg leaf' }, selCard.turn > 0 ? formatTurn(selCard.turn) : selCard.title) : null
+                        ),
+                        isSheetOpen ? ICON_CHEVRON_UP() : CHEVRON_DOWN()
+                      ),
+                      hasAnyChip ? h('span', { className: 'dsh-ol-board-vdiv', 'aria-hidden': 'true' }) : null,
+                      hasAnyChip
+                        ? h('div', { className: 'dsh-ol-board-chips' },
+                            blocksList.length > 0
+                              ? h('button', { type: 'button', className: `dsh-ol-board-hudchip current${isLive ? ' live' : ''}`, title: i18n.boardLocateCurrentTip, onClick: (ev) => { ev.stopPropagation(); focusCurrent(); } },
+                                  isLive ? h('span', { className: 'dsh-ol-board-livedot' }) : ICON_TARGET(),
+                                  h('span', null, isLive ? i18n.boardLocateCurrentLive : i18n.boardLocateCurrent)
+                                )
+                              : null,
+                            attentionIds.length > 0
+                              ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip attention', title: i18n.boardLocateAttentionTip, onClick: (ev) => { ev.stopPropagation(); focusNextAttention(); } },
+                                  h('span', null, i18n.boardLocateAttention),
+                                  h('span', { className: 'dsh-ol-board-loccnt' }, attentionIds.length)
+                                )
+                              : null,
+                            hasRealPivot
+                              ? h('button', { type: 'button', className: `dsh-ol-board-hudchip pivots${isSheetOpen ? ' open' : ''}`, 'aria-expanded': isSheetOpen ? 'true' : 'false', onClick: toggleSheet },
+                                  h('span', null, `${overviewChipLabel}${pivots.length > 0 ? ` · ${pivots.length}` : ''}`)
+                                )
+                              : null,
+                            hasOutcome
+                              ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip outcome', onClick: (ev) => { ev.stopPropagation(); focusOutcome(); } }, i18n.boardOutcomeJump)
+                              : null
+                          )
+                        : null
+                    ),
+                    isSheetOpen
+                      ? h('div', { className: 'dsh-ol-board-swpop', role: 'dialog', onClick: (ev) => ev.stopPropagation() },
+                          hasRealPivot
+                            ? h('div', { className: 'dsh-ol-board-ovhead' },
+                                h('span', { className: 'dsh-ol-board-ovtitle' }, overviewTitle),
+                                isGlobalBoard && board && board.synthesisStale ? h('span', { className: 'dsh-ol-board-ovstale' }, i18n.globalSynthesisStale) : null,
+                                h('div', { className: 'dsh-ol-board-ovacts' },
+                                  summary ? h('button', { type: 'button', className: 'dsh-ol-board-ovghost', onClick: () => setNarrativeCollapsed((v) => !v) }, narrativeCollapsed ? i18n.boardOverviewShowSummary : i18n.boardOverviewHideSummary) : null,
+                                  h('button', { type: 'button', className: 'dsh-ol-board-ovclose', 'aria-label': i18n.boardCollapse, onClick: () => setOverviewSheetOpen(false) }, '×')
+                                )
+                              )
+                            : h('div', { className: 'dsh-ol-board-ovsub top' },
+                                h('span', { className: 'dsh-ol-board-ovlbl' }, `${sectionLabel} · ${switcherGroups.length}`),
+                                h('button', { type: 'button', className: 'dsh-ol-board-ovclose', 'aria-label': i18n.boardCollapse, onClick: () => setOverviewSheetOpen(false) }, '×')
+                              ),
+                          hasRealPivot && summary && !narrativeCollapsed
+                            ? h('div', { className: 'dsh-ol-board-ovnarr' }, h('p', { className: 'dsh-ol-board-ovsum' }, summary))
+                            : null,
+                          hasRealPivot && unmappedPivots.length > 0 && !narrativeCollapsed
+                            ? h('div', { className: 'dsh-ol-board-ovunmap' },
+                                unmappedPivots.map((p, idx) => {
+                                  const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+                                  const prefix = isGlobalBoard && p.sessionTitle ? `${p.sessionTitle} · ` : '';
+                                  return h('button', {
+                                    key: `un-${p.nodeId}-${idx}`,
+                                    type: 'button',
+                                    className: `dsh-ol-board-ipivot${selectedId === p.nodeId ? ' active' : ''}`,
+                                    title: p.reason || arrow,
+                                    onClick: () => { setOverviewSheetOpen(false); focusCard(p.nodeId); }
+                                  }, `↳ ${prefix}${arrow}`);
+                                })
+                              )
+                            : null,
+                          hasRealPivot && switcherGroups.length > 0
+                            ? h('div', { className: 'dsh-ol-board-ovsub' },
+                                h('span', { className: 'dsh-ol-board-ovlbl' }, `${sectionLabel} · ${switcherGroups.length}`),
+                                groupsWithPivotsCount > 0 && groupsWithPivotsCount < switcherGroups.length
+                                  ? h('div', { className: 'dsh-ol-board-ovfilt', role: 'tablist' },
+                                      h('button', { type: 'button', role: 'tab', 'aria-selected': effFilter === 'all' ? 'true' : 'false', className: `dsh-ol-board-ovfbtn${effFilter === 'all' ? ' active' : ''}`, onClick: () => setOverviewListFilter('all') }, i18n.boardOverviewAllCount(switcherGroups.length)),
+                                      h('button', { type: 'button', role: 'tab', 'aria-selected': effFilter === 'pivots' ? 'true' : 'false', className: `dsh-ol-board-ovfbtn${effFilter === 'pivots' ? ' active' : ''}`, onClick: () => setOverviewListFilter('pivots') }, i18n.boardOverviewPivotsOnly(groupsWithPivotsCount))
+                                    )
+                                  : null
+                              )
+                            : null,
+                          h('div', { className: 'dsh-ol-board-swlist' },
+                            visibleGroups.map((g) => {
+                              const title = g.title || i18n.boardStageFallback(g.index + 1);
+                              const stats = [i18n.boardCardCount(g.cardCount)];
+                              if (g.doneCount > 0) stats.push(i18n.boardStatusDoneCount(g.doneCount));
+                              if (g.attentionCount > 0) stats.push(i18n.boardStatusAttentionCount(g.attentionCount));
+                              if (g.activeCount > 0) stats.push(i18n.boardStatusActiveCount(g.activeCount));
+                              if (g.openCount > 0) stats.push(i18n.boardStatusOpenCount(g.openCount));
+                              const rowPivots = pivotsByBlockId.get(g.blockId) || [];
+                              return h('div', {
+                                key: g.blockId,
+                                className: `dsh-ol-board-swrow${g.blockId === curBlkId ? ' current' : ''}`,
+                                role: 'button',
+                                tabIndex: 0,
+                                onClick: () => { setOverviewSheetOpen(false); focusBlock(g.blockId); },
+                                onKeyDown: (ev) => {
+                                  if (ev.target && ev.target.closest && ev.target.closest('button, [data-dsh-beat-card]')) return;
+                                  if (ev.key === 'Enter' || ev.key === ' ') {
+                                    ev.preventDefault();
+                                    setOverviewSheetOpen(false);
+                                    focusBlock(g.blockId);
+                                  }
+                                }
+                              },
+                                h('div', { className: 'dsh-ol-board-swthumb', title: formatThumbTip(g) || undefined }, renderMiniThumb(g)),
+                                h('div', { className: 'dsh-ol-board-swmeta' },
+                                  h('div', { className: 'dsh-ol-board-swtitle' }, title),
+                                  h('div', { className: 'dsh-ol-board-swsub' },
+                                    isGlobalBoard && g.workspaceName ? h('span', { className: 'dsh-ol-board-swws' }, g.workspaceName) : null,
+                                    isGlobalBoard && g.workspaceName ? h('span', { className: 'dsh-ol-board-swsep', 'aria-hidden': 'true' }, '·') : null,
+                                    h('span', null, stats.join(' · '))
+                                  ),
+                                  rowPivots.map((p, pidx) => {
+                                    const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+                                    return h('button', {
+                                      key: `${p.nodeId}-${pidx}`,
+                                      type: 'button',
+                                      className: `dsh-ol-board-ipivot${selectedId === p.nodeId ? ' active' : ''}`,
+                                      title: p.reason || arrow,
+                                      onClick: (ev) => { ev.stopPropagation(); setOverviewSheetOpen(false); focusCard(p.nodeId); }
+                                    }, `↳ ${arrow}`);
+                                  })
+                                )
+                              );
+                            })
+                          ),
+                          blocksList.length >= 2 || footHint
+                            ? h('div', { className: 'dsh-ol-board-swfoot' },
+                                blocksList.length >= 2
+                                  ? h('button', {
+                                      type: 'button',
+                                      className: 'dsh-ol-board-swfbtn',
+                                      onClick: () => { setOverviewSheetOpen(false); toggleCollapseOthers(); }
+                                    }, hasExpandedOther ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
+                                  : h('span', null),
+                                footHint ? h('span', { className: 'dsh-ol-board-swfh' }, footHint) : null
+                              )
+                            : null
+                        )
+                      : null,
+                    !isSheetOpen && !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
+                      ? h('div', { className: 'dsh-ol-board-dpill' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
+                      : null
+                  )
+                );
+              })()
+            : null,
+          layout && nodesCount > 0 && !isSheetOpen && switcherGroups.length > 0
+            ? h('div', {
+                ref: railRef,
+                className: 'dsh-ol-board-lrail',
+                style: { '--dsh-ol-rail-top': `${railTopPx}px` },
+                onClick: (ev) => ev.stopPropagation(),
+                onPointerDown: (ev) => ev.stopPropagation(),
+                onMouseLeave: () => setHoveredRailItem(null),
+                onBlur: (ev) => {
+                  const next = ev && ev.relatedTarget;
+                  if (!railRef.current || !next || !railRef.current.contains(next)) {
+                    setHoveredRailItem(null);
+                  }
+                }
+              },
+                h('div', { className: 'dsh-ol-board-lrailhead' },
+                  h('span', { className: 'dsh-ol-board-lrailtitle' }, i18n.boardRailTitle),
+                  h('div', { className: 'dsh-ol-board-lrailacts' },
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-board-lrailbtn',
+                      title: i18n.boardRailExpandTip,
+                      'aria-label': i18n.boardRailExpandTip,
+                      onClick: () => {
+                        setHoveredRailItem(null);
+                        setOverviewSheetOpen(true);
+                        setZoomPopOpen(false);
+                      }
+                    }, ICON_OVERVIEW_EXPAND())
+                  )
+                ),
+                h('div', { className: 'dsh-ol-board-lraillist' },
+                  switcherGroups.map((g) => {
+                    const gTitle = g.title || i18n.boardStageFallback(g.index + 1);
+                    const gWs = isGlobalBoard ? String(g.workspaceName || g.summary || '').trim() : '';
+                    const subParts = [i18n.boardCardCount(g.cardCount)];
+                    if (g.attentionCount > 0) subParts.push(i18n.boardStatusAttentionCount(g.attentionCount));
+                    else if (g.activeCount > 0) subParts.push(i18n.boardStatusActiveCount(g.activeCount));
+                    else if (g.doneCount > 0) subParts.push(i18n.boardStatusDoneCount(g.doneCount));
+                    const gSub = subParts.join(' · ');
+                    const showTip = (ev) => {
+                      const railEl = railRef.current;
+                      const itemEl = ev.currentTarget;
+                      let top = 32;
+                      if (railEl && itemEl && typeof railEl.getBoundingClientRect === 'function' && typeof itemEl.getBoundingClientRect === 'function') {
+                        const rr = railEl.getBoundingClientRect();
+                        const ir = itemEl.getBoundingClientRect();
+                        if (rr.height > 0) {
+                          const cy = ir.top + ir.height / 2 - rr.top;
+                          top = Math.round(Math.max(8, Math.min(Math.max(8, rr.height - 46), cy - 20)));
+                        }
+                      }
+                      setHoveredRailItem({ blockId: g.blockId, title: gTitle, ws: gWs, sub: gSub, top });
+                    };
+                    return h('div', {
+                      key: g.blockId,
+                      className: `dsh-ol-board-lrailitem${g.blockId === curBlkId ? ' current' : ''}`,
+                      role: 'button',
+                      tabIndex: 0,
+                      onMouseEnter: showTip,
+                      onFocus: showTip,
+                      onClick: () => focusBlock(g.blockId),
+                      onKeyDown: (ev) => {
+                        if (ev.target && ev.target.closest && ev.target.closest('button, [data-dsh-beat-card]')) return;
+                        if (ev.key === 'Enter' || ev.key === ' ') {
+                          ev.preventDefault();
+                          focusBlock(g.blockId);
+                        }
+                      }
+                    },
+                      h('div', { className: 'dsh-ol-board-swthumb', title: formatThumbTip(g) || undefined }, renderMiniThumb(g))
+                    );
+                  })
+                ),
+                hoveredRailItem
+                  ? h('div', { className: 'dsh-ol-board-rtip', role: 'tooltip', style: { top: `${hoveredRailItem.top}px` } },
+                      h('div', { className: 'dsh-ol-board-rtiptitle' }, hoveredRailItem.title),
+                      hoveredRailItem.ws ? h('div', { className: 'dsh-ol-board-rtipws' }, hoveredRailItem.ws) : null,
+                      hoveredRailItem.sub ? h('div', { className: 'dsh-ol-board-rtipsub' }, hoveredRailItem.sub) : null
                     )
-                  : null,
-                attentionIds.length > 0
-                  ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip attention', title: i18n.boardLocateAttentionTip, onClick: (ev) => { ev.stopPropagation(); focusNextAttention(); } },
-                      h('span', null, i18n.boardLocateAttention),
-                      h('span', { className: 'dsh-ol-board-loccnt' }, attentionIds.length)
-                    )
-                  : null,
-                hasRealPivot
-                  ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip pivots', onClick: (ev) => { ev.stopPropagation(); setSwitcherOpen(false); setPivotsDrawerOpen(!isDrawerOpen); } },
-                      isDrawerOpen ? CHEVRON_DOWN() : CHEVRON_RIGHT(),
-                      h('span', null, `${i18n.boardPivotsTitle}${pivots.length > 0 ? ` (${pivots.length})` : ''}`)
-                    )
-                  : null,
-                hasOutcome
-                  ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip outcome', onClick: (ev) => { ev.stopPropagation(); focusOutcome(); } }, i18n.boardOutcomeJump)
                   : null
               )
             : null,
           layout
+            ? h('button', {
+                type: 'button',
+                className: `dsh-ol-board-dhandle${dockRevealed ? ' faded' : ''}`,
+                title: i18n.boardDockRevealTip,
+                'aria-label': i18n.boardDockRevealTip,
+                onPointerEnter: () => { dockHandleRef.current = true; syncDockVisibility(); },
+                onFocus: () => { dockHandleRef.current = true; syncDockVisibility(); },
+                onBlur: () => { dockHandleRef.current = false; syncDockVisibility(); },
+                onClick: (ev) => { ev.stopPropagation(); dockHandleRef.current = true; syncDockVisibility(); }
+              }, h('span', { className: 'dsh-ol-board-dhpill', 'aria-hidden': 'true' }))
+            : null,
+          layout
             ? (() => {
                 const hovTk = scrubHoverIdx >= 0 && scrubHoverIdx < ticks.length && !zoomPopOpen ? ticks[scrubHoverIdx] : null;
-                return h('div', { className: 'dsh-ol-board-dockwrap', onClick: (ev) => ev.stopPropagation() },
+                return h('div', {
+                  className: `dsh-ol-board-dockwrap${dockRevealed ? ' revealed' : ''}`,
+                  onClick: (ev) => ev.stopPropagation(),
+                  onPointerEnter: () => { dockHoverRef.current = true; syncDockVisibility(); },
+                  onPointerLeave: () => { dockHoverRef.current = false; syncDockVisibility(); },
+                  onFocus: (ev) => {
+                    let isVis = true;
+                    try {
+                      isVis = Boolean(ev && ev.target && typeof ev.target.matches === 'function' && ev.target.matches(':focus-visible'));
+                    } catch {}
+                    if (isVis) {
+                      dockFocusRef.current = true;
+                      syncDockVisibility();
+                    }
+                  },
+                  onBlur: (ev) => {
+                    const next = ev && ev.relatedTarget;
+                    if (!ev.currentTarget || !next || !ev.currentTarget.contains(next)) {
+                      dockFocusRef.current = false;
+                      syncDockVisibility();
+                    }
+                  }
+                },
                   hovTk
                     ? (() => {
                         const stMeta = getStatusMeta(hovTk.effectiveStatus);
@@ -7174,6 +8193,8 @@
                         if (ev.button !== 0 || !ticks.length) return;
                         ev.stopPropagation();
                         scrubDragRef.current = ev.pointerId;
+                        scrubDraggingRef.current = true;
+                        syncDockVisibility();
                         try {
                           if (ev.currentTarget && typeof ev.currentTarget.setPointerCapture === 'function') {
                             ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -7186,6 +8207,8 @@
                       onPointerUp: (ev) => {
                         if (scrubDragRef.current === null || ev.pointerId !== scrubDragRef.current) return;
                         scrubDragRef.current = null;
+                        scrubDraggingRef.current = false;
+                        syncDockVisibility();
                         try {
                           if (ev.currentTarget && typeof ev.currentTarget.releasePointerCapture === 'function') {
                             ev.currentTarget.releasePointerCapture(ev.pointerId);
@@ -7200,6 +8223,8 @@
                           try { ev.currentTarget.releasePointerCapture(ev.pointerId); } catch {}
                         }
                         scrubDragRef.current = null;
+                        scrubDraggingRef.current = false;
+                        syncDockVisibility();
                         setScrubHoverIdx(-1);
                       }
                     },
@@ -7218,7 +8243,7 @@
                       type: 'button',
                       className: 'dsh-ol-board-dcount',
                       title: i18n.boardFit,
-                      onClick: () => { userAdjustedCamRef.current = false; setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
+                      onClick: () => { userAdjustedCamRef.current = false; setSelectedId(null); setOverviewSheetOpen(false); setZoomPopOpen(false); fitCamera(); }
                     }, focusedTickIdx >= 0 && ticks.length > 0 ? `${focusedTickIdx + 1}/${ticks.length}` : i18n.boardCardCount(ticks.length)),
                     h('button', { type: 'button', className: 'dsh-ol-board-dbtn', title: i18n.boardStepNext, disabled: !ticks.length, onClick: () => stepCard(1) }, CHEVRON_RIGHT()),
                     h('span', { className: 'dsh-ol-board-dsep' }),
@@ -7232,14 +8257,14 @@
                       type: 'button',
                       className: 'dsh-ol-board-dbtn',
                       title: i18n.boardFit,
-                      onClick: () => { userAdjustedCamRef.current = false; setSelectedId(null); setSwitcherOpen(false); setZoomPopOpen(false); fitCamera(); }
+                      onClick: () => { userAdjustedCamRef.current = false; setSelectedId(null); setOverviewSheetOpen(false); setZoomPopOpen(false); fitCamera(); }
                     }, ICON_OVERVIEW_EXPAND()),
                     h('span', { className: 'dsh-ol-board-dsep' }),
                     h('button', {
                       type: 'button',
                       className: `dsh-ol-board-zbtn${zoomPopOpen ? ' open' : ''}`,
                       title: i18n.boardZoomMenuTip,
-                      onClick: () => setZoomPopOpen((cur) => { const next = !cur; if (next) { setSwitcherOpen(false); setScrubHoverIdx(-1); } return next; })
+                      onClick: () => setZoomPopOpen((cur) => { const next = !cur; if (next) { setOverviewSheetOpen(false); setScrubHoverIdx(-1); } return next; })
                     }, h('span', null, `${Math.round(cam.zoom * 100)}%`), zoomPopOpen ? CHEVRON_DOWN() : ICON_CHEVRON_UP())
                   )
                 );
