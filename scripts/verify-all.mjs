@@ -6141,22 +6141,85 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const same = links('C:\\repo\\a\\', 'C:/repo/a');
     assert(same.edges.some((e) => e.type === 'ref_handoff'));
     assert(gCore.globalBoardToMarkdown(same).includes('No event delivery'));
-    const { synthesizeGlobalSessionsWithModel } = await importRel('agy/agy-refine-llm.mjs');
-    const synthesis = await synthesizeGlobalSessionsWithModel(same, { execRunner: async (prompt) => {
-      const input = JSON.parse(prompt.split('\n').at(-1));
-      assert.equal(input[0].goal, 'Choose transport');
-      assert(input[0].milestones.some((step) => step.includes('No event delivery')));
-      assert.deepEqual(input[0].open, ['Validate reconnect']);
-      const edge = { type: 'depends_on', fromSessionId: 'beta', toSessionId: 'alpha', label: 'Uses transport' };
-      return JSON.stringify({ edges: [edge, { ...edge, label: '', type: 'parallel_explore' }, { ...edge, fromSessionId: 'third' }] });
-    } });
-    assert.equal(synthesis.edges.length, 1);
-    const inputs = [make('alpha', '/repo/a'), make('beta', '/repo/a')];
-    const linked = () => gCore.buildGlobalBoardViewModel(inputs, { nowMs, synthesis });
-    assert(linked().edges.some((e) => e.type === 'depends_on'));
-    inputs[0].updatedAt += 100;
-    assert(!linked().edges.some((e) => e.type === 'depends_on'), 'Updated sources invalidate cached synthesis');
-    assert(gCore.buildGlobalBoardViewModel(inputs.slice(1), { nowMs, synthesis }).isFallback);
+    // Test 6-input buildGlobalSynthesisInput including flowPivots, reasoningPreview & Layer 2 evidenceLinks
+    const richSessions = [
+      {
+        id: 'alpha', repoRoot: '/repo/a', title: 'https://x.com/noisy-url', updatedAt: nowMs - 5000,
+        flowSummary: 'Evaluate transport layers for sidebar sync',
+        flowPivots: [{ nodeId: 'step1', from: 'Long polling', to: 'SSE stream', reason: 'Lower latency' }],
+        nodes: [
+          { id: 'step0', turn: 1, title: 'Choose transport', question: 'Polling or SSE?', conclusion: 'PR #42', touchedFiles: ['dsh-host.mjs'] },
+          { id: 'step1', turn: 2, title: 'Drop polling', stepKind: 'pivot', why: 'No event delivery', reasoningPreview: 'Rejected polling due to 3s delay', openItems: ['Validate reconnect'], touchedFiles: ['dsh-host.mjs'] }
+        ]
+      },
+      {
+        id: 'beta', repoRoot: '/repo/a', title: 'Follow-up SSE hardening', updatedAt: nowMs,
+        nodes: [
+          { id: 'b0', turn: 1, title: 'Harden SSE', conclusion: 'Done PR #42', verifiedByCommand: true, touchedFiles: ['dsh-host.mjs'] }
+        ]
+      }
+    ];
+    const richVm = gCore.buildGlobalBoardViewModel(richSessions, { scope: 'all', nowMs });
+    assert(richVm.pivots.some((p) => p.from === 'Long polling' && p.to === 'SSE stream'), 'Zero-LLM baseline surfaces flowPivots');
+    const synInput = gCore.buildGlobalSynthesisInput(richVm);
+    assert.equal(synInput.sessions.length, 2);
+    assert(synInput.sessions[0].hypothesesAndRejected.some((s) => s.includes('Long polling')));
+    assert(synInput.sessions[0].hypothesesAndRejected.some((s) => s.includes('Rejected polling')));
+    assert(synInput.sessions[0].pivots.some((p) => p[0] === 'Long polling' && p[2] === 'Lower latency'));
+    assert(synInput.evidenceLinks.some((l) => l.type === 'file_conflict' || l.type === 'ref_handoff'), 'Layer 2 hard-evidence links fed into Layer 3');
+
+    const { synthesizeGlobalSessionsWithModel, readCachedGlobalSynthesis } = await importRel('agy/agy-refine-llm.mjs');
+    const tmpSynDir = fs.mkdtempSync(path.join(os.tmpdir(), 'osb-syn-'));
+    try {
+      const synthesis = await synthesizeGlobalSessionsWithModel(richVm, {
+        storeDir: tmpSynDir,
+        scopeKey: richVm.scopeKey,
+        execRunner: async (prompt) => {
+          const parsedIn = JSON.parse(prompt.split('\n').at(-1));
+          assert.equal(parsedIn.sessions[0].goal, 'Evaluate transport layers for sidebar sync');
+          assert(parsedIn.sessions[0].questions.includes('Polling or SSE?'));
+          assert(parsedIn.evidenceLinks.length >= 1);
+          const edge = { type: 'depends_on', fromSessionId: 'beta', toSessionId: 'alpha', label: 'Hardens SSE dsh-host' };
+          return JSON.stringify({
+            summary: 'Started by comparing polling vs SSE, pivoted to SSE for latency, then hardened reconnect in beta.',
+            pivots: [{ sessionId: 'alpha', from: 'Long polling', to: 'SSE stream', reason: 'Lower latency' }],
+            sessionTitles: { alpha: 'Transport Selection' },
+            edges: [edge, { ...edge, label: '', type: 'parallel_explore' }, { ...edge, fromSessionId: 'third' }]
+          });
+        }
+      });
+      assert.equal(synthesis.edges.length, 1);
+      assert.equal(synthesis.pivots.length, 1);
+      assert.equal(synthesis.sessionTitles.alpha, 'Transport Selection');
+      // Scope-isolated persistence (v2 envelope)
+      const wsScope = 'workspace:today:/repo/a';
+      assert.equal(readCachedGlobalSynthesis(tmpSynDir, wsScope), null, 'Different scopeKey does not leak synthesis');
+      const allCached = readCachedGlobalSynthesis(tmpSynDir, richVm.scopeKey);
+      assert(allCached && allCached.summary.includes('pivoted to SSE'));
+      // Apply synthesis onto ViewModel, verify titles, pivots, summary, stale detection & Markdown
+      const linked = gCore.buildGlobalBoardViewModel(richSessions, { scope: 'all', nowMs, synthesis });
+      assert(linked.edges.some((e) => e.type === 'depends_on'));
+      assert.equal(linked.blocks.find((b) => b.sourceSessionId === 'alpha').title, 'Transport Selection');
+      assert.equal(linked.synthesisStale, false);
+      const linkedMd = gCore.globalBoardToMarkdown(linked, 'zh');
+      assert(linkedMd.includes('## 判断演进') && linkedMd.includes('## 关键转向与被否决方案') && linkedMd.includes('Long polling → SSE stream'));
+      const updatedInputs = richSessions.map((s, idx) => (idx === 0 ? { ...s, updatedAt: s.updatedAt + 100 } : s));
+      const staleVm = gCore.buildGlobalBoardViewModel(updatedInputs, { scope: 'all', nowMs, synthesis });
+      assert.equal(staleVm.isFallback, false, 'Valid scope-matched synthesis stays visible while marked stale');
+      assert.equal(staleVm.synthesisStale, true, 'Updated sources mark cached synthesis stale');
+      assert(gCore.buildGlobalBoardViewModel(richSessions, { scope: 'workspace', currentWorkspaceRoot: '/repo/a', nowMs, synthesis }).isFallback, 'Wrong scopeKey falls back');
+      assert(gCore.buildGlobalBoardViewModel(richSessions.slice(1), { scope: 'all', nowMs, synthesis }).isFallback, 'Missing source session falls back');
+    } finally {
+      fs.rmSync(tmpSynDir, { recursive: true, force: true });
+    }
+    // Filter out internal Refine & Global Synthesis helper prompts
+    assert.equal(gDisc.isInternalSyntheticSession({ title: 'Organize conversation turns into a 3-level topic' }), true);
+    assert.equal(gDisc.isInternalSyntheticSession({ title: 'Analyze parallel coding sessions from the same host' }), true);
+    assert.equal(gDisc.isInternalSyntheticSession({ title: "Synthesize how the user's judgment evolved across parallel" }), true);
+    assert.equal(gDisc.isInternalSyntheticSession({ title: 'Normal debugging session' }), false);
+    // Global Refine button wiring covers right-pane global and sidebar /board
+    const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
+    assert(ctrlSrc.includes('canGlobalRefine') && ctrlSrc.includes("if (state.viewMode === 'global') void handleGlobalSynthesize()"), 'Top-bar Refine button dispatches global synthesis');
   }
   assert.equal(gVm.globalStats.conflictCount, 2, 'Counts conflicting sessions');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
