@@ -728,6 +728,34 @@
   overflow-wrap: break-word;
   text-wrap: pretty;
 }
+.board-card-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+.board-card-dc-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.32;
+  padding: 2px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.board-card-dc-row.is-chosen {
+  color: var(--text);
+  background: var(--b-green-tint);
+}
+.board-card-dc-row.is-rejected {
+  color: var(--b-orange);
+  background: var(--b-orange-tint);
+}
+.board-card-dc-mark {
+  flex-shrink: 0;
+  font-weight: var(--fw-semibold);
+}
 .board-card-cue {
   font-size: var(--fs-xs);
   line-height: var(--lh-snug);
@@ -836,8 +864,9 @@
   padding: 8px 12px 9px;
   border-top: 1px solid var(--border-strong);
   background: var(--bg);
-  max-height: 168px;
+  max-height: min(260px, 34vh);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .board-insp-head {
   display: flex;

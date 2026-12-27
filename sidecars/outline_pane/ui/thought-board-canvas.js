@@ -214,8 +214,10 @@ window.__OUTLINE_BOARD__ = (function () {
         '    <div class="board-edge-labels-layer" data-board-edge-labels></div>',
         '    <div class="board-cards-layer" data-board-cards></div>',
         '  </div>',
-        '  <div class="board-top-hud" data-board-top-hud style="display:none;"></div>',
-        '  <div class="board-quick-hud" data-board-quick-hud style="display:none;"></div>',
+      '  <div class="board-hud-bar" data-board-hud-bar>',
+        '    <div class="board-top-hud" data-board-top-hud style="display:none;"></div>',
+        '    <div class="board-quick-hud" data-board-quick-hud style="display:none;"></div>',
+        '  </div>',
         '  <div class="board-empty" data-board-empty style="display:none;"></div>',
         '  <div class="board-dock-wrap" data-board-controls style="display:none;">',
         '    <div class="board-scrub-card" data-board-scrub-card style="display:none;"></div>',
@@ -1235,7 +1237,17 @@ window.__OUTLINE_BOARD__ = (function () {
             c.pinned ? `<span class="board-mini-pin">${ICON_PIN_FILLED}</span>` : '',
             c.isStale ? `<span class="board-mini-stale" title="${escapeHtml(l.staleBadge)}">${ICON_STALE}</span>` : ''
           ].filter(Boolean).join('');
-          const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || '') : '';
+          const firstDc = !c.isCompact && !c.isMiniBranch && Array.isArray(c.decisionChoices)
+            ? c.decisionChoices.find((dc) => dc && dc.chosen)
+            : null;
+          const dcRejText = firstDc && Array.isArray(firstDc.rejected) && firstDc.rejected[0] ? String(firstDc.rejected[0]).trim() : '';
+          const decisionHtml = firstDc
+            ? `  <div class="board-card-decision">` +
+              `<div class="board-card-dc-row is-chosen"><span class="board-card-dc-mark">✓</span><span>${escapeHtml(firstDc.chosen)}</span></div>` +
+              (dcRejText ? `<div class="board-card-dc-row is-rejected"><span class="board-card-dc-mark">✕</span><span>${escapeHtml(dcRejText)}</span></div>` : '') +
+              `</div>`
+            : '';
+          const cueText = !c.isCompact && !c.isMiniBranch && !(firstDc && c.whyIsAutoDecision) ? (c.why || '') : '';
           const cueCls = 'is-why';
           const footParts = [];
           if (!c.isCompact && !c.isMiniBranch) {
@@ -1285,6 +1297,7 @@ window.__OUTLINE_BOARD__ = (function () {
             `  </div>`,
             `  <div class="board-card-title">${escapeHtml(c.title)}</div>`,
             c.conclusion ? `  <div class="board-card-conc">${escapeHtml(c.conclusion)}</div>` : '',
+            decisionHtml,
             cueText ? `  <div class="board-card-cue ${cueCls}">${escapeHtml(cueText)}</div>` : '',
             closeupHtml,
             footParts.length > 0 ? `  <div class="board-card-foot">${footParts.join('')}</div>` : '',

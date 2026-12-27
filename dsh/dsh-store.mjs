@@ -523,15 +523,19 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
       return cacheMap.get(cacheKey);
     }
   }
+  const refined = Boolean(session.refined);
+  const hasUnrefinedTurns = Boolean(session.hasUnrefinedTurns);
   const nodes = attachResolvedStatuses(session.nodes || [], {
-    refined: Boolean(session.refined)
+    refined,
+    hasUnrefinedTurns
   });
   const compactions = normalizeCompactions(session.compactions);
   const contextUsage = normalizeContextUsage(session.contextUsage);
   const branchFileConflicts = computeBranchFileConflicts(nodes);
   const flow = session.flow ? normalizeFlowGraph(session.flow, nodes) : null;
   const board = deriveBoardViewModel(nodes, flow, {
-    refined: Boolean(session.refined),
+    refined,
+    hasUnrefinedTurns,
     compactions
   });
   const payload = {
@@ -539,18 +543,18 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
     title: session.title || '',
     workspace: session.workspace || '',
     updatedAt: session.updatedAt,
-    refined: Boolean(session.refined),
+    refined,
     refinedAt: Number(session.refinedAt) || 0,
     liveTurn: liveTurnState(session),
-    hasUnrefinedTurns: Boolean(session.hasUnrefinedTurns),
+    hasUnrefinedTurns,
     parentSession: parentSession || null,
     compactions,
     contextUsage,
     branchFileConflicts,
     flow,
     board,
-    resumeBanner: computeResumeBanner(nodes, { refined: Boolean(session.refined) }),
-    stats: buildOutlineStats(nodes),
+    resumeBanner: computeResumeBanner(nodes, { refined, hasUnrefinedTurns }),
+    stats: buildOutlineStats(nodes, { refined, hasUnrefinedTurns }),
     ruler: buildRulerModel(nodes, {
       compactions,
       contextUsage
@@ -558,7 +562,7 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
     nodes
   };
   if (includeMarkdown) {
-    payload.markdown = toMarkdown({ ...session, nodes }, lens);
+    payload.markdown = toMarkdown({ ...session, nodes }, lens, 'auto', { refined, hasUnrefinedTurns });
   }
   if (useCache) {
     if (!cacheMap) {

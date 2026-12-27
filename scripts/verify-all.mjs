@@ -5171,7 +5171,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     );
 
     // Sidecar board.js hides raw reasoningPreview on card face while keeping inspector fallback
-    assert(boardUiSrc.includes("const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || '') : '';"), 'board.js hides raw reasoningPreview on card face');
+    assert(boardUiSrc.includes("const cueText = !c.isCompact && !c.isMiniBranch && !(firstDc && c.whyIsAutoDecision) ? (c.why || '') : '';"), 'board.js hides raw reasoningPreview and auto-decision duplicate why on card face');
     assert(boardUiSrc.includes('data-board-cmd="focus-current"') && boardUiSrc.includes('data-board-cmd="focus-attention"'), 'board.js renders quick-locate controls');
     assert(boardUiSrc.includes('data-board-focus-block=') && boardUiSrc.includes('data-board-fold-block='), 'board.js renders Heptabase section focus and collapse controls');
   }
@@ -5273,7 +5273,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(clientCode.includes('dsh-ol-board-locrow') && clientCode.includes('dsh-ol-board-stagerail') && clientCode.includes('zoom-overview') && clientCode.includes('dsh-ol-board-otag'), 'DSH client.js renders Heptabase nav, locate row, stage rail, semantic zoom, and pathless outcome tags');
     assert(clientCode.includes('BOARD_LAYOUT_HELPERS.clampCamera') && clientCode.includes('BOARD_LAYOUT_HELPERS.focusRect') && clientCode.includes('BOARD_LAYOUT_HELPERS.getZoomTier'), 'DSH client.js uses clampCamera, focusRect, and getZoomTier');
     assert(clientCode.includes('collapsedBlockIds') && clientCode.includes('toggleCollapseOthers'), 'DSH client.js supports Heptabase collapsible Sections and focus-active toggle');
-    assert(clientCode.includes("const cueText = !c.isCompact && !c.isMiniBranch ? (c.why || '') : '';"), 'DSH client.js hides raw reasoningPreview on card face');
+    assert(clientCode.includes("const cueText = !c.isCompact && !c.isMiniBranch && !(firstDc && c.whyIsAutoDecision) ? (c.why || '') : '';"), 'DSH client.js hides raw reasoningPreview and auto-decision duplicate why on card face');
     assert(clientCode.includes('forceFull'), 'DSH client.js supports Shift+Click forceFull refine');
     assert(clientCode.includes('.dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip'), 'DSH client.js preserves selection when clicking pills/clusters/chips');
     assert(clientCode.includes('sidRef.current !== reqSessionId'), 'DSH client.js guards stale refine completion on session switch');
@@ -6581,6 +6581,117 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const refInstr = refCore.buildRefineSystemInstructions({ compactSchema: true });
     assert(refInstr.includes('MERGE consecutive routine execution') && refInstr.includes('unrelated ops interruptions') && refInstr.includes('judgment/outcome propositions'), 'Refine instructions encode V2 cognitive-unit rules');
     assert(refInstr.includes('NEVER merge or omit `isUserQuestion`'), 'Refine instructions protect user questions and decisions');
+  }
+
+  // 8g-p0. P0 surfacing: PARSER_SCHEMA_VERSION cache bust, curated decision backfill, dirty title purification,
+  //        active openItems suppression, global file-sharing edge blocking, pivot dedup, card height & HUD layout CSS
+  {
+    const ssMod = await importRel('lib/session-store.mjs');
+    const stMod = await importRel('lib/status.mjs');
+    const tb = await importRel('lib/turn-builder.mjs');
+    const blMod = await importRel('lib/browser/board-layout.mjs');
+    const hsMod = await importRel('lib/harness-signals.mjs');
+    assert.equal(ssMod.PARSER_SCHEMA_VERSION, 'v3', 'Exports PARSER_SCHEMA_VERSION=v3');
+
+    // Backfill decisionChoices onto curated session without overwriting curated title/conclusion/pin
+    const curatedSess = {
+      refined: true,
+      nodes: [
+        { id: 'g1', turn: 1, isTopicGroup: true, title: '阶段一' },
+        { id: 'n1', turn: 1, parentId: 'g1', title: '精排标题不变', conclusion: '精排结论不变', pinned: true, stepKind: 'action', sourceTurns: [2] }
+      ]
+    };
+    const bfChanged = ssMod.backfillDecisionChoicesOntoCurated(curatedSess, [
+      { turn: 2, title: 'raw', decisionChoices: [{ question: '选哪个？', chosen: '方案 A', rejected: ['方案 B'] }] }
+    ]);
+    assert.equal(bfChanged, true, 'Backfills decisionChoices onto curated node by sourceTurns');
+    assert.equal(curatedSess.nodes[1].title, '精排标题不变', 'Curated title untouched');
+    assert.equal(curatedSess.nodes[1].conclusion, '精排结论不变', 'Curated conclusion untouched');
+    assert.equal(curatedSess.nodes[1].pinned, true, 'Curated pin untouched');
+    assert.equal(curatedSess.nodes[1].stepKind, 'decision', 'Upgrades blank/action stepKind to decision');
+    assert(curatedSess.nodes[1].why.includes('方案 A'), 'Fills default why when missing');
+
+    // Zero-LLM turn-builder catches remaining leaky titles & long replies containing "等待"
+    const p0Turns = tb.buildNodesFromMessages([
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '1' }], createdAt: nowMs - 9000 },
+      { role: 'assistant', content: [{ type: 'text', text: '### 一、已完成 P0 缓存优化\n\n本次改动修复了版本化重解析。' }], createdAt: nowMs - 8000 },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '好，就按照你说得来吧' }], createdAt: nowMs - 7000 },
+      { role: 'assistant', content: [{ type: 'text', text: '已创建 3 小时定时任务并在完成后通知。' }], createdAt: nowMs - 6000 },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '[图片/媒体附件]' }], createdAt: nowMs - 5000 },
+      { role: 'assistant', content: [{ type: 'text', text: '### 本次改动内容\n\n完成了白板布局重构与静态检查。' }], createdAt: nowMs - 4000 },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'https://x.com/test/status/999' }], createdAt: nowMs - 3000 },
+      { role: 'assistant', content: [{ type: 'text', text: '这段长分析解释了为什么应该把等待状态与实质结论分开处理，并整理出一套清晰的四阶段上线顺序和评估指标，同时避免在等待任务完成期间错误地覆盖掉原本已经明确下来的技术方案与风险边界，确保长文结论即使包含相关词语也能被正常提纯为有意义的卡片标题。' }], createdAt: nowMs - 2000 },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '好了之后按照最新版本的情况全量更新本地 spec' }], createdAt: nowMs - 1000 },
+      { role: 'assistant', content: [{ type: 'text', text: '已同步规格文档。' }], createdAt: nowMs }
+    ]);
+    assert.equal(p0Turns[0].title, '已完成 P0 缓存优化', 'Strips CN section prefix and replaces bare digit title');
+    assert(p0Turns[1].title.includes('定时任务'), `Purifies 你说得来吧 filler: ${p0Turns[1].title}`);
+    assert(p0Turns[2].title.includes('白板布局重构') && !p0Turns[2].title.includes('本次改动'), `Skips generic 本次改动内容 heading: ${p0Turns[2].title}`);
+    assert(!p0Turns[3].title.startsWith('https://'), `Long conclusion with 等待 still purifies URL title: ${p0Turns[3].title}`);
+    assert(p0Turns[4].title.startsWith('按照最新版本'), `Strips colloquial 好了之后 prefix: ${p0Turns[4].title}`);
+
+    // Active openItems suppression across status, board outcome, resume banner, stats, global board
+    const unrefOpenNodes = [
+      { id: 'u1', turn: 1, title: 'Earlier Q', conclusion: 'Done', openItems: ['旧提问？'] },
+      { id: 'u2', turn: 2, title: 'Latest', conclusion: 'All good', openItems: [] }
+    ];
+    assert.equal(stMod.isNodeOpenItemsActive(unrefOpenNodes[0], { refined: false, isLatest: false }), false);
+    assert.equal(stMod.attachResolvedStatuses(unrefOpenNodes, { refined: false })[0].status, 'DONE');
+    const unrefBoard = boardCore.deriveBoardViewModel(unrefOpenNodes, null, { refined: false });
+    assert.deepEqual(unrefBoard.cards[0].openItems, [], 'Unrefined earlier openItems cleared on board card');
+    assert.deepEqual(unrefBoard.outcome ? unrefBoard.outcome.openItems : [], [], 'Unrefined earlier openItems cleared from outcome');
+    assert.equal(hsMod.computeResumeBanner(unrefOpenNodes, { refined: false }).openAnchor, null);
+
+    const partialOpenNodes = [
+      { id: 'p1', turn: 1, title: 'Refined Old Q', conclusion: 'Old', openItems: ['已过期选项？'] },
+      { id: 'p2', turn: 2, title: 'Tail Unrefined', conclusion: 'Answered', openItems: [] }
+    ];
+    assert.equal(stMod.attachResolvedStatuses(partialOpenNodes, { refined: true, hasUnrefinedTurns: true })[0].status, 'DONE');
+    const partialBoard = boardCore.deriveBoardViewModel(partialOpenNodes, null, { refined: true, hasUnrefinedTurns: true });
+    assert.deepEqual(partialBoard.outcome ? partialBoard.outcome.openItems : [], [], 'Partially refined earlier openItems cleared when newer unrefined turns exist');
+    assert.equal(partialBoard.cards[0].openItems.length, 0);
+
+    // Global file-sharing edge filter & pivot dedup by sessionId
+    assert.equal(gCore.isFileSharingEdgeLabel('共享 scan-coordinator.js +8'), true);
+    assert.equal(gCore.isFileSharingEdgeLabel('shared file foo.ts'), true);
+    assert.equal(gCore.isFileSharingEdgeLabel('深蓝基线验收延续'), false);
+    const dedupVm = gCore.buildGlobalBoardViewModel([
+      {
+        id: 'gd-1', title: 'S1', repoRoot: '/repo/gd', updatedAt: nowMs - 1000,
+        flow: { pivots: [{ nodeId: 'n1', from: '原基线', to: '深蓝', reason: '提高对比度' }] },
+        nodes: [{ id: 'n1', turn: 1, title: 'Step 1', status: 'DONE' }]
+      },
+      {
+        id: 'gd-2', title: 'S2', repoRoot: '/repo/gd', updatedAt: nowMs,
+        nodes: [{ id: 'n2', turn: 1, title: 'Step 2', status: 'DONE' }]
+      }
+    ], {
+      scope: 'all',
+      nowMs,
+      synthesis: {
+        scopeKey: 'all:today:*',
+        sources: [['gd-1', nowMs - 1000], ['gd-2', nowMs]],
+        edges: [
+          { fromSessionId: 'gd-1', toSessionId: 'gd-2', type: 'depends_on', label: '共享 scan-coordinator.js +8' },
+          { fromSessionId: 'gd-1', toSessionId: 'gd-2', type: 'depends_on', label: '深蓝基线验收延续' }
+        ],
+        pivots: [{ sessionId: 'gd-1', from: '原基线配色', to: '深蓝配色', reason: '提高侧栏对比度' }]
+      }
+    });
+    assert(!dedupVm.edges.some((e) => e.label.includes('共享 scan-coordinator')), 'Filters smuggled file-sharing synthesis edges');
+    assert(dedupVm.edges.some((e) => e.label === '深蓝基线验收延续'), 'Keeps genuine semantic synthesis edge');
+    assert.equal(dedupVm.pivots.filter((p) => p.sessionId === 'gd-1').length, 1, 'Dedupes synthesized vs baseline flowPivots by sessionId');
+
+    // estimateCardHeight accounts for card-face decisionChoices
+    const plainH = blMod.estimateCardHeight({ title: 'Decision', conclusion: 'Done', why: '' });
+    const dcH = blMod.estimateCardHeight({ title: 'Decision', conclusion: 'Done', why: '', decisionChoices: [{ chosen: '采用纯思维链视图', rejected: ['拆成双视图并保留红线'] }] });
+    assert(dcH > plainH + 20, `Decision card height (${dcH}) accounts for chosen/rejected rows over plain (${plainH})`);
+
+    // Narrow HUD structural layout regression check
+    const hudCss = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/07-board-floating-hud.css'), 'utf8');
+    assert(hudCss.includes('.board-hud-bar'), '07-board-floating-hud.css uses structural .board-hud-bar');
+    assert(!hudCss.includes('top: 48px;') && !hudCss.includes('margin-top: 34px;'), '07-board-floating-hud.css drops hardcoded narrow HUD offsets');
+    assert(!/\.board-breadcrumb-pill\s*\{[^}]*(?<!-)\bheight\s*:\s*28px/.test(hudCss), 'Narrow breadcrumb pill does not hardcode height: 28px');
   }
 
   // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt

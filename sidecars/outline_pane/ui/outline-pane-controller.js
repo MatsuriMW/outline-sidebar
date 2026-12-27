@@ -616,6 +616,24 @@
         let concCount = 0;
         let openOrStaleCount = 0;
 
+        let maxMainTurn = 0;
+        let lastMainNodeId = '';
+        for (const n of nodes) {
+          if (n && !n.isTopicGroup && !isBranchNode(n)) {
+            lastMainNodeId = n.id;
+            const t = Number(n.turn) || 0;
+            if (t > maxMainTurn) maxMainTurn = t;
+          }
+        }
+        const hasActiveOpenItems = (n) => {
+          if (!n || !Array.isArray(n.openItems) || n.openItems.length === 0) return false;
+          if (n.isStatusManual) return isOpenStatus(getEffectiveStatus(n));
+          if (n.id === lastMainNodeId) return true;
+          if (!state.refined) return false;
+          if (state.hasUnrefinedTurns && maxMainTurn > 0 && Number(n.turn) > 0 && Number(n.turn) < maxMainTurn) return false;
+          return true;
+        };
+
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
           nonGroupCount += 1;
@@ -626,7 +644,7 @@
             n.isStale ||
             (n.isStatusManual
               ? isOpenStatus(effSt)
-              : isOpenStatus(effSt) || (n.openItems && n.openItems.length > 0))
+              : isOpenStatus(effSt) || hasActiveOpenItems(n))
           ) {
             openOrStaleCount += 1;
           }
@@ -645,7 +663,7 @@
               n.isStale ||
               (n.isStatusManual
                 ? isOpenStatus(effSt)
-                : isOpenStatus(effSt) || (n.openItems && n.openItems.length > 0))
+                : isOpenStatus(effSt) || hasActiveOpenItems(n))
             ) {
               openOrStaleCount += 1;
             }
@@ -2184,7 +2202,21 @@
           if (node.isStale) return true;
           const effSt = getEffectiveStatus(node);
           if (node.isStatusManual) return isOpenStatus(effSt);
-          return Boolean(isOpenStatus(effSt) || (node.openItems && node.openItems.length > 0));
+          const allNodes = state.nodes || [];
+          let lastMainId = '';
+          let maxMainTurn = 0;
+          for (const x of allNodes) {
+            if (x && !x.isTopicGroup && !isBranchNode(x)) {
+              lastMainId = x.id;
+              const t = Number(x.turn) || 0;
+              if (t > maxMainTurn) maxMainTurn = t;
+            }
+          }
+          const openActive = Array.isArray(node.openItems) && node.openItems.length > 0 && (
+            node.id === lastMainId ||
+            (state.refined && !(state.hasUnrefinedTurns && maxMainTurn > 0 && Number(node.turn) > 0 && Number(node.turn) < maxMainTurn))
+          );
+          return Boolean(isOpenStatus(effSt) || openActive);
         }
         return true;
       }
