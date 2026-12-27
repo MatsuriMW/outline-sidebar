@@ -46,6 +46,7 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     switcherOpen,
     collapsedBlockIds,
     isRefiningFlag,
+    canGlobalRefine,
     hasDrillCallback,
     hasExitDrillCallback,
     lastIsBound,
@@ -105,7 +106,8 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
 
     const isLive = Boolean(boardVm.hasRunningTask);
     const hasOutcome = Boolean(boardVm && boardVm.outcome);
-    const isDrawerOpen = pivotsDrawerOpen === null ? false : pivotsDrawerOpen;
+    const isDrawerOpen = pivotsDrawerOpen === null ? Boolean(isGlobal && hasRealContent) : pivotsDrawerOpen;
+    const pivotsChipLabel = isGlobal && l.globalEvolutionTitle ? l.globalEvolutionTitle : l.pivotsTitle;
 
     const quickBtns = [];
     if (blocks.length > 0) {
@@ -128,7 +130,7 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
       quickBtns.push(
         `<button type="button" class="board-hud-chip is-pivots${isDrawerOpen ? ' is-open' : ''}" data-pivot-toggle="1" title="${escapeHtml(isDrawerOpen ? l.collapse : l.expand)}">` +
           `${isDrawerOpen ? icons.ICON_CHEVRON_DOWN : icons.ICON_CHEVRON_RIGHT}` +
-          `<span>${escapeHtml(l.pivotsTitle)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span>` +
+          `<span>${escapeHtml(pivotsChipLabel)}${pivots.length > 0 ? ` (${pivots.length})` : ''}</span>` +
         `</button>`
       );
     }
@@ -139,7 +141,9 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     }
 
     let draftHintHtml = '';
-    if (!hasRealContent && boardVm.isFallback && !isGlobal) {
+    if (!hasRealContent && isGlobal && canGlobalRefine && !isRefiningFlag && l.globalDraftBadge) {
+      draftHintHtml = `<div class="board-draft-pill">${escapeHtml(l.globalDraftBadge)}</div>`;
+    } else if (!hasRealContent && boardVm.isFallback && !isGlobal) {
       draftHintHtml = `<div class="board-draft-pill">${escapeHtml(isRefiningFlag ? l.draftRefiningBadge : l.draftBadge)}</div>`;
     }
 
@@ -192,11 +196,15 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
       const chipsHtml = pivots
         .map((p) => {
           const arrowText = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
+          const prefix = isGlobal && p.sessionTitle ? `${p.sessionTitle} · ` : '';
           const isAct = selectedCardId === p.nodeId;
-          return `<button type="button" class="board-pivot-chip${isAct ? ' is-active' : ''}" data-pivot-node="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.reason || arrowText)}">${escapeHtml(arrowText)}</button>`;
+          return `<button type="button" class="board-pivot-chip${isAct ? ' is-active' : ''}" data-pivot-node="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.reason || arrowText)}">${escapeHtml(prefix + arrowText)}</button>`;
         })
         .join('');
-      drawerHtml = `<div class="board-pivot-float" data-board-pivot-float>${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`;
+      const headHtml = isGlobal
+        ? `<div class="board-pivot-head"><span class="board-pivot-title">${escapeHtml(pivotsChipLabel)}</span>${boardVm.synthesisStale && l.globalSynthesisStale ? `<span class="board-pivot-stale">${escapeHtml(l.globalSynthesisStale)}</span>` : ''}<button type="button" class="board-pivot-close" data-pivot-toggle="1" aria-label="${escapeHtml(l.collapse)}">×</button></div>`
+        : '';
+      drawerHtml = `<div class="board-pivot-float${isGlobal ? ' is-global-evo' : ''}" data-board-pivot-float>${headHtml}${summary ? `<span class="board-pivot-summary">${escapeHtml(summary)}</span>` : ''}${chipsHtml ? `<div class="board-pivot-chips">${chipsHtml}</div>` : ''}</div>`;
     }
 
     const topHtml = [

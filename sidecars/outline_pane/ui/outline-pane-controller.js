@@ -427,6 +427,8 @@
         globalMarkdown: '',
         globalLoading: false,
         globalSynthesizing: false,
+        globalSynthStartedAt: 0,
+        globalSynthTimer: null,
         globalPartialSync: false,
         globalHasSynthesis: false,
         globalHost: ''
@@ -1017,7 +1019,15 @@
       async function handleGlobalSynthesize() {
         if (state.globalSynthesizing || state.globalHost !== 'agy') return;
         state.globalSynthesizing = true;
-        renderGlobalFilterBar();
+        state.globalSynthStartedAt = Date.now();
+        if (state.globalSynthTimer) clearInterval(state.globalSynthTimer);
+        state.globalSynthTimer = setInterval(() => {
+          const tEl = document.querySelector('#refineProgressBar [data-refine-elapsed="1"]');
+          if (tEl && state.globalSynthStartedAt) {
+            tEl.textContent = `${Math.max(0, (Date.now() - state.globalSynthStartedAt) / 1000).toFixed(1)}s`;
+          }
+        }, 1000);
+        render();
         try {
           const gKey = getGlobalCacheKey();
           const res = await apiFetch('/api/global-action', {
@@ -1057,7 +1067,12 @@
         } catch (err) {
           showToast((err && err.message) || t().failed);
         } finally {
+          if (state.globalSynthTimer) {
+            clearInterval(state.globalSynthTimer);
+            state.globalSynthTimer = null;
+          }
           state.globalSynthesizing = false;
+          state.globalSynthStartedAt = 0;
           if (state.viewMode === 'global') render();
         }
       }
@@ -1536,6 +1551,21 @@
       function renderRefineProgressBar() {
         const el = document.getElementById('refineProgressBar');
         if (!el) return;
+        if (state.viewMode === 'global' && state.globalSynthesizing) {
+          const i18n = t();
+          const elapsed = state.globalSynthStartedAt
+            ? `${Math.max(0, (Date.now() - state.globalSynthStartedAt) / 1000).toFixed(1)}s`
+            : '0.0s';
+          el.style.display = 'flex';
+          el.innerHTML = [
+            '<div class="refine-progress-head">',
+            `  <span class="refine-progress-stage"><span class="refine-progress-dot" aria-hidden="true"></span><span>${escapeHtml(i18n.globalRefineProgress)}</span></span>`,
+            `  <span class="refine-progress-time" data-refine-elapsed="1">${escapeHtml(elapsed)}</span>`,
+            '</div>',
+            '<div class="refine-progress-track"><div class="refine-progress-fill is-indeterminate"></div></div>'
+          ].join('');
+          return;
+        }
         if (!state.refining) {
           el.style.display = 'none';
           el.innerHTML = '';
@@ -2281,7 +2311,16 @@
         refreshEl.disabled = IS_SIDEBAR_BOARD && isGlobal ? false : !isBound;
         refreshEl.classList.toggle('is-busy', state.busy || (IS_SIDEBAR_BOARD && isGlobal && state.globalLoading));
         const refineEl = document.getElementById('refineBtn');
-        if (isBound && state.nodes.length > 0) {
+        const globalSt = (state.globalBoard && state.globalBoard.globalStats) || {};
+        const canGlobalRefine = isGlobal && state.globalHost === 'agy' && (globalSt.totalSessions || 0) >= 2;
+        if (isGlobal && canGlobalRefine) {
+          refineEl.style.display = '';
+          refineEl.title = state.globalSynthesizing ? i18n.globalSynthesizing : i18n.globalRefineTip;
+          refineEl.setAttribute('aria-label', refineEl.title);
+          refineEl.disabled = state.globalSynthesizing;
+          refineEl.classList.toggle('is-refining', state.globalSynthesizing);
+          refineEl.classList.toggle('is-accent', !state.globalHasSynthesis || Boolean(state.globalBoard && state.globalBoard.synthesisStale));
+        } else if (!isGlobal && isBound && state.nodes.length > 0) {
           refineEl.style.display = '';
           refineEl.title = state.refining
             ? i18n.refining
@@ -2512,6 +2551,7 @@
             filterStateKey: '',
             matchesCard: () => true,
             isRefining: state.globalSynthesizing,
+            canGlobalRefine: state.globalHost === 'agy' && ((state.globalBoard && state.globalBoard.globalStats && state.globalBoard.globalStats.totalSessions) || 0) >= 2,
             isStreamingPreview: false,
             drillContext: null
           });
@@ -3063,7 +3103,10 @@
       }
 
       document.getElementById('refreshBtn').addEventListener('click', () => { void handleRefreshClick(); });
-      document.getElementById('refineBtn').addEventListener('click', (e) => { void handleRefineClick(Boolean(e && e.shiftKey)); });
+      document.getElementById('refineBtn').addEventListener('click', (e) => {
+        if (state.viewMode === 'global') void handleGlobalSynthesize();
+        else void handleRefineClick(Boolean(e && e.shiftKey));
+      });
       document.getElementById('sessionTitle').addEventListener('click', () => {
         if (!isCodexHostWithPicker() || !state.conversationId) return;
         state.showThreadPicker = !state.showThreadPicker;

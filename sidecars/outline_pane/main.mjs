@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLruCache } from '../../lib/fs-utils.mjs';
+import { createLruCache, writeJsonAtomic } from '../../lib/fs-utils.mjs';
 import { PANEL_CORE_ASSETS, createPanelHtmlAssembler } from '../../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../../lib/update-checker.mjs';
-import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../../lib/global-board-core.mjs';
+import { buildGlobalBoardViewModel, buildGlobalScopeKey, globalBoardToMarkdown } from '../../lib/global-board-core.mjs';
 import { createAgyGlobalDiscovery, resolveGitRepoRoot } from '../../lib/global-discovery.mjs';
 import {
   backfillOutline,
@@ -125,11 +125,13 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const lang = q.lang === 'en' ? 'en' : 'zh';
   const storeDir = getStoreDir();
   const { sessions, partialSync, discoverSig } = getAgyGlobalDiscover()({
-    priorityIds: currentSessionId ? [currentSessionId] : []
+    priorityIds: currentSessionId ? [currentSessionId] : [],
+    forceSync: q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'
   });
+  const scopeKey = buildGlobalScopeKey({ scope, timeWindow, currentWorkspaceRoot });
   const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
   const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
-  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${currentSessionId}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
+  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${scopeKey}|${currentSessionId}|${filter}|${lang}`;
   if (typeof q.sinceSig === 'string' && q.sinceSig && q.sinceSig === globalSig) {
     return {
       status: 200,
@@ -154,7 +156,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
       }
     };
   }
-  const synthesis = readCachedGlobalSynthesis(storeDir);
+  const synthesis = readCachedGlobalSynthesis(storeDir, scopeKey);
   const board = buildGlobalBoardViewModel(sessions, {
     currentSessionId,
     currentWorkspaceRoot,
@@ -191,18 +193,39 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
   const storeDir = getStoreDir();
   if (action === 'clear_synthesis') {
     const synPath = path.join(storeDir, 'global-synthesis.json');
+    let currentWorkspace = typeof data.workspace === 'string' ? data.workspace.trim() : '';
+    const rawConvId = data.conversationId || fallbackConvId || '';
+    if (!currentWorkspace && rawConvId) {
+      try { currentWorkspace = loadSessionReadOnly(requireConversationId(rawConvId)).workspace || ''; } catch {}
+    }
+    const scopeKey = buildGlobalScopeKey({
+      scope: data.scope,
+      timeWindow: data.timeWindow,
+      currentWorkspaceRoot: currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : ''
+    });
     try {
-      if (fs.existsSync(synPath)) fs.unlinkSync(synPath);
+      if (fs.existsSync(synPath)) {
+        const raw = JSON.parse(fs.readFileSync(synPath, 'utf8'));
+        if (raw && raw.version === 2 && raw.byScope && typeof raw.byScope === 'object') {
+          delete raw.byScope[scopeKey];
+          if (Object.keys(raw.byScope).length === 0) fs.unlinkSync(synPath);
+          else writeJsonAtomic(synPath, raw);
+        } else {
+          fs.unlinkSync(synPath);
+        }
+      }
     } catch {
       // Non-fatal
     }
+    globalPayloadCache.clear();
     return handleGlobalOutlineGet(data, fallbackConvId);
   }
   if (action === 'synthesize') {
     try {
-      const cur = handleGlobalOutlineGet({ ...data, filter: 'all' }, fallbackConvId);
+      const cur = handleGlobalOutlineGet({ ...data, filter: 'all', forceSync: true }, fallbackConvId);
       const vm = cur.body && cur.body.value && cur.body.value.board;
-      await synthesizeGlobalSessionsWithModel(vm, { storeDir });
+      await synthesizeGlobalSessionsWithModel(vm, { storeDir, scopeKey: vm && vm.scopeKey });
+      globalPayloadCache.clear();
       return handleGlobalOutlineGet(data, fallbackConvId);
     } catch (err) {
       return { status: 400, body: { ok: false, error: String((err && err.message) || err) } };
