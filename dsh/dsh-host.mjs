@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { createLruCache } from '../lib/fs-utils.mjs';
 import {
+  applyDshActivityToTail,
   backfillOutline,
   buildOutlinePayload,
   clearOutlineSession,
@@ -21,8 +21,7 @@ import {
   visibleSessionId
 } from './dsh-store.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../lib/global-board-core.mjs';
-import { discoverPersistedHostSessions, resolveGitRepoRoot } from '../lib/global-discovery.mjs';
+import { readPersistedGlobalOutline } from '../lib/global-discovery.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from '../lib/outline-core.mjs';
 import {
   BRANCH_ROLE_LABELS,
@@ -38,6 +37,7 @@ import {
   parseDshMessages
 } from './dsh-sync.mjs';
 import { createRefineOrchestrator } from '../lib/refine-runner.mjs';
+import { completedTranscriptTurn } from '../lib/session-store.mjs';
 
 export const name = 'dsh-plugin-outline-sidebar';
 
@@ -61,8 +61,6 @@ const LOCALES = {
   zh: loadLocaleJson('../locale/zh.json'),
   en: loadLocaleJson('../locale/en.json')
 };
-const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
-const globalPayloadCache = createLruCache(16);
 
 // 工具落库/读取的会话解析：显式参数 > 侧栏上报的可见聊天会话 > toolCtx 的 agent 会话。
 const sidFor = (args, toolCtx) =>
@@ -198,7 +196,7 @@ function buildFreshTurns(dshSession, cwd) {
   const messages = dshSession.deriveMessages();
   const events = typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
   const parsed = parseDshMessages(messages, roots, events);
-  return buildNodesFromMessages(parsed, roots);
+  return applyDshActivityToTail(buildNodesFromMessages(parsed, roots), dshSession);
 }
 
 // ---------------------------------------------------------------------------
@@ -238,6 +236,8 @@ async function refineWithLlm(llm, dshSession, { systemPrompt, userBody }, hooks 
   }
   if (typeof hooks.onStage === 'function') hooks.onStage('analyzing');
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  hooks.signal?.addEventListener('abort', cancel, { once: true });
   const timer = setTimeout(() => controller.abort(), REFINE_TIMEOUT_MS);
   try {
     const call = await llm.prepareCall(
@@ -291,6 +291,7 @@ async function refineWithLlm(llm, dshSession, { systemPrompt, userBody }, hooks 
       .map(([, t]) => t)
       .join('');
   } finally {
+    hooks.signal?.removeEventListener('abort', cancel);
     clearTimeout(timer);
   }
 }
@@ -526,15 +527,47 @@ export function apply(ctx) {
 
   // 4. Optional Direct Human Slash Command (`/outline [export|qa|conclusions|open|clear]`)
   // Runs directly in DSH Web/Desktop/TUI without creating a model message or spending tokens.
+  const commandListeners = new Map();
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      for (const set of commandListeners.values()) {
+        for (const client of set) {
+          try { client.end(); } catch {}
+        }
+      }
+      commandListeners.clear();
+    });
+  }
   const mountCommands = (cmdService) => {
     if (!cmdService || typeof cmdService.register !== 'function') return;
     return cmdService.register({
       name: 'outline',
       description: 'View, filter, export, or clear the 3-level session cognitive outline',
-      input: { hint: '[all | qa | conclusions | open | clear]' },
+      input: { hint: '[global | all | qa | conclusions | open | clear]' },
       handler: ({ agent, rawInput }) => {
         const sub = String(rawInput || '').trim().toLowerCase();
-        const sid = resolveSessionId(agent && (agent.sessionId || agent.id));
+        const rawId = requireDshSessionId(agent && (agent.sessionId || agent.id));
+        if (!rawId) return { kind: 'error', text: 'A sessionId is required.' };
+        const sid = resolveSessionId(rawId);
+        if (!sub || sub === 'global') {
+          const view = sub || 'tree';
+          const listeners = commandListeners.get(rawId);
+          if (listeners) {
+            for (const client of [...listeners]) {
+              if (client.writableEnded || client.destroyed) {
+                listeners.delete(client);
+                continue;
+              }
+              try {
+                client.write('data: ' + view + '\n\n');
+              } catch {
+                listeners.delete(client);
+              }
+            }
+            if (!listeners.size) commandListeners.delete(rawId);
+          }
+          if (sub) return { kind: 'success', text: 'Outline · Global' };
+        }
         if (sub === 'clear') {
           clearOutlineSession(sid);
           return { kind: 'success', text: 'Session outline cleared.' };
@@ -574,6 +607,21 @@ export function apply(ctx) {
         const url = new URL(req.url || '/', 'http://localhost');
         const subPath = url.pathname.slice(ROUTE_PREFIX.length) || '/';
 
+        if (req.method === 'GET' && subPath === '/commands') {
+          const id = requireDshSessionId(url.searchParams.get('sessionId'));
+          if (!id) return sendJson(res, 400, { ok: false, error: 'A sessionId is required.' });
+          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+          res.write(': connected\n\n');
+          if (!commandListeners.has(id)) commandListeners.set(id, new Set());
+          const listeners = commandListeners.get(id);
+          listeners.add(res);
+          res.once('close', () => {
+            listeners.delete(res);
+            if (!listeners.size) commandListeners.delete(id);
+          });
+          return;
+        }
+
         if (req.method === 'GET' && subPath === '/health') {
           sendJson(res, 200, { ok: true, plugin: name, version: PKG.version });
           return;
@@ -599,11 +647,6 @@ export function apply(ctx) {
 
         if (req.method === 'GET' && subPath === '/global-outline') {
           const curSid = requireDshSessionId(url.searchParams.get('sessionId'));
-          const scope = url.searchParams.get('scope') === 'all' ? 'all' : 'workspace';
-          const timeWindow = url.searchParams.get('timeWindow') === '7d' ? '7d' : 'today';
-          const filterRaw = url.searchParams.get('filter') || 'all';
-          const filter = filterRaw === 'attention' || filterRaw === 'conflicts' ? filterRaw : 'all';
-          const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'zh';
           let curWs = url.searchParams.get('workspace') || '';
           const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
           if (!curWs && curSid) {
@@ -612,58 +655,10 @@ export function apply(ctx) {
               curWs = resolveDshCwd(ctx, dshSess) || (loadSessionReadOnly(curSid).workspace || '');
             } catch {}
           }
-          const currentWorkspaceRoot = curWs ? resolveGitRepoRoot(curWs) : '';
-          const { sessions: discSessions, partialSync, discoverSig } = discoverPersistedHostSessions({
-            storeDir: getStoreDir(),
-            idField: 'sessionId',
-            excludeSubagentOrigin: true
-          });
-          const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
-          const globalSig = `${discoverSig}|tb:${timeBucket}|${curSid}|${currentWorkspaceRoot}|${scope}|${timeWindow}|${filter}|${lang}`;
-          const sinceSig = url.searchParams.get('sinceSig') || '';
-          if (sinceSig && sinceSig === globalSig) {
-            sendJson(res, 200, { ok: true, unchanged: true, globalSig });
-            return;
-          }
-          const cachedGlobal = globalPayloadCache.get(globalSig);
-          if (cachedGlobal) {
-            sendJson(res, 200, {
-              ok: true,
-              value: {
-                host: 'dsh',
-                board: cachedGlobal.board,
-                markdown: cachedGlobal.markdown,
-                partialSync: cachedGlobal.partialSync,
-                hasSynthesis: false,
-                globalSig,
-                updatedAt: cachedGlobal.updatedAt
-              }
-            });
-            return;
-          }
-          const board = buildGlobalBoardViewModel(discSessions, {
-            currentSessionId: curSid,
-            currentWorkspaceRoot,
-            scope,
-            timeWindow,
-            filter,
-            partialSync
-          });
-          const markdown = globalBoardToMarkdown(board, lang);
-          const updatedAt = Date.now();
-          globalPayloadCache.set(globalSig, { board, markdown, partialSync, updatedAt });
-          sendJson(res, 200, {
-            ok: true,
-            value: {
-              host: 'dsh',
-              board,
-              markdown,
-              partialSync,
-              hasSynthesis: false,
-              globalSig,
-              updatedAt
-            }
-          });
+          sendJson(res, 200, readPersistedGlobalOutline({
+            host: 'dsh', storeDir: getStoreDir(), currentSessionId: curSid, workspace: curWs,
+            query: Object.fromEntries(url.searchParams)
+          }));
           return;
         }
 
@@ -829,6 +824,10 @@ export function apply(ctx) {
             }
             return;
           }
+          if (action === 'auto_refine_control') {
+            sendJson(res, 200, { ok: true, active: refineOrchestrator.controlAuto(sid, body.auto?.id, body.cancel) });
+            return;
+          }
           if (action === 'refine') {
             // C: lossless LLM-generated 3-level topic tree from the conversation history.
             if (!dshSession || typeof dshSession.deriveMessages !== 'function') {
@@ -861,17 +860,22 @@ export function apply(ctx) {
                 baseNodes: inputNodes,
                 compactions: existing.compactions || [],
                 forceFull,
+                auto: body.auto,
                 compactSchema: true,
                 maxChars: REFINE_MAX_CHARS,
                 executePrompt: ({ systemPrompt, userBody, hooks }) =>
                   refineWithLlm(llmSvc, dshSession, { systemPrompt, userBody }, hooks),
                 applyResult: ({ topics, sessionTitle, flow }) => {
+                  const latestTurns = buildFreshTurns(dshSession, cwd);
+                  if (body.auto && (completedTranscriptTurn(latestTurns) !== body.auto.turn || !loadSession(sid).nodes.length)) {
+                    throw new Error('Conversation changed during automatic Refine.');
+                  }
                   const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
                   return refineOutline(sid, topics, {
                     cwd,
                     sessionTitle,
                     flow,
-                    transcriptTurns: freshTurns,
+                    transcriptTurns: latestTurns,
                     descendants,
                     sessionsService: sessionsSvc,
                     agentTeam,

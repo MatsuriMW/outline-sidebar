@@ -124,6 +124,7 @@
   "boardFoldRoutine": "+{n} 执行步",
   "boardSubagentsLabel": "{n} 子任务",
   "boardSubagentsCollapse": "收起 {n} 子任务",
+  "autoRefineTip": "可见时每轮结束自动增量精排，使用模型额度",
   "refineIncrementalTip": "增量整理新增轮次（⇧点击强制全量重排）",
   "openConv": "打开 ↗",
   "openConvFull": "打开会话 ↗",

@@ -64,13 +64,14 @@ agy plugin list
 - **双击定位原文**：双击普通条目或话题标题会展开该轮详情并自动复制定位文本片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴即可定位；双击分支直接打开子会话。
 - **斜杠命令**：
   - `/outline`：打开或刷新当前会话右侧栏。
+  - `/outline global` 打开全局白板，左侧按会话显示关键进展。点击即可定位。
   - `/outline export [文件路径]`：将当前大纲导出为 Markdown。
   - `/outline regroup`：按话题重新整理父子层级（最多 3 层）。
   - `/outline clear`：清空当前会话的大纲记录。
 
 ### 隐私与安全
 
-- **数据只存在本机，按会话隔离**：每个会话的大纲独立保存在本机插件数据目录（最多保留最近 100 个会话），不跨会话混用。
+- 本地大纲按会话保存。面板可见时，绑定会话每轮完成后自动调用模型增量精排，消耗模型额度。隐藏或关闭面板会取消自动精排。全局视图仅在点击「串联脉络」后向模型提供跨会话摘要。
 - **不读取登录凭证**：不读取、提取或转发账号令牌、密码或其他内部凭证。
 - **不替你自动发消息**：「引用」只填进输入框或上下文，由你自己决定是否发送。
 - **可选的后台版本检查**：后台每 12 小时检查一次是否有新版本，不上传任何对话或用户数据；设置环境变量 `OUTLINE_UPDATE_CHECK=0` 可关闭。
@@ -120,13 +121,14 @@ agy plugin list
 - **Double-click lookup**: double-clicking a regular row or topic expands its details and copies a snippet to the clipboard so you can press `Ctrl+F` (`Cmd+F` on macOS) in the chat pane to locate it; double-clicking a branch opens the child session directly.
 - **Slash commands**:
   - `/outline`: open or refresh the Outline panel for the current conversation.
+  - `/outline global` opens the global board with a persistent list of sessions and milestones on the left.
   - `/outline export [filepath]`: export the current outline as Markdown.
   - `/outline regroup`: reorganize parent-child topic grouping (up to 3 levels).
   - `/outline clear`: clear the outline for the current conversation.
 
 ### Privacy and Safety
 
-- **Local storage, isolated per session**: each conversation's outline is saved locally in the plugin data folder (up to the 100 most recent sessions) and never mixes across sessions.
+- Outlines are stored locally per session. Each new completed reply in the bound conversation triggers incremental Refine while the panel is visible and uses model quota. Hiding or closing the panel cancels automatic jobs. Cross-session summaries reach the model only when you click **Link threads**.
 - **No credential access**: never reads, extracts, or forwards account tokens, passwords, or internal credentials.
 - **Never sends messages on your behalf**: **Quote** only fills the composer or context; you decide when to send.
 - **Optional background update check**: checks GitHub Releases every 12 hours for newer versions without uploading conversation or user data; set `OUTLINE_UPDATE_CHECK=0` to disable it.

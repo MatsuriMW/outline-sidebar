@@ -26,6 +26,7 @@ const DEFAULT_MODEL = 'gpt-6-luna';
 const REFINE_TIMEOUT_MS = 90000;
 
 const orchestrator = createRefineOrchestrator();
+export const controlAutoRefine = orchestrator.controlAuto;
 
 export function getCodexRefineProgress(threadId) {
   return orchestrator.getProgress(threadId);
@@ -123,11 +124,13 @@ export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = sp
 
   return new Promise((resolve, reject) => {
     const child = spawnFn(bin, args, {
+      signal: hooks.signal,
       cwd: os.tmpdir(),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       env: { ...process.env }
     });
+    if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', () => {});
     let stdout = '';
     let streamText = '';
     let stderr = '';
@@ -223,7 +226,7 @@ export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = sp
 
 export async function refineCodexSessionWithLightweightModel(
   threadId,
-  { runner = defaultCodexExecRunner, model = process.env.OUTLINE_CODEX_REFINE_MODEL || DEFAULT_MODEL, forceFull = false } = {}
+  { runner = defaultCodexExecRunner, model = process.env.OUTLINE_CODEX_REFINE_MODEL || DEFAULT_MODEL, forceFull = false, auto = null } = {}
 ) {
   let session = loadCodexSession(threadId);
   if (!session.nodes || session.nodes.length === 0) {
@@ -242,10 +245,12 @@ export async function refineCodexSessionWithLightweightModel(
     baseNodes,
     compactions: session.compactions || [],
     forceFull,
+    auto,
     compactSchema: false,
     executePrompt: ({ prompt, hooks }) => runner(prompt, model, hooks),
     applyResult: (finalPayload) =>
       refineCodexOutline(threadId, finalPayload.topics, {
+        auto,
         sessionTitle: finalPayload.sessionTitle,
         flow: finalPayload.flow
       })

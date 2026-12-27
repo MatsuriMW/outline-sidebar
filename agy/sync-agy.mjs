@@ -24,6 +24,7 @@ const SYNC_MAP = [
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
   ['lib/status.mjs', 'lib/status.mjs'],
   ['lib/browser/i18n-core.mjs', 'lib/browser/i18n-core.mjs'],
+  ['lib/browser/live-panel.mjs', 'lib/browser/live-panel.mjs'],
   ['lib/harness-signals.mjs', 'lib/harness-signals.mjs'],
   ['lib/browser/density-model.mjs', 'lib/browser/density-model.mjs'],
   ['lib/board-core.mjs', 'lib/board-core.mjs'],

@@ -315,6 +315,7 @@
       currentConvId = tid;
       emitHostBind({
         conversationId: tid,
+        view: payload.view,
         initialPayload: initialOutline,
         threads: threads,
         locale: effectiveLocale,
@@ -325,6 +326,7 @@
     } else if (threads && !currentConvId) {
       emitHostBind({
         conversationId: '',
+        view: payload.view,
         threads: threads,
         locale: effectiveLocale,
         localeExplicit: effectiveLocaleExplicit,
@@ -333,6 +335,7 @@
       });
     } else if (hl || updateInfo !== undefined || dismissedUpdate !== undefined) {
       emitHostBind({
+        view: payload.view,
         locale: hl,
         localeExplicit: hl ? effectiveLocaleExplicit : hasExplicit ? hlExp : undefined,
         updateInfo: updateInfo,
@@ -453,6 +456,7 @@
         var gArgs = {
           threadId: (parsed.searchParams.get('conversationId') || parsed.searchParams.get('threadId') || currentConvId || '').trim(),
           workspace: parsed.searchParams.get('workspace') || '',
+          sinceSig: parsed.searchParams.get('sinceSig') || '',
           scope: parsed.searchParams.get('scope') || 'workspace',
           timeWindow: parsed.searchParams.get('timeWindow') || 'today',
           filter: parsed.searchParams.get('filter') || 'all',

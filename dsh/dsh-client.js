@@ -25,6 +25,22 @@
 
     const STYLE_CSS = `
       /* === 01. Design Tokens === */
+      .dsh-outline-root.dsh-ol-workspace { display: flex; flex-direction: row; height: 100%; width: 100%; container: dsh-ol-workspace / inline-size; }
+      .dsh-ol-workspace > .dsh-outline-root { min-width: 0; flex: 1; }
+      .dsh-ol-sessions { width: 170px; flex: none; overflow: auto; scrollbar-width: thin; padding: 8px 6px; border-right: 1px solid var(--dsh-ol-border); }
+      .dsh-ol-sessions button { display: flex; gap: 7px; align-items: baseline; width: 100%; padding: 9px 6px; text-align: left; font: inherit; font-size: 12px; color: inherit; background: none; border: none; border-radius: 6px; cursor: pointer; }
+      .dsh-ol-sessions button:hover, .dsh-ol-sessions button:focus-visible { background: var(--dsh-ol-hover); }
+      .dsh-ol-sessions button[aria-current="true"] { background: var(--dsh-ol-active); color: var(--dsh-ol-b-blue); }
+      .dsh-ol-sessions b { font: 11px var(--dsh-ol-font-mono); color: var(--dsh-ol-muted); }
+      .dsh-ol-sessions [data-bucket="attention"] b { color: var(--dsh-ol-err); }
+      .dsh-ol-sessions [data-bucket="active"] b { color: var(--dsh-ol-b-blue); }
+      .dsh-ol-sessions span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+      .dsh-ol-sessions small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; font-weight: 400; color: var(--dsh-ol-sec); margin-top: 4px; line-height: 1.45; font-size: 11px; }
+      @container dsh-ol-workspace (max-width: 660px) {
+        .dsh-ol-sessions { width: 34px; padding: 6px 2px; }
+        .dsh-ol-sessions button { justify-content: center; padding: 10px 0; }
+        .dsh-ol-sessions span { display: none; }
+      }
       .dsh-outline-root {
         --dsh-ol-bg: #faf9f6;
         --dsh-ol-elevated: #f1efe9;
@@ -1079,6 +1095,7 @@
         boardFoldRoutine: "+{n} 执行步",
         boardSubagentsLabel: "{n} 子任务",
         boardSubagentsCollapse: "收起 {n} 子任务",
+        autoRefineTip: "可见时每轮结束自动增量精排，使用模型额度",
         refineIncrementalTip: "增量整理新增轮次（⇧点击强制全量重排）",
         openConv: "打开 ↗",
         openConvFull: "打开会话 ↗",
@@ -1381,6 +1398,7 @@
         boardFoldRoutine: "+{n} routine",
         boardSubagentsLabel: "{n} subagents",
         boardSubagentsCollapse: "Hide {n} subagents",
+        autoRefineTip: "Auto-refines new replies while visible. Uses model quota.",
         refineIncrementalTip: "Incrementally organize new turns (Shift+Click for full rebuild)",
         openConv: "Open ↗",
         openConvFull: "Open chat ↗",
@@ -2173,6 +2191,76 @@
       } catch {
         return str;
       }
+    }
+
+    function createLivePanel({ visible, busy, refine, control }) {
+      let session = '';
+      let after = null;
+      let run = null;
+      let pending = null;
+      let timer;
+      let heartbeat;
+
+      function stop() {
+        clearTimeout(timer);
+        clearInterval(heartbeat);
+        if (run) control(session, run, true);
+        session = '';
+        after = pending = run = null;
+      }
+
+      async function start() {
+        if (!visible()) return stop();
+        if (!pending || run) return;
+        if (busy()) {
+          timer = setTimeout(start, 500);
+          return;
+        }
+        const ticket = pending;
+        pending = null;
+        run = ticket;
+        after = ticket.turn;
+        heartbeat = setInterval(() => {
+          if (visible()) control(session, ticket, false);
+          else stop();
+        }, 3000);
+        try {
+          await refine(ticket);
+        } finally {
+          if (run === ticket) {
+            clearInterval(heartbeat);
+            run = null;
+            if (pending) timer = setTimeout(start, 500);
+          }
+        }
+      }
+
+      function observe(id, live) {
+        if (!id || !visible()) return stop();
+        if (!live || !Number.isInteger(live.turn)) return;
+        if (session !== id || live.turn < after) stop();
+        session = id;
+        if (run && live.turn > run.turn) {
+          clearInterval(heartbeat);
+          control(session, run, true);
+          after = run.after;
+          run = null;
+        }
+        // Only turns completed while this panel was visible may start a model call.
+        if (after === null) after = Math.max(0, live.turn - (live.complete ? 0 : 1));
+        if (!live.pending && live.complete) after = live.turn;
+        if (!live.complete || live.turn <= after || !live.pending) {
+          clearTimeout(timer);
+          pending = null;
+          return;
+        }
+        if (pending?.turn === live.turn) return;
+        clearTimeout(timer);
+        pending = { turn: live.turn, after, id: Date.now().toString(36) + Math.random().toString(36).slice(2) };
+        timer = setTimeout(start, 600);
+      }
+
+      return { observe, stop, bound: (id) => id === session && after !== null };
     }
 
     // 1:1 parity adapter mirroring lib/browser/density-model.mjs (zero external imports)
@@ -6293,6 +6381,7 @@
           focusNextAttention,
           focusNextPivot,
           focusOutcome,
+          focusBlock,
           focusAdjacentBlock,
           stepCard,
           closePopovers,
@@ -6300,7 +6389,7 @@
           closeInspector: () => { if (!selectedId) return false; setSelectedId(null); return true; }
         };
         return () => { boardApiRef.current = null; };
-      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusAdjacentBlock, stepCard, closePopovers, switcherOpen, zoomPopOpen, selectedId]);
+      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, switcherOpen, zoomPopOpen, selectedId]);
 
       const toggleCluster = (cid) => {
         setExpandedClusters((cur) => {
@@ -7146,6 +7235,7 @@
       const [updatePopoverOpen, setUpdatePopoverOpen] = useState(false);
       const [updateChecking, setUpdateChecking] = useState(false);
       const [updateCheckStatus, setUpdateCheckStatus] = useState('');
+      const [railOpen, setRailOpen] = useState(false);
       const [globalScope, setGlobalScope] = useState('workspace');
       const [globalTimeWindow, setGlobalTimeWindow] = useState('today');
       const [globalFilter, setGlobalFilter] = useState('all');
@@ -7162,7 +7252,30 @@
       const idleStreakRef = useRef(0);
       const updatedAtRef = useRef((cachedHit && cachedHit.payload && cachedHit.payload.updatedAt) || 0);
       const lastCachedAtRef = useRef((cachedHit && cachedHit.payload && cachedHit.payload.updatedAt) || 0);
-      const isPanelVisibleRef = useRef(true);
+      const isPanelVisibleRef = useRef(typeof IntersectionObserver !== 'function');
+      const autoStartRef = useRef(null);
+      const livePanelRef = useRef(null);
+      if (!livePanelRef.current) {
+        livePanelRef.current = createLivePanel({
+          visible: () => aliveRef.current && isPanelVisibleRef.current && document.visibilityState === 'visible',
+          busy: () => busyRef.current || refiningRef.current,
+          refine: (auto) => autoStartRef.current(false, auto),
+          control: (sessionId, auto, cancel) => {
+            void fetch(apiUrl('/action'), {
+              method: 'POST', keepalive: cancel, headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'auto_refine_control', sessionId, auto, cancel })
+            }).catch(() => {});
+          }
+        });
+      }
+      const livePanel = livePanelRef.current;
+      useEffect(() => {
+        window.addEventListener('pagehide', livePanel.stop);
+        return () => {
+          window.removeEventListener('pagehide', livePanel.stop);
+          livePanel.stop();
+        };
+      }, [sessionId, livePanel]);
       const eventDrivenRef = useRef(false);
       const prevSparkCountRef = useRef(getRulerItems(payload).length);
       const prevStatusMapRef = useRef(new Map());
@@ -7214,6 +7327,20 @@
           }
         }
       }, [sessionId, getSidebarRight]);
+
+      useEffect(() => {
+        const wake = (event) => {
+          if (event && event.detail !== sessionId) return;
+          const view = requestedViews.get(sessionId);
+          if (!view) return;
+          requestedViews.delete(sessionId);
+          if (view === 'global') setRailOpen(true);
+          setViewMode(view);
+        };
+        wake();
+        window.addEventListener('outline-wake', wake);
+        return () => window.removeEventListener('outline-wake', wake);
+      }, [sessionId]);
 
       useEffect(() => {
         if (resetScrollTopRef.current && scrollRef.current) {
@@ -7413,7 +7540,7 @@
         if (!silent) setBusy(true);
         try {
           const qs = new URLSearchParams({ sessionId, sync: '1' });
-          if (useSince && updatedAtRef.current > 0) qs.set('since', String(updatedAtRef.current));
+          if (useSince && livePanel.bound(sessionId) && updatedAtRef.current > 0) qs.set('since', String(updatedAtRef.current));
           const res = await fetch(apiUrl(`/outline?${qs.toString()}`), { cache: 'no-store' });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok) {
@@ -7441,6 +7568,7 @@
             return null;
           }
           idleStreakRef.current = 0;
+          livePanel.observe(sessionId, data.value?.liveTurn);
           ingestPayload(data.value);
           return data.value;
         } catch {
@@ -7475,6 +7603,7 @@
             const visible = entries.some((e) => e.isIntersecting);
             const wasVisible = isPanelVisibleRef.current;
             isPanelVisibleRef.current = visible;
+            if (!visible) livePanel.stop();
             if (visible && !wasVisible && document.visibilityState === 'visible') {
               idleStreakRef.current = 0;
               void fetchOutline(true, { useSince: true });
@@ -7599,6 +7728,7 @@
             }
             schedule();
           } else {
+            livePanel.stop();
             stop();
           }
         };
@@ -7626,6 +7756,7 @@
         }
         if (aliveRef.current && sidRef.current === sessionId) {
           idleStreakRef.current = 0;
+          livePanel.observe(sessionId, data.value?.liveTurn);
           ingestPayload(data.value);
         }
         return data.value;
@@ -7693,7 +7824,7 @@
         };
       }, [refining, sessionId, refineStartedAt]);
 
-      const handleRefine = useCallback(async (forceFull = false) => {
+      const handleRefine = useCallback(async (forceFull = false, auto = null) => {
         if (!sessionId || refining || busy) return;
         const reqSessionId = sessionId;
         clearPendingClick();
@@ -7714,7 +7845,7 @@
         userSelectedRef.current = false;
         scrollRulerEndRef.current = true;
         try {
-          const val = await postAction('refine', forceFull ? { forceFull: true } : {});
+          const val = await postAction('refine', auto ? { auto } : forceFull ? { forceFull: true } : {});
           if (!aliveRef.current || sidRef.current !== reqSessionId) return;
           const nextNodes = (val && Array.isArray(val.nodes) ? val.nodes : payload.nodes) || [];
           setDensityState((cur) => {
@@ -7727,6 +7858,7 @@
             }
             return cloned;
           });
+          if (auto) return;
           showNotice(i18n.refineDone, {
             label: i18n.refineDoneBoardAction,
             onClick: () => {
@@ -7736,7 +7868,8 @@
           });
         } catch (err) {
           if (!aliveRef.current || sidRef.current !== reqSessionId) return;
-          showNotice((err && err.message) || i18n.refineFail);
+          const isAborted = /abort/i.test(String((err && err.message) || err || ''));
+          if (!auto || (isPanelVisibleRef.current && !isAborted)) showNotice((err && err.message) || i18n.refineFail);
         } finally {
           if (aliveRef.current && sidRef.current === reqSessionId) {
             setRefining(false);
@@ -7745,6 +7878,8 @@
           }
         }
       }, [sessionId, refining, busy, clearPendingClick, postAction, payload.nodes, payload.stats, payload.refined, payload.hasUnrefinedTurns, showNotice, i18n]);
+
+      autoStartRef.current = handleRefine;
 
       const markNode = useCallback(async (id, patch) => {
         if (!sessionId) return;
@@ -8954,8 +9089,10 @@
       }, [viewMode]);
 
       const globalCacheRef = useRef(new Map());
+      const globalRequest = useRef(0);
       const fetchGlobalOutline = useCallback(async (opts = {}) => {
         if (!sessionId) return;
+        const request = ++globalRequest.current;
         const sc = opts.scope || globalScope;
         const tw = opts.timeWindow || globalTimeWindow;
         const fl = opts.filter || globalFilter;
@@ -8963,14 +9100,14 @@
         const gKey = `${sessionId}:${sc}:${tw}:${fl}:${lang}:${ws}`;
         const cached = globalCacheRef.current.get(gKey);
         const restoredSig = cached && cached.board && cached.sig ? cached.sig : '';
-        if (cached && cached.board) {
+        if (!opts.quiet && cached && cached.board) {
           globalCacheRef.current.delete(gKey);
           globalCacheRef.current.set(gKey, cached);
           setGlobalBoard(cached.board);
           setGlobalMarkdown(cached.markdown || '');
           setGlobalPartialSync(Boolean(cached.partialSync));
         }
-        setGlobalLoading(true);
+        if (!opts.quiet) setGlobalLoading(true);
         try {
           const qs = new URLSearchParams({
             sessionId,
@@ -8983,6 +9120,7 @@
           if (restoredSig) qs.set('sinceSig', restoredSig);
           const res = await fetch(apiUrl(`/global-outline?${qs.toString()}`), { cache: 'no-store' });
           const data = await res.json();
+          if (request !== globalRequest.current || sidRef.current !== sessionId) return;
           if (data && data.ok && data.unchanged) {
             if (cached && data.globalSig) cached.sig = data.globalSig;
             return;
@@ -9008,15 +9146,20 @@
           }
         } catch {}
         finally {
-          if (aliveRef.current) setGlobalLoading(false);
+          if (aliveRef.current && request === globalRequest.current) setGlobalLoading(false);
         }
       }, [sessionId, globalScope, globalTimeWindow, globalFilter, lang, payload && payload.workspace]);
 
       useEffect(() => {
-        if (viewMode === 'global') {
-          void fetchGlobalOutline();
-        }
-      }, [viewMode, globalScope, globalTimeWindow, globalFilter, sessionId, fetchGlobalOutline]);
+        if (viewMode !== 'global' && !railOpen) return undefined;
+        void fetchGlobalOutline();
+        const timer = setInterval(() => {
+          if (isPanelVisibleRef.current && document.visibilityState === 'visible') {
+            void fetchGlobalOutline({ quiet: true });
+          }
+        }, 6000);
+        return () => clearInterval(timer);
+      }, [viewMode, railOpen, globalScope, globalTimeWindow, globalFilter, sessionId, fetchGlobalOutline, payload.refinedAt]);
 
       const isGlobal = viewMode === 'global';
       const isBoard = viewMode === 'board' || isGlobal;
@@ -9080,7 +9223,7 @@
           })()
         : null;
 
-      return h(
+      const mainPanel = h(
         'div',
         {
           className: `dsh-outline-root${isBoard ? ' is-board' : ''}${isGlobal ? ' is-global' : ''}`,
@@ -9118,6 +9261,7 @@
                 'aria-selected': isGlobal,
                 title: i18n.viewGlobalTip,
                 onClick: () => {
+                  setRailOpen(true);
                   setViewMode('global');
                   setBoardFitTrigger((v) => v + 1);
                 }
@@ -9147,17 +9291,17 @@
                 title: i18n.refresh,
                 'aria-label': i18n.refresh,
                 disabled: !sessionId || busy,
-                onClick: () => void handleRefresh()
+                onClick: () => isGlobal ? void fetchGlobalOutline() : void handleRefresh()
               }, ICON_REFRESH()),
               sessionId && nodes.length > 0
                 ? h('button', {
                     className: `dsh-ol-ibtn${refining ? ' refining' : ''}${!payload.refined || payload.hasUnrefinedTurns ? ' accent' : ''}`,
-                    title: refining
+                    title: (refining
                       ? i18n.refining
                       : payload.refined && payload.hasUnrefinedTurns
                         ? i18n.refineIncrementalTip
-                        : i18n.refine,
-                    'aria-label': refining ? i18n.refining : i18n.refine,
+                        : i18n.refine) + ' · ' + i18n.autoRefineTip,
+                    'aria-label': (refining ? i18n.refining : i18n.refine) + ' · ' + i18n.autoRefineTip,
                     disabled: busy || refining,
                     onClick: (e) => void handleRefine(Boolean(e && e.shiftKey))
                   }, ICON_REFINE())
@@ -9701,6 +9845,24 @@
             )
           : null
       );
+      const rail = railOpen && globalBoard?.blocks?.length
+        ? h('nav', { className: 'dsh-ol-sessions', 'aria-label': i18n.boardGlobalRoot },
+            h('button', { type: 'button', title: i18n.close, 'aria-label': i18n.close, onClick: () => setRailOpen(false) },
+              h('b', null, '‹'), h('span', null, i18n.boardGlobalRoot)),
+            globalBoard.blocks.map((b, index) => {
+              const title = b.title + ' · ' + b.keyPoint;
+              return h('button', {
+                key: b.id, type: 'button', title, 'aria-label': title,
+                'aria-current': b.sourceSessionId === sessionId, 'data-bucket': b.bucket,
+                onClick: () => {
+                  setViewMode('global');
+                  requestAnimationFrame(() => boardApiRef.current?.focusBlock(b.id));
+                }
+              }, h('b', null, String(index + 1)),
+              h('span', null, b.title, h('small', null, b.keyPoint)));
+            }))
+        : null;
+      return h('div', { className: 'dsh-outline-root dsh-ol-workspace', 'data-force-theme': forceTheme || undefined }, rail, mainPanel);
     }
 
     function SafeOutlineTab(props) {
@@ -9738,8 +9900,20 @@
       );
     }
 
+    const requestedViews = new Map();
     function OutlineHeaderButton(props) {
       const sid = props && props.sessionId;
+      useEffect(() => {
+        if (!sid || typeof EventSource !== 'function') return undefined;
+        const events = new EventSource(apiUrl('/commands?sessionId=' + encodeURIComponent(sid)));
+        events.onmessage = ({ data }) => {
+          if (data !== 'global' && data !== 'tree') return;
+          requestedViews.set(sid, data);
+          props.onToggle(sid, true);
+          window.dispatchEvent(new CustomEvent('outline-wake', { detail: sid }));
+        };
+        return () => events.close();
+      }, [sid, props.onToggle]);
       const meta = useSessionBadgeMeta(sid);
       const dictVer = useDictVersion();
       const hostCtx = props && typeof props.getHostCtx === 'function' ? props.getHostCtx() : null;
@@ -9813,13 +9987,13 @@
 
       const getSidebarRight = () => readHostSvc(ctx, 'sidebarRight');
 
-      const toggleOutlineTab = (targetOrSessionId) => {
+      const toggleOutlineTab = (targetOrSessionId, wake = false) => {
         const sr = getSidebarRight();
         if (!sr) return;
         try {
           const expanded = typeof sr.isExpanded === 'function' ? Boolean(sr.isExpanded()) : false;
           const active = typeof sr.active === 'function' ? sr.active() : undefined;
-          if (active && active.kind === 'outline') {
+          if (!wake && active && active.kind === 'outline') {
             if (typeof sr.toggleExpanded === 'function') sr.toggleExpanded();
             return;
           }
