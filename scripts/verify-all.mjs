@@ -6740,6 +6740,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     // Controller wiring check
     const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
     assert(ctrlSrc.includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller wires chore toggle and sparse-workspace auto-expand');
+    assert(ctrlSrc.includes("globalTimeWindow: 'today'") && !ctrlSrc.includes("IS_SIDEBAR_BOARD ? '7d' : 'today'"), 'Outline Board defaults globalTimeWindow to today');
   }
 
   // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt

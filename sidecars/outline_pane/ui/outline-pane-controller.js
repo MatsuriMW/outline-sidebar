@@ -420,7 +420,7 @@
         updateCheckStatus: '',
         updateCheckedAt: 0,
         globalScope: IS_SIDEBAR_BOARD ? 'all' : 'workspace',
-        globalTimeWindow: IS_SIDEBAR_BOARD ? '7d' : 'today',
+        globalTimeWindow: 'today',
         globalFilter: 'all',
         globalIncludeChores: false,
         userChoseGlobalScope: false,
