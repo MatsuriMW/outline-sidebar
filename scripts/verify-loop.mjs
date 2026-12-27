@@ -240,7 +240,7 @@ export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir
   return drift;
 }
 
-function makeCatalogSteps() {
+function makeCatalogSteps(agyValidateCmd = ["agy", "plugin", "validate", "."]) {
   return {
     "lint-arch": {
       id: "lint-arch",
@@ -275,7 +275,7 @@ function makeCatalogSteps() {
     "agy-plugin-validate": {
       id: "agy-plugin-validate",
       label: "agy plugin validate .",
-      cmd: ["agy", "plugin", "validate", "."],
+      cmd: agyValidateCmd,
       stripGitEnv: true,
     },
     "git-diff-check": {
@@ -299,6 +299,22 @@ function makeCatalogSteps() {
   };
 }
 
+export function resolveAgyValidateCmd(whereOutput, platform = process.platform) {
+  const candidates = String(whereOutput || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (candidates.length === 0) return null;
+  if (platform === "win32") {
+    const exe = candidates.find((c) => /\.exe$/i.test(c));
+    if (exe) return [exe, "plugin", "validate", "."];
+    const shim = candidates.find((c) => /\.(?:cmd|bat)$/i.test(c));
+    if (shim) return ["cmd.exe", "/d", "/c", shim, "plugin", "validate", "."];
+    return null;
+  }
+  return [candidates[0], "plugin", "validate", "."];
+}
+
 export function planVerification({
   changedFiles = [],
   mode = "fast",
@@ -306,9 +322,10 @@ export function planVerification({
   branch = "",
   hasWorktreeChanges = false,
   hasAgyCli = false,
+  agyValidateCmd = null,
 } = {}) {
   const normalized = [...new Set(changedFiles.map(normalizeRelPath).filter(Boolean))].sort();
-  const catalog = makeCatalogSteps();
+  const catalog = makeCatalogSteps(agyValidateCmd || ["agy", "plugin", "validate", "."]);
   const flags = {
     dirtyOnDefaultBranch: Boolean(hasWorktreeChanges && DEFAULT_BRANCHES.has(branch)),
     fallbackUsed: false,
@@ -521,25 +538,27 @@ function formatDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`;
 }
 
-function detectAgyCli() {
+function detectAgyValidateCmd() {
   const probe = spawnSync(process.platform === "win32" ? "where" : "which", ["agy"], {
     encoding: "utf8",
     windowsHide: true,
   });
-  return probe.status === 0;
+  if (probe.status !== 0) return null;
+  return resolveAgyValidateCmd(probe.stdout, process.platform);
 }
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const gitInfo = collectGitChanges(DEFAULT_ROOT, opts.base, { worktreeOnly: opts.worktreeOnly });
-  const hasAgyCli = detectAgyCli();
+  const agyValidateCmd = detectAgyValidateCmd();
   const plan = planVerification({
     changedFiles: gitInfo.changedFiles,
     mode: opts.mode,
     hasStaged: gitInfo.hasStaged,
     branch: gitInfo.branch,
     hasWorktreeChanges: gitInfo.hasWorktreeChanges,
-    hasAgyCli,
+    hasAgyCli: Boolean(agyValidateCmd),
+    agyValidateCmd,
   });
 
   if (opts.dryRun) {

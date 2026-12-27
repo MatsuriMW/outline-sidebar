@@ -12,6 +12,7 @@ import {
   parseStatusPorcelain,
   planVerification,
   pruneOldVerifyDirs,
+  resolveAgyValidateCmd,
 } from "./verify-loop.mjs";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -146,6 +147,35 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   assert.equal(fullPlan.flags.agySyncRecommended, true);
   assert.equal(fullPlan.flags.codexSyncRecommended, true);
   assert.equal(fullPlan.flags.workbuddySyncRecommended, true);
+});
+
+test("resolveAgyValidateCmd handles POSIX bins and Windows .exe/.cmd/.bat shims without enabling a shell", () => {
+  assert.deepEqual(
+    resolveAgyValidateCmd("/usr/local/bin/agy\n", "darwin"),
+    ["/usr/local/bin/agy", "plugin", "validate", "."],
+  );
+  assert.deepEqual(
+    resolveAgyValidateCmd("C:\\Tools\\agy\r\nC:\\Tools\\agy.cmd\r\nC:\\Tools\\agy.exe\r\n", "win32"),
+    ["C:\\Tools\\agy.exe", "plugin", "validate", "."],
+  );
+  assert.deepEqual(
+    resolveAgyValidateCmd("C:\\Tools\\agy\r\nC:\\Tools\\agy.cmd\r\n", "win32"),
+    ["cmd.exe", "/d", "/c", "C:\\Tools\\agy.cmd", "plugin", "validate", "."],
+  );
+  assert.deepEqual(
+    resolveAgyValidateCmd("C:\\Tools\\agy.bat\r\n", "win32"),
+    ["cmd.exe", "/d", "/c", "C:\\Tools\\agy.bat", "plugin", "validate", "."],
+  );
+  assert.equal(resolveAgyValidateCmd("C:\\Tools\\agy\r\n", "win32"), null);
+  assert.equal(resolveAgyValidateCmd("", "darwin"), null);
+  const customPlan = planVerification({
+    changedFiles: ["rules/outline-sync.md"],
+    mode: "fast",
+    hasAgyCli: true,
+    agyValidateCmd: ["cmd.exe", "/d", "/c", "C:\\Tools\\agy.cmd", "plugin", "validate", "."],
+  });
+  const agyStep = customPlan.steps.find((s) => s.id === "agy-plugin-validate");
+  assert.deepEqual(agyStep.cmd, ["cmd.exe", "/d", "/c", "C:\\Tools\\agy.cmd", "plugin", "validate", "."]);
 });
 
 test("checkLocalHostDrift reports outdated installed manifests and ignores missing or synced ones", () => {
