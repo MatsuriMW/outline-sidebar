@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { normalizeRelPath } from "../lib/fs-utils.mjs";
 import {
   checkCoreLayerIsolation,
+  checkDirectiveComments,
   checkDocsConsistency,
   checkI18nArchitecture,
   checkNoPersonalPaths,
@@ -24,6 +25,7 @@ import {
   discoverSharedCoreFiles,
   discoverSidecarStyleLayers,
   discoverSidecarUiModules,
+  discoverZeroImportBrowserFiles,
   runArchLint,
 } from "./lint-arch.mjs";
 
@@ -332,6 +334,94 @@ test("checkI18nArchitecture enforces zero-import SSOT, pure zh/en dicts, and no 
     assert.ok(errs.some((e) => e.includes("d.missingDsh")));
     assert.ok(errs.some((e) => e.includes('unknown i18n key "ghostClient"')));
     assert.ok(!errs.some((e) => e.includes("validAlias") || e.includes("okAlias")));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Shift Left rules enforce AGY README drift, stdin error guards, directives, sidecar links, and live-panel mirror", () => {
+  assert.ok(discoverZeroImportBrowserFiles(ROOT_DIR).includes("lib/browser/live-panel.mjs"));
+  assert.deepEqual(checkDirectiveComments(ROOT_DIR), []);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-shiftleft-"));
+  try {
+    // 1. .antigravity-plugin/README.md version drift
+    fs.mkdirSync(path.join(tmp, ".antigravity-plugin"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "1.10.0" }));
+    fs.writeFileSync(
+      path.join(tmp, ".antigravity-plugin/README.md"),
+      "outline-sidebar-antigravity-v1.9.2.zip\nreleases/tag/v1.9.2\n",
+    );
+    const docsErrs = checkDocsConsistency(tmp);
+    assert.ok(docsErrs.some((e) => e.includes(".antigravity-plugin/README.md") && e.includes("agy")));
+    assert.ok(docsErrs.some((e) => e.includes(".antigravity-plugin/README.md") && e.includes("release-tag")));
+
+    // 2. subprocess-stdin-guard (direct, optional-chaining bypass, and guarded owner)
+    fs.mkdirSync(path.join(tmp, "codex"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "codex/unguarded.mjs"), "child.stdin.end(prompt, 'utf8');\n");
+    fs.writeFileSync(path.join(tmp, "codex/bypass.mjs"), "child.stdin?.write('x');\n");
+    fs.writeFileSync(path.join(tmp, "codex/guarded.mjs"), "child.stdin?.on?.('error', () => {});\nchild.stdin.end(prompt);\n");
+    fs.writeFileSync(path.join(tmp, "codex/helper.test.mjs"), "child.stdin.write('test');\n");
+    const subErrs = checkSubprocessSafety(tmp, [
+      "codex/unguarded.mjs",
+      "codex/bypass.mjs",
+      "codex/guarded.mjs",
+      "codex/helper.test.mjs",
+    ]);
+    assert.ok(subErrs.some((e) => e.includes("codex/unguarded.mjs") && e.includes("subprocess-stdin-guard")));
+    assert.ok(subErrs.some((e) => e.includes("codex/bypass.mjs") && e.includes("subprocess-stdin-guard")));
+    assert.ok(!subErrs.some((e) => e.includes("codex/guarded.mjs")));
+    assert.ok(!subErrs.some((e) => e.includes("codex/helper.test.mjs")));
+
+    // 3. checkDirectiveComments (banned @ts-ignore, unreasoned suppress, reasoned allow, regex non-comment)
+    fs.mkdirSync(path.join(tmp, "lib/browser"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, "lib/directives.mjs"),
+      [
+        "// @ts-ignore -- even with reason",
+        "/* eslint-disable no-console */",
+        "/* eslint-disable no-console -- */",
+        "// @ts-expect-error",
+        "// eslint-disable-next-line no-console -- CLI output",
+        "// @ts-expect-error -- host stub shape",
+        "const re = /eslint-disable/;",
+      ].join("\n"),
+    );
+    const dirErrs = checkDirectiveComments(tmp, ["lib/directives.mjs"]);
+    assert.equal(dirErrs.length, 4, dirErrs.join("\n"));
+    assert.ok(dirErrs.some((e) => e.includes(":1:") && e.includes("@ts-ignore")));
+    assert.ok(dirErrs.some((e) => e.includes(":2:")));
+    assert.ok(dirErrs.some((e) => e.includes(":3:")));
+    assert.ok(dirErrs.some((e) => e.includes(":4:")));
+
+    // 4. sidecar-link-contract
+    fs.mkdirSync(path.join(tmp, "rules"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "skills/outline"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "rules/outline-sync.md"), "sidecar://outline-sidebar/outline_pane/board\n");
+    fs.writeFileSync(path.join(tmp, "skills/outline/SKILL.md"), "sidecar://outline-sidebar/outline_pane/?view=global\n");
+    const manErrs = checkPluginManifests(tmp);
+    assert.ok(manErrs.some((e) => e.includes("rules/outline-sync.md") && e.includes("sidecar-link-contract")));
+    assert.ok(!manErrs.some((e) => e.includes("skills/outline/SKILL.md")));
+
+    // 5. PANEL_CORE_ASSETS browser module coverage & dsh/dsh-client.js live-panel mirror
+    fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "lib/browser/live-panel.mjs"), "export function createLivePanel() {\n  return 1;\n}\n");
+    fs.writeFileSync(path.join(tmp, "lib/browser/extra.mjs"), "export const x = 1;\n");
+    fs.writeFileSync(
+      path.join(tmp, "lib/panel-assembler.mjs"),
+      [
+        "export const PANEL_STYLE_LAYERS = [];",
+        "export const PANEL_UI_MODULES = [];",
+        "export const PANEL_CORE_ASSETS = ['lib/browser/live-panel.mjs'];",
+      ].join("\n"),
+    );
+    fs.writeFileSync(path.join(tmp, "dsh/dsh-client.js"), "function createLivePanel() {\n  return 2;\n}\n");
+    const asmErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(asmErrs.some((e) => e.includes("lib/browser/extra.mjs")));
+    assert.ok(asmErrs.some((e) => e.includes("dsh-live-panel-mirror")));
+    fs.writeFileSync(path.join(tmp, "dsh/dsh-client.js"), "    function createLivePanel() {\n      return 1;\n    }\n");
+    const asmErrs2 = checkPanelAssemblerManifest(tmp);
+    assert.ok(!asmErrs2.some((e) => e.includes("dsh-live-panel-mirror")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

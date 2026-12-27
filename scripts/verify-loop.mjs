@@ -163,6 +163,15 @@ function isDocsOrSkillsFile(rel) {
   );
 }
 
+function isContractDocFile(rel) {
+  return (
+    rel === "rules/outline-sync.md"
+    || rel.startsWith("skills/outline/")
+    || rel.startsWith("codex/skills/")
+    || rel.startsWith("workbuddy/skills/")
+  );
+}
+
 function isCoreSurfaceFile(rel) {
   return rel.startsWith("lib/") || rel === "scripts/outline-core-fuzz.test.mjs";
 }
@@ -231,7 +240,7 @@ export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir
   return drift;
 }
 
-function makeCatalogSteps() {
+function makeCatalogSteps(agyValidateCmd = ["agy", "plugin", "validate", "."]) {
   return {
     "lint-arch": {
       id: "lint-arch",
@@ -263,6 +272,12 @@ function makeCatalogSteps() {
       cmd: [process.execPath, "scripts/verify-all.mjs"],
       stripGitEnv: true,
     },
+    "agy-plugin-validate": {
+      id: "agy-plugin-validate",
+      label: "agy plugin validate .",
+      cmd: agyValidateCmd,
+      stripGitEnv: true,
+    },
     "git-diff-check": {
       id: "git-diff-check",
       label: "git diff --no-ext-diff --check",
@@ -275,7 +290,29 @@ function makeCatalogSteps() {
       cmd: ["git", "-c", "core.quotepath=false", "diff", "--cached", "--no-ext-diff", "--check"],
       stripGitEnv: false,
     },
+    "staged-size": {
+      id: "staged-size",
+      label: "node scripts/check-staged-files.mjs",
+      cmd: [process.execPath, "scripts/check-staged-files.mjs"],
+      stripGitEnv: false,
+    },
   };
+}
+
+export function resolveAgyValidateCmd(whereOutput, platform = process.platform) {
+  const candidates = String(whereOutput || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (candidates.length === 0) return null;
+  if (platform === "win32") {
+    const exe = candidates.find((c) => /\.exe$/i.test(c));
+    if (exe) return [exe, "plugin", "validate", "."];
+    const shim = candidates.find((c) => /\.(?:cmd|bat)$/i.test(c));
+    if (shim) return ["cmd.exe", "/d", "/c", shim, "plugin", "validate", "."];
+    return null;
+  }
+  return [candidates[0], "plugin", "validate", "."];
 }
 
 export function planVerification({
@@ -284,9 +321,11 @@ export function planVerification({
   hasStaged = false,
   branch = "",
   hasWorktreeChanges = false,
+  hasAgyCli = false,
+  agyValidateCmd = null,
 } = {}) {
   const normalized = [...new Set(changedFiles.map(normalizeRelPath).filter(Boolean))].sort();
-  const catalog = makeCatalogSteps();
+  const catalog = makeCatalogSteps(agyValidateCmd || ["agy", "plugin", "validate", "."]);
   const flags = {
     dirtyOnDefaultBranch: Boolean(hasWorktreeChanges && DEFAULT_BRANCHES.has(branch)),
     fallbackUsed: false,
@@ -304,9 +343,13 @@ export function planVerification({
       flags.workbuddySyncRecommended = true;
       flags.dshPackRecommended = true;
     }
+    if (rel.startsWith("sidecars/")) {
+      flags.agySyncRecommended = true;
+      flags.codexSyncRecommended = true;
+      flags.workbuddySyncRecommended = true;
+    }
     if (
       rel.startsWith("agy/")
-      || rel.startsWith("sidecars/")
       || rel.startsWith("hooks/")
       || rel.startsWith("rules/")
       || rel.startsWith("skills/outline/")
@@ -328,8 +371,12 @@ export function planVerification({
   }
 
   if (mode === "full") {
-    const ids = ["lint-arch", "test-lint-arch", "test-verify-loop", "fuzz-core", "verify-all", "git-diff-check"];
-    if (hasStaged) ids.push("git-diff-cached-check");
+    const ids = ["lint-arch", "test-lint-arch", "test-verify-loop", "fuzz-core", "verify-all"];
+    if (hasAgyCli) ids.push("agy-plugin-validate");
+    ids.push("git-diff-check");
+    if (hasStaged) {
+      ids.push("git-diff-cached-check", "staged-size");
+    }
     return {
       mode,
       steps: ids.map((id) => catalog[id]),
@@ -350,6 +397,9 @@ export function planVerification({
       wanted.add("test-verify-loop");
       if (rel === "scripts/verify-all.mjs") wanted.add("verify-all");
       sawAnyMatched = true;
+    } else if (isContractDocFile(rel)) {
+      wanted.add("verify-all");
+      sawAnyMatched = true;
     } else if (isHostSurfaceFile(rel)) {
       wanted.add("verify-all");
       sawAnyMatched = true;
@@ -368,8 +418,12 @@ export function planVerification({
   if (!sawAnyMatched) {
     wanted.add("git-diff-check");
   }
+  if (hasAgyCli && flags.agySyncRecommended) {
+    wanted.add("agy-plugin-validate");
+  }
   if (hasStaged) {
     wanted.add("git-diff-cached-check");
+    wanted.add("staged-size");
   }
 
   const order = [
@@ -378,8 +432,10 @@ export function planVerification({
     "test-verify-loop",
     "fuzz-core",
     "verify-all",
+    "agy-plugin-validate",
     "git-diff-check",
     "git-diff-cached-check",
+    "staged-size",
   ];
   return {
     mode,
@@ -482,15 +538,27 @@ function formatDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`;
 }
 
+function detectAgyValidateCmd() {
+  const probe = spawnSync(process.platform === "win32" ? "where" : "which", ["agy"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (probe.status !== 0) return null;
+  return resolveAgyValidateCmd(probe.stdout, process.platform);
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const gitInfo = collectGitChanges(DEFAULT_ROOT, opts.base, { worktreeOnly: opts.worktreeOnly });
+  const agyValidateCmd = detectAgyValidateCmd();
   const plan = planVerification({
     changedFiles: gitInfo.changedFiles,
     mode: opts.mode,
     hasStaged: gitInfo.hasStaged,
     branch: gitInfo.branch,
     hasWorktreeChanges: gitInfo.hasWorktreeChanges,
+    hasAgyCli: Boolean(agyValidateCmd),
+    agyValidateCmd,
   });
 
   if (opts.dryRun) {
@@ -603,6 +671,7 @@ function main() {
         console.log(`         error: ${err}`);
       }
     }
+    if (plan.flags.dirtyOnDefaultBranch) console.log(`WARN: dirty working tree on default branch (${gitInfo.branch})`);
     if (plan.flags.agySyncRecommended) console.log("HINT: Antigravity surface changed -> consider npm run sync:agy");
     if (plan.flags.codexSyncRecommended) console.log("HINT: Codex surface changed -> consider npm run sync:codex");
     if (plan.flags.workbuddySyncRecommended) console.log("HINT: WorkBuddy surface changed -> consider npm run sync:workbuddy");
