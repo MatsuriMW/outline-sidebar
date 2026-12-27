@@ -551,8 +551,20 @@ export function apply(ctx) {
         const sid = resolveSessionId(rawId);
         if (!sub || sub === 'global') {
           const view = sub || 'tree';
-          for (const client of commandListeners.get(rawId) || []) {
-            client.write('data: ' + view + '\n\n');
+          const listeners = commandListeners.get(rawId);
+          if (listeners) {
+            for (const client of [...listeners]) {
+              if (client.writableEnded || client.destroyed) {
+                listeners.delete(client);
+                continue;
+              }
+              try {
+                client.write('data: ' + view + '\n\n');
+              } catch {
+                listeners.delete(client);
+              }
+            }
+            if (!listeners.size) commandListeners.delete(rawId);
           }
           if (sub) return { kind: 'success', text: 'Outline · Global' };
         }

@@ -1418,17 +1418,36 @@ for (const [tName, toolSpec] of registeredTools.entries()) {
 assert(registeredCommands.has('outline'), 'DSH /outline command registered');
 assert.equal(registeredRoutes.length, 1, 'DSH webServer route registered');
 {
+  const broken = new EventEmitter();
+  let brokenWrites = 0;
+  broken.writeHead = (code) => assert.equal(code, 200);
+  broken.write = () => {
+    brokenWrites += 1;
+    if (brokenWrites > 1) throw new Error('EPIPE');
+  };
+  const ended = new EventEmitter();
+  let endedWrites = 0;
+  ended.writeHead = (code) => assert.equal(code, 200);
+  ended.write = () => {
+    endedWrites += 1;
+    ended.writableEnded = true;
+  };
   const receiver = new EventEmitter();
   const writes = [];
   receiver.writeHead = (code) => assert.equal(code, 200);
   receiver.write = (line) => writes.push(line);
+  await registeredRoutes[0].handler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=local' }, broken);
+  await registeredRoutes[0].handler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=local' }, ended);
   await registeredRoutes[0].handler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=local' }, receiver);
   const wake = (sessionId) => registeredCommands.get('outline').handler({ agent: { sessionId }, rawInput: 'global' });
   wake('other');
   wake('local');
+  wake('local');
   receiver.emit('close');
   wake('local');
-  assert.deepEqual(writes, [': connected\n\n', 'data: global\n\n']);
+  assert.equal(brokenWrites, 2, 'Broken SSE client is pruned after first write error');
+  assert.equal(endedWrites, 1, 'Ended SSE client is pruned before write');
+  assert.deepEqual(writes, [': connected\n\n', 'data: global\n\n', 'data: global\n\n']);
 }
 
 mockCtx.emit('session/created', { id: 'sess-dsh-1' });
