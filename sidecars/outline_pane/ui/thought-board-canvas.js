@@ -89,6 +89,7 @@ window.__OUTLINE_BOARD__ = (function () {
     let suppressClickUntil = 0;
     let isRefiningFlag = false;
     let isStreamingPreviewFlag = false;
+    let canGlobalRefineFlag = false;
     let pendingAutoFit = false;
     let resizeObs = null;
 
@@ -124,6 +125,9 @@ window.__OUTLINE_BOARD__ = (function () {
         globalOpenSession: d.globalOpenSession || (d.isZh ? '跳转对话 ↗' : 'Open chat ↗'),
         globalQuoteToCurrent: d.globalQuoteToCurrent || (d.isZh ? '引用到当前对话' : 'Quote to current chat'),
         globalConflictBadge: d.globalConflictBadge || (d.isZh ? '冲突' : 'Conflict'),
+        globalEvolutionTitle: d.globalEvolutionTitle || (d.isZh ? '判断演进' : 'Judgment evolution'),
+        globalSynthesisStale: d.globalSynthesisStale || (d.isZh ? '有新进展 · 可重排' : 'Updates available'),
+        globalDraftBadge: d.globalDraftBadge || (d.isZh ? '点击「全局精排」提炼跨会话判断演进' : 'Click Refine global to synthesize cross-session judgment'),
         globalRoot: d.boardGlobalRoot || (d.isZh ? '全局白板' : 'Global Board'),
         backToGlobal: d.boardBackToGlobal || (d.isZh ? '返回全局' : 'All sessions'),
         drillSession: d.boardDrillSession || (d.isZh ? '进入白板' : 'Inspect board'),
@@ -400,7 +404,9 @@ window.__OUTLINE_BOARD__ = (function () {
         return { top: fallbackTop, bottom: fallbackBot, left: sidePad, right: sidePad };
       }
       let top = 0;
-      const topSelectors = ['.board-breadcrumb-pill', '.board-draft-pill'];
+      const topSelectors = isGlobalBoard()
+        ? ['.board-breadcrumb-pill', '.board-draft-pill', '.board-pivot-float']
+        : ['.board-breadcrumb-pill', '.board-draft-pill'];
       if (dom.topHud) {
         for (const sel of topSelectors) {
           const el = dom.topHud.querySelector(sel);
@@ -424,7 +430,7 @@ window.__OUTLINE_BOARD__ = (function () {
           bottom = Math.max(bottom, Math.ceil(vpRect.bottom - dr.top + 10));
         }
       }
-      const maxTop = Math.round(vh * 0.28);
+      const maxTop = Math.round(vh * (isGlobalBoard() ? 0.36 : 0.28));
       const maxBot = Math.round(vh * 0.22);
       return {
         top: Math.min(maxTop, top > 0 ? top : fallbackTop),
@@ -834,6 +840,7 @@ window.__OUTLINE_BOARD__ = (function () {
         switcherOpen,
         collapsedBlockIds,
         isRefiningFlag,
+        canGlobalRefine: canGlobalRefineFlag,
         hasDrillCallback: typeof onDrillSession === 'function',
         hasExitDrillCallback: typeof onExitDrill === 'function',
         lastIsBound,
@@ -1713,7 +1720,12 @@ window.__OUTLINE_BOARD__ = (function () {
         }
         const pivotToggle = e.target.closest('[data-pivot-toggle]');
         if (pivotToggle) {
-          const curOpen = pivotsDrawerOpen === null ? false : pivotsDrawerOpen;
+          const hasGlobalContent = Boolean(
+            isGlobalBoard() &&
+            lastBoardVm &&
+            (String(lastBoardVm.summary || '').trim() || (Array.isArray(lastBoardVm.pivots) && lastBoardVm.pivots.length > 0))
+          );
+          const curOpen = pivotsDrawerOpen === null ? hasGlobalContent : pivotsDrawerOpen;
           pivotsDrawerOpen = !curOpen;
           if (pivotsDrawerOpen) switcherOpen = false;
           renderPivotStrip();
@@ -1924,6 +1936,7 @@ window.__OUTLINE_BOARD__ = (function () {
         const nextIsBound = Boolean(p.isBound);
         const nextNodesLen = Number(p.nodesCount) || 0;
         const nextIsRefining = Boolean(p.isRefining);
+        const nextCanGlobalRefine = Boolean(p.canGlobalRefine);
         const nextIsStreaming = Boolean(p.isStreamingPreview);
         const nextLang = p.lang || 'zh';
         const nextSessionTitle = p.sessionTitle || '';
@@ -1935,7 +1948,7 @@ window.__OUTLINE_BOARD__ = (function () {
           lastLayoutVp.h > 0 &&
           Math.abs(vpNow.w - lastLayoutVp.w) < 12 &&
           Math.abs(vpNow.h - lastLayoutVp.h) < 12;
-        const nextRenderSig = `${convKey}\u0000${nextLang}\u0000${nextSessionTitle}\u0000${nextDrillKey}\u0000${nextIsFilterActive ? 1 : 0}\u0000${nextFilterKey}\u0000${nextIsBound ? 1 : 0}\u0000${nextNodesLen}\u0000${nextIsRefining ? 1 : 0}\u0000${nextIsStreaming ? 1 : 0}`;
+        const nextRenderSig = `${convKey}\u0000${nextLang}\u0000${nextSessionTitle}\u0000${nextDrillKey}\u0000${nextIsFilterActive ? 1 : 0}\u0000${nextFilterKey}\u0000${nextIsBound ? 1 : 0}\u0000${nextNodesLen}\u0000${nextIsRefining ? 1 : 0}\u0000${nextCanGlobalRefine ? 1 : 0}\u0000${nextIsStreaming ? 1 : 0}`;
         if (
           !p.forceFit &&
           !p.scheduleFit &&
@@ -1955,6 +1968,7 @@ window.__OUTLINE_BOARD__ = (function () {
         lastIsBound = nextIsBound;
         lastNodesLen = nextNodesLen;
         isRefiningFlag = nextIsRefining;
+        canGlobalRefineFlag = nextCanGlobalRefine;
         isStreamingPreviewFlag = nextIsStreaming;
         lastRenderSig = nextRenderSig;
         renderCanvas({ forceFit: Boolean(p.forceFit) });
