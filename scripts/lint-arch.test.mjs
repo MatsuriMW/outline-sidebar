@@ -430,8 +430,8 @@ test("Shift Left rules enforce AGY README drift, stdin error guards, directives,
 test("checkPanelAssemblerManifest and checkUiTypographyDiscipline enforce layer completeness and typography invariants", () => {
   assert.deepEqual(checkPanelAssemblerManifest(ROOT_DIR), []);
   assert.deepEqual(checkUiTypographyDiscipline(ROOT_DIR), []);
-  assert.equal(discoverSidecarStyleLayers(ROOT_DIR).length, 7);
-  assert.equal(discoverSidecarUiModules(ROOT_DIR).length, 6);
+  assert.equal(discoverSidecarStyleLayers(ROOT_DIR).length, 8);
+  assert.equal(discoverSidecarUiModules(ROOT_DIR).length, 8);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-typo-"));
   try {

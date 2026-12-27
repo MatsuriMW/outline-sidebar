@@ -91,7 +91,12 @@ const sidecarStylesDir = path.join(ROOT, 'sidecars/outline_pane/styles');
 const sidecarStyleFiles = fs.readdirSync(sidecarStylesDir).filter((f) => f.endsWith('.css')).sort();
 const sidecarStyles = sidecarStyleFiles.map((f) => fs.readFileSync(path.join(sidecarStylesDir, f), 'utf8')).join('\n\n');
 const sidecarHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
+const { wrapZeroImportEsmAsGlobal } = await importRel('lib/fs-utils.mjs');
+const mcpAppBridgeSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/mcp-app-bridge.mjs'), 'utf8');
+const mcpAppBridgeGlobalJs = wrapZeroImportEsmAsGlobal(mcpAppBridgeSrc, '__OUTLINE_MCP_APP_BRIDGE__');
 const sidecarIcons = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/status-icons.js'), 'utf8');
+const sidecarHostBridge = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/host-bridge.js'), 'utf8');
+const sidecarGlobalBar = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/global-view-bar.js'), 'utf8');
 const sidecarRuler = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/attention-ruler.js'), 'utf8');
 const sidecarTreeRenderer = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-tree-renderer.js'), 'utf8');
 const sidecarBoardHud = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-hud.js'), 'utf8');
@@ -103,11 +108,13 @@ for (const instructions of [skillMd, outlineRuleMd]) {
   assert(!instructions.includes('sidecar://outline-sidebar/outline_pane/board'));
 }
 assert(sidecarAppCtrl.includes("searchParams.get('view') === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
-const sidecarApp = `${sidecarAppCtrl}\n${sidecarTreeRenderer}`;
+const sidecarApp = `${sidecarHostBridge}\n${sidecarGlobalBar}\n${sidecarAppCtrl}\n${sidecarTreeRenderer}`;
 for (const [label, text] of [
   ['index.html', sidecarHtml],
   ...sidecarStyleFiles.map((f) => [`styles/${f}`, fs.readFileSync(path.join(sidecarStylesDir, f), 'utf8')]),
   ['ui/status-icons.js', sidecarIcons],
+  ['ui/host-bridge.js', sidecarHostBridge],
+  ['ui/global-view-bar.js', sidecarGlobalBar],
   ['ui/attention-ruler.js', sidecarRuler],
   ['ui/outline-tree-renderer.js', sidecarTreeRenderer],
   ['ui/thought-board-hud.js', sidecarBoardHud],
@@ -120,6 +127,8 @@ assert(sidecarHtml.includes('/preload.js'), 'sidecar index.html loads /preload.j
 assert(
   sidecarHtml.includes('__OUTLINE_STYLES__') &&
     sidecarHtml.includes('__OUTLINE_ICONS__') &&
+    sidecarHtml.includes('__OUTLINE_HOST_BRIDGE__') &&
+    sidecarHtml.includes('__OUTLINE_GLOBAL_VIEW_BAR__') &&
     sidecarHtml.includes('__OUTLINE_DENSITY__') &&
     sidecarHtml.includes('__OUTLINE_BOARD_LAYOUT__') &&
     sidecarHtml.includes('__OUTLINE_RULER__') &&
@@ -2152,8 +2161,9 @@ assert.match(codexSkillMd, /^---\nname:\s*outline\n/);
 assert(codexSkillMd.includes('outline_open') && codexSkillMd.includes('outline_refine_apply'));
 
 const codexShimJs = fs.readFileSync(path.join(ROOT, 'codex/mcp-app-shim.js'), 'utf8');
-assert(!codexShimJs.includes('https://'), 'codex/mcp-app-shim.js has zero https:// external URLs');
-assert(!/http:\/\/(?!localhost\b)/.test(codexShimJs), 'codex/mcp-app-shim.js has zero external http:// URLs');
+const codexShimBundleJs = `${mcpAppBridgeGlobalJs}\n${codexShimJs}`;
+assert(!codexShimBundleJs.includes('https://'), 'codex shim + bridge has zero https:// external URLs');
+assert(!/http:\/\/(?!localhost\b)/.test(codexShimBundleJs), 'codex shim + bridge has zero external http:// URLs');
 for (const token of [
   'ui/initialize',
   'ui/notifications/initialized',
@@ -2165,7 +2175,42 @@ for (const token of [
   'outline-host-bind',
   'window.sidecar'
 ]) {
-  assert(codexShimJs.includes(token), `codex/mcp-app-shim.js includes ${token}`);
+  assert(codexShimBundleJs.includes(token), `codex shim + bridge includes ${token}`);
+}
+// Codex shim VM smoke test with shared mcp-app-bridge
+{
+  const posted = [];
+  let msgHandler = () => {};
+  const mockWin = {
+    __ANTIGRAVITY_SIDECAR_SEARCH__: '?threadId=codex-t1',
+    innerHeight: 600,
+    parent: {
+      postMessage: (m) => {
+        posted.push(m);
+        if (m.method === 'ui/initialize') {
+          msgHandler({ data: { jsonrpc: '2.0', id: m.id, result: { hostCapabilities: { experimental: { 'openai/message': true } } } } });
+        } else if (m.method === 'tools/call' && m.params?.name === 'outline_panel_action') {
+          msgHandler({ data: { jsonrpc: '2.0', id: m.id, result: { isError: false, structuredContent: { ok: true, value: { status: 'disabled' } } } } });
+        }
+      }
+    },
+    addEventListener: (t, fn) => { if (t === 'message') msgHandler = fn; },
+    dispatchEvent: () => {},
+    postMessage: () => {}
+  };
+  vm.runInNewContext(codexShimBundleJs, {
+    window: mockWin,
+    document: { title: '', head: { appendChild() {} }, querySelector: () => null, createElement: () => ({}), documentElement: { setAttribute() {}, style: { setProperty() {} } } },
+    location: { search: '?threadId=codex-t1' },
+    URL, URLSearchParams, CustomEvent: function CustomEvent(t, o) { this.type = t; this.detail = o?.detail; },
+    Map, Promise, setTimeout: () => 0, clearTimeout() {}
+  });
+  await Promise.resolve();
+  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.8.0'), 'Codex shim sends ui/initialize with v1.8.0');
+  mockWin.sidecar.ui.addArtifactComment({ comment: 'Quote text' });
+  assert(posted.some((m) => m.method === 'ui/message' && m.params?._meta?.['openai/message']?.send === false), 'Codex shim sends non-auto-sending ui/message quote');
+  const chk = await mockWin.sidecar.fetch('/api/action', { method: 'POST', body: JSON.stringify({ action: 'check_update', force: true }) });
+  assert.equal(chk.status, 200, 'Codex shim check_update succeeds via shared bridge');
 }
 
 // Parser unit checks: parseCodexThreadItems + parseCodexRolloutJsonl
@@ -3344,9 +3389,11 @@ for (const rel of [
   assert.equal(agyAsm1, agyAsm2, 'createPanelHtmlAssembler returns cached HTML when asset signatures match');
   assert(agyAsm1.includes('<script src="/preload.js"></script>'), 'AGY assembly keeps preload.js script tag');
   assert(agyAsm1.includes('window.__OUTLINE_I18N__') && agyAsm1.includes('window.__OUTLINE_DENSITY__') && agyAsm1.includes('window.__OUTLINE_BOARD_LAYOUT__'));
+  assert(agyAsm1.includes('window.__OUTLINE_HOST_BRIDGE__') && agyAsm1.includes('window.__OUTLINE_GLOBAL_VIEW_BAR__'), 'assembler injects extracted host bridge and global view bar');
+  assert(!agyAsm1.includes('window.__OUTLINE_MCP_APP_BRIDGE__'), 'AGY assembly omits MCP Apps bridge');
   assert(agyAsm1.includes('window.__OUTLINE_TREE_RENDERER__') && agyAsm1.includes('window.__OUTLINE_BOARD_HUD__'), 'assembler injects extracted tree renderer & board HUD modules');
-  assert(Array.isArray(assemblerMod.PANEL_STYLE_LAYERS) && assemblerMod.PANEL_STYLE_LAYERS.length === 7, 'assembler exposes 7 ordered CSS layers');
-  assert(Array.isArray(assemblerMod.PANEL_UI_MODULES) && assemblerMod.PANEL_UI_MODULES.length === 6, 'assembler exposes 6 ordered UI modules');
+  assert(Array.isArray(assemblerMod.PANEL_STYLE_LAYERS) && assemblerMod.PANEL_STYLE_LAYERS.length === 8, 'assembler exposes 8 ordered CSS layers');
+  assert(Array.isArray(assemblerMod.PANEL_UI_MODULES) && assemblerMod.PANEL_UI_MODULES.length === 8, 'assembler exposes 8 ordered UI modules');
   assert(!/\/\*\s*__OUTLINE_[A-Z_]+__\s*\*\//.test(agyAsm1), 'assembled HTML leaves zero __OUTLINE_*__ placeholders');
   const i18nUnitMod = await importRel('lib/browser/i18n-core.mjs');
   assert.equal(i18nUnitMod.bindNumberUnit('3 话题 / 12 轮'), '3\u00A0话题 / 12\u00A0轮', 'bindNumberUnit binds digits and Chinese units');
@@ -3647,7 +3694,7 @@ for (const rel of [
   assert(sidecarAppSrc.includes('data-update-copy') && sidecarAppSrc.includes('data-update-open') && sidecarAppSrc.includes('data-update-dismiss') && sidecarAppSrc.includes('data-update-recheck'), 'AGY/Codex app.js wires update bar and popover actions');
   assert(dshClientSrc.includes('dsh-ol-updatebar') && dshClientSrc.includes('dsh-ol-updatepop') && dshClientSrc.includes('check_update') && dshClientSrc.includes('dismiss_update') && dshClientSrc.includes('open_release'), 'DSH client.js wires updateBar and popover actions');
   assert(!sidecarHtmlSrc.includes('https://') && !sidecarAppSrc.includes('https://') && !dshClientSrc.includes('https://'), 'Update bar UI keeps zero external URLs');
-  assert(codexShimSrc.includes("'check_update'") && wbShimSrc.includes("'check_update'"), 'Codex & WorkBuddy shims exempt check_update from thread/session ID requirement');
+  assert(mcpAppBridgeSrc.includes("'check_update'") && codexShimSrc.includes('__OUTLINE_MCP_APP_BRIDGE__') && wbShimSrc.includes('__OUTLINE_MCP_APP_BRIDGE__'), 'Codex & WorkBuddy shims share mcp-app-bridge check_update exemption');
 
   // AGY: stateless update actions work without conversationId; stateful actions still return 400
   const agyDismiss = sidecarMod.handleOutlineAction({ action: 'dismiss_update', conversationId: 'conv-agy-b', version: '9.9.9' });
@@ -4419,7 +4466,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
         if (type === 'message') mockMessageHandler = fn;
       };
       const wbShimSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/mcp-app-shim.js'), 'utf8');
-      vm.runInNewContext(wbShimSrc, {
+      vm.runInNewContext(`${mcpAppBridgeGlobalJs}\n${wbShimSrc}`, {
         window: mockWindow,
         document: { title: '', head: { appendChild() {} }, querySelector: () => null, createElement: () => ({}) },
         location: { search: '?sessionId=wb-bound-1' },
@@ -6744,10 +6791,27 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const concMd = olCore.toMarkdown({ title: 'T', nodes: concNodes }, 'conclusions');
     assert(!concMd.includes('普通闲聊') && !concMd.includes('纯操作') && concMd.includes('关键决策') && concMd.includes('有验证结论'), 'conclusions Markdown filters out low-signal replies');
 
-    // Controller wiring check
+    // Controller & extracted UI modules wiring check
     const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
-    assert(ctrlSrc.includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller wires chore toggle and sparse-workspace auto-expand');
+    const hostBridgeSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/host-bridge.js'), 'utf8');
+    const globalBarSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/global-view-bar.js'), 'utf8');
+    assert((ctrlSrc + globalBarSrc).includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller/global-view-bar wires chore toggle and sparse-workspace auto-expand');
     assert(ctrlSrc.includes("globalTimeWindow: 'today'") && !ctrlSrc.includes("IS_SIDEBAR_BOARD ? '7d' : 'today'"), 'Outline Board defaults globalTimeWindow to today');
+    const hbWin = {};
+    new vm.Script(hostBridgeSrc, { filename: 'host-bridge.js' }).runInContext(vm.createContext({ window: hbWin, fetch: () => {} }));
+    assert.equal(hbWin.__OUTLINE_HOST_BRIDGE__.fileUriToPath(hbWin.__OUTLINE_HOST_BRIDGE__.pathToFileUri('/repo/a b.mjs')), '/repo/a b.mjs', 'host-bridge round-trips POSIX file URIs');
+    assert(hbWin.__OUTLINE_HOST_BRIDGE__.parseCssColorLuminance('#171716') < 0.2, 'host-bridge computes dark luminance');
+    const gbWin = {};
+    new vm.Script(globalBarSrc, { filename: 'global-view-bar.js' }).runInContext(vm.createContext({ window: gbWin }));
+    const gbOut = gbWin.__OUTLINE_GLOBAL_VIEW_BAR__.renderGlobalFilterBarHtml({
+      state: { viewMode: 'global', globalScope: 'workspace', globalTimeWindow: 'today', globalFilter: 'all', globalHost: 'agy', globalBoard: { globalStats: { totalSessions: 3, choreCount: 1 } } },
+      isSidebarBoard: false,
+      i18n: { globalScopeWorkspace: 'WS', globalScopeAll: 'All', globalTimeToday: 'Today', globalTime7d: '7d', globalFilterAll: 'All', globalFilterAttention: 'Attn', globalChoresToggle: 'Chores', globalSessionsCount: (n) => `${n}s`, globalSynthesizeBtn: 'Syn', globalCopyMd: 'MD', globalFocusCurrent: 'Cur' },
+      icons: {}, escapeHtml: (s) => String(s || '')
+    });
+    assert(gbOut.visible && gbOut.html.includes('data-g-chores="1"') && gbOut.html.includes('data-g-cmd="synthesize"'), 'global-view-bar.js renders filter pills, chores toggle, and synthesize action');
+    const mcpBridgeMod = await importRel('lib/browser/mcp-app-bridge.mjs');
+    assert.equal(typeof mcpBridgeMod.initMcpAppShim, 'function', 'mcp-app-bridge.mjs exports initMcpAppShim');
 
     // Global block header deduplication, full-width title row, subbar placement & tall decisionChoices height
     const b0 = foldedVm.blocks[0];

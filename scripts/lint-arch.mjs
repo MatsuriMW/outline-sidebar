@@ -689,6 +689,8 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
     "sidecars/outline_pane/ui/attention-ruler.js",
     "sidecars/outline_pane/ui/thought-board-canvas.js",
     "sidecars/outline_pane/ui/thought-board-hud.js",
+    "sidecars/outline_pane/ui/host-bridge.js",
+    "sidecars/outline_pane/ui/global-view-bar.js",
   ]) {
     const abs = path.join(rootDir, rel);
     if (!fs.existsSync(abs)) continue;
@@ -718,7 +720,13 @@ export function checkI18nArchitecture(rootDir = DEFAULT_ROOT) {
         }
         const appAliases = new Set([...buildBlock.matchAll(/^\s+([a-zA-Z0-9_]+)\s*:/gm)].map((m) => m[1]));
         const validAppKeys = new Set([...coreKeys, ...appAliases]);
-        for (const checkRel of [appRel, "sidecars/outline_pane/ui/outline-tree-renderer.js", "sidecars/outline_pane/ui/attention-ruler.js"]) {
+        for (const checkRel of [
+          appRel,
+          "sidecars/outline_pane/ui/outline-tree-renderer.js",
+          "sidecars/outline_pane/ui/attention-ruler.js",
+          "sidecars/outline_pane/ui/host-bridge.js",
+          "sidecars/outline_pane/ui/global-view-bar.js",
+        ]) {
           const checkAbs = path.join(rootDir, checkRel);
           if (!fs.existsSync(checkAbs)) continue;
           const checkSrc = fs.readFileSync(checkAbs, "utf8");

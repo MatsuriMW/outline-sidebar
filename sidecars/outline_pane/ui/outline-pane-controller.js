@@ -78,6 +78,19 @@
         createThoughtBoard
       } = window.__OUTLINE_BOARD__ || {};
       const {
+        apiFetch,
+        fileUriToPath,
+        copyFallback,
+        installHostThemeSync,
+        lruMapSet,
+        createClientOutlineCache,
+        createHostActions
+      } = window.__OUTLINE_HOST_BRIDGE__ || {};
+      const {
+        renderSessionRailHtml,
+        renderGlobalFilterBarHtml
+      } = window.__OUTLINE_GLOBAL_VIEW_BAR__ || {};
+      const {
         renderUpdatePopoverHtml,
         renderUpdateBarHtml,
         renderResumeBannerHtml,
@@ -503,7 +516,27 @@
       const CLIENT_CACHE_PREFIX = 'ol-pane-cache:';
       const CLIENT_CACHE_MAX = 20;
       const CLIENT_CACHE_MAX_BYTES = 160 * 1024;
-      const sessionPayloadCache = new Map();
+      const {
+        pruneClientOutlineStorage,
+        readClientOutlineCache,
+        writeClientOutlineCache
+      } = createClientOutlineCache({
+        prefix: CLIENT_CACHE_PREFIX,
+        maxEntries: CLIENT_CACHE_MAX,
+        maxBytes: CLIENT_CACHE_MAX_BYTES
+      });
+      const {
+        openFileInHost,
+        openConversationInHost,
+        quoteTextToComposer
+      } = createHostActions({
+        getWorkspaceRoot: () => state.workspace || state.hostWorkspaceRoot || '',
+        getConversationId: () => state.conversationId || '',
+        getI18n: t,
+        getConversationTitle: () => state.title || '',
+        showToast,
+        basename
+      });
       const globalBoardCache = new Map();
       let panelIntersecting = typeof IntersectionObserver !== 'function';
       const panelVisible = () => panelIntersecting && document.visibilityState === 'visible';
@@ -518,81 +551,6 @@
           }).catch(() => {});
         }
       });
-
-      function lruMapSet(map, key, value, max) {
-        if (map.has(key)) map.delete(key);
-        else if (map.size >= max) {
-          const oldest = map.keys().next().value;
-          if (oldest !== undefined) map.delete(oldest);
-        }
-        map.set(key, value);
-      }
-
-      function pruneClientOutlineStorage(keepCount) {
-        if (typeof localStorage === 'undefined') return;
-        const entries = [];
-        try {
-          for (let i = 0; i < localStorage.length; i += 1) {
-            const k = localStorage.key(i);
-            if (!k || !k.startsWith(CLIENT_CACHE_PREFIX)) continue;
-            let at = 0;
-            try {
-              const parsed = JSON.parse(localStorage.getItem(k) || '');
-              at = Number(parsed && parsed.at) || 0;
-            } catch (_) {}
-            entries.push({ k, at });
-          }
-          if (entries.length <= keepCount) return;
-          entries.sort((a, b) => b.at - a.at);
-          for (const item of entries.slice(Math.max(0, keepCount))) {
-            try { localStorage.removeItem(item.k); } catch (_) {}
-          }
-        } catch (_) {}
-      }
-
-      function readClientOutlineCache(convId) {
-        const cid = String(convId || '').trim();
-        if (!cid) return null;
-        const mem = sessionPayloadCache.get(cid);
-        if (mem && Array.isArray(mem.nodes)) {
-          sessionPayloadCache.delete(cid);
-          sessionPayloadCache.set(cid, mem);
-          return mem;
-        }
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(CLIENT_CACHE_PREFIX + cid);
-            if (raw) {
-              const hit = JSON.parse(raw);
-              if (hit && hit.payload && Array.isArray(hit.payload.nodes)) {
-                lruMapSet(sessionPayloadCache, cid, hit.payload, 16);
-                return hit.payload;
-              }
-            }
-          }
-        } catch (_) {}
-        return null;
-      }
-
-      function writeClientOutlineCache(convId, payload) {
-        const cid = String(convId || '').trim();
-        if (!cid || !payload || !Array.isArray(payload.nodes)) return;
-        const slim = payload.markdown !== undefined ? { ...payload, markdown: undefined } : payload;
-        lruMapSet(sessionPayloadCache, cid, slim, 16);
-        try {
-          if (typeof localStorage === 'undefined') return;
-          const serialized = JSON.stringify({ at: Date.now(), payload: slim });
-          if (serialized.length > CLIENT_CACHE_MAX_BYTES) return;
-          const key = CLIENT_CACHE_PREFIX + cid;
-          try {
-            localStorage.setItem(key, serialized);
-          } catch (_) {
-            pruneClientOutlineStorage(Math.floor(CLIENT_CACHE_MAX / 2));
-            try { localStorage.setItem(key, serialized); } catch (_) {}
-          }
-          pruneClientOutlineStorage(CLIENT_CACHE_MAX);
-        } catch (_) {}
-      }
 
       function getGlobalCacheKey() {
         return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.globalIncludeChores ? 1 : 0}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
@@ -816,20 +774,6 @@
         render();
       });
 
-      function quoteTextToComposer(anchorText, uriSuffix, selectionText) {
-        const i18n = t();
-        if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.addArtifactComment === 'function') {
-          window.sidecar.ui.addArtifactComment({
-            uri: `outline://${state.conversationId || 'session'}/${uriSuffix}`,
-            comment: anchorText,
-            selection: selectionText,
-            pageTitle: state.title || i18n.defaultTitle,
-            fallbackConversationId: state.conversationId || undefined
-          });
-        }
-        copyFallback(anchorText);
-      }
-
       function handleQuoteZipper(cp) {
         const i18n = t();
         if (!cp) return;
@@ -933,17 +877,14 @@
         const blocks = state.globalBoard?.blocks || [];
         rail.hidden = !state.railOpen || !blocks.length;
         if (rail.hidden) return;
-        const label = t().boardGlobalRoot;
-        rail.setAttribute('aria-label', label);
-        const close = t().close;
-        const html = (IS_SIDEBAR_BOARD ? '' : '<button type="button" title="' + escapeHtml(close) + '" aria-label="' + escapeHtml(close) + '"><b>‹</b><span>' + escapeHtml(label) + '</span></button>') +
-          blocks.map((b, index) => {
-            const title = escapeHtml(b.title + ' · ' + b.keyPoint);
-            return '<button type="button" data-block="' + escapeHtml(b.id) + '" data-bucket="' + escapeHtml(b.bucket) +
-              '" aria-current="' + (b.sourceSessionId === state.conversationId) + '" aria-label="' + title + '" title="' + title +
-              '"><b>' + String(index + 1) + '</b><span>' + escapeHtml(b.title) + '<small>' +
-              escapeHtml(b.keyPoint) + '</small></span></button>';
-          }).join('');
+        rail.setAttribute('aria-label', t().boardGlobalRoot);
+        const html = renderSessionRailHtml({
+          blocks,
+          conversationId: state.conversationId,
+          isSidebarBoard: IS_SIDEBAR_BOARD,
+          i18n: t(),
+          escapeHtml
+        });
         if (lastRailHtml !== html) rail.innerHTML = lastRailHtml = html;
       }
       rail.addEventListener('click', (event) => {
@@ -1146,50 +1087,19 @@
       function renderGlobalFilterBar() {
         const el = document.getElementById('globalFilterBar');
         if (!el) return;
-        const i18n = t();
-        if (IS_SIDEBAR_BOARD && state.drilledSessionId && state.viewMode === 'board') {
-          el.style.display = 'flex';
-          el.innerHTML = [
-            `<button type="button" class="global-action-btn" data-g-cmd="exit-drill">← ${escapeHtml(i18n.boardBackToGlobal)}</button>`,
-            `<span class="global-stat-badge" style="overflow:hidden;text-overflow:ellipsis;max-width:48vw;">${escapeHtml(state.title || state.drilledSessionId.slice(0, 12))}</span>`,
-            `<span style="flex:1;min-width:2px;"></span>`,
-            `<button type="button" class="global-action-btn" data-g-cmd="open-drilled">${ICON_EXTERNAL || ''}<span>${escapeHtml(i18n.globalOpenSession)}</span></button>`
-          ].join('');
-          return;
-        }
-        if (state.viewMode !== 'global') {
+        const out = renderGlobalFilterBarHtml({
+          state,
+          isSidebarBoard: IS_SIDEBAR_BOARD,
+          i18n: t(),
+          icons: { ICON_EXTERNAL, ICON_TARGET, ICON_REFINE, ICON_COPY },
+          escapeHtml
+        });
+        if (!out.visible) {
           el.style.display = 'none';
           return;
         }
-        const st = (state.globalBoard && state.globalBoard.globalStats) || {};
-        const countText = typeof i18n.globalSessionsCount === 'function'
-          ? i18n.globalSessionsCount(st.totalSessions || 0)
-          : String(st.totalSessions || 0);
-        const canSynthesize = state.globalHost === 'agy' && (st.totalSessions || 0) >= 2;
         el.style.display = 'flex';
-        el.innerHTML = [
-          `<div class="global-filter-group">`,
-          `  <button type="button" class="global-pill-btn${state.globalScope === 'workspace' ? ' active' : ''}" data-g-scope="workspace">${escapeHtml(i18n.globalScopeWorkspace)}</button>`,
-          `  <button type="button" class="global-pill-btn${state.globalScope === 'all' ? ' active' : ''}" data-g-scope="all">${escapeHtml(i18n.globalScopeAll)}</button>`,
-          `</div>`,
-          `<div class="global-filter-group">`,
-          `  <button type="button" class="global-pill-btn${state.globalTimeWindow === 'today' ? ' active' : ''}" data-g-time="today">${escapeHtml(i18n.globalTimeToday)}</button>`,
-          `  <button type="button" class="global-pill-btn${state.globalTimeWindow === '7d' ? ' active' : ''}" data-g-time="7d">${escapeHtml(i18n.globalTime7d)}</button>`,
-          `</div>`,
-          `<div class="global-filter-group">`,
-          `  <button type="button" class="global-pill-btn${state.globalFilter === 'all' ? ' active' : ''}" data-g-filter="all">${escapeHtml(i18n.globalFilterAll)}</button>`,
-          `  <button type="button" class="global-pill-btn is-warn${state.globalFilter === 'attention' ? ' active' : ''}" data-g-filter="attention">${escapeHtml(i18n.globalFilterAttention)}${st.attentionCount ? ` ${st.attentionCount}` : ''}</button>`,
-          `</div>`,
-          st.choreCount > 0 && state.globalFilter === 'all'
-            ? `<button type="button" class="global-pill-btn${state.globalIncludeChores ? ' active' : ''}" data-g-chores="1">${escapeHtml(i18n.globalChoresToggle)} ${st.choreCount}</button>`
-            : '',
-          `<span class="global-stat-badge">${escapeHtml(countText)}</span>`,
-          state.globalPartialSync ? `<span class="global-partial-badge">${escapeHtml(i18n.globalPartialSync)}</span>` : '',
-          `<span style="flex:1;min-width:2px;"></span>`,
-          state.conversationId ? `<button type="button" class="global-action-btn" data-g-cmd="focus-current" title="${escapeHtml(i18n.globalFocusCurrent)}">${ICON_TARGET || ''}<span>${escapeHtml(i18n.globalFocusCurrent)}</span></button>` : '',
-          canSynthesize ? `<button type="button" class="global-action-btn" data-g-cmd="synthesize"${state.globalSynthesizing ? ' disabled' : ''}>${ICON_REFINE || ''}<span>${escapeHtml(state.globalSynthesizing ? i18n.globalSynthesizing : i18n.globalSynthesizeBtn)}</span></button>` : '',
-          `<button type="button" class="global-action-btn" data-g-cmd="copy-md" title="${escapeHtml(i18n.globalCopyMd)}">${ICON_COPY || ''}</button>`
-        ].join('');
+        el.innerHTML = out.html;
       }
 
       function setViewMode(nextMode, { skipRender = false, userAction = true } = {}) {
@@ -1313,62 +1223,6 @@
         }
       }
 
-      function apiFetch(url, opts) {
-        if (window.sidecar && typeof window.sidecar.fetch === 'function') {
-          return window.sidecar.fetch(url, opts);
-        }
-        return fetch(url, opts);
-      }
-
-      function fileUriToPath(uri) {
-        if (!uri || typeof uri !== 'string' || !uri.startsWith('file://')) return '';
-        try {
-          let p = decodeURIComponent(uri.slice('file://'.length));
-          if (/^\/[A-Za-z]:\//.test(p)) p = p.slice(1);
-          return p;
-        } catch {
-          return '';
-        }
-      }
-
-      function pathToFileUri(absPath) {
-        const norm = String(absPath || '').replace(/\\/g, '/');
-        if (!norm) return '';
-        if (/^[A-Za-z]:\//.test(norm)) {
-          const drive = norm.slice(0, 2);
-          const rest = norm.slice(2).split('/').map(encodeURIComponent).join('/');
-          return `file:///${drive}${rest}`;
-        }
-        const encoded = norm.split('/').map(encodeURIComponent).join('/');
-        return `file://${encoded.startsWith('/') ? '' : '/'}${encoded}`;
-      }
-
-      function resolveAbsFilePath(relOrAbs) {
-        const raw = String(relOrAbs || '').trim();
-        if (!raw) return '';
-        if (raw.startsWith('/') || /^[A-Za-z]:[\\/]/.test(raw)) return raw;
-        const root = (state.workspace || state.hostWorkspaceRoot || '').replace(/[\\/]+$/, '');
-        if (!root) return raw;
-        return `${root}/${raw.replace(/^[./\\]+/, '')}`;
-      }
-
-      function openFileInHost(relOrAbs) {
-        const abs = resolveAbsFilePath(relOrAbs);
-        if (!abs) return;
-        const base = basename(abs);
-        const i18n = t();
-        if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleAuxPane === 'function' && (abs.startsWith('/') || /^[A-Za-z]:[\\/]/.test(abs))) {
-          const uri = pathToFileUri(abs);
-          if (uri) {
-            window.sidecar.ui.toggleAuxPane({ tabType: 'fileView', uri });
-            showToast(i18n.openedFile(base));
-            return;
-          }
-        }
-        copyFallback(abs);
-        showToast(i18n.copiedFile);
-      }
-
       async function apiGetOutline({ sync = true, useSince = false } = {}) {
         if (!state.conversationId) return null;
         const qs = new URLSearchParams({
@@ -1421,59 +1275,7 @@
         return json.value;
       }
 
-      function parseCssColorLuminance(str) {
-        const s = String(str || '').trim().toLowerCase();
-        const hex = s.match(/^#([0-9a-f]{3,8})$/);
-        let r, g, b;
-        if (hex) {
-          const h = hex[1];
-          if (h.length === 3 || h.length === 4) {
-            r = parseInt(h[0] + h[0], 16);
-            g = parseInt(h[1] + h[1], 16);
-            b = parseInt(h[2] + h[2], 16);
-          } else {
-            r = parseInt(h.slice(0, 2), 16);
-            g = parseInt(h.slice(2, 4), 16);
-            b = parseInt(h.slice(4, 6), 16);
-          }
-        } else {
-          const rgb = s.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
-          if (!rgb) return null;
-          r = Number(rgb[1]);
-          g = Number(rgb[2]);
-          b = Number(rgb[3]);
-        }
-        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-      }
-
-      function syncHostScheme(explicitTheme) {
-        if (explicitTheme === 'dark' || explicitTheme === 'light') {
-          document.documentElement.setAttribute('data-theme', explicitTheme);
-          return;
-        }
-        const bgVal = getComputedStyle(document.documentElement).getPropertyValue('--background');
-        const lum = parseCssColorLuminance(bgVal);
-        if (lum !== null) {
-          document.documentElement.setAttribute('data-theme', lum < 0.45 ? 'dark' : 'light');
-        }
-      }
-
-      window.addEventListener('message', (event) => {
-        const msg = event && event.data;
-        if (!msg || typeof msg !== 'object') return;
-        const body = msg.payload && typeof msg.payload === 'object' ? msg.payload : msg;
-        if (msg.type === 'theme-change' || msg.type === 'ag-sidecar-theme') {
-          const kind = body.themeType || body.theme;
-          if (kind === 'dark' || kind === 'light') syncHostScheme(kind);
-          else setTimeout(() => syncHostScheme(), 20);
-        }
-      });
-
-      new MutationObserver(() => syncHostScheme()).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['style', 'class']
-      });
-      syncHostScheme();
+      installHostThemeSync();
 
       async function fetchOutline(silent = false, { useSince = false } = {}) {
         if (!state.conversationId) {
@@ -1552,17 +1354,6 @@
       function startLivePoll() {
         idlePollStreak = 0;
         scheduleNextPoll();
-      }
-
-      function openConversationInHost(targetConvId) {
-        const cid = String(targetConvId || '').trim();
-        if (!cid) return;
-        if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.toggleConversation === 'function') {
-          window.sidecar.ui.toggleConversation(cid);
-          return;
-        }
-        copyFallback(cid);
-        showToast(t().copiedConvId);
       }
 
       let refineTickTimer = null;
@@ -1800,24 +1591,6 @@
         el.classList.add('visible');
         clearTimeout(showToast._timer);
         showToast._timer = setTimeout(() => el.classList.remove('visible'), durationMs);
-      }
-
-      function copyFallback(text) {
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).catch(() => {});
-          }
-        } catch (_) {}
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-        } catch (_) {}
       }
 
       function buildLocalMarkdown() {
