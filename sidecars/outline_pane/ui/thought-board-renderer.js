@@ -1,7 +1,6 @@
 // Pure HTML & inline-SVG renderer for Thought-Chain Board canvas layers (edges, blocks, cards, pills, clusters, outcome).
 // Zero DOM access so canvas markup can be tested directly in Node VM contexts alongside thought-board-hud.js.
 window.__OUTLINE_BOARD_RENDERER__ = (function () {
-  const FALLBACK_ICON_DRILL_BOARD = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/><rect x="4.2" y="4.8" width="3" height="3.2" rx="0.6" fill="currentColor"/><rect x="8.8" y="4.8" width="3" height="6.4" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="4.2" y="9.4" width="3" height="1.8" rx="0.5" fill="currentColor"/></svg>';
 
   function renderBoardEdgesSvg({ layout, filterActive, matchSet, edgeDashSet, escapeHtml }) {
     const orderedEdges = [
@@ -40,7 +39,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
   }
 
   function renderBoardBlocksHtml({ blocks, isGlobal, hasDrillCallback, labels: l, icons, escapeHtml }) {
-    const drillBoardIcon = (icons && icons.ICON_DRILL_BOARD) || FALLBACK_ICON_DRILL_BOARD;
+    const drillBoardIcon = (icons && icons.ICON_DRILL_BOARD) || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_DRILL_BOARD) || '';
     const extIcon = (icons && icons.ICON_EXTERNAL) || '↗';
     const chevRight = (icons && icons.ICON_CHEVRON_RIGHT) || '';
     const chevDown = (icons && icons.ICON_CHEVRON_DOWN) || '';
@@ -321,7 +320,6 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
   }
 
   return {
-    FALLBACK_ICON_DRILL_BOARD,
     renderBoardEdgesSvg,
     renderBoardBlocksHtml,
     renderBoardCardsLayerHtml

@@ -1,6 +1,5 @@
 window.__OUTLINE_BOARD__ = (function () {
   const EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'ref_handoff', 'parallel_explore']);
-  const FALLBACK_ICON_DRILL_BOARD = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/><rect x="4.2" y="4.8" width="3" height="3.2" rx="0.6" fill="currentColor"/><rect x="8.8" y="4.8" width="3" height="6.4" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="4.2" y="9.4" width="3" height="1.8" rx="0.5" fill="currentColor"/></svg>';
 
   function getLayoutEngine() {
     return window.__OUTLINE_BOARD_LAYOUT__ || null;
@@ -1021,7 +1020,7 @@ window.__OUTLINE_BOARD__ = (function () {
         ICON_QUOTE,
         ICON_FILE,
         ICON_EXTERNAL,
-        ICON_DRILL_BOARD: ICON_DRILL_BOARD || FALLBACK_ICON_DRILL_BOARD,
+        ICON_DRILL_BOARD: ICON_DRILL_BOARD || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_DRILL_BOARD) || '',
         getStatusMeta,
         renderStatusSvg
       };
@@ -1695,6 +1694,10 @@ window.__OUTLINE_BOARD__ = (function () {
           topHandleHovered = true;
           syncTopHudVisibility();
         });
+        dom.topHandle.addEventListener('blur', () => {
+          topHandleHovered = false;
+          syncTopHudVisibility();
+        });
         dom.topHandle.addEventListener('click', (e) => {
           e.stopPropagation();
           topHandleHovered = true;
@@ -1739,6 +1742,10 @@ window.__OUTLINE_BOARD__ = (function () {
         });
         dom.dockHandle.addEventListener('focus', () => {
           dockHandleHovered = true;
+          syncDockVisibility();
+        });
+        dom.dockHandle.addEventListener('blur', () => {
+          dockHandleHovered = false;
           syncDockVisibility();
         });
         dom.dockHandle.addEventListener('click', (e) => {

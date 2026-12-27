@@ -7024,6 +7024,29 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(railHtml.includes('board-left-rail-head') && railHtml.includes('data-board-rail-expand="1"') && !railHtml.includes('data-board-rail-close'), 'Persistent left rail renders expand control without destructive close button');
     assert.equal((railHtml.match(/class="board-rail-item/g) || []).length, 2, 'Left rail lists all session sparklines');
     assert(railHtml.includes('data-board-beat-card="gc-2"') && railHtml.includes('board-rail-tooltip'), 'Left rail keeps sparkline beats clickable and includes unclipped tooltip container');
+
+    // Regression: handle blur clears hovered state on both sidecar and DSH; single ICON_DRILL_BOARD source
+    assert(
+      /dom\.topHandle\.addEventListener\('blur'[\s\S]{0,120}topHandleHovered\s*=\s*false[\s\S]{0,80}syncTopHudVisibility\(\)/.test(sidecarBoardCanvas),
+      'thought-board-canvas.js clears topHandleHovered on blur'
+    );
+    assert(
+      /dom\.dockHandle\.addEventListener\('blur'[\s\S]{0,120}dockHandleHovered\s*=\s*false[\s\S]{0,80}syncDockVisibility\(\)/.test(sidecarBoardCanvas),
+      'thought-board-canvas.js clears dockHandleHovered on blur'
+    );
+    const dshClientSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
+    assert(
+      dshClientSrc.includes('onBlur: () => { topHandleRef.current = false; syncTopHudVisibility(); }') &&
+      dshClientSrc.includes('onBlur: () => { dockHandleRef.current = false; syncDockVisibility(); }'),
+      'dsh/dsh-client.js clears top/dock handle ref on blur'
+    );
+    const hudSrcText = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-hud.js'), 'utf8');
+    assert(
+      !sidecarBoardCanvas.includes('FALLBACK_ICON_DRILL_BOARD') &&
+      !hudSrcText.includes('FALLBACK_ICON_DRILL_BOARD') &&
+      !sidecarBoardRenderer.includes('FALLBACK_ICON_DRILL_BOARD'),
+      'No duplicate FALLBACK_ICON_DRILL_BOARD definitions across thought-board modules'
+    );
   }
 
   // 8g-p1. P1 signal filters: global utility chore folding & high-signal conclusions lens

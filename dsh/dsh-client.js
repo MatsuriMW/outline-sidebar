@@ -7802,6 +7802,7 @@
                 'aria-label': i18n.boardTopRevealTip,
                 onPointerEnter: () => { topHandleRef.current = true; syncTopHudVisibility(); },
                 onFocus: () => { topHandleRef.current = true; syncTopHudVisibility(); },
+                onBlur: () => { topHandleRef.current = false; syncTopHudVisibility(); },
                 onClick: (ev) => { ev.stopPropagation(); topHandleRef.current = true; syncTopHudVisibility(); }
               }, h('span', { className: 'dsh-ol-board-thpill', 'aria-hidden': 'true' }))
             : null,
@@ -8098,6 +8099,7 @@
                 'aria-label': i18n.boardDockRevealTip,
                 onPointerEnter: () => { dockHandleRef.current = true; syncDockVisibility(); },
                 onFocus: () => { dockHandleRef.current = true; syncDockVisibility(); },
+                onBlur: () => { dockHandleRef.current = false; syncDockVisibility(); },
                 onClick: (ev) => { ev.stopPropagation(); dockHandleRef.current = true; syncDockVisibility(); }
               }, h('span', { className: 'dsh-ol-board-dhpill', 'aria-hidden': 'true' }))
             : null,

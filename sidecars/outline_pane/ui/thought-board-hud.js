@@ -1,6 +1,8 @@
 // Pure HTML & inline-SVG renderer for Thought-Chain Board HUD, switcher, scrub card, zoom menu, and inspector.
 window.__OUTLINE_BOARD_HUD__ = (function () {
-  const FALLBACK_ICON_DRILL_BOARD = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/><rect x="4.2" y="4.8" width="3" height="3.2" rx="0.6" fill="currentColor"/><rect x="8.8" y="4.8" width="3" height="6.4" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="4.2" y="9.4" width="3" height="1.8" rx="0.5" fill="currentColor"/></svg>';
+  function getDrillBoardIcon(icons) {
+    return (icons && icons.ICON_DRILL_BOARD) || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_DRILL_BOARD) || '';
+  }
 
   function getHudModel() {
     return window.__OUTLINE_BOARD_HUD_MODEL__ || null;
@@ -292,7 +294,7 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
           return `<button type="button" class="board-sw-inline-pivot${isAct ? ' is-active' : ''}" data-pivot-node="${escapeHtml(p.nodeId)}" title="${escapeHtml(p.reason || arrowText)}">↳ ${escapeHtml(arrowText)}</button>`;
         }).join('');
         const drillBtn = isGlobal && hasDrillCallback && g.sourceSessionId
-          ? `<button type="button" class="board-sw-drill-btn" data-board-drill-session="${escapeHtml(g.sourceSessionId)}" title="${escapeHtml(l.drillSession)}" aria-label="${escapeHtml(l.drillSession)}">${icons.ICON_DRILL_BOARD || FALLBACK_ICON_DRILL_BOARD}</button>`
+          ? `<button type="button" class="board-sw-drill-btn" data-board-drill-session="${escapeHtml(g.sourceSessionId)}" title="${escapeHtml(l.drillSession)}" aria-label="${escapeHtml(l.drillSession)}">${getDrillBoardIcon(icons)}</button>`
           : '';
         const wsLabel = isGlobal ? String(g.workspaceName || g.summary || '').trim() : '';
         const subHtml = wsLabel
@@ -450,7 +452,7 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
       `<button type="button" class="board-insp-btn" data-insp-cmd="quote">${icons.ICON_QUOTE}<span>${escapeHtml(isGlobal ? l.globalQuoteToCurrent : l.quote)}</span></button>`
     ];
     if (isGlobal && hasDrillCallback && card.sourceSessionId) {
-      acts.push(`<button type="button" class="board-insp-btn" data-board-drill-session="${escapeHtml(card.sourceSessionId)}" title="${escapeHtml(l.drillSession)}">${icons.ICON_DRILL_BOARD || FALLBACK_ICON_DRILL_BOARD}<span>${escapeHtml(l.drillSession)}</span></button>`);
+      acts.push(`<button type="button" class="board-insp-btn" data-board-drill-session="${escapeHtml(card.sourceSessionId)}" title="${escapeHtml(l.drillSession)}">${getDrillBoardIcon(icons)}<span>${escapeHtml(l.drillSession)}</span></button>`);
     }
     if (!isOtherSession) {
       acts.push(`<button type="button" class="board-insp-btn" data-insp-cmd="reveal">${escapeHtml(l.reveal)}</button>`);
