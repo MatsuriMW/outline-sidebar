@@ -6220,6 +6220,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     // Global Refine button wiring covers right-pane global and sidebar /board
     const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
     assert(ctrlSrc.includes('canGlobalRefine') && ctrlSrc.includes("if (state.viewMode === 'global') void handleGlobalSynthesize()"), 'Top-bar Refine button dispatches global synthesis');
+    const canvasSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
+    assert(canvasSrc.includes('const curOpen = pivotsDrawerOpen === null ? hasGlobalContent : pivotsDrawerOpen;'), 'Auto-expanded global evolution card closes on first click');
   }
   assert.equal(gVm.globalStats.conflictCount, 2, 'Counts conflicting sessions');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');

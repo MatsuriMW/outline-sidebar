@@ -1720,7 +1720,12 @@ window.__OUTLINE_BOARD__ = (function () {
         }
         const pivotToggle = e.target.closest('[data-pivot-toggle]');
         if (pivotToggle) {
-          const curOpen = pivotsDrawerOpen === null ? false : pivotsDrawerOpen;
+          const hasGlobalContent = Boolean(
+            isGlobalBoard() &&
+            lastBoardVm &&
+            (String(lastBoardVm.summary || '').trim() || (Array.isArray(lastBoardVm.pivots) && lastBoardVm.pivots.length > 0))
+          );
+          const curOpen = pivotsDrawerOpen === null ? hasGlobalContent : pivotsDrawerOpen;
           pivotsDrawerOpen = !curOpen;
           if (pivotsDrawerOpen) switcherOpen = false;
           renderPivotStrip();
