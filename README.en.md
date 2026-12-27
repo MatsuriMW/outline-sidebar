@@ -35,7 +35,7 @@ All four active clients share the same 3-level cognitive outline, read-only Thou
 
 | Client | Version | Host-Specific Capabilities | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.10.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`) with drill-in/return, explicit cross-session **Link threads**, global-board double-click direct chat jump | [Install](#google-antigravity) |
+| **Google Antigravity** | `v1.10.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`) with drill-in/return, explicit cross-session **Refine global**, global-board double-click direct chat jump | [Install](#google-antigravity) |
 | **OpenAI Codex Desktop** | `v1.7.0` | MCP Apps sidebar, manual or optional hook-based automatic session binding, subagent branch tree, double-click snippet copy for `Cmd+F` / `Ctrl+F` | [Install](#openai-codex-desktop) |
 | **WorkBuddy Desktop** | `v1.6.0` | Native right-panel tab, automatic active-session binding, native composer quote pills, noise-free transcript filtering | [Install](#workbuddy-desktop) |
 | **DeepSeek Harness** | `v1.13.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, double-click scroll & highlight in chat | [Install](#deepseek-harness) |
@@ -87,10 +87,20 @@ Switch to **Global** (or run `/outline global`) to reuse the same bounded sectio
   <img src="docs/components/global-thought-chain.webp" alt="Live screenshot: Global Thought-Chain swimlane board showing workspace and time filters, 4-bucket sorting, cross-session file conflict and PR handoff links" width="780" />
 </p>
 
-- **3-layer processing pipeline**:
+- **3-layer processing pipeline & Global Refine**:
   1. Single-session Refine extracts 3-level `topics` (`phase`, `stepKind`, `why`, `question`, `conclusion`, `openItems`) and `flow`;
-  2. Cross-session discovery (all 4 hosts, zero LLM) normalizes git worktrees to their main repo root, sorts sessions across **Needs me → Active → Open → Settled** (cap 16), projects up to 5 milestone cards per session (locking first goal and latest outcome while prioritizing blockers, pivots, and decisions with `why`), and computes up to 24 hard-evidence edges;
-  3. On **Google Antigravity**, explicitly clicking **Link threads** synthesizes a 1-sentence summary (≤160 chars) and up to 6 evidence-labeled `depends_on` / `parallel_explore` edges cached with source-timestamp invalidation.
+  2. Cross-session discovery (all 4 hosts, zero LLM) normalizes git worktrees to their main repo root, sorts sessions across **Needs me → Active → Open → Settled** (cap 16), projects up to 5 milestone cards per session (locking first goal and latest outcome while prioritizing blockers, pivots, decisions with `why`, and reasoning cues), forwards single-session `flow.pivots`, and computes up to 24 hard-evidence edges;
+  3. On **Google Antigravity**, clicking the top-bar **Refine** icon or filter-bar **Refine global** (in both right-pane **Global** and fullscreen left-sidebar `/board`) syncs all candidate sessions in scope, stores scope-isolated results (`workspace/all` × `today/7d`, staying visible with an **Updates available** badge as sessions continue), and auto-expands the **Judgment evolution** card with a multi-sentence causal narrative, clickable cross-session pivot chips, evidence-backed `depends_on` / `parallel_explore` edges, and cleaned semantic titles.
+
+> Global extraction takes these six inputs:
+> - Initial goal and core question
+> - Key hypotheses and rejected options
+> - Important pivots and why they happened
+> - Settled conclusions and verified outcomes
+> - Unresolved open items
+> - Cross-session dependencies and supporting evidence
+>
+> That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
 - **Edge legend**: **Solid red (`Conflict`)** = same-repo parallel sessions editing the same file(s) (both open or within 2 h; multi-file pairs aggregate into one edge such as `main.mjs +30`) · **Dashed blue** = same-repo staggered file handoff · **Dashed amber** = shared `PR #N` or session-ID reference handoff (bare `PR #N` matches only within a known repository) · **Solid violet** = parent-child lineage.
 - **Filters, rail & fullscreen entry**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`, click **Focus current**, or **Copy global Markdown**. Opening via `/outline global` displays a persistent session rail on the left inside the panel (numbered tooltips on narrow panes, kept when switching back to Outline, collapsible via `‹`). **Antigravity** also provides a fullscreen left-sidebar **Outline Board** (`/board`) with drill-in/return to single-session boards.
 
@@ -343,7 +353,7 @@ dsh web
 | **Outline view** | Resume banner (`3`) & filter tabs + search (`4`) | Pin active topic, latest conclusion, and blockers; switch **All / Q&A / Decisions / Open** and search live |
 | **Outline view** | Status icon & `…` / right-click (`5`) | Pick 8 statuses (`Shift+Click` cycles); inline actions for pin, importance `0–3`, one-way quote, and fold |
 | **Board view** | Breadcrumb switcher, locate bar & filmstrip scrubber | Top `80×48` thumbnail switcher (`[` / `]`); locate **Current / Attention / Pivots / Outcome**; bottom preview scrubber and zoom menu (`Spine \| All`, vertical/spatial, fit, **Copy Mermaid**) |
-| **Global view** | Filter bar, left session rail & `↗` | Filter workspace / time / status; **Focus current**, **Link threads** (AGY), Copy global Markdown, persistent session rail (`/outline global`), and jump to source chat |
+| **Global view** | Filter bar, left session rail & `↗` | Filter workspace / time / status; **Focus current**, **Refine global** (AGY, **Judgment evolution** card), Copy global Markdown, persistent session rail (`/outline global`), and jump to source chat |
 | **Bottom bar** | Attention Ruler (`6`), density slider & meter (`7`) | Step-expand a single clicked item, compaction zipper quote; switch Density `1 / 2 / 3` and inspect token / `%` usage |
 
 ### Common Actions and Shortcuts
@@ -368,12 +378,12 @@ dsh web
 | **Double-click jump** | Expand details + copy snippet for find | Expand details + copy snippet for find | Expand details + copy snippet for find | Scroll chat directly to message with highlight |
 | **Quote behavior** | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft & clipboard, no auto-send |
 | **Refine backend** | Background streaming (progress bar + live preview) | Background streaming (progress bar + live preview) | Background streaming when CLI is signed in; auto-refine never falls back to chat, manual Refine offers in-chat fallback | Current session model streaming (progress bar + live preview) |
-| **Global board** | Full (explicit **Link threads**, chat jump, fullscreen `/board` drill-in/return) | Hard-evidence links + filters + ledger copy | Hard-evidence links + filters + ledger copy | Hard-evidence links + filters + ledger copy |
+| **Global board** | Full (explicit **Refine global**, **Judgment evolution** card, chat jump, fullscreen `/board` drill-in/return) | Hard-evidence links + filters + ledger copy | Hard-evidence links + filters + ledger copy | Hard-evidence links + filters + ledger copy |
 
 ## Privacy and Safety
 
 - **Local per-session storage**: stores up to 100 outlines locally, one per session. Global discovery polls every 6 seconds within the same host and matches bare `PR #N` refs only within a known repository.
-- **Scoped model calls**: automatic incremental Refine processes only new turns and brief topic summaries from the bound session. On Antigravity, cross-session goals, milestones, trade-off reasons, outcomes, open items, and file clues reach the model only when you explicitly click **Link threads**.
+- **Scoped model calls**: automatic incremental Refine processes only new turns and brief topic summaries from the bound session. On Antigravity, the six-input cross-session summary (initial goals & questions, hypotheses & rejected options, pivots & reasons, settled conclusions & outcomes, open items, and hard-evidence dependencies) reaches the model only when you explicitly click **Refine global** (or the header **Refine** button in Global view).
 - **No credential access, never auto-sends**: never reads account tokens, passwords, or internal credentials. **Quote** and **Insert upgrade prompt** only populate drafts or the clipboard—you decide when to send.
 - **Optional update check**: checks public GitHub Releases metadata every 12 hours without uploading conversation or personal data. Set `OUTLINE_UPDATE_CHECK=0` to disable.
 

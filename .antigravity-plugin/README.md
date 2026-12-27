@@ -37,7 +37,17 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 - **被动文件过期提示**：零模型成本记录每轮改动文件与验证命令；后续轮次改动旧结论依赖的文件时标出 `待复验`，验证测试通过后自动清除。
 - **三档信息密度与行内操作栏**：密度 1（默认，仅展开进行中）/ 2（摘要）/ 3（完整细节）。行首图标切换 8 种任务状态（支持恢复「自动」，`Shift+Click` 快切）；点 `…` 或右键在卡片下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 单向引用 / 折叠），「引用」绝不自动发送。
 - **只读思维链白板（`目录 | 白板` / `B`）**：全屏打开会话默认进入白板，分屏保持目录。支持自适应 **2–6 列** 排版与 HUD 安全留白首屏适应、**五档渐进语义缩放**（`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail < 1.32` / `closeup >= 1.32`：远景隐藏次要正文并放大标题，拉近逐级释放状态、结论、改动文件与命令，特写展开 `why` 理由、未决事项与文件筹码）、悬浮居中面包屑与 `80×48` 缩略图切换器、底部胶片刻度尺（`< / >`、`← / →` 步进与预览卡）、向上展开的缩放菜单以及静息蓝紫血缘高亮。Refine 前自动按压缩点 / 30 分钟 / 6 轮分块；Refine 时顶栏显示流式进度条并实时预览阶段块（已精排新增轮次默认**增量模式**，`⇧点击`强制全量重排）。悬停阶段块/卡片滚动缩放，悬停空白处滚动平移，任意处拖拽平移；支持 `0` / `F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
-- **全局思维链与左侧栏全屏白板（`Outline Board` / `/board`）**：按 git 主仓库归一化工作树，汇总同宿主并行顶层会话（自动过滤子代理与内部 Refine 临时会话），按 **待我介入 → 活跃中 → 有未决 → 已收口** 排序。硬证据连线识别同文件冲突（红实线）、文件接力（蓝虚线）、同仓库 `PR #N` 与会话 ID 引用接力（琥珀虚线）及父子派生（紫实线）。支持工作区/时间/状态筛选、显式点击 **串联脉络** 调用模型补全跨会话摘要与关联、双击直跳原对话及跨会话单向引用；通过左侧导航栏可直接打开独立全屏 `/board` 白板并钻入单会话后一键返回。
+- **全局思维链、全局精排与左侧栏全屏白板（`Outline Board` / `/board`）**：按 git 主仓库归一化工作树，汇总同宿主并行顶层会话（自动过滤子代理与内部 Refine 临时会话），按 **待我介入 → 活跃中 → 有未决 → 已收口** 排序。硬证据连线识别同文件冲突（红实线）、文件接力（蓝虚线）、同仓库 `PR #N` 与会话 ID 引用接力（琥珀虚线）及父子派生（紫实线）。在右侧栏 **全局** 与全屏 `/board` 中均可直接点击顶栏 **Refine** 或筛选栏 **全局精排**（按 `workspace/all` × `today/7d` 作用域隔离缓存，有新进展标 `有新进展 · 可重排`），自动展开 **判断演进** 卡片并清洗噪声原始标题；支持双击直跳原对话及跨会话单向引用。
+
+> 全局提取的输入为：
+> - 初始目标与核心问题
+> - 关键假设和被否决的方案
+> - 重要转向及原因
+> - 已确定的结论与成果
+> - 尚未解决的问题
+> - 跨会话依赖及对应证据
+>
+> 这样才能回答一个更有价值的问题——我在多个会话中是如何逐步形成现在这套判断的？
 - **顶栏版本更新按钮与浮层**：常驻顶栏最右侧，点击查看版本差与更新要点，支持重新检查（10 秒冷却）、发布说明、忽略此版本或单向填入升级指令（不自动发送）。
 - **子代理分支与底部注意力刻度尺**：子代理与并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动与悬停预览，点击单个色块仅逐层展开对应那一条。
 
@@ -67,7 +77,7 @@ agy plugin list
 
 ### 隐私与安全
 
-- **本机存储与自动增量精排**：大纲按会话保存在本机。当面板可见且绑定会话完成新回复时，自动将新增轮次与已有话题摘要交给精排模型进行增量整理（会消耗模型额度）；打开已完成历史会话不会自动触发，隐藏/关闭面板或切换会话立即取消。全局视图仅在显式点击「串联脉络」时向模型传递跨会话摘要。
+- **本机存储与自动增量精排**：大纲按会话保存在本机。当面板可见且绑定会话完成新回复时，自动将新增轮次与已有话题摘要交给精排模型进行增量整理（会消耗模型额度）；打开已完成历史会话不会自动触发，隐藏/关闭面板或切换会话立即取消。全局视图仅在显式点击「全局精排」（或全局视图顶栏 **Refine**）时向模型传递跨会话六要素摘要。
 - **不读取凭证、不代发消息**：绝不读取账号令牌、密码或内部凭证；「引用」只填入输入框或上下文，由你自己决定是否发送。
 - **可选版本检查**：每 12 小时读取一次公开发布元数据，不上传对话或用户数据；设置 `OUTLINE_UPDATE_CHECK=0` 可关闭。
 
@@ -89,7 +99,17 @@ While moving fast with AI agents, you rarely stop to read every implementation d
 - **Zero-LLM Staleness Radar**: Tracks edited files and verification commands automatically; later edits to files behind an earlier verified conclusion raise a stale notice until passing tests clear it.
 - **3 Density Levels & Inline Action Bar**: Density 1 (default, active only) / 2 (summary) / 3 (full details). Click row icons to pick 8 statuses (with **Auto** reset, `Shift+Click` to cycle); click `…` or right-click for inline actions (status / pin / importance `0–3` / one-way quote / fold). **Quote** never auto-sends.
 - **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Opens directly in Board view when fullscreen (keeps Outline in split-screen). Features adaptive **2–6 column** layout with HUD-aware initial auto-fit, **5-tier progressive semantic zoom** (`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail < 1.32` / `closeup >= 1.32`: hiding secondary text and enlarging titles at low zoom, progressively revealing status, conclusions, files, and commands closer up, and expanding `why` cues, open items, and file chips in closeup), a centered breadcrumb pill with `80×48` SVG thumbnail switcher, a bottom filmstrip tick scrubber (`< / >`, `← / →` stepping & preview card), an upward zoom menu, and resting blue/purple lineage highlight. Auto-chunks flat sessions before Refine; shows a streaming progress bar & live block preview during Refine (defaults to **incremental mode** for new tail turns; `Shift+Click` forces full rebuild). Scroll on blocks/cards to zoom, scroll blank space to pan, drag anywhere to pan, `0` / `F` fit view, Copy Mermaid, and click inspector (double-click reveals in Outline at Density 3).
-- **Global Thought Chain & Left-Sidebar Fullscreen Board (`Outline Board` / `/board`)**: Normalizes git worktrees back to their main repo root and maps parallel top-level sessions inside the same host (filtering subagents and internal Refine helpers) across **Needs me → Active → Open → Settled**. Hard-evidence links mark same-file conflicts (solid red), file handoffs (dashed blue), repo-scoped `PR #N` & session-ID handoffs (dashed amber), and parent-child lineage (solid violet). Supports workspace/time/status filters, explicit on-demand **Link threads** synthesis, double-click chat jump, one-way cross-session quote, and a fullscreen left-sidebar `/board` canvas with drill-in/return to single-session boards.
+- **Global Thought Chain, Global Refine & Fullscreen Board (`Outline Board` / `/board`)**: Normalizes git worktrees back to their main repo root and maps parallel top-level sessions inside the same host (filtering subagents and internal Refine helpers) across **Needs me → Active → Open → Settled**. Hard-evidence links mark same-file conflicts (solid red), file handoffs (dashed blue), repo-scoped `PR #N` & session-ID handoffs (dashed amber), and parent-child lineage (solid violet). Click the header **Refine** button or filter-bar **Refine global** (in both right-pane **Global** and fullscreen `/board`) to synthesize scope-isolated results (`workspace/all` × `today/7d`, marked **Updates available** as sessions progress), auto-expanding the **Judgment evolution** card and cleaning noisy raw titles. Supports double-click chat jump and one-way cross-session quote.
+
+> Global extraction takes these six inputs:
+> - Initial goal and core question
+> - Key hypotheses and rejected options
+> - Important pivots and why they happened
+> - Settled conclusions and verified outcomes
+> - Unresolved open items
+> - Cross-session dependencies and supporting evidence
+>
+> That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
 - **Header Update Button & Popover**: Persistent far-right update icon displaying version diff and release highlights, with 10 s cooldown recheck, release notes, dismiss, and one-way upgrade prompt insert (never auto-sends).
 - **Subagent Branches & Bottom Attention Ruler**: Subagents fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
@@ -119,6 +139,6 @@ agy plugin list
 
 ### Privacy and Safety
 
-- **Local storage & automatic incremental Refine**: outlines are stored locally per session. While the panel is visible, each newly completed reply in the bound session sends new turns and brief topic summaries to the Refine model (uses model quota). Opening completed history never triggers a call, and hiding/closing the panel or switching sessions cancels in-flight jobs. Cross-session summaries reach the model only when you explicitly click **Link threads**.
+- **Local storage & automatic incremental Refine**: outlines are stored locally per session. While the panel is visible, each newly completed reply in the bound session sends new turns and brief topic summaries to the Refine model (uses model quota). Opening completed history never triggers a call, and hiding/closing the panel or switching sessions cancels in-flight jobs. Cross-session summaries reach the model only when you explicitly click **Refine global** (or the header **Refine** button in Global view).
 - **No credential access, never auto-sends**: never reads account tokens, passwords, or internal credentials. **Quote** only fills the composer or context—you decide when to send.
 - **Optional update check**: checks public GitHub Releases metadata every 12 hours without uploading conversation or user data; set `OUTLINE_UPDATE_CHECK=0` to disable.
