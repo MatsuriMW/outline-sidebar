@@ -1161,20 +1161,64 @@ window.__OUTLINE_BOARD__ = (function () {
           const activePillHtml = blk.isActive
             ? `<span class="board-block-active-pill">${escapeHtml(blk.hasDoing ? l.stageActiveBadge : l.stageCurrentBadge)}</span>`
             : '';
+          const globalStatusText = isGlobal
+            ? (blk.bucket === 'active' || blk.hasDoing
+                ? l.stageActiveBadge
+                : blk.isActive
+                  ? l.stageCurrentBadge
+                  : (l.zh ? (blk.statusLabelZh || '') : (blk.statusLabelEn || '')))
+            : '';
+          const globalWsText = isGlobal ? String(blk.workspaceName || blk.summary || '').trim() : '';
           const foldBtnHtml =
             `<button type="button" class="board-block-fold-btn" data-board-fold-block="${escapeHtml(blk.id)}" title="${escapeHtml(isCol ? l.expandBlock : l.collapseBlock)}" aria-label="${escapeHtml(isCol ? l.expandBlock : l.collapseBlock)}">${isCol ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN}</button>`;
+          if (isGlobal) {
+            const globalStatusHtml = globalStatusText
+              ? `<span class="board-block-status-pill${blk.isActive ? ' is-active' : ''}">${escapeHtml(globalStatusText)}</span>`
+              : '';
+            const globalWsHtml = globalWsText
+              ? `<span class="board-block-ws" title="${escapeHtml(globalWsText)}">${escapeHtml(globalWsText)}</span>`
+              : '';
+            const globalSubbarHtml = [
+              `<div class="board-block-subbar">`,
+              `  ${globalWsHtml}`,
+              `  ${globalStatusHtml}`,
+              `  <span class="board-block-sub-spacer"></span>`,
+              `  ${drillBtnHtml}`,
+              `  ${openConvBtnHtml}`,
+              `  ${foldBtnHtml}`,
+              `</div>`
+            ].join('');
+            if (isCol) {
+              const metaText = l.collapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
+              return [
+                `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" data-board-focus-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
+                `  <div class="board-block-head is-global-head"${blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''}>`,
+                `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+                `  </div>`,
+                `  ${globalSubbarHtml}`,
+                `  <div class="board-block-collapsed-meta">${escapeHtml(metaText)}</div>`,
+                `</div>`
+              ].join('');
+            }
+            return [
+              `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
+              `  <div class="board-block-head is-global-head" data-board-focus-block="${escapeHtml(blk.id)}"${blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''} title="${escapeHtml(l.locateStageTip)}">`,
+              `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+              `  </div>`,
+              `  ${globalSubbarHtml}`,
+              `</div>`
+            ].join('');
+          }
           if (isCol) {
             const metaText = l.collapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
             return [
               `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" data-board-focus-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
-              `  <div class="board-block-head"${isGlobal && blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''}>`,
-              !isGlobal ? `    <span class="board-block-idx">${idxBadge}</span>` : '',
-              phaseLbl && !isGlobal ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
+              `  <div class="board-block-head">`,
+              `    <span class="board-block-idx">${idxBadge}</span>`,
+              phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
               `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
               `    ${activePillHtml}`,
-              !isGlobal ? `    ${rangeHtml}` : '',
-              `    ${drillBtnHtml}`,
-              `    ${openConvBtnHtml}`,
+              `    ${rangeHtml}`,
               `    ${foldBtnHtml}`,
               `  </div>`,
               `  <div class="board-block-collapsed-meta">${escapeHtml(metaText)}${blk.summary ? ` · ${escapeHtml(blk.summary)}` : ''}</div>`,
@@ -1186,16 +1230,14 @@ window.__OUTLINE_BOARD__ = (function () {
             : '';
           return [
             `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
-            `  <div class="board-block-head" data-board-focus-block="${escapeHtml(blk.id)}"${isGlobal && blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''} title="${escapeHtml(l.locateStageTip)}">`,
-            !isGlobal ? `    <span class="board-block-idx">${idxBadge}</span>` : '',
-            phaseLbl && !isGlobal ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
+            `  <div class="board-block-head" data-board-focus-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.locateStageTip)}">`,
+            `    <span class="board-block-idx">${idxBadge}</span>`,
+            phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
             `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
             `    ${activePillHtml}`,
-            !isGlobal ? `    ${rangeHtml}` : '',
-            `    ${drillBtnHtml}`,
-            `    ${openConvBtnHtml}`,
+            `    ${rangeHtml}`,
             `    ${foldBtnHtml}`,
-            !isGlobal ? `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>` : '',
+            `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${ICON_COPY || ''}</button>`,
             `  </div>`,
             `  ${sumHtml}`,
             `</div>`

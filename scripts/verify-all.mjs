@@ -6741,6 +6741,23 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
     assert(ctrlSrc.includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller wires chore toggle and sparse-workspace auto-expand');
     assert(ctrlSrc.includes("globalTimeWindow: 'today'") && !ctrlSrc.includes("IS_SIDEBAR_BOARD ? '7d' : 'today'"), 'Outline Board defaults globalTimeWindow to today');
+
+    // Global block header deduplication, full-width title row, subbar placement & tall decisionChoices height
+    const b0 = foldedVm.blocks[0];
+    assert(!String(b0.summary || '').includes('·'), 'Global block summary omits duplicate bucket status text');
+    assert(b0.statusLabelZh && Object.prototype.hasOwnProperty.call(b0, 'workspaceName'), 'Global block exposes workspaceName and statusLabelZh');
+    const canvasSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
+    assert(canvasSrc.includes('is-global-head') && canvasSrc.includes('board-block-subbar'), 'Global block places title full-width and status/actions in subbar');
+    const blP1 = await importRel('lib/browser/board-layout.mjs');
+    const longDcH = blP1.estimateCardHeight({
+      title: '整理成一份可复用的规则或个人审美基线文档',
+      conclusion: '已按你的选择落地完毕，未修改 GEMINI.md 和 CLAUDE.md。',
+      decisionChoices: [{
+        chosen: '主库建基线文档 + 建 Skill 分发各端（审美/产品与界面审美基线.md + skillshare design 组，不占非设计会话上下文）',
+        rejected: ['仅在主库建个人审美基线文档（审美/产品与界面审美基线.md），需要时手动引用']
+      }]
+    });
+    assert(longDcH >= 200, `Multi-line decision card height (${longDcH}) prevents bottom clipping`);
   }
 
   // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt

@@ -59,12 +59,15 @@
 .board-viewport.is-zoom-overview .board-block-range,
 .board-viewport.is-zoom-overview .board-block-summary,
 .board-viewport.is-zoom-overview .board-block-active-pill,
+.board-viewport.is-zoom-overview .board-block-subbar,
 .board-viewport.is-zoom-overview .board-block-fold-btn,
 .board-viewport.is-zoom-overview .board-block-copy-btn,
 .board-viewport.is-zoom-overview .board-block-open-btn,
 .board-viewport.is-zoom-overview .board-block-drill-btn { display: none; }
+.board-viewport.is-zoom-overview .board-block:hover .board-block-subbar,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-fold-btn,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-drill-btn { display: inline-flex; }
+.board-viewport.is-zoom-overview .board-block:hover .board-block-subbar { display: flex; }
 .board-viewport.is-zoom-overview .board-block-title {
   white-space: normal;
   display: block;
@@ -186,8 +189,10 @@
   font-size: clamp(14px, calc(8.5px / var(--board-zoom, 0.43)), 18px);
   line-height: 1.18;
 }
+.board-viewport.is-zoom-macro .board-block-subbar,
 .board-viewport.is-zoom-macro .board-card-decision,
 .board-viewport.is-zoom-macro .board-edge-label:not(.is-edge-active):not(.is-hover-lineage) { display: none; }
+.board-viewport.is-zoom-macro .board-block:hover .board-block-subbar { display: flex; }
 .board-viewport.is-zoom-macro .board-out-sec.is-out-open { display: none; }
 .board-viewport.is-zoom-macro .board-outcome-title {
   font-size: clamp(16px, calc(9.5px / var(--board-zoom, 0.43)), 20px);
