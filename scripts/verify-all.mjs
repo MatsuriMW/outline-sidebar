@@ -92,6 +92,8 @@ const sidecarStyleFiles = fs.readdirSync(sidecarStylesDir).filter((f) => f.endsW
 const sidecarStyles = sidecarStyleFiles.map((f) => fs.readFileSync(path.join(sidecarStylesDir, f), 'utf8')).join('\n\n');
 const sidecarHtml = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
 const { wrapZeroImportEsmAsGlobal } = await importRel('lib/fs-utils.mjs');
+const boardHudModelSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/board-hud-model.mjs'), 'utf8');
+const boardHudModelGlobalJs = wrapZeroImportEsmAsGlobal(boardHudModelSrc, '__OUTLINE_BOARD_HUD_MODEL__');
 const mcpAppBridgeSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/mcp-app-bridge.mjs'), 'utf8');
 const mcpAppBridgeGlobalJs = wrapZeroImportEsmAsGlobal(mcpAppBridgeSrc, '__OUTLINE_MCP_APP_BRIDGE__');
 const sidecarIcons = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/status-icons.js'), 'utf8');
@@ -100,8 +102,9 @@ const sidecarGlobalBar = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/
 const sidecarRuler = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/attention-ruler.js'), 'utf8');
 const sidecarTreeRenderer = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-tree-renderer.js'), 'utf8');
 const sidecarBoardHud = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-hud.js'), 'utf8');
+const sidecarBoardRenderer = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-renderer.js'), 'utf8');
 const sidecarBoardCanvas = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
-const sidecarBoard = `${sidecarBoardHud}\n${sidecarBoardCanvas}`;
+const sidecarBoard = `${boardHudModelGlobalJs}\n${sidecarBoardHud}\n${sidecarBoardRenderer}\n${sidecarBoardCanvas}`;
 const sidecarAppCtrl = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
 for (const instructions of [skillMd, outlineRuleMd]) {
   assert(instructions.includes('[Outline](sidecar://outline-sidebar/outline_pane/?view=global)'));
@@ -118,6 +121,7 @@ for (const [label, text] of [
   ['ui/attention-ruler.js', sidecarRuler],
   ['ui/outline-tree-renderer.js', sidecarTreeRenderer],
   ['ui/thought-board-hud.js', sidecarBoardHud],
+  ['ui/thought-board-renderer.js', sidecarBoardRenderer],
   ['ui/thought-board-canvas.js', sidecarBoardCanvas],
   ['ui/outline-pane-controller.js', sidecarAppCtrl]
 ]) {
@@ -131,9 +135,11 @@ assert(
     sidecarHtml.includes('__OUTLINE_GLOBAL_VIEW_BAR__') &&
     sidecarHtml.includes('__OUTLINE_DENSITY__') &&
     sidecarHtml.includes('__OUTLINE_BOARD_LAYOUT__') &&
+    sidecarHtml.includes('__OUTLINE_BOARD_HUD_MODEL__') &&
     sidecarHtml.includes('__OUTLINE_RULER__') &&
     sidecarHtml.includes('__OUTLINE_TREE_RENDERER__') &&
     sidecarHtml.includes('__OUTLINE_BOARD_HUD__') &&
+    sidecarHtml.includes('__OUTLINE_BOARD_RENDERER__') &&
     sidecarHtml.includes('__OUTLINE_BOARD__') &&
     sidecarHtml.includes('__OUTLINE_APP__'),
   'sidecar index.html uses inline assembly markers'
@@ -3389,11 +3395,11 @@ for (const rel of [
   assert.equal(agyAsm1, agyAsm2, 'createPanelHtmlAssembler returns cached HTML when asset signatures match');
   assert(agyAsm1.includes('<script src="/preload.js"></script>'), 'AGY assembly keeps preload.js script tag');
   assert(agyAsm1.includes('window.__OUTLINE_I18N__') && agyAsm1.includes('window.__OUTLINE_DENSITY__') && agyAsm1.includes('window.__OUTLINE_BOARD_LAYOUT__'));
-  assert(agyAsm1.includes('window.__OUTLINE_HOST_BRIDGE__') && agyAsm1.includes('window.__OUTLINE_GLOBAL_VIEW_BAR__'), 'assembler injects extracted host bridge and global view bar');
+  assert(agyAsm1.includes('window.__OUTLINE_BOARD_HUD_MODEL__') && agyAsm1.includes('window.__OUTLINE_BOARD_RENDERER__') && agyAsm1.includes('window.__OUTLINE_HOST_BRIDGE__') && agyAsm1.includes('window.__OUTLINE_GLOBAL_VIEW_BAR__'), 'assembler injects extracted HUD model, board renderer, host bridge, and global view bar');
   assert(!agyAsm1.includes('window.__OUTLINE_MCP_APP_BRIDGE__'), 'AGY assembly omits MCP Apps bridge');
   assert(agyAsm1.includes('window.__OUTLINE_TREE_RENDERER__') && agyAsm1.includes('window.__OUTLINE_BOARD_HUD__'), 'assembler injects extracted tree renderer & board HUD modules');
   assert(Array.isArray(assemblerMod.PANEL_STYLE_LAYERS) && assemblerMod.PANEL_STYLE_LAYERS.length === 8, 'assembler exposes 8 ordered CSS layers');
-  assert(Array.isArray(assemblerMod.PANEL_UI_MODULES) && assemblerMod.PANEL_UI_MODULES.length === 8, 'assembler exposes 8 ordered UI modules');
+  assert(Array.isArray(assemblerMod.PANEL_UI_MODULES) && assemblerMod.PANEL_UI_MODULES.length === 9, 'assembler exposes 9 ordered UI modules');
   assert(!/\/\*\s*__OUTLINE_[A-Z_]+__\s*\*\//.test(agyAsm1), 'assembled HTML leaves zero __OUTLINE_*__ placeholders');
   const i18nUnitMod = await importRel('lib/browser/i18n-core.mjs');
   assert.equal(i18nUnitMod.bindNumberUnit('3 话题 / 12 轮'), '3\u00A0话题 / 12\u00A0轮', 'bindNumberUnit binds digits and Chinese units');
@@ -3404,7 +3410,7 @@ for (const rel of [
     repoRoot: ROOT,
     shimPath: path.join(ROOT, 'codex/mcp-app-shim.js')
   })();
-  assert(!codexAsm.includes('<script src="/preload.js"></script>') && codexAsm.includes('isCodexHost'), 'Codex assembly inlines shim replacing preload.js');
+  assert(!codexAsm.includes('<script src="/preload.js"></script>') && codexAsm.includes('isCodexHost') && codexAsm.includes('window.__OUTLINE_MCP_APP_BRIDGE__'), 'Codex assembly inlines shared MCP bridge + shim replacing preload.js');
 
   const uc = await importRel('lib/update-checker.mjs');
   assert.equal(uc.compareSemver('1.4.2', '1.4.1'), 1);
@@ -5313,7 +5319,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(clientCode.includes('function ThoughtBoard('), 'DSH client.js mounts ThoughtBoard component');
     assert(clientCode.includes('autoOpenedFullscreenSessions'), 'DSH client.js auto-opens sidebar in Board view on fullscreen');
     assert(clientCode.includes('dsh-ol-refinebar'), 'DSH client.js renders streaming Refine progress bar');
-    assert(clientCode.includes('isDrawerOpen ? CHEVRON_DOWN() : CHEVRON_RIGHT()'), 'DSH ThoughtBoard invokes chevron icon functions');
+    assert(clientCode.includes('isSheetOpen ? ICON_CHEVRON_UP() : CHEVRON_DOWN()'), 'DSH ThoughtBoard invokes chevron icon functions');
     assert(!clientCode.includes('📄'), 'DSH ThoughtBoard uses monochrome ICON_FILE instead of emoji');
     assert(!/https?:\/\//.test(clientCode), 'DSH client.js contains zero external http/https URLs');
     assert(clientCode.includes('dsh-ol-board-outcome') && clientCode.includes('dsh-ol-board-fpill') && clientCode.includes('dsh-ol-board-bcluster'), 'DSH client.js renders outcome card, fold pills, and branch clusters');
@@ -6270,7 +6276,10 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
     assert(ctrlSrc.includes('canGlobalRefine') && ctrlSrc.includes("if (state.viewMode === 'global') void handleGlobalSynthesize()"), 'Top-bar Refine button dispatches global synthesis');
     const canvasSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
-    assert(canvasSrc.includes('const curOpen = pivotsDrawerOpen === null ? hasGlobalContent : pivotsDrawerOpen;'), 'Auto-expanded global evolution card closes on first click');
+    assert(
+      canvasSrc.includes('const nextOpen = !isOverviewSheetOpen();') && canvasSrc.includes('overviewSheetOpen = nextOpen;'),
+      'Auto-expanded global overview sheet closes on first click via single-source isOverviewSheetOpen()'
+    );
     const mainSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
     assert(mainSrc.includes("q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'"), 'forceSync parses query-string truthy values strictly');
     assert(mainSrc.includes('const rawConvId = data.conversationId || fallbackConvId || \'\';') && mainSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically');
@@ -6736,11 +6745,285 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const dcH = blMod.estimateCardHeight({ title: 'Decision', conclusion: 'Done', why: '', decisionChoices: [{ chosen: '采用纯思维链视图', rejected: ['拆成双视图并保留红线'] }] });
     assert(dcH > plainH + 20, `Decision card height (${dcH}) accounts for chosen/rejected rows over plain (${plainH})`);
 
-    // Narrow HUD structural layout regression check
+    // Unified Dark Charcoal Frosted HUD structural layout regression check
     const hudCss = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/07-board-floating-hud.css'), 'utf8');
-    assert(hudCss.includes('.board-hud-bar'), '07-board-floating-hud.css uses structural .board-hud-bar');
+    assert(hudCss.includes('.board-hud-command-bar') && hudCss.includes('.board-switcher-pop.is-unified-sheet'), '07-board-floating-hud.css uses unified .board-hud-command-bar and .is-unified-sheet');
     assert(!hudCss.includes('top: 48px;') && !hudCss.includes('margin-top: 34px;'), '07-board-floating-hud.css drops hardcoded narrow HUD offsets');
+    assert(!hudCss.includes('.board-pivot-float'), '07-board-floating-hud.css removes detached light .board-pivot-float');
+    assert(hudCss.includes('@container ol-shell (max-width: 600px)'), '07-board-floating-hud.css wraps unified command bar at max-width: 600px');
     assert(!/\.board-breadcrumb-pill\s*\{[^}]*(?<!-)\bheight\s*:\s*28px/.test(hudCss), 'Narrow breadcrumb pill does not hardcode height: 28px');
+
+    // Deterministic unit tests for thought-board-hud.js Option 2 merged Overview Sheet
+    const hudWin = {};
+    const hudCtx = vm.createContext({ window: hudWin });
+    new vm.Script(`${boardHudModelGlobalJs}\n${sidecarBoardHud}`, { filename: 'thought-board-hud.js' }).runInContext(hudCtx);
+    const hudApi = hudWin.__OUTLINE_BOARD_HUD__;
+    // Deterministic unit tests for lib/browser/board-hud-model.mjs
+    const hudModelMod = await importRel('lib/browser/board-hud-model.mjs');
+    assert.equal(hudModelMod.getBeatKindLabel('pivot', true), '转向', 'board-hud-model maps Chinese pivot label');
+    assert.equal(hudModelMod.getBeatKindLabel('blocker', false), 'Blocker', 'board-hud-model maps English blocker label');
+    const sparkM = hudModelMod.buildTrajectorySparklineModel({
+      depthLabel: '12t',
+      depthRatio: 0.75,
+      statusTone: 'pivot',
+      beats: [{ cardId: 'c1', turn: 3, title: '转向', kind: 'pivot', tone: 'ok', y: 0.26, branch: true }]
+    }, { selectedCardId: 'c1', formatTurn: (t) => `#${t}`, isZh: true });
+    assert.equal(sparkM.pts[0].isSelected, true, 'sparkline marks selected beat');
+    assert.equal(sparkM.pts[0].tip, '#3 · 转向 · 转向', 'sparkline formats beat tooltip');
+    assert.equal(hudModelMod.formatTrajectoryThumbTitle({ depthLabel: '12t', beats: [{ kind: 'pivot', branch: true }] }, true), '12t · 1 转向 · 含子分支');
+    // Dead legacy CSS & HUD semantic token checks
+    const tokensCss01 = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/01-design-tokens.css'), 'utf8');
+    const canvasCss05Check = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/05-thought-board-canvas.css'), 'utf8');
+    const shellCss02Check = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/02-shell-and-toolbar.css'), 'utf8');
+    assert(tokensCss01.includes('--hud-bar-bg:') && tokensCss01.includes('--hud-sheet-bg:') && tokensCss01.includes('--hud-ink:'), '01-design-tokens.css defines --hud-* tokens');
+    assert(!hudCss.includes('#f4f3ee') && hudCss.includes('var(--hud-ink)'), '07-board-floating-hud.css consumes --hud-* tokens');
+    assert(shellCss02Check.includes('.refine-progress-bar'), '02-shell-and-toolbar.css owns shared .refine-progress-bar');
+    for (const deadSel of ['.board-stage-pill', '.board-pivot-drawer', '.board-ctrl-btn', '.board-mode-toggle', '.board-outcome-jump', '.refine-progress-bar']) {
+      assert(!canvasCss05Check.includes(deadSel), `05-thought-board-canvas.css drops legacy/relocated selector ${deadSel}`);
+    }
+    // Extracted thought-board-renderer.js VM unit test
+    const brWin = {};
+    new vm.Script(sidecarBoardRenderer, { filename: 'thought-board-renderer.js' }).runInContext(vm.createContext({ window: brWin }));
+    const brApi = brWin.__OUTLINE_BOARD_RENDERER__;
+    const brBlocks = brApi.renderBoardBlocksHtml({
+      blocks: [{ id: 'gb-1', title: 'S1', workspaceName: 'outline-sidebar', sourceSessionId: 'gs-1', x: 0, y: 0, w: 280, h: 120 }],
+      isGlobal: true, hasDrillCallback: true,
+      labels: { zh: true, stageFallback: (i) => `Stage ${i}`, drillSession: '进入白板', globalOpenSession: '打开', expandBlock: '展开', collapseBlock: '折叠', stageActiveBadge: '进行中', stageCurrentBadge: '当前', locateStageTip: '定位', collapsedSummary: () => '' },
+      icons: { ICON_DRILL_BOARD: '<svg data-r="d"></svg>' }, escapeHtml: (s) => String(s || '')
+    });
+    assert(brBlocks.includes('is-global-head') && brBlocks.includes('board-block-subbar') && brBlocks.includes('<svg data-r="d"></svg>'), 'thought-board-renderer.js renders global block header, subbar, and unified icon');
+    // Extracted host-bridge.js & global-view-bar.js VM unit tests
+    const hbWin = {};
+    new vm.Script(sidecarHostBridge, { filename: 'host-bridge.js' }).runInContext(vm.createContext({ window: hbWin, fetch: () => {} }));
+    assert.equal(hbWin.__OUTLINE_HOST_BRIDGE__.fileUriToPath(hbWin.__OUTLINE_HOST_BRIDGE__.pathToFileUri('/repo/a b.mjs')), '/repo/a b.mjs', 'host-bridge round-trips POSIX file URIs');
+    assert(hbWin.__OUTLINE_HOST_BRIDGE__.parseCssColorLuminance('#171716') < 0.2, 'host-bridge computes dark luminance');
+    const gbWin = {};
+    new vm.Script(sidecarGlobalBar, { filename: 'global-view-bar.js' }).runInContext(vm.createContext({ window: gbWin }));
+    const gbOut = gbWin.__OUTLINE_GLOBAL_VIEW_BAR__.renderGlobalFilterBarHtml({
+      state: { viewMode: 'global', globalScope: 'workspace', globalTimeWindow: 'today', globalFilter: 'all', globalHost: 'agy', globalBoard: { globalStats: { totalSessions: 3, choreCount: 1 } } },
+      isSidebarBoard: false,
+      i18n: { globalScopeWorkspace: 'WS', globalScopeAll: 'All', globalTimeToday: 'Today', globalTime7d: '7d', globalFilterAll: 'All', globalFilterAttention: 'Attn', globalChoresToggle: 'Chores', globalSessionsCount: (n) => `${n}s`, globalSynthesizeBtn: 'Syn', globalCopyMd: 'MD', globalFocusCurrent: 'Cur' },
+      icons: {}, escapeHtml: (s) => String(s || '')
+    });
+    assert(gbOut.visible && gbOut.html.includes('data-g-chores="1"') && gbOut.html.includes('data-g-cmd="synthesize"'), 'global-view-bar.js renders filter pills, chores toggle, and synthesize action');
+    const i18nMod = await importRel('lib/browser/i18n-core.mjs');
+    const zhD = i18nMod.createI18n('zh');
+    const hudLabels = {
+      zh: true,
+      globalRoot: zhD.boardGlobalRoot,
+      backToGlobal: zhD.boardBackToGlobal,
+      drillSession: zhD.boardDrillSession,
+      cardCount: zhD.boardCardCount,
+      switcherTip: zhD.boardSwitcherTip,
+      statusDoneCount: zhD.boardStatusDoneCount,
+      statusAttentionCount: zhD.boardStatusAttentionCount,
+      statusActiveCount: zhD.boardStatusActiveCount,
+      statusOpenCount: zhD.boardStatusOpenCount,
+      pivotsTitle: zhD.boardPivotsTitle,
+      globalEvolutionTitle: zhD.globalEvolutionTitle,
+      globalSynthesisStale: zhD.globalSynthesisStale,
+      globalDraftBadge: zhD.globalDraftBadge,
+      draftBadge: zhD.boardDraftHint,
+      draftRefiningBadge: zhD.boardDraftRefiningHint,
+      collapse: zhD.boardCollapse,
+      expand: zhD.boardExpand,
+      locateCurrent: zhD.boardLocateCurrent,
+      locateCurrentLive: zhD.boardLocateCurrentLive,
+      locateCurrentTip: zhD.boardLocateCurrentTip,
+      locateAttention: zhD.boardLocateAttention,
+      locateAttentionTip: zhD.boardLocateAttentionTip,
+      outcomeJump: zhD.boardOutcomeJump,
+      collapseOthers: zhD.boardCollapseOthers,
+      expandAllBlocks: zhD.boardExpandAllBlocks,
+      stageFallback: zhD.boardStageFallback,
+      overviewSessions: zhD.boardOverviewSessions,
+      overviewStages: zhD.boardOverviewStages,
+      overviewAllCount: zhD.boardOverviewAllCount,
+      overviewPivotsOnly: zhD.boardOverviewPivotsOnly,
+      overviewHideSummary: zhD.boardOverviewHideSummary,
+      overviewShowSummary: zhD.boardOverviewShowSummary,
+      overviewEvoShort: zhD.boardOverviewEvoShort,
+      overviewFootStats: zhD.boardOverviewFootStats,
+      overviewStageFootStats: zhD.boardOverviewStageFootStats
+    };
+    const hudIcons = { ICON_TARGET: '', ICON_CHEVRON_DOWN: '', ICON_CHEVRON_UP: '', ICON_CHEVRON_RIGHT: '', ICON_DRILL_BOARD: '<svg data-ico="drill"></svg>', getStatusMeta: () => ({ color: '#629c7f', label: 'Done', zhLabel: '已完成' }), renderStatusSvg: () => '' };
+    const escFn = (s) => String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const globalHudVm = {
+      boardKind: 'global',
+      summary: '跨会话演进总述测试',
+      synthesisStale: true,
+      hasRunningTask: true,
+      activeBlockId: 'gb-2',
+      attentionCardIds: ['gc-1'],
+      blocks: [
+        { id: 'gb-1', title: '会话甲', workspaceName: 'outline-sidebar', sourceSessionId: 'gs-1', stepIds: ['gc-1'] },
+        { id: 'gb-2', title: '会话乙', workspaceName: 'nautilus-spiral-app', sourceSessionId: 'gs-2', stepIds: ['gc-2'] }
+      ],
+      cards: [
+        { id: 'gc-1', blockId: 'gb-1', turn: 2, title: '卡1', effectiveStatus: 'ERRORED' },
+        { id: 'gc-2', blockId: 'gb-2', turn: 4, title: '卡2', effectiveStatus: 'DOING' }
+      ],
+      pivots: [
+        { sessionId: 'gs-2', sessionTitle: '会话乙', nodeId: 'gc-2', from: '旧方案', to: '新方案', reason: '简化心智' }
+      ]
+    };
+    const globalHudLay = blMod.computeBoardLayout(globalHudVm, { mode: 'spatial', viewportW: 840 });
+    const outGlobalOpen = hudApi.renderTopHudHtml({
+      boardVm: globalHudVm, layout: globalHudLay, isGlobal: true, selectedCardId: 'gc-2',
+      sheetOpen: true, narrativeCollapsed: false, overviewListFilter: 'all',
+      collapsedBlockIds: new Set(), hasDrillCallback: true, lastIsBound: true, lastNodesLen: 2,
+      labels: hudLabels, icons: hudIcons, engine: blMod, formatTurn: (t) => `#${t}`, escapeHtml: escFn
+    });
+    assert.equal(outGlobalOpen.visible, true, 'Global HUD renders visible');
+    assert.equal(outGlobalOpen.hasQuick, false, 'Global HUD embeds chips inside command bar instead of separate floating quickHud');
+    assert(outGlobalOpen.topHtml.includes('board-hud-command-bar') && outGlobalOpen.topHtml.includes('board-breadcrumb-pill') && outGlobalOpen.topHtml.includes('board-hud-chips'), 'Command bar integrates breadcrumb and chips');
+    assert(outGlobalOpen.topHtml.includes('board-switcher-pop is-unified-sheet'), 'Renders single merged Overview Sheet');
+    assert(outGlobalOpen.topHtml.includes('width="80" height="48"') && outGlobalOpen.topHtml.includes('<polygon') && outGlobalOpen.topHtml.includes('fill="rgba(255,255,255,0.08)"'), 'Renders 80x48 Scheme B trajectory sparkline with pivot diamond and depth bar');
+    assert(outGlobalOpen.topHtml.includes('data-board-beat-card="gc-2"') && outGlobalOpen.topHtml.includes('board-sw-beat-hit') && outGlobalOpen.topHtml.includes('<title>#4 · 转向 · 卡2</title>') && outGlobalOpen.topHtml.includes('board-sw-beat is-selected'), 'Renders clickable, accessible, selection-synced SVG beat targets');
+    assert(outGlobalOpen.topHtml.includes('board-ov-narrative-wrap') && outGlobalOpen.topHtml.includes('跨会话演进总述测试'), 'Shows synthesis narrative lead');
+    assert(outGlobalOpen.topHtml.includes('↳ 旧方案 → 新方案'), 'Inlines session pivot inside matching row');
+    assert.equal((outGlobalOpen.topHtml.match(/class="board-switcher-row/g) || []).length, 2, 'Lists each session once with no duplicate list');
+    assert(
+      outGlobalOpen.topHtml.includes('class="board-sw-drill-btn"') &&
+      outGlobalOpen.topHtml.includes('aria-label="进入白板"') &&
+      outGlobalOpen.topHtml.includes('<svg data-ico="drill"></svg>') &&
+      !outGlobalOpen.topHtml.includes('>进入白板</button>'),
+      'Overview Sheet renders unified drill-in icon button with aria-label and tooltip'
+    );
+    assert(
+      outGlobalOpen.topHtml.includes('class="board-switcher-ws">outline-sidebar</span>') &&
+      outGlobalOpen.topHtml.includes('class="board-switcher-ws">nautilus-spiral-app</span>'),
+      'Overview Sheet rows display full workspaceName on Global Board'
+    );
+    const inspHtml = hudApi.renderInspectorHtml({
+      card: { ...globalHudVm.cards[1], sourceSessionId: 'gs-2' }, isGlobal: true, lastRealConvId: 'other', hasDrillCallback: true,
+      labels: hudLabels, icons: hudIcons, formatTurn: (t) => `#${t}`, escapeHtml: escFn
+    });
+    assert(
+      inspHtml.includes('data-board-drill-session="gs-2"') &&
+      inspHtml.includes('<svg data-ico="drill"></svg><span>进入白板</span>'),
+      'Card Inspector pairs unified drill-in icon with label'
+    );
+    const wsLayWith = blMod.computeBoardLayout(globalHudVm, { mode: 'spatial', viewportW: 840 });
+    const wsLayWithout = blMod.computeBoardLayout({
+      ...globalHudVm,
+      blocks: globalHudVm.blocks.map((b) => ({ ...b, workspaceName: '', summary: '' }))
+    }, { mode: 'spatial', viewportW: 840 });
+    assert(
+      wsLayWith.cardMap['gc-2'].y - wsLayWith.blockMap['gb-2'].y >= wsLayWithout.cardMap['gc-2'].y - wsLayWithout.blockMap['gb-2'].y,
+      'Global layout reserves vertical top padding for always-visible workspaceName'
+    );
+    const wsLongLay = blMod.computeBoardLayout({
+      ...globalHudVm,
+      blocks: globalHudVm.blocks.map((b) => ({ ...b, workspaceName: 'very-long-monorepo-workspace-name-for-wrapping-check' }))
+    }, { mode: 'spatial', viewportW: 840 });
+    assert(
+      wsLongLay.cardMap['gc-2'].y - wsLongLay.blockMap['gb-2'].y > wsLayWithout.cardMap['gc-2'].y - wsLayWithout.blockMap['gb-2'].y,
+      'Global layout grows top padding when workspaceName wraps to multiple lines'
+    );
+    const canvasCss05 = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/05-thought-board-canvas.css'), 'utf8');
+    const wsBlockRule = canvasCss05.match(/\.board-block-ws\s*\{([^}]*)\}/);
+    assert(wsBlockRule && !wsBlockRule[1].includes('max-width: 100px') && !wsBlockRule[1].includes('text-overflow: ellipsis'), '05-thought-board-canvas.css leaves .board-block-ws untruncated');
+    const zoomCss06 = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/06-board-semantic-zoom.css'), 'utf8');
+    const overviewHideMatch = zoomCss06.match(/\.board-viewport\.is-zoom-overview[\s\S]*?display:\s*none;\s*\}/);
+    assert(overviewHideMatch && !overviewHideMatch[0].includes('.board-block-subbar'), '06-board-semantic-zoom.css keeps .board-block-subbar visible at rest in overview zoom');
+    assert(!/\.board-viewport\.is-zoom-macro\s+\.board-block-subbar/.test(zoomCss06), '06-board-semantic-zoom.css keeps .board-block-subbar visible at rest in macro zoom');
+    assert(sidecarBoardRenderer.includes('class="board-block-drill-btn"') && sidecarBoardRenderer.includes('>${drillBoardIcon}</button>'), 'thought-board-renderer.js renders unified icon in .board-block-drill-btn');
+    assert.equal(blMod.buildSwitcherGroups(wsLayWith, globalHudVm)[0].workspaceName, 'outline-sidebar', 'buildSwitcherGroups exposes workspaceName');
+
+    // Collapsed narrative & pivots filter + fallback
+    const outCollapsed = hudApi.renderTopHudHtml({
+      boardVm: globalHudVm, layout: globalHudLay, isGlobal: true,
+      sheetOpen: true, narrativeCollapsed: true, overviewListFilter: 'pivots',
+      collapsedBlockIds: new Set(), hasDrillCallback: true, lastIsBound: true, lastNodesLen: 2,
+      labels: hudLabels, icons: hudIcons, engine: blMod, formatTurn: (t) => `#${t}`, escapeHtml: escFn
+    });
+    assert(!outCollapsed.topHtml.includes('board-ov-narrative-wrap') && outCollapsed.topHtml.includes('展开总述'), 'narrativeCollapsed hides body and flips toggle label');
+    assert.equal((outCollapsed.topHtml.match(/class="board-switcher-row/g) || []).length, 1, 'overviewListFilter=pivots filters to rows with pivots');
+
+    // Unmapped pivot safety strip + filter fallback when zero groups match
+    const unmappedVm = { ...globalHudVm, pivots: [{ sessionId: 'missing-s', sessionTitle: '旧会话', nodeId: 'missing-n', from: 'A', to: 'B', reason: 'orphan' }] };
+    const outUnmapped = hudApi.renderTopHudHtml({
+      boardVm: unmappedVm, layout: globalHudLay, isGlobal: true,
+      sheetOpen: true, narrativeCollapsed: false, overviewListFilter: 'pivots',
+      collapsedBlockIds: new Set(), hasDrillCallback: true, lastIsBound: true, lastNodesLen: 2,
+      labels: hudLabels, icons: hudIcons, engine: blMod, formatTurn: (t) => `#${t}`, escapeHtml: escFn
+    });
+    assert(outUnmapped.topHtml.includes('board-ov-unmapped') && outUnmapped.topHtml.includes('旧会话 · A → B'), 'Unmapped pivots stay accessible inside safety strip');
+    assert.equal((outUnmapped.topHtml.match(/class="board-switcher-row/g) || []).length, 2, 'overviewListFilter=pivots falls back to all rows when zero groups match');
+
+    // Single-session board maps card pivot to its owning stage row via cardMap[nodeId].blockId
+    const sessHudVm = {
+      boardKind: 'session',
+      summary: '单会话演进摘要',
+      activeBlockId: 'sb-1',
+      attentionCardIds: [],
+      blocks: [
+        { id: 'sb-1', title: '阶段一', stepIds: ['sc-1'] },
+        { id: 'sb-2', title: '阶段二', stepIds: ['sc-2'] }
+      ],
+      cards: [
+        { id: 'sc-1', blockId: 'sb-1', turn: 1, title: '起', effectiveStatus: 'DONE' },
+        { id: 'sc-2', blockId: 'sb-2', turn: 2, title: '转', effectiveStatus: 'TODO' }
+      ],
+      pivots: [{ nodeId: 'sc-2', from: '方案甲', to: '方案乙', reason: '更简单' }]
+    };
+    const sessHudLay = blMod.computeBoardLayout(sessHudVm, { mode: 'vertical', viewportW: 400 });
+    const outSess = hudApi.renderTopHudHtml({
+      boardVm: sessHudVm, layout: sessHudLay, isGlobal: false,
+      sheetOpen: true, narrativeCollapsed: false, overviewListFilter: 'pivots',
+      collapsedBlockIds: new Set(), lastIsBound: true, lastNodesLen: 2,
+      labels: hudLabels, icons: hudIcons, engine: blMod, formatTurn: (t) => `#${t}`, escapeHtml: escFn
+    });
+    assert.equal((outSess.topHtml.match(/class="board-switcher-row/g) || []).length, 1, 'Single-session maps pivot to stage row and filters cleanly');
+    assert(outSess.topHtml.includes('阶段二') && outSess.topHtml.includes('↳ 方案甲 → 方案乙'), 'Stage row displays inline card pivot');
+
+    // Canvas single-source state & clickable beat wiring check (PM-540 guard)
+    assert(sidecarBoardCanvas.includes('isOverviewSheetOpen()') && !sidecarBoardCanvas.includes('pivotsDrawerOpen') && !sidecarBoardCanvas.includes('switcherOpen'), 'thought-board-canvas.js unifies HUD drawer state under single-source overviewSheetOpen');
+    assert(
+      sidecarBoardCanvas.indexOf("closest('[data-board-beat-card]')") > 0 &&
+      sidecarBoardCanvas.indexOf("closest('[data-board-beat-card]')") < sidecarBoardCanvas.indexOf("closest('[data-board-focus-block]')"),
+      'thought-board-canvas.js intercepts [data-board-beat-card] before [data-board-focus-block]'
+    );
+
+    // Pure HUD dock & left-rail model + renderer unit tests
+    const hudModelDockMod = await importRel('lib/browser/board-hud-model.mjs');
+    assert.equal(hudModelDockMod.HANDLE_HIT_WIDTH_PX, 44, 'handle hit box tightly wraps centered 36px pill');
+    assert.equal(hudModelDockMod.HANDLE_HIT_HEIGHT_PX, 13, 'handle hit box height stays compact near edge');
+    assert.equal(hudModelDockMod.computeDockRevealState({}), false, 'dock stays hidden at rest');
+    assert.equal(hudModelDockMod.computeDockRevealState({ handleHovered: true }), true, 'dock reveals when handle pill is hovered');
+    assert.equal(hudModelDockMod.computeDockRevealState({ nearBottom: true }), false, 'dock ignores legacy edge-proximity flag');
+    assert.equal(hudModelDockMod.computeDockRevealState({ hoveringDock: true }), true, 'dock stays open while hovered');
+    assert.equal(hudModelDockMod.computeDockRevealState({ focusWithin: true }), true, 'dock stays open with keyboard focus');
+    assert.equal(hudModelDockMod.computeDockRevealState({ scrubDragging: true }), true, 'dock stays open while dragging ticks');
+    assert.equal(hudModelDockMod.computeDockRevealState({ zoomPopOpen: true }), true, 'dock stays open while zoom popover is open');
+    assert.equal(hudModelDockMod.computeLeftRailClearance(1000, 0), 126, 'default left-rail clearance uses 12 + 104 + 10');
+    assert.equal(hudModelDockMod.computeLeftRailClearance(1000, 118), 128, 'measured left-rail clearance adds 10px margin');
+    assert.equal(hudModelDockMod.computeLeftRailClearance(240, 140), 101, 'left-rail clearance caps at 42% of viewport width');
+    assert.equal(hudModelDockMod.computeTopHudRevealState({}), false, 'top HUD stays hidden at rest');
+    assert.equal(hudModelDockMod.computeTopHudRevealState({ handleHovered: true }), true, 'top HUD reveals when handle pill is hovered');
+    assert.equal(hudModelDockMod.computeTopHudRevealState({ nearTop: true }), false, 'top HUD ignores legacy edge-proximity flag');
+    assert.equal(hudModelDockMod.computeTopHudRevealState({ hoveringTop: true }), true, 'top HUD stays open while hovered');
+    assert.equal(hudModelDockMod.computeTopHudRevealState({ focusWithin: true }), true, 'top HUD stays open with keyboard focus');
+    assert.equal(hudModelDockMod.computeTopHudRevealState({ overviewSheetOpen: true }), true, 'top HUD locks open while Overview Sheet is open');
+    const mockVpRect = { left: 0, top: 0, width: 1000, height: 600, bottom: 600 };
+    assert.equal(hudModelDockMod.isPointInHandleZone(mockVpRect, 500, 6, 'top'), true, 'center top pill coordinates match handle zone');
+    assert.equal(hudModelDockMod.isPointInHandleZone(mockVpRect, 180, 6, 'top'), false, 'off-center top edge coordinates stay outside handle zone');
+    assert.equal(hudModelDockMod.isPointInHandleZone(mockVpRect, 500, 594, 'bottom'), true, 'center bottom pill coordinates match handle zone');
+    assert.equal(hudModelDockMod.isPointInHandleZone(mockVpRect, 180, 594, 'bottom'), false, 'off-center bottom edge coordinates stay outside handle zone');
+    assert.equal(hudModelDockMod.computeLeftRailTopOffset({ viewportW: 1100, topHudRevealed: false }), 12, 'wide rail starts at top 12px when top HUD hidden');
+    assert.equal(hudModelDockMod.computeLeftRailTopOffset({ viewportW: 1100, topHudRevealed: true, cmdWidth: 680, cmdHeight: 40 }), 12, 'wide rail stays at 12px when centered command bar clears rail');
+    assert.equal(hudModelDockMod.computeLeftRailTopOffset({ viewportW: 400, topHudRevealed: false }), 8, 'narrow rail sits at 8px when top HUD hidden');
+    assert.equal(hudModelDockMod.computeLeftRailTopOffset({ viewportW: 400, topHudRevealed: true, cmdWidth: 380, cmdHeight: 68 }), 84, 'narrow rail glides below revealed command bar');
+    const railHtml = hudApi.renderLeftRailHtml({
+      boardVm: globalHudVm, layout: globalHudLay, isGlobal: true, selectedCardId: 'gc-2',
+      lastFocusedBlockId: 'gb-2', labels: { ...hudLabels, railTitle: zhD.boardRailTitle, railExpandTip: zhD.boardRailExpandTip },
+      icons: { ...hudIcons, ICON_OVERVIEW_EXPAND: '<svg data-ico="expand"></svg>' },
+      engine: blMod, formatTurn: (t) => `#${t}`, escapeHtml: escFn
+    });
+    assert(railHtml.includes('board-left-rail-head') && railHtml.includes('data-board-rail-expand="1"') && !railHtml.includes('data-board-rail-close'), 'Persistent left rail renders expand control without destructive close button');
+    assert.equal((railHtml.match(/class="board-rail-item/g) || []).length, 2, 'Left rail lists all session sparklines');
+    assert(railHtml.includes('data-board-beat-card="gc-2"') && railHtml.includes('board-rail-tooltip'), 'Left rail keeps sparkline beats clickable and includes unclipped tooltip container');
   }
 
   // 8g-p1. P1 signal filters: global utility chore folding & high-signal conclusions lens
@@ -6791,34 +7074,17 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const concMd = olCore.toMarkdown({ title: 'T', nodes: concNodes }, 'conclusions');
     assert(!concMd.includes('普通闲聊') && !concMd.includes('纯操作') && concMd.includes('关键决策') && concMd.includes('有验证结论'), 'conclusions Markdown filters out low-signal replies');
 
-    // Controller & extracted UI modules wiring check
+    // Controller wiring check
     const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
-    const hostBridgeSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/host-bridge.js'), 'utf8');
-    const globalBarSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/global-view-bar.js'), 'utf8');
-    assert((ctrlSrc + globalBarSrc).includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller/global-view-bar wires chore toggle and sparse-workspace auto-expand');
+    assert(ctrlSrc.includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller wires chore toggle and sparse-workspace auto-expand');
     assert(ctrlSrc.includes("globalTimeWindow: 'today'") && !ctrlSrc.includes("IS_SIDEBAR_BOARD ? '7d' : 'today'"), 'Outline Board defaults globalTimeWindow to today');
-    const hbWin = {};
-    new vm.Script(hostBridgeSrc, { filename: 'host-bridge.js' }).runInContext(vm.createContext({ window: hbWin, fetch: () => {} }));
-    assert.equal(hbWin.__OUTLINE_HOST_BRIDGE__.fileUriToPath(hbWin.__OUTLINE_HOST_BRIDGE__.pathToFileUri('/repo/a b.mjs')), '/repo/a b.mjs', 'host-bridge round-trips POSIX file URIs');
-    assert(hbWin.__OUTLINE_HOST_BRIDGE__.parseCssColorLuminance('#171716') < 0.2, 'host-bridge computes dark luminance');
-    const gbWin = {};
-    new vm.Script(globalBarSrc, { filename: 'global-view-bar.js' }).runInContext(vm.createContext({ window: gbWin }));
-    const gbOut = gbWin.__OUTLINE_GLOBAL_VIEW_BAR__.renderGlobalFilterBarHtml({
-      state: { viewMode: 'global', globalScope: 'workspace', globalTimeWindow: 'today', globalFilter: 'all', globalHost: 'agy', globalBoard: { globalStats: { totalSessions: 3, choreCount: 1 } } },
-      isSidebarBoard: false,
-      i18n: { globalScopeWorkspace: 'WS', globalScopeAll: 'All', globalTimeToday: 'Today', globalTime7d: '7d', globalFilterAll: 'All', globalFilterAttention: 'Attn', globalChoresToggle: 'Chores', globalSessionsCount: (n) => `${n}s`, globalSynthesizeBtn: 'Syn', globalCopyMd: 'MD', globalFocusCurrent: 'Cur' },
-      icons: {}, escapeHtml: (s) => String(s || '')
-    });
-    assert(gbOut.visible && gbOut.html.includes('data-g-chores="1"') && gbOut.html.includes('data-g-cmd="synthesize"'), 'global-view-bar.js renders filter pills, chores toggle, and synthesize action');
-    const mcpBridgeMod = await importRel('lib/browser/mcp-app-bridge.mjs');
-    assert.equal(typeof mcpBridgeMod.initMcpAppShim, 'function', 'mcp-app-bridge.mjs exports initMcpAppShim');
 
     // Global block header deduplication, full-width title row, subbar placement & tall decisionChoices height
     const b0 = foldedVm.blocks[0];
     assert(!String(b0.summary || '').includes('·'), 'Global block summary omits duplicate bucket status text');
     assert(b0.statusLabelZh && Object.prototype.hasOwnProperty.call(b0, 'workspaceName'), 'Global block exposes workspaceName and statusLabelZh');
-    const canvasSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
-    assert(canvasSrc.includes('is-global-head') && canvasSrc.includes('board-block-subbar'), 'Global block places title full-width and status/actions in subbar');
+    const rendererSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-renderer.js'), 'utf8');
+    assert(rendererSrc.includes('is-global-head') && rendererSrc.includes('board-block-subbar'), 'Global block places title full-width and status/actions in subbar');
     const blP1 = await importRel('lib/browser/board-layout.mjs');
     const longDcH = blP1.estimateCardHeight({
       title: '整理成一份可复用的规则或个人审美基线文档',
@@ -6881,6 +7147,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   // 8k. Global view suppresses single-session draft hint & header strips backticks
   assert(sidecarBoardJs.includes('!hasRealContent && boardVm.isFallback && !isGlobal'), 'board.js hides draft hint in global mode');
   assert(dshClientJs.includes("board.isFallback && board.boardKind !== 'global'"), 'client.js hides draft hint in global mode');
+  assert(dshClientJs.includes('.dsh-ol-board-bws') && dshClientJs.includes('.dsh-ol-board-swws'), 'DSH renders untruncated workspace names on Global Board blocks and Overview Sheet rows');
   assert(sidecarAppJs.includes("replace(/`/g, '')") && dshClientJs.includes("replace(/`/g, '')"), 'Headers strip raw backticks');
 
   // 8l. Assembled panel HTML smoke test across AGY, Codex, and WorkBuddy (placeholders, zero external URLs, vm.Script syntax)
@@ -6988,6 +7255,37 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const parityGroups = blMod.buildSwitcherGroups(blMod.computeBoardLayout(parityVm, { mode: 'vertical', viewportW: 400 }), parityVm);
     assert.equal(parityGroups[0].doneCount, 2, 'buildSwitcherGroups counts status:DONE and verifiedByCommand under doneCount');
     assert.equal(parityGroups[0].openCount, 1, 'buildSwitcherGroups keeps non-ok todo under openCount');
+    // (1b) Scheme B trajectory beats preserve cognitive primitives & real turn depth scaling
+    const trajVm = {
+      boardKind: 'global',
+      blocks: [
+        { id: 'tb-1', title: 'Deep', turnRange: '16t', sourceSessionId: 'ts-1', stepIds: ['tc-1', 'tc-2', 'tc-3'] },
+        { id: 'tb-2', title: 'Stage', turnRange: '#12–#17', sourceSessionId: 'ts-2', stepIds: ['tc-4'] },
+        { id: 'tb-3', title: 'Short', turnRange: '4t', sourceSessionId: 'ts-3', stepIds: ['tc-5'] }
+      ],
+      cards: [
+        { id: 'tc-1', blockId: 'tb-1', turn: 1, title: 'Pivot done', status: 'DONE', stepKind: 'pivot' },
+        { id: 'tc-2', blockId: 'tb-1', turn: 2, title: 'Chosen', status: 'DONE', decisionChoices: [{ chosen: 'A', rejected: ['B'] }] },
+        { id: 'tc-3', blockId: 'tb-1', turn: 3, title: 'Fork', status: 'DOING', isBranch: true },
+        { id: 'tc-4', blockId: 'tb-2', turn: 12, title: 'Q', status: 'TODO', stepKind: 'question' },
+        { id: 'tc-5', blockId: 'tb-3', turn: 1, title: 'S', status: 'DONE' }
+      ],
+      edges: [],
+      pivots: []
+    };
+    const trajGroups = blMod.buildSwitcherGroups(blMod.computeBoardLayout(trajVm, { mode: 'spatial', viewportW: 840 }), trajVm);
+    assert.equal(trajGroups[0].beats[0].kind, 'pivot', 'Completed pivot stays pivot beat instead of being masked by DONE');
+    assert.equal(trajGroups[0].beats[0].cardId, 'tc-1', 'Trajectory beat carries real cardId');
+    assert.equal(trajGroups[0].beats[0].turn, 1, 'Trajectory beat carries turn number');
+    assert.equal(trajGroups[0].beats[0].title, 'Pivot done', 'Trajectory beat carries card title');
+    assert(trajGroups[0].beats[0].y < 0.35, 'First pivot beat bends trajectory upward');
+    assert.equal(trajGroups[0].beats[1].kind, 'decision', 'decisionChoices emits decision beat');
+    assert.equal(trajGroups[0].beats[2].branch, true, 'isBranch emits branch twig flag');
+    assert.equal(trajGroups[0].turnDepth, 16, 'Parses 16t real turnDepth');
+    assert.equal(trajGroups[0].depthRatio, 1, 'Deepest group scales depthRatio to 1');
+    assert.equal(trajGroups[1].turnDepth, 6, 'Parses #12–#17 span into turnDepth=6');
+    assert.equal(trajGroups[1].depthLabel, '#12–17', 'Compacts stage range label to #12–17');
+    assert.equal(trajGroups[2].depthRatio, 0.25, 'Short 4t session scales proportionally to 0.25');
     // (2) Tick track scrolls cleanly on long sessions & maps pointer via rendered tick centers
     assert(/\.board-tick-track\s*\{[^}]*overflow-x:\s*auto/.test(sidecarCssForGuard), 'styles.css allows horizontal scrolling on .board-tick-track');
     assert(sidecarBoardJs.includes("dom.ticksTrack.querySelectorAll('[data-tick-idx]')"), 'board.js matches tick index from rendered tick centers');
@@ -6998,10 +7296,15 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const dshClientSrcForParity = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
     assert(/\.dsh-ol-board-cards\s*\{[^}]*pointer-events:\s*none/.test(dshClientSrcForParity), 'DSH keeps .dsh-ol-board-cards click-through');
     assert(/\.dsh-ol-board-ticks\s*\{[^}]*overflow-x:\s*auto/.test(dshClientSrcForParity), 'DSH tick track supports horizontal scroll');
-    assert(/\.dsh-ol-board-quickhud\s*\{[^}]*top:\s*14px;[^}]*right:\s*14px;/.test(dshClientSrcForParity), 'DSH quick HUD anchors top-right on wide viewports');
-    assert(dshClientSrcForParity.includes('@container dsh-ol-shell (max-width: 780px)'), 'DSH quick HUD stacks cleanly below breadcrumb on narrow viewports');
+    assert(dshClientSrcForParity.includes('.dsh-ol-board-cmdbar') && dshClientSrcForParity.includes('.dsh-ol-board-ipivot'), 'DSH renders unified dark-frosted command bar and inline pivot strips');
+    assert(dshClientSrcForParity.includes('@container dsh-ol-shell (max-width: 600px)'), 'DSH unified command bar wraps cleanly on narrow viewports');
+    assert(!dshClientSrcForParity.includes('.dsh-ol-board-quickhud') && !dshClientSrcForParity.includes('.dsh-ol-board-pfloat'), 'DSH removes colliding detached quickhud and light pfloat');
+    assert(dshClientSrcForParity.includes("closest('.dsh-ol-board-swpop, .dsh-ol-board-zpop, .dsh-ol-board-lrail')"), 'DSH guards wheel events inside unified overview sheet, zoom popover, and left rail');
+    assert(dshClientSrcForParity.includes('.dsh-ol-board-lrail') && dshClientSrcForParity.includes('.dsh-ol-board-dhandle') && dshClientSrcForParity.includes('.dsh-ol-board-dockwrap.revealed') && dshClientSrcForParity.includes('.dsh-ol-board-thandle') && dshClientSrcForParity.includes('.dsh-ol-board-hudbar.revealed'), 'DSH includes persistent left rail, top/bottom handles, and auto-hide HUD CSS parity');
+    assert(dshClientSrcForParity.includes('computeDockRevealState') && dshClientSrcForParity.includes('computeTopHudRevealState') && dshClientSrcForParity.includes('computeLeftRailTopOffset') && dshClientSrcForParity.includes('computeLeftRailClearance') && dshClientSrcForParity.includes('selectActiveBlock'), 'DSH wires persistent rail, top/bottom auto-hide helpers, and real-time block sync');
+    assert(dshClientSrcForParity.includes("'data-dsh-beat-card': b.cardId") && dshClientSrcForParity.includes('focusCard(b.cardId)'), 'DSH trajectory beats are individually clickable and jump to card');
     assert(dshClientSrcForParity.includes('scrubDragRef.current === null') && dshClientSrcForParity.includes('setPointerCapture(ev.pointerId)'), 'DSH scrubber drag checks strict null and captures pointer');
-    assert(/dsh-ol-board-swrow[\s\S]{0,260}onKeyDown:/.test(dshClientSrcForParity), 'DSH switcher rows support keyboard Enter/Space activation');
+    assert(/dsh-ol-board-swrow[\s\S]{0,360}onKeyDown:/.test(dshClientSrcForParity), 'DSH switcher rows support keyboard Enter/Space activation');
     assert(!/\.dsh-ol-board-scrub\s*\{[^}]*transition:\s*left/.test(dshClientSrcForParity), 'DSH scrub preview removes redundant transition: left');
     assert(dshClientSrcForParity.includes('computeLineageGraph') && dshClientSrcForParity.includes('buildScrubberTicks') && dshClientSrcForParity.includes('buildSwitcherGroups'), 'DSH exports and wires all 3 board-layout HUD helpers');
     const prevWin = globalThis.window;
@@ -7558,25 +7861,36 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 
       // 9. board.js render short-circuit skips duplicate DOM writes when inputs unchanged
       const layoutMod = await importRel('lib/browser/board-layout.mjs');
-      const makeEl = () => ({
-        _html: '',
-        htmlWrites: 0,
-        style: { display: '', setProperty() {}, removeProperty() {} },
-        className: '',
-        classList: { add() {}, remove() {}, toggle() {} },
-        clientWidth: 900,
-        clientHeight: 600,
-        textContent: '',
-        attributes: {},
-        get innerHTML() { return this._html; },
-        set innerHTML(v) { this._html = v; this.htmlWrites += 1; },
-        setAttribute(k, v) { this.attributes[k] = v; },
-        getAttribute(k) { return this.attributes[k]; },
-        querySelector() { return null; },
-        querySelectorAll() { return []; },
-        addEventListener() {},
-        getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
-      });
+      const makeEl = () => {
+        const listeners = {};
+        const classes = new Set();
+        return {
+          _html: '',
+          htmlWrites: 0,
+          style: { display: '', setProperty() {}, removeProperty() {} },
+          className: '',
+          classList: {
+            add(c) { classes.add(c); },
+            remove(c) { classes.delete(c); },
+            contains(c) { return classes.has(c); },
+            toggle(c, force) { const next = force === undefined ? !classes.has(c) : Boolean(force); if (next) classes.add(c); else classes.delete(c); return next; }
+          },
+          clientWidth: 900,
+          clientHeight: 600,
+          textContent: '',
+          attributes: {},
+          get innerHTML() { return this._html; },
+          set innerHTML(v) { this._html = v; this.htmlWrites += 1; },
+          setAttribute(k, v) { this.attributes[k] = v; },
+          getAttribute(k) { return this.attributes[k]; },
+          querySelector() { return null; },
+          querySelectorAll() { return []; },
+          addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+          dispatch(ev, evtObj) { (listeners[ev] || []).forEach((fn) => fn(evtObj)); },
+          contains() { return false; },
+          getBoundingClientRect() { return { top: 0, bottom: 600, left: 0, right: 900, width: 900, height: 600 }; }
+        };
+      };
       const stageKids = {
         '[data-board-pivot]': makeEl(),
         '[data-board-viewport]': makeEl(),
@@ -7585,9 +7899,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
         '[data-board-blocks]': makeEl(),
         '[data-board-edge-labels]': makeEl(),
         '[data-board-cards]': makeEl(),
+        '[data-board-hud-bar]': makeEl(),
+        '[data-board-top-handle]': makeEl(),
         '[data-board-top-hud]': makeEl(),
         '[data-board-quick-hud]': makeEl(),
+        '[data-board-left-rail]': makeEl(),
         '[data-board-empty]': makeEl(),
+        '[data-board-dock-handle]': makeEl(),
         '[data-board-controls]': makeEl(),
         '[data-board-dock]': makeEl(),
         '[data-board-ticks]': makeEl(),
@@ -7607,8 +7925,11 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
         ...makeEl(),
         querySelector(sel) { return stageKids[sel] || null; }
       };
+      const hudModelModForVm = await importRel('lib/browser/board-hud-model.mjs');
+      const boardHudSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-hud.js'), 'utf8');
       const boardWin = {
         __OUTLINE_BOARD_LAYOUT__: layoutMod,
+        __OUTLINE_BOARD_HUD_MODEL__: hudModelModForVm,
         __OUTLINE_I18N__: null,
         addEventListener() {},
         removeEventListener() {},
@@ -7624,7 +7945,9 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
         innerWidth: 900,
         innerHeight: 600
       });
+      new vm.Script(boardHudSrc, { filename: 'thought-board-hud.js' }).runInContext(boardCtx);
       new vm.Script(sidecarBoardJs, { filename: 'board.js' }).runInContext(boardCtx);
+      let drillCalled = 0;
       const tb = boardWin.__OUTLINE_BOARD__.createThoughtBoard({
         stageEl: fakeStage,
         escapeHtml: (s) => String(s || ''),
@@ -7636,7 +7959,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
         ICON_ORIENT_VERTICAL: '', ICON_ORIENT_HORIZONTAL: '', ICON_MERMAID: '',
         ICON_COPY: '', ICON_MINUS: '', ICON_PLUS: '', ICON_TARGET: '',
         ICON_CHEVRON_DOWN: '', ICON_CHEVRON_RIGHT: '', ICON_CHEVRON_LEFT: '',
-        ICON_CHEVRON_UP: '', ICON_OVERVIEW_EXPAND: ''
+        ICON_CHEVRON_UP: '', ICON_OVERVIEW_EXPAND: '',
+        onDrillSession: () => { drillCalled += 1; }
       });
       const sampleBoardVm = {
         boardKind: 'session',
@@ -7662,6 +7986,82 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       assert.equal(stageKids['[data-board-cards]'].htmlWrites, 1, 'Duplicate board render with unchanged inputs skips DOM rewrite');
       tb.render({ ...renderArgs, filterStateKey: 'open||' });
       assert.equal(stageKids['[data-board-cards]'].htmlWrites, 2, 'Changing filterStateKey triggers board re-render');
+
+      // 9b. Left-rail beat dock & auto-hide dock VM interaction checks
+      const gVm = {
+        boardKind: 'global',
+        summary: 'Global evo',
+        activeBlockId: 'gb1',
+        blocks: [
+          { id: 'gb1', title: 'S1', workspaceName: 'ws-a', sourceSessionId: 'gs1', stepIds: ['gc1'], cardCount: 1 },
+          { id: 'gb2', title: 'S2', workspaceName: 'ws-b', sourceSessionId: 'gs2', stepIds: ['gc2'], cardCount: 1 }
+        ],
+        cards: [
+          { id: 'gc1', turn: 1, blockId: 'gb1', title: 'Card A', effectiveStatus: 'DONE', stepColorKey: 'green' },
+          { id: 'gc2', turn: 2, blockId: 'gb2', title: 'Card B', effectiveStatus: 'DOING', stepColorKey: 'blue' }
+        ],
+        edges: [],
+        pivots: []
+      };
+      tb.render({ ...renderArgs, board: gVm, conversationId: 'conv-g', nodesCount: 2 });
+      assert.equal(stageKids['[data-board-hud-bar]'].classList.contains('is-revealed'), false, 'Top HUD starts hidden at rest');
+      assert.equal(stageKids['[data-board-controls]'].classList.contains('is-revealed'), false, 'Bottom dock starts hidden at rest');
+      assert.equal(stageKids['[data-board-left-rail]'].style.display, 'flex', 'Left rail starts persistently visible on load');
+      const mkClick = (matchAttr, val) => ({
+        stopPropagation() {},
+        preventDefault() {},
+        target: { closest: (sel) => (sel.includes(matchAttr) ? { getAttribute: (a) => (a === matchAttr ? val : null) } : null) }
+      });
+      // Off-handle edge proximity must NOT wake top HUD; direct handle pill hover wakes it
+      stageKids['[data-board-viewport]'].dispatch('pointermove', { clientX: 120, clientY: 6 });
+      assert.equal(stageKids['[data-board-hud-bar]'].classList.contains('is-revealed'), false, 'Top edge proximity away from pill keeps top HUD hidden');
+      stageKids['[data-board-top-handle]'].dispatch('pointerenter', {});
+      assert.equal(stageKids['[data-board-hud-bar]'].classList.contains('is-revealed'), true, 'Hovering top handle pill reveals top HUD bar');
+      // Expand overview sheet locks top HUD and hides left rail temporarily
+      fakeStage.dispatch('click', mkClick('data-board-rail-expand', '1'));
+      assert.equal(stageKids['[data-board-hud-bar]'].classList.contains('is-revealed'), true, 'Open Overview Sheet locks top HUD visible');
+      assert.equal(stageKids['[data-board-left-rail]'].style.display, 'none', 'Overview Sheet temporarily replaces left rail');
+      // Clicking beat dot closes Overview Sheet, restores persistent rail, never calls onDrillSession, shifts camera right
+      fakeStage.dispatch('click', mkClick('data-board-beat-card', 'gc2'));
+      assert.equal(drillCalled, 0, 'Clicking beat dot never exits global board via onDrillSession');
+      assert.equal(stageKids['[data-board-left-rail]'].style.display, 'flex', 'Clicking beat dot restores persistent left sparkline rail');
+      assert(stageKids['[data-board-left-rail]'].innerHTML.includes('board-rail-item is-current" data-board-rail-item="gb2"'), 'Left rail highlights gb2 for clicked card gc2');
+      const camWithRail = tb.getCamera();
+      const layG = tb.getLayoutSnapshot();
+      const cardBScreenCenter = camWithRail.x + (layG.cardMap.gc2.x + layG.cardMap.gc2.w / 2) * camWithRail.zoom;
+      assert(cardBScreenCenter > 450 + 40, `Focused card center (${cardBScreenCenter.toFixed(1)}) shifts right to clear left rail`);
+      // Clicking another block body immediately switches persistent left rail and clears cross-block card selection
+      fakeStage.dispatch('click', mkClick('data-board-block', 'gb1'));
+      assert(stageKids['[data-board-left-rail]'].innerHTML.includes('board-rail-item is-current" data-board-rail-item="gb1"'), 'Clicking block body gb1 immediately switches left rail highlight to gb1');
+      assert.equal(tb.hasInspectorOpen(), false, 'Switching block clears cross-block card inspector');
+      // Clicking card gc2 switches rail back to gb2
+      fakeStage.dispatch('click', mkClick('data-board-card', 'gc2'));
+      assert(stageKids['[data-board-left-rail]'].innerHTML.includes('board-rail-item is-current" data-board-rail-item="gb2"'), 'Clicking card gc2 immediately highlights gb2 in left rail');
+      // Clicking block header gb1 immediately switches rail to gb1
+      fakeStage.dispatch('click', mkClick('data-board-focus-block', 'gb1'));
+      assert(stageKids['[data-board-left-rail]'].innerHTML.includes('board-rail-item is-current" data-board-rail-item="gb1"'), 'Clicking block header gb1 immediately highlights gb1 in left rail');
+      // Off-handle bottom edge proximity must NOT wake dock; direct handle pill hover wakes it
+      stageKids['[data-board-viewport]'].dispatch('pointermove', { clientX: 120, clientY: 594 });
+      assert.equal(stageKids['[data-board-controls]'].classList.contains('is-revealed'), false, 'Bottom edge proximity away from pill keeps dock hidden');
+      stageKids['[data-board-dock-handle]'].dispatch('pointerenter', {});
+      assert.equal(stageKids['[data-board-controls]'].classList.contains('is-revealed'), true, 'Hovering bottom handle pill reveals dock');
+      fakeStage.dispatch('click', mkClick('data-board-zoom-toggle', '1'));
+      stageKids['[data-board-viewport]'].dispatch('pointermove', { clientY: 200 });
+      assert.equal(stageKids['[data-board-controls]'].classList.contains('is-revealed'), true, 'Open zoom popover locks dock visible even when pointer leaves bottom');
+      fakeStage.dispatch('click', mkClick('data-board-zoom-toggle', '1'));
+      tb.closePopovers();
+      tb.fitView({ resetFocus: true });
+
+      // Regression guards for Chrome E2E bugs (focus-visible lock, overflow:clip, no scrollIntoView, rail-top sync)
+      assert(sidecarBoardCanvas.includes(":focus-visible") && dshClientJs.includes(":focus-visible"), 'Dock focus lock gates on :focus-visible across sidecar and DSH');
+      const canvasCssClip = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/styles/05-thought-board-canvas.css'), 'utf8');
+      assert(/\.board-viewport\s*\{[^}]*overflow:\s*clip/.test(canvasCssClip), '.board-viewport uses overflow: clip so scrollIntoView cannot shift top command bar');
+      assert(/\.board-block\s*\{[^}]*pointer-events:\s*auto/.test(canvasCssClip), '.board-block accepts pointer clicks so block body syncs persistent left rail');
+      assert(/\.dsh-ol-board-blk\s*\{[^}]*pointer-events:\s*auto/.test(dshClientJs), '.dsh-ol-board-blk accepts pointer clicks so block body syncs persistent left rail');
+      assert(/\.dsh-ol-board-vp\s*\{[^}]*overflow:\s*clip/.test(dshClientJs), '.dsh-ol-board-vp uses overflow: clip so scrollIntoView cannot shift top command bar');
+      assert(!sidecarBoardCanvas.includes('scrollIntoView('), 'thought-board-canvas.js avoids scrollIntoView on ticks/rail items');
+      assert(!dshClientJs.includes("curItem.scrollIntoView") && !dshClientJs.includes("actEl.scrollIntoView"), 'DSH ThoughtBoard avoids scrollIntoView on ticks/rail items');
+      assert(/function renderPivotStrip\(\)[\s\S]{0,1600}updateRailTopOffset\(\)/.test(sidecarBoardCanvas), 'renderPivotStrip refreshes --board-rail-top after command bar updates');
 
       // 10. Source guards for app.js & dsh-client.js bounded client caches + tree short-circuit
       assert(sidecarApp.includes('CLIENT_CACHE_MAX = 20') && sidecarApp.includes('pruneClientOutlineStorage'), 'app.js has bounded client localStorage cache');

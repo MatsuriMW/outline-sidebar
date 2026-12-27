@@ -422,6 +422,16 @@ test("Shift Left rules enforce AGY README drift, stdin error guards, directives,
     fs.writeFileSync(path.join(tmp, "dsh/dsh-client.js"), "    function createLivePanel() {\n      return 1;\n    }\n");
     const asmErrs2 = checkPanelAssemblerManifest(tmp);
     assert.ok(!asmErrs2.some((e) => e.includes("dsh-live-panel-mirror")));
+    // 6. dsh/dsh-client.js board-hud-model mirror check
+    fs.writeFileSync(path.join(tmp, "lib/browser/board-hud-model.mjs"), "export const HUD_TONE_COLORS = { ok: '#7eb598' };\nexport function getHudToneColor(t) { return t; }\n");
+    const hudDriftErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(hudDriftErrs.some((e) => e.includes("dsh-board-hud-model-mirror")));
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-client.js"),
+      "    function createLivePanel() {\n      return 1;\n    }\n    const HUD_TONE_COLORS = { ok: '#7eb598' };\n    function getHudToneColor(t) { return t; }\n",
+    );
+    const hudOkErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(!hudOkErrs.some((e) => e.includes("dsh-board-hud-model-mirror")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -431,7 +441,7 @@ test("checkPanelAssemblerManifest and checkUiTypographyDiscipline enforce layer 
   assert.deepEqual(checkPanelAssemblerManifest(ROOT_DIR), []);
   assert.deepEqual(checkUiTypographyDiscipline(ROOT_DIR), []);
   assert.equal(discoverSidecarStyleLayers(ROOT_DIR).length, 8);
-  assert.equal(discoverSidecarUiModules(ROOT_DIR).length, 8);
+  assert.equal(discoverSidecarUiModules(ROOT_DIR).length, 9);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-typo-"));
   try {

@@ -73,6 +73,49 @@
   --space-heading-gap: 4px;
   --space-section-gap: 10px;
   --measure-prose: 42ic;
+  /* Dark frosted floating HUD tokens (theme-invariant charcoal glass) */
+  --hud-bar-bg: rgba(30, 30, 28, 0.94);
+  --hud-sheet-bg: rgba(28, 28, 26, 0.96);
+  --hud-pill-bg: rgba(30, 30, 28, 0.88);
+  --hud-foot-bg: rgba(0, 0, 0, 0.16);
+  --hud-border: rgba(255, 255, 255, 0.12);
+  --hud-border-strong: rgba(255, 255, 255, 0.18);
+  --hud-border-subtle: rgba(255, 255, 255, 0.08);
+  --hud-border-muted: rgba(255, 255, 255, 0.10);
+  --hud-border-chip: rgba(255, 255, 255, 0.14);
+  --hud-ink: #f4f3ee;
+  --hud-ink-strong: rgba(244, 243, 238, 0.92);
+  --hud-ink-secondary: rgba(244, 243, 238, 0.78);
+  --hud-ink-body: rgba(244, 243, 238, 0.86);
+  --hud-ink-muted: rgba(244, 243, 238, 0.58);
+  --hud-ink-faint: rgba(244, 243, 238, 0.52);
+  --hud-ink-sep: rgba(244, 243, 238, 0.30);
+  --hud-surface-subtle: rgba(255, 255, 255, 0.05);
+  --hud-surface-hover: rgba(255, 255, 255, 0.08);
+  --hud-surface-active: rgba(255, 255, 255, 0.12);
+  --hud-surface-selected: rgba(255, 255, 255, 0.16);
+  --hud-shadow: 0 14px 40px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14);
+  --hud-blue: #b7d3f2;
+  --hud-blue-solid: #80a9d8;
+  --hud-blue-bg: rgba(128, 169, 216, 0.14);
+  --hud-blue-bg-hover: rgba(128, 169, 216, 0.26);
+  --hud-blue-border: rgba(128, 169, 216, 0.34);
+  --hud-green: #9ecbb2;
+  --hud-green-solid: #7eb598;
+  --hud-green-bg: rgba(126, 181, 152, 0.13);
+  --hud-green-bg-hover: rgba(126, 181, 152, 0.21);
+  --hud-green-border: rgba(126, 181, 152, 0.29);
+  --hud-amber: #e2a86b;
+  --hud-amber-strong: #f0c08a;
+  --hud-amber-bar: #d49658;
+  --hud-amber-bg: rgba(212, 150, 88, 0.11);
+  --hud-amber-bg-hover: rgba(212, 150, 88, 0.19);
+  --hud-amber-border: rgba(212, 150, 88, 0.28);
+  --hud-red: #e9a39f;
+  --hud-red-solid: #dc827e;
+  --hud-red-bg: rgba(220, 130, 126, 0.14);
+  --hud-red-bg-hover: rgba(220, 130, 126, 0.22);
+  --hud-red-border: rgba(220, 130, 126, 0.30);
 }
 
 @media (prefers-color-scheme: dark) {
