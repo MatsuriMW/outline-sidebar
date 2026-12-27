@@ -8,10 +8,10 @@ description: Project verification entry for outline-sidebar using diff-routed np
 This repository has zero build steps and zero runtime dependencies. Use `verify-loop.mjs` as the default verification workflow:
 
 ```sh
-# 1. Inner loop: diff-routed fast verification (lint-arch + relevant tests/suites)
+# 1. Inner loop: diff-routed fast verification (lint-arch + relevant tests/suites, plus staged-size & conditional agy plugin validate)
 npm run verify:fast
 
-# 2. Closure before commit/PR ready: ci.yml gates (lint + verify) + fuzz + local git diff --check
+# 2. Closure before commit/PR ready: ci.yml gates (lint + verify) + fuzz + conditional agy plugin validate + local git diff --check
 npm run verify:full
 
 # Optional: inspect planned routing without running steps
@@ -23,9 +23,10 @@ FUZZ_SEED=424242 FUZZ_ITERS=500 npm run test:fuzz
 
 Direct gate commands (preserved for CI parity with `.github/workflows/ci.yml`):
 
-- `npm run lint`: static syntax + architecture + version parity + zero-external-link + zero-deps lint.
-- `npm run verify`: full cross-host unit & integration suite (Part A-H).
-- `git diff --no-ext-diff --check`: local whitespace & conflict-marker check (`lefthook.yml` runs `git diff --cached --check` on pre-commit).
+- `npm run lint`: static syntax + architecture + version parity + zero-external-link + zero-deps + stdin-error-guard + directives + live-panel mirror lint.
+- `npm run verify`: full cross-host unit & integration suite (Part A-H), automatically triggered when contract docs (`rules/outline-sync.md`, `*/skills/**`) change in `fast` mode.
+- `git diff --no-ext-diff --check`: local whitespace & conflict-marker check (`staged-size` via `scripts/check-staged-files.mjs` also runs automatically when files are staged; `lefthook.yml` runs `git diff --cached --check` on pre-commit).
+- `agy plugin validate .`: runs automatically when the `agy` CLI is available (in `full` mode or when AGY-installed files change in `fast` mode).
 
 ## Conditional Host Sync & Validation
 

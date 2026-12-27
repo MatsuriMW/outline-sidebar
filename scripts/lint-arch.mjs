@@ -132,14 +132,19 @@ export function checkCoreLayerIsolation(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
-export function checkZeroImportGlobals(rootDir = DEFAULT_ROOT) {
+export function discoverZeroImportBrowserFiles(rootDir = DEFAULT_ROOT) {
   const browserDir = path.join(rootDir, "lib/browser");
   if (!fs.existsSync(browserDir)) return [];
+  return fs.readdirSync(browserDir, { withFileTypes: true })
+    .filter((ent) => ent.isFile() && ent.name.endsWith(".mjs"))
+    .map((ent) => `lib/browser/${ent.name}`)
+    .sort();
+}
+
+export function checkZeroImportGlobals(rootDir = DEFAULT_ROOT) {
   const errs = [];
-  for (const ent of fs.readdirSync(browserDir, { withFileTypes: true })) {
-    if (!ent.isFile() || !ent.name.endsWith(".mjs")) continue;
-    const rel = `lib/browser/${ent.name}`;
-    const src = fs.readFileSync(path.join(browserDir, ent.name), "utf8");
+  for (const rel of discoverZeroImportBrowserFiles(rootDir)) {
+    const src = fs.readFileSync(path.join(rootDir, rel), "utf8");
     if (/^\s*import\s+/m.test(src) || /\bimport\s*\(/.test(src) || /^\s*export\s+[\s\S]*?\bfrom\s+['"]/m.test(src)) {
       const tag = rel === "lib/browser/i18n-core.mjs" ? "i18n-zero-import" : "zero-import-global";
       errs.push(`${rel}: [${tag}] must remain zero-import for HTML global wrapping`);
@@ -197,18 +202,23 @@ export function checkDocsConsistency(rootDir = DEFAULT_ROOT) {
     dsh: readPkgVer("package.json"),
   };
 
-  for (const docRel of ["README.md", "README.en.md"]) {
+  for (const docRel of ["README.md", "README.en.md", ".antigravity-plugin/README.md"]) {
     const abs = path.join(rootDir, docRel);
     if (!fs.existsSync(abs)) continue;
     const src = fs.readFileSync(abs, "utf8");
 
-    const verChecks = [
-      [/outline-sidebar-antigravity-v(\d+\.\d+\.\d+)\.zip/g, versions.agy, "agy"],
-      [/outline-sidebar-codex-v(\d+\.\d+\.\d+)\.zip/g, versions.codex, "codex"],
-      [/outline-sidebar-workbuddy-v(\d+\.\d+\.\d+)\.zip/g, versions.workbuddy, "workbuddy"],
-      [/dsh-plugin-outline-sidebar-(\d+\.\d+\.\d+)\.tgz/g, versions.dsh, "dsh"],
-      [/releases\/tag\/v(\d+\.\d+\.\d+)/g, versions.agy, "release-tag"],
-    ];
+    const verChecks = docRel === ".antigravity-plugin/README.md"
+      ? [
+          [/outline-sidebar-antigravity-v(\d+\.\d+\.\d+)\.zip/g, versions.agy, "agy"],
+          [/releases\/tag\/v(\d+\.\d+\.\d+)/g, versions.agy, "release-tag"],
+        ]
+      : [
+          [/outline-sidebar-antigravity-v(\d+\.\d+\.\d+)\.zip/g, versions.agy, "agy"],
+          [/outline-sidebar-codex-v(\d+\.\d+\.\d+)\.zip/g, versions.codex, "codex"],
+          [/outline-sidebar-workbuddy-v(\d+\.\d+\.\d+)\.zip/g, versions.workbuddy, "workbuddy"],
+          [/dsh-plugin-outline-sidebar-(\d+\.\d+\.\d+)\.tgz/g, versions.dsh, "dsh"],
+          [/releases\/tag\/v(\d+\.\d+\.\d+)/g, versions.agy, "release-tag"],
+        ];
     for (const [re, expected, label] of verChecks) {
       if (!expected) continue;
       re.lastIndex = 0;
@@ -405,6 +415,45 @@ export function checkSubprocessSafety(rootDir = DEFAULT_ROOT, files = discoverAc
         errs.push(`${rel}: [subprocess-safety] Windows cmd spawn/execFile must set windowsHide: true`);
       }
     }
+    if (!/\.test\.mjs$/.test(rel) && rel !== "scripts/verify-all.mjs") {
+      if (/\.stdin(?:\?\.|\.)(?:end|write)\s*\(/.test(src) && !/\.stdin(?:\?\.|\.)on(?:\?\.)?\(\s*['"]error['"]/.test(src)) {
+        errs.push(`${rel}: [subprocess-stdin-guard] files calling .stdin.end/.write must register a .stdin.on('error', ...) handler`);
+      }
+    }
+  }
+  return errs;
+}
+
+export function checkDirectiveComments(rootDir = DEFAULT_ROOT, files = discoverActiveJsFiles(rootDir)) {
+  const errs = [];
+  for (const rel of files) {
+    if (rel === "scripts/lint-arch.mjs" || /\.test\.mjs$/.test(rel)) continue;
+    const abs = path.join(rootDir, rel);
+    if (!fs.existsSync(abs)) continue;
+    const lines = fs.readFileSync(abs, "utf8").split("\n");
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      const commentIdx = (() => {
+        const sl = line.indexOf("//");
+        const bk = line.indexOf("/*");
+        if (sl === -1) return bk;
+        if (bk === -1) return sl;
+        return Math.min(sl, bk);
+      })();
+      if (commentIdx === -1) continue;
+      const comment = line.slice(commentIdx).replace(/\*\/\s*$/, "").trim();
+      if (/@ts-ignore\b/.test(comment)) {
+        errs.push(`${rel}:${i + 1}: [no-unreasoned-suppress] @ts-ignore is banned; fix the type or use @ts-expect-error -- <reason>`);
+        continue;
+      }
+      const dm = comment.match(/(?:eslint-disable(?:-next-line|-line)?|@ts-expect-error)\b(.*)$/);
+      if (dm) {
+        const tail = dm[1] || "";
+        if (!/--\s*\S+/.test(tail)) {
+          errs.push(`${rel}:${i + 1}: [no-unreasoned-suppress] lint/type suppression requires "-- <reason>" on the same line`);
+        }
+      }
+    }
   }
   return errs;
 }
@@ -461,6 +510,14 @@ export function checkPluginManifests(rootDir = DEFAULT_ROOT) {
       for (const [k, v] of Object.entries(node)) walkHooks(v, trail ? `${trail}.${k}` : k);
     };
     walkHooks(hooks, "");
+  }
+  for (const docRel of ["rules/outline-sync.md", "skills/outline/SKILL.md"]) {
+    const abs = path.join(rootDir, docRel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, "utf8");
+    if (src.includes("sidecar://outline-sidebar/outline_pane/board")) {
+      errs.push(`${docRel}: [sidecar-link-contract] disallowed legacy /board link; use sidecar://outline-sidebar/outline_pane/?view=global`);
+    }
   }
   return errs;
 }
@@ -748,6 +805,34 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
   };
   checkList("PANEL_STYLE_LAYERS", discoverSidecarStyleLayers(rootDir));
   checkList("PANEL_UI_MODULES", discoverSidecarUiModules(rootDir));
+  const browserFiles = discoverZeroImportBrowserFiles(rootDir);
+  if (browserFiles.length > 0) {
+    const coreMatch = src.match(/export\s+const\s+PANEL_CORE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+    if (!coreMatch) {
+      errs.push("lib/panel-assembler.mjs: [assembler-manifest] missing PANEL_CORE_ASSETS");
+    } else {
+      const listed = new Set([...coreMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]));
+      for (const rel of browserFiles) {
+        if (!listed.has(rel)) {
+          errs.push(`lib/panel-assembler.mjs: [assembler-manifest] PANEL_CORE_ASSETS missing browser module: ${rel}`);
+        }
+      }
+    }
+  }
+  const livePanelAbs = path.join(rootDir, "lib/browser/live-panel.mjs");
+  const dshClientAbs = path.join(rootDir, "dsh/dsh-client.js");
+  if (fs.existsSync(livePanelAbs) && fs.existsSync(dshClientAbs)) {
+    const liveSrc = fs.readFileSync(livePanelAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
+    const expectedMirror = liveSrc
+      .replace(/^export function /gm, "function ")
+      .split("\n")
+      .map((l) => (l ? `    ${l}` : ""))
+      .join("\n");
+    const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
+    if (!dshSrc.includes(expectedMirror)) {
+      errs.push("dsh/dsh-client.js: [dsh-live-panel-mirror] must mirror lib/browser/live-panel.mjs verbatim with 4-space indent");
+    }
+  }
   return errs;
 }
 
@@ -857,6 +942,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT) {
   errs.push(...checkFourPlatformVersionSync(rootDir));
   errs.push(...checkNoPersonalPaths(rootDir, files));
   errs.push(...checkSubprocessSafety(rootDir, files));
+  errs.push(...checkDirectiveComments(rootDir, files));
   errs.push(...checkPluginManifests(rootDir));
   errs.push(...checkWindowsPathSafety(rootDir, files));
   errs.push(...checkI18nArchitecture(rootDir));
@@ -872,5 +958,5 @@ if (isMain) {
     console.error(`FAIL lint-arch: ${res.errors.length} violation(s)`);
     process.exit(1);
   }
-  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/assembler/sync-maps/docs/sidecar/version-sync/paths/subprocess/manifests/win-paths/i18n/typography OK`);
+  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/assembler/sync-maps/docs/sidecar/version-sync/paths/subprocess/directives/manifests/win-paths/i18n/typography OK`);
 }

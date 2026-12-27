@@ -82,9 +82,26 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   const verifyAllPlan = planVerification({ changedFiles: ["scripts/verify-all.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(verifyAllPlan), ["lint-arch", "test-lint-arch", "test-verify-loop", "verify-all"]);
 
-  const sidecarPlan = planVerification({ changedFiles: ["sidecars/outline_pane/app.js"], mode: "fast" });
+  const sidecarPlan = planVerification({ changedFiles: ["sidecars/outline_pane/ui/outline-pane-controller.js"], mode: "fast" });
   assert.deepEqual(stepIds(sidecarPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
   assert.equal(sidecarPlan.flags.agySyncRecommended, true);
+  assert.equal(sidecarPlan.flags.codexSyncRecommended, true);
+  assert.equal(sidecarPlan.flags.workbuddySyncRecommended, true);
+
+  const contractPlan = planVerification({
+    changedFiles: ["rules/outline-sync.md", "skills/outline/SKILL.md", "codex/skills/outline/SKILL.md", "workbuddy/skills/outline/SKILL.md"],
+    mode: "fast",
+  });
+  assert.deepEqual(stepIds(contractPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
+  assert.equal(contractPlan.flags.agySyncRecommended, true);
+  assert.equal(contractPlan.flags.codexSyncRecommended, true);
+  assert.equal(contractPlan.flags.workbuddySyncRecommended, true);
+
+  const agyCliFastPlan = planVerification({ changedFiles: ["rules/outline-sync.md"], mode: "fast", hasAgyCli: true });
+  assert.deepEqual(stepIds(agyCliFastPlan), ["lint-arch", "test-lint-arch", "verify-all", "agy-plugin-validate"]);
+
+  const agyCliDocsPlan = planVerification({ changedFiles: ["README.md"], mode: "fast", hasAgyCli: true });
+  assert.ok(!stepIds(agyCliDocsPlan).includes("agy-plugin-validate"));
 
   const codexPlan = planVerification({ changedFiles: ["codex/mcp-server.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(codexPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
@@ -104,18 +121,31 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
 
   const stagedDocsPlan = planVerification({ changedFiles: ["README.md"], mode: "fast", hasStaged: true });
   assert.ok(stepIds(stagedDocsPlan).includes("git-diff-cached-check"));
+  assert.ok(stepIds(stagedDocsPlan).includes("staged-size"));
 
-  const fullPlan = planVerification({ changedFiles: ["sidecars/outline_pane/app.js"], mode: "full", hasStaged: true });
+  const dirtyMainPlan = planVerification({ changedFiles: ["README.md"], mode: "fast", branch: "main", hasWorktreeChanges: true });
+  assert.equal(dirtyMainPlan.flags.dirtyOnDefaultBranch, true);
+
+  const fullPlan = planVerification({
+    changedFiles: ["sidecars/outline_pane/ui/outline-pane-controller.js"],
+    mode: "full",
+    hasStaged: true,
+    hasAgyCli: true,
+  });
   assert.deepEqual(stepIds(fullPlan), [
     "lint-arch",
     "test-lint-arch",
     "test-verify-loop",
     "fuzz-core",
     "verify-all",
+    "agy-plugin-validate",
     "git-diff-check",
     "git-diff-cached-check",
+    "staged-size",
   ]);
   assert.equal(fullPlan.flags.agySyncRecommended, true);
+  assert.equal(fullPlan.flags.codexSyncRecommended, true);
+  assert.equal(fullPlan.flags.workbuddySyncRecommended, true);
 });
 
 test("checkLocalHostDrift reports outdated installed manifests and ignores missing or synced ones", () => {
