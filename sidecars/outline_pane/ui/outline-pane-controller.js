@@ -622,17 +622,6 @@
         const openCtx = computeActiveOpenCtx(nodes);
         const hasActiveOpenItems = (n) => isOpenItemsActiveLocal(n, openCtx);
 
-      function isKeyConclusionNode(node) {
-        if (!node || node.isTopicGroup) return false;
-        if (node.pinned || (Number(node.importance) || 0) > 0) return true;
-        if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
-        const sk = String(node.stepKind || '').trim().toLowerCase();
-        if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
-        if (typeof node.why === 'string' && node.why.trim()) return true;
-        if (node.conclusion && node.verifiedByCommand) return true;
-        return false;
-      }
-
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
           nonGroupCount += 1;
@@ -1275,6 +1264,15 @@
       function formatTurn(n) { return `#${n}`; }
       function stickyNode(node) { return Boolean(node && (node.pinned || (node.importance || 0) > 0)); }
       function isQuestionNode(node) { return Boolean(node && !node.isTopicGroup && String(node.question || '').trim()); }
+      function isKeyConclusionNode(node) {
+        if (!node || node.isTopicGroup) return false;
+        if (node.pinned || (Number(node.importance) || 0) > 0) return true;
+        if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
+        const sk = String(node.stepKind || '').trim().toLowerCase();
+        if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
+        if (typeof node.why === 'string' && node.why.trim()) return true;
+        return Boolean(node.conclusion && node.verifiedByCommand);
+      }
       function isSurfacedNode(node) { return stickyNode(node) || isQuestionNode(node); }
       function basename(p) { return String(p || '').split(/[\\/]/).pop() || String(p || ''); }
 
@@ -2238,15 +2236,7 @@
           if (!hay.includes(q)) return false;
         }
         if (state.lens === 'qa') return isQuestionNode(node);
-        if (state.lens === 'conclusions') {
-          if (node.isTopicGroup) return false;
-          if (node.pinned || (Number(node.importance) || 0) > 0) return true;
-          if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
-          const sk = String(node.stepKind || '').trim().toLowerCase();
-          if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
-          if (typeof node.why === 'string' && node.why.trim()) return true;
-          return Boolean(node.conclusion && node.verifiedByCommand);
-        }
+        if (state.lens === 'conclusions') return isKeyConclusionNode(node);
         if (state.lens === 'open') {
           if (node.isStale) return true;
           const effSt = getEffectiveStatus(node);

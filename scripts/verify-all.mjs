@@ -6699,26 +6699,33 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   // 8g-p1. P1 signal filters: global utility chore folding & high-signal conclusions lens
   {
     const olCore = await importRel('lib/outline-core.mjs');
+    const settledAt = nowMs - 30 * 60 * 1000;
     const choreSessions = [
-      { id: 'ch-m1', title: '架构重构讨论', repoRoot: '/repo/p1', updatedAt: nowMs - 4000, turnCount: 5, nodes: [{ id: 'n1', turn: 1, title: '开始', status: 'DONE' }] },
-      { id: 'ch-m2', title: '白板纯化与门禁', repoRoot: '/repo/p1', updatedAt: nowMs - 3000, turnCount: 4, nodes: [{ id: 'n2', turn: 1, title: '设计', status: 'DONE' }] },
-      { id: 'ch-timer', title: '设定 5 小时定时任务', repoRoot: '/repo/p1', updatedAt: nowMs - 2000, turnCount: 1, nodes: [{ id: 'n3', turn: 1, title: '设定 5 小时定时任务', status: 'DONE' }] },
-      { id: 'ch-mail', title: 'Gmail 新消息总结', repoRoot: '/repo/p1', updatedAt: nowMs - 1500, turnCount: 1, nodes: [{ id: 'n4', turn: 1, title: '总结邮箱新消息', status: 'DONE' }] },
-      { id: 'ch-qa', title: '侧栏验收 QA-A227', repoRoot: '/repo/p1', updatedAt: nowMs - 1000, turnCount: 1, nodes: [{ id: 'n5', turn: 1, title: '确认蓝基线', status: 'DONE' }] },
-      { id: 'ch-attn', title: '设定定时任务失败', repoRoot: '/repo/p1', updatedAt: nowMs - 900, turnCount: 1, nodes: [{ id: 'n6', turn: 1, title: '定时报错', status: 'ERRORED' }] },
-      { id: 'ch-dc', title: '提醒方案拍板', repoRoot: '/repo/p1', updatedAt: nowMs - 800, turnCount: 1, nodes: [{ id: 'n7', turn: 1, title: '选提醒方案', status: 'DONE', decisionChoices: [{ question: '怎么提醒？', chosen: '关掉全部', rejected: ['保留周报'] }] }] },
-      { id: 'ch-pr', title: 'Gmail 插件 PR #99', repoRoot: '/repo/p1', updatedAt: nowMs - 700, turnCount: 1, nodes: [{ id: 'n8', turn: 1, title: 'Merged PR #99', status: 'DONE' }] }
+      { id: 'ch-m1', title: '架构重构讨论', repoRoot: '/repo/p1', updatedAt: settledAt - 4000, turnCount: 5, nodes: [{ id: 'n1', turn: 1, title: '开始', status: 'DONE' }] },
+      { id: 'ch-m2', title: '白板纯化与门禁', repoRoot: '/repo/p1', updatedAt: settledAt - 3000, turnCount: 4, nodes: [{ id: 'n2', turn: 1, title: '设计', status: 'DONE' }] },
+      { id: 'ch-timer', title: '设定 5 小时定时任务', repoRoot: '/repo/p1', updatedAt: settledAt - 2000, turnCount: 1, nodes: [{ id: 'n3', turn: 1, title: '设定 5 小时定时任务', status: 'DONE' }] },
+      { id: 'ch-mail', title: 'Gmail 新消息总结', repoRoot: '/repo/p1', updatedAt: settledAt - 1500, turnCount: 1, nodes: [{ id: 'n4', turn: 1, title: '总结邮箱新消息', status: 'DONE' }] },
+      { id: 'ch-qa', title: '侧栏验收 QA-A227', repoRoot: '/repo/p1', updatedAt: settledAt - 1000, turnCount: 1, nodes: [{ id: 'n5', turn: 1, title: '确认蓝基线', status: 'DONE' }] },
+      { id: 'ch-attn', title: '设定定时任务失败', repoRoot: '/repo/p1', updatedAt: settledAt - 900, turnCount: 1, nodes: [{ id: 'n6', turn: 1, title: '定时报错', status: 'ERRORED' }] },
+      { id: 'ch-active', title: '设定 3 小时定时任务', repoRoot: '/repo/p1', updatedAt: nowMs - 60_000, turnCount: 1, nodes: [{ id: 'n9', turn: 1, title: '定时执行中', status: 'DONE' }] },
+      { id: 'ch-open', title: '邮箱规则待确认', repoRoot: '/repo/p1', updatedAt: settledAt - 850, turnCount: 1, nodes: [{ id: 'n10', turn: 1, title: '待确认过滤规则', status: 'PAUSED' }] },
+      { id: 'ch-word', title: '迁移 alqa-pipeline 配置', repoRoot: '/repo/p1', updatedAt: settledAt - 820, turnCount: 1, nodes: [{ id: 'n11', turn: 1, title: '调整 alqa-pipeline', status: 'DONE' }] },
+      { id: 'ch-dc', title: '提醒方案拍板', repoRoot: '/repo/p1', updatedAt: settledAt - 800, turnCount: 1, nodes: [{ id: 'n7', turn: 1, title: '选提醒方案', status: 'DONE', decisionChoices: [{ question: '怎么提醒？', chosen: '关掉全部', rejected: ['保留周报'] }] }] },
+      { id: 'ch-pr', title: 'Gmail 插件 PR #99', repoRoot: '/repo/p1', updatedAt: settledAt - 700, turnCount: 1, nodes: [{ id: 'n8', turn: 1, title: 'Merged PR #99', status: 'DONE' }] }
     ];
     const foldedVm = gCore.buildGlobalBoardViewModel(choreSessions, { scope: 'all', filter: 'all', includeChores: false, nowMs });
-    assert.equal(foldedVm.globalStats.choreCount, 3, 'Classifies exactly 3 safe utility chore sessions');
-    assert.equal(foldedVm.globalStats.mainCount, 5, 'Keeps main, attention, decisionChoices, and PR sessions');
-    assert.equal(foldedVm.blocks.length, 5, 'Default includeChores=false folds 3 chores out of canvas');
+    assert.equal(foldedVm.globalStats.choreCount, 3, 'Classifies exactly 3 safe settled utility chore sessions');
+    assert.equal(foldedVm.globalStats.mainCount, 8, 'Keeps main, attention, active, open, word-boundary non-qa, decisionChoices, and PR sessions');
+    assert.equal(foldedVm.blocks.length, 8, 'Default includeChores=false folds 3 chores out of canvas');
     assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-attn'), 'Never hides attention chore');
+    assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-active'), 'Never hides active chore');
+    assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-open'), 'Never hides open chore');
+    assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-word'), 'Requires word boundary before qa-');
     assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-dc'), 'Never hides chore with decisionChoices');
     assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-pr'), 'Never hides chore referencing PR #');
     assert.equal(foldedVm.choreSessions.length, 3, 'Exposes folded choreSessions metadata');
     const expandedVm = gCore.buildGlobalBoardViewModel(choreSessions, { scope: 'all', filter: 'all', includeChores: true, nowMs });
-    assert.equal(expandedVm.blocks.length, 8, 'includeChores=true restores all sessions');
+    assert.equal(expandedVm.blocks.length, 11, 'includeChores=true restores all sessions');
 
     // High-signal conclusions lens (isKeyConclusionNode)
     const concNodes = [

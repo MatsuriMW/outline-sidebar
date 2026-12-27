@@ -66,6 +66,7 @@
 .board-viewport.is-zoom-overview .board-block-drill-btn { display: none; }
 .board-viewport.is-zoom-overview .board-block:hover .board-block-subbar,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-fold-btn,
+.board-viewport.is-zoom-overview .board-block:hover .board-block-open-btn,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-drill-btn { display: inline-flex; }
 .board-viewport.is-zoom-overview .board-block:hover .board-block-subbar { display: flex; }
 .board-viewport.is-zoom-overview .board-block-title {
