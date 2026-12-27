@@ -5989,7 +5989,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!boardCore.EDGE_TYPES.includes(et), `GLOBAL_EDGE_TYPE ${et} must not leak into single-session EDGE_TYPES`);
   }
   const refSchemaStr = JSON.stringify(refCore.REFINE_OUTPUT_JSON_SCHEMA || {});
-  assert(!refSchemaStr.includes('file_conflict'), 'REFINE_OUTPUT_JSON_SCHEMA must stay untouched by global edge types');
+  assert(!refSchemaStr.includes('parallel_explore') && !refSchemaStr.includes('ref_handoff'), 'REFINE_OUTPUT_JSON_SCHEMA must stay untouched by global edge types');
 
   // 2. Git worktree root resolution & POSIX repo-relative normalization
   const wtRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wt-test-'));
@@ -6119,10 +6119,12 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   });
   assert.equal(gVm.boardKind, 'global');
   assert.equal(gVm.blocks.length, 3, 'Workspace scope excludes other repo and deduplicates child session');
-  assert.equal(gVm.blocks[0].sourceSessionId, 'sess-attn', 'attention bucket sorts first');
-  assert.equal(gVm.blocks[1].sourceSessionId, 'sess-active', 'active bucket sorts second');
-  assert.equal(gVm.blocks[2].sourceSessionId, 'sess-settled', 'settled bucket sorts last');
-  assert(gVm.edges.some((e) => e.type === 'file_conflict'), 'Detects same-file conflict across open sessions');
+  assert.equal(gVm.blocks[0].sourceSessionId, 'sess-settled', 'chronological sort places earliest session first');
+  assert.equal(gVm.blocks[1].sourceSessionId, 'sess-attn', 'chronological sort places middle session second');
+  assert.equal(gVm.blocks[2].sourceSessionId, 'sess-active', 'chronological sort places latest session last');
+  assert.equal(gVm.activeBlockId, 'gblk:sess-active', 'activeBlockId targets current/latest session');
+  assert(!gVm.edges.some((e) => e.type === 'file_conflict' || e.type === 'file_handoff'), 'Canvas omits file conflict and file handoff edges');
+  assert(gVm.evidenceLinks.some((l) => l.type === 'shared_files' && l.evidence === 'shared.mjs'), 'Background evidenceLinks keeps same-repo shared_files');
   assert(gVm.edges.some((e) => e.type === 'ref_handoff' && e.label === 'PR #42'), 'Detects PR #42 ref handoff');
   {
     const make = (id, repoRoot) => ({
@@ -6166,7 +6168,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(synInput.sessions[0].hypothesesAndRejected.some((s) => s.includes('Long polling')));
     assert(synInput.sessions[0].hypothesesAndRejected.some((s) => s.includes('Rejected polling')));
     assert(synInput.sessions[0].pivots.some((p) => p[0] === 'Long polling' && p[2] === 'Lower latency'));
-    assert(synInput.evidenceLinks.some((l) => l.type === 'file_conflict' || l.type === 'ref_handoff'), 'Layer 2 hard-evidence links fed into Layer 3');
+    assert(synInput.evidenceLinks.some((l) => l.type === 'shared_files' || l.type === 'ref_handoff'), 'Layer 2 hard-evidence links fed into Layer 3');
 
     const { synthesizeGlobalSessionsWithModel, readCachedGlobalSynthesis } = await importRel('agy/agy-refine-llm.mjs');
     const tmpSynDir = fs.mkdtempSync(path.join(os.tmpdir(), 'osb-syn-'));
@@ -6226,12 +6228,22 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(mainSrc.includes("q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'"), 'forceSync parses query-string truthy values strictly');
     assert(mainSrc.includes('const rawConvId = data.conversationId || fallbackConvId || \'\';') && mainSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically');
   }
-  assert.equal(gVm.globalStats.conflictCount, 2, 'Counts conflicting sessions');
+  assert.equal(gVm.globalStats.conflictCount, undefined, 'Global stats drops conflictCount');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
-  assert(gMd.includes('全局态势') && gMd.includes('Broken Auth') && gMd.includes('冲突'), 'Markdown export includes global status and conflict');
+  assert(gMd.includes('全局思维链') && gMd.includes('Broken Auth') && !gMd.includes('冲突'), 'Markdown export uses thought-chain framing without conflict badges');
 
-  // Filter: conflicts only
-  const gConflicts = gCore.buildGlobalBoardViewModel(sessionsFixture, {
+  // Filter: attention only; legacy conflicts safely falls back to all
+  const gAttention = gCore.buildGlobalBoardViewModel(sessionsFixture, {
+    currentSessionId: 'sess-active',
+    currentWorkspaceRoot: '/repo/alpha',
+    scope: 'workspace',
+    timeWindow: 'today',
+    filter: 'attention',
+    nowMs
+  });
+  assert.equal(gAttention.blocks.length, 1, 'attention filter keeps only attention sessions');
+  assert.equal(gAttention.blocks[0].sourceSessionId, 'sess-attn');
+  const gLegacyConflicts = gCore.buildGlobalBoardViewModel(sessionsFixture, {
     currentSessionId: 'sess-active',
     currentWorkspaceRoot: '/repo/alpha',
     scope: 'workspace',
@@ -6239,7 +6251,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     filter: 'conflicts',
     nowMs
   });
-  assert.equal(gConflicts.blocks.length, 2, 'conflicts filter keeps only conflicting sessions');
+  assert.equal(gLegacyConflicts.blocks.length, 3, 'legacy conflicts filter safely falls back to all');
 
   // Layout reuse produces non-overlapping cards
   const gLay = boardLayout.computeBoardLayout(gVm, { mode: 'spatial', viewportW: 900, detailMode: 'full', includeOutcome: true });
@@ -6266,13 +6278,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const sidecarAppJs = sidecarApp;
   const dshClientJs = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
   assert(indexHtml.includes('id="viewGlobalBtn"') && indexHtml.includes('id="globalFilterBar"'), 'index.html exposes global tab & filter bar');
-  assert(sidecarBoardJs.includes('data-board-open-conv') && sidecarBoardJs.includes('file_handoff'), 'board.js supports cross-session jump and global edge dashes');
+  assert(sidecarBoardJs.includes('data-board-open-conv') && sidecarBoardJs.includes('parallel_explore'), 'board.js supports cross-session jump and global edge dashes');
   assert(sidecarAppJs.includes('/api/global-outline') && sidecarAppJs.includes('/api/global-action'), 'app.js wires AGY global outline and explicit synthesis');
   assert(dshClientJs.includes('/global-outline') && dshClientJs.includes('dsh-ol-gbar'), 'client.js wires DSH global outline and filter bar');
   assert(!sidecarAppJs.includes('https://') && !sidecarBoardJs.includes('https://'), 'Global UI contains zero external https:// URLs');
 
   // 8. Live-session regression fixes (v1.8.1)
-  // 8a. Cross-repo same filename must NOT emit file_conflict; same-repo still does
+  // 8a. Cross-repo same filename must NOT emit shared_files evidence or canvas file edges
   const crossRepoVm = gCore.buildGlobalBoardViewModel([
     {
       id: 'cr-alpha-1',
@@ -6296,14 +6308,61 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       nodes: [{ id: 'n3', turn: 1, status: 'DOING', title: 'Review alpha docs', touchedFiles: ['README.md'] }]
     }
   ], { scope: 'all', timeWindow: 'today', nowMs });
-  const readmeConflicts = crossRepoVm.edges.filter((e) => e.type === 'file_conflict');
-  assert.equal(readmeConflicts.length, 1, 'Only same-repo README.md pairs conflict');
-  assert.equal(readmeConflicts[0].label, 'README.md', 'Conflict label uses basename, not compound key');
-  const betaBlock = crossRepoVm.blocks.find((b) => b.sourceSessionId === 'cr-beta-1');
-  assert.equal(betaBlock.hasConflict, false, 'Different repo README.md must not flag conflict');
+  assert.equal(crossRepoVm.edges.filter((e) => e.type === 'file_conflict' || e.type === 'file_handoff').length, 0, 'Canvas has no file edges');
+  const readmeShared = crossRepoVm.evidenceLinks.filter((l) => l.type === 'shared_files');
+  assert.equal(readmeShared.length, 1, 'Only same-repo README.md pairs produce shared_files evidence');
+  assert.equal(readmeShared[0].evidence, 'README.md', 'Evidence label uses basename, not compound key');
+  assert(!readmeShared.some((l) => l.fromSessionId === 'cr-beta-1' || l.toSessionId === 'cr-beta-1'), 'Different repo README.md must not pair');
 
   // 8b. Multi-wakeup turn surfaces final summary instead of interim progress stub
   const turnBuilderMod = await importRel('lib/turn-builder.mjs');
+  // 8b-title. Clean boundary clipping & dynamic full-title layout geometry
+  assert.equal(
+    turnBuilderMod.clipTitleAtBoundary('我的 yty 的 gmail 这个账号的订阅可能掉了，你看要不要切到 Klauschen2799 去？我刚看了一下后台记录', 60),
+    '我的 yty 的 gmail 这个账号的订阅可能掉了，你看要不要切到 Klauschen2799 去？',
+    'clipTitleAtBoundary stops cleanly at sentence terminator instead of mid-sentence'
+  );
+  assert.equal(
+    turnBuilderMod.clipTitleAtBoundary('第一步完成，第二步完成，第三步完成，第四步还没有开始处理这个问题非常长需要换行', 30),
+    '第一步完成，第二步完成，第三步完成',
+    'clipTitleAtBoundary falls back to clause boundary'
+  );
+  const shortCardH = boardLayout.estimateCardHeight({ title: '短标题' });
+  const longTitle = '这是一个非常非常长的标题用来测试所有缩放档位下都不允许被截断或省略号裁掉';
+  const longCardH = boardLayout.estimateCardHeight({ title: longTitle });
+  assert(longCardH > shortCardH, 'Long title card height grows beyond short title card');
+  assert(
+    boardLayout.estimateCardHeight({ title: longTitle, salience: 'routine' }, { compactRoutine: true }) > 66,
+    'Compact routine card height grows for wrapped long titles'
+  );
+  assert(
+    boardLayout.estimateCardHeight({ title: longTitle, isBranch: true }, { miniBranch: true }) > 72,
+    'Mini-branch card height grows for wrapped long titles'
+  );
+  const wrappedBlockVm = {
+    boardKind: 'global',
+    blocks: [
+      { id: 'wb1', title: '这是一个超过两行用来验证块头部动态高度不会压住第一张卡片的长标题', stepIds: ['wc1', 'wc2'] }
+    ],
+    cards: [
+      { id: 'wc1', blockId: 'wb1', turn: 1, title: longTitle, effectiveStatus: 'DONE' },
+      { id: 'wc2', blockId: 'wb1', turn: 2, title: '第二个标题', effectiveStatus: 'DONE' }
+    ],
+    edges: [],
+    outcome: { decisions: [{ nodeId: 'wc1', turn: 1, title: longTitle }], openItems: [], files: [], totalFilesCount: 0 }
+  };
+  const wrappedLay = boardLayout.computeBoardLayout(wrappedBlockVm, { mode: 'spatial', viewportW: 900, detailMode: 'full', includeOutcome: true });
+  const wb1 = wrappedLay.blocks[0];
+  const wc1 = wrappedLay.cards.find((c) => c.id === 'wc1');
+  assert(wc1.y - wb1.y > 54, `Wrapped block header expands padTop dynamically (${wc1.y - wb1.y}px)`);
+  for (let i = 0; i < wrappedLay.cards.length; i += 1) {
+    for (let j = i + 1; j < wrappedLay.cards.length; j += 1) {
+      const a = wrappedLay.cards[i];
+      const b = wrappedLay.cards[j];
+      const hit = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      assert.equal(hit, false, `Wrapped title cards overlap (${a.id} vs ${b.id})`);
+    }
+  }
   const wakeupNodes = turnBuilderMod.buildNodesFromMessages([
     { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '全部做完并发版' }], createdAt: nowMs - 100_000 },
     { role: 'assistant', content: [{ type: 'text', text: '正在执行 pre-push 门禁验证，完成后继续等待 CI 与云端审查。' }], createdAt: nowMs - 90_000 },
@@ -6365,7 +6424,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(gDisc.isInternalSyntheticSession({ title: 'Real task', workspace: '/private/var/folders/ab/cd/T' }), true);
   assert.equal(gDisc.isInternalSyntheticSession({ title: 'Real task', workspace: '/repo/outline-sidebar' }), false);
 
-  // 8g. Same-pair multi-file conflicts aggregate into 1 edge with "+N" label
+  // 8g. Same-pair multi-file overlaps aggregate into 1 background shared_files evidence link with "+N" label
   const aggVm = gCore.buildGlobalBoardViewModel([
     {
       id: 'agg-1',
@@ -6382,9 +6441,10 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       nodes: [{ id: 'b1', turn: 1, status: 'DOING', title: 'Edit 4', touchedFiles: ['src/a.mjs', 'src/b.mjs', 'src/c.mjs', 'src/d.mjs'] }]
     }
   ], { scope: 'all', timeWindow: 'today', nowMs });
-  const aggConflicts = aggVm.edges.filter((e) => e.type === 'file_conflict');
-  assert.equal(aggConflicts.length, 1, 'Multi-file same-pair conflicts aggregate to 1 edge');
-  assert.equal(aggConflicts[0].label, 'a.mjs +3', 'Aggregated conflict label shows first basename + remaining count');
+  assert.equal(aggVm.edges.filter((e) => e.type === 'file_conflict' || e.type === 'file_handoff').length, 0, 'Canvas has no file edges');
+  const aggShared = aggVm.evidenceLinks.filter((l) => l.type === 'shared_files');
+  assert.equal(aggShared.length, 1, 'Multi-file same-pair overlaps aggregate to 1 evidence link');
+  assert.equal(aggShared[0].evidence, 'a.mjs +3', 'Aggregated evidence label shows first basename + remaining count');
   assert(!aggVm.blocks[0].title.includes('`'), 'Global block titles strip raw backticks');
 
   // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt

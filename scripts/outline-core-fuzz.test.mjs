@@ -663,13 +663,14 @@ test(`fuzz: global thought-chain board invariants (seed=${SEED}, iters=${Math.mi
       currentWorkspaceRoot: "/repo/main",
       scope: rng() < 0.5 ? "workspace" : "all",
       timeWindow: rng() < 0.5 ? "today" : "7d",
-      filter: pick(rng, ["all", "attention", "conflicts"]),
+      filter: pick(rng, ["all", "attention"]),
       nowMs: now,
     });
     assert.equal(vm.boardKind, "global", `${label}: boardKind must be global`);
     for (const e of vm.edges) {
       if (e.isSemantic) {
         assert.ok(GLOBAL_EDGE_TYPES.includes(e.type), `${label}: unexpected global edge type ${e.type}`);
+        assert.ok(e.type !== "file_conflict" && e.type !== "file_handoff", `${label}: file edge must not appear on global canvas`);
       }
     }
     const md = globalBoardToMarkdown(vm, rng() < 0.5 ? "zh" : "en");

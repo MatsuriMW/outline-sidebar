@@ -84,12 +84,12 @@ Click **Board** in the header (or press **`B`** when the panel is focused) to op
 Switch to **Global** (or run `/outline global`) to reuse the same bounded section whiteboard engine across parallel top-level sessions inside the **same host client** (**1 section = 1 parallel top-level session**, strictly single-host; subagent/Swarm workers attached to a parent and internal Refine helpers are filtered out):
 
 <p align="center">
-  <img src="docs/components/global-thought-chain.webp" alt="Live screenshot: Global Thought-Chain swimlane board showing workspace and time filters, 4-bucket sorting, cross-session file conflict and PR handoff links" width="780" />
+  <img src="docs/components/global-thought-chain.webp" alt="Live screenshot: Global Thought-Chain board showing workspace and time filters, chronological session ordering, and cross-session judgment evolution links" width="780" />
 </p>
 
 - **3-layer processing pipeline & Global Refine**:
   1. Single-session Refine extracts 3-level `topics` (`phase`, `stepKind`, `why`, `question`, `conclusion`, `openItems`) and `flow`;
-  2. Cross-session discovery (all 4 hosts, zero LLM) normalizes git worktrees to their main repo root, sorts sessions across **Needs me → Active → Open → Settled** (cap 16), projects up to 5 milestone cards per session (locking first goal and latest outcome while prioritizing blockers, pivots, decisions with `why`, and reasoning cues), forwards single-session `flow.pivots`, and computes up to 24 hard-evidence edges;
+  2. Cross-session discovery (all 4 hosts, zero LLM) normalizes git worktrees to their main repo root, selects up to 16 recent sessions ordered **chronologically (earliest → latest)**, projects up to 5 milestone cards per session (locking first goal and latest outcome while prioritizing pivots/decisions with `why`, hypotheses/questions/open items/reasoning cues, and settled findings), forwards single-session `flow.pivots`, draws only thought-chain links on the canvas, and keeps same-repo shared files strictly as **background evidence** (`shared_files`) for Global Refine;
   3. On **Google Antigravity**, clicking the top-bar **Refine** icon or filter-bar **Refine global** (in both right-pane **Global** and fullscreen left-sidebar `/board`) syncs all candidate sessions in scope, stores scope-isolated results (`workspace/all` × `today/7d`, staying visible with an **Updates available** badge as sessions continue), and auto-expands the **Judgment evolution** card with a multi-sentence causal narrative, clickable cross-session pivot chips, evidence-backed `depends_on` / `parallel_explore` edges, and cleaned semantic titles.
 
 > Global extraction takes these six inputs:
@@ -101,8 +101,8 @@ Switch to **Global** (or run `/outline global`) to reuse the same bounded sectio
 > - Cross-session dependencies and supporting evidence
 >
 > That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
-- **Edge legend**: **Solid red (`Conflict`)** = same-repo parallel sessions editing the same file(s) (both open or within 2 h; multi-file pairs aggregate into one edge such as `main.mjs +30`) · **Dashed blue** = same-repo staggered file handoff · **Dashed amber** = shared `PR #N` or session-ID reference handoff (bare `PR #N` matches only within a known repository) · **Solid violet** = parent-child lineage.
-- **Filters, rail & fullscreen entry**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me / Conflicts`, click **Focus current**, or **Copy global Markdown**. Opening via `/outline global` displays a persistent session rail on the left inside the panel (numbered tooltips on narrow panes, kept when switching back to Outline, collapsible via `‹`). **Antigravity** also provides a fullscreen left-sidebar **Outline Board** (`/board`) with drill-in/return to single-session boards.
+- **Edge legend**: The canvas stays pure thought-chain (no red file-conflict lines or blue file-handoff lines; same-repo shared files feed input #6 in the background). **Gold solid (`depends_on`)** = judgment dependency across sessions · **Gray dashed (`parallel_explore`)** = distinct explorations toward the same goal · **Amber dashed (`ref_handoff`)** = shared `PR #N` or session-ID reference handoff (bare `PR #N` matches only within a known repository) · **Violet solid (`lineage`)** = parent-child lineage.
+- **Filters, rail & fullscreen entry**: filter by `This workspace / All workspaces`, `Today / Last 7d`, `All / Needs me`, click **Focus current**, or **Copy global thought-chain Markdown**. Opening via `/outline global` displays a persistent session rail on the left inside the panel (numbered tooltips on narrow panes, kept when switching back to Outline, collapsible via `‹`). **Antigravity** also provides a fullscreen left-sidebar **Outline Board** (`/board`) with drill-in/return to single-session boards.
 
 ### Reorganizing Long Threads (Refine)
 

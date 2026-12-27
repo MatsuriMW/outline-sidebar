@@ -6,9 +6,11 @@
 .board-viewport.is-zoom-mid .board-block-copy-btn { display: none; }
 .board-viewport.is-zoom-mid .board-block:hover .board-block-copy-btn { display: inline-flex; }
 .board-viewport.is-zoom-mid .board-block-title {
-  font-size: clamp(13px, calc(11.5px / var(--board-zoom, 0.78)), 16px);
+  font-size: clamp(13px, calc(11px / var(--board-zoom, 0.78)), 15px);
   font-weight: var(--fw-bold);
-  line-height: 1.26;
+  line-height: 1.25;
+  white-space: normal;
+  overflow: visible;
   text-wrap: balance;
 }
 .board-viewport.is-zoom-mid .board-card {
@@ -24,11 +26,10 @@
 .board-viewport.is-zoom-mid .board-card-cue,
 .board-viewport.is-zoom-mid .board-card-foot { display: none; }
 .board-viewport.is-zoom-mid .board-card-title {
-  font-size: clamp(13px, calc(10.8px / var(--board-zoom, 0.78)), 15.5px);
+  font-size: clamp(13px, calc(10.5px / var(--board-zoom, 0.78)), 15px);
   font-weight: var(--fw-semibold);
-  line-height: 1.32;
+  line-height: 1.3;
   text-wrap: balance;
-  -webkit-line-clamp: 2;
 }
 .board-viewport.is-zoom-mid .board-card-conc {
   font-size: clamp(11px, calc(9.5px / var(--board-zoom, 0.78)), 13px);
@@ -49,7 +50,8 @@
   padding: 4px 11px 0;
 }
 .board-viewport.is-zoom-overview .board-block:not(.is-collapsed) .board-block-head {
-  height: 44px;
+  height: auto;
+  min-height: 36px;
   align-items: center;
 }
 .board-viewport.is-zoom-overview .board-block-idx,
@@ -65,13 +67,13 @@
 .board-viewport.is-zoom-overview .board-block:hover .board-block-drill-btn { display: inline-flex; }
 .board-viewport.is-zoom-overview .board-block-title {
   white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: clamp(16px, calc(12.2px / var(--board-zoom, 0.6)), 20px);
+  display: block;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: clamp(14px, calc(10.5px / var(--board-zoom, 0.6)), 17px);
   font-weight: var(--fw-bold);
-  line-height: 1.2;
+  line-height: 1.22;
   letter-spacing: var(--ls-heading);
   text-wrap: balance;
 }
@@ -88,23 +90,20 @@
 .board-viewport.is-zoom-overview .board-card-cue,
 .board-viewport.is-zoom-overview .board-card-foot { display: none; }
 .board-viewport.is-zoom-overview .board-card-title {
-  font-size: clamp(15px, calc(11.5px / var(--board-zoom, 0.6)), 21px);
+  font-size: clamp(14px, calc(10px / var(--board-zoom, 0.6)), 17px);
   font-weight: var(--fw-semibold);
-  line-height: 1.28;
-  -webkit-line-clamp: 3;
+  line-height: 1.24;
   letter-spacing: var(--ls-heading);
   text-wrap: balance;
 }
 .board-viewport.is-zoom-overview .board-card.is-short-card .board-card-title {
-  font-size: clamp(14.5px, calc(11px / var(--board-zoom, 0.6)), 19px);
-  line-height: 1.16;
-  -webkit-line-clamp: 2;
+  font-size: clamp(14px, calc(9.8px / var(--board-zoom, 0.6)), 16.5px);
+  line-height: 1.2;
 }
 .board-viewport.is-zoom-overview .board-card.is-compact-routine .board-card-title,
 .board-viewport.is-zoom-overview .board-card.is-mini-branch .board-card-title {
-  font-size: clamp(13.5px, calc(10px / var(--board-zoom, 0.6)), 18px);
+  font-size: clamp(13px, calc(9.5px / var(--board-zoom, 0.6)), 16px);
   line-height: 1.2;
-  -webkit-line-clamp: 1;
 }
 .board-viewport.is-zoom-overview .board-outcome-card {
   padding: 10px 13px;
@@ -117,15 +116,15 @@
 .board-viewport.is-zoom-overview .board-outcome-copy-btn { display: none; }
 .board-viewport.is-zoom-overview .board-outcome-card:hover .board-outcome-copy-btn { display: inline-flex; }
 .board-viewport.is-zoom-overview .board-outcome-title {
-  font-size: clamp(16px, calc(12.2px / var(--board-zoom, 0.6)), 21px);
+  font-size: clamp(14px, calc(10.5px / var(--board-zoom, 0.6)), 17px);
   font-weight: var(--fw-bold);
 }
 .board-viewport.is-zoom-overview .board-out-sec-t {
   font-size: clamp(11px, calc(8.8px / var(--board-zoom, 0.6)), 14px);
 }
 .board-viewport.is-zoom-overview .board-out-item {
-  font-size: clamp(14px, calc(10.8px / var(--board-zoom, 0.6)), 18.5px);
-  line-height: 1.32;
+  font-size: clamp(13px, calc(9.2px / var(--board-zoom, 0.6)), 15.5px);
+  line-height: 1.3;
   font-weight: var(--fw-medium);
   padding: 2px 2px;
 }
@@ -142,43 +141,55 @@
   max-width: 156px;
 }
 
-/* macro: zoom < 0.48 — billboard section headers & pure headline tiles */
+/* macro: zoom < 0.48 — readable wrapped section headers & full headline tiles */
 .board-viewport.is-zoom-macro .board-block:not(.is-collapsed) .board-block-head {
-  height: 44px;
+  height: auto;
+  min-height: 36px;
 }
 .board-viewport.is-zoom-macro .board-block-title {
   display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: clamp(22px, calc(13.5px / var(--board-zoom, 0.4)), 34px);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: clamp(16px, calc(9.5px / var(--board-zoom, 0.43)), 20px);
   font-weight: var(--fw-bold);
-  line-height: 44px;
+  line-height: 1.2;
 }
 .board-viewport.is-zoom-macro .board-card {
   padding: 5px 10px 5px 12px;
 }
 .board-viewport.is-zoom-macro .board-card-title {
-  font-size: clamp(20px, calc(12px / var(--board-zoom, 0.4)), 28px);
+  display: block;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, calc(8.8px / var(--board-zoom, 0.43)), 19px);
   font-weight: var(--fw-bold);
   line-height: 1.2;
   text-wrap: balance;
-  -webkit-line-clamp: 2;
 }
 .board-viewport.is-zoom-macro .board-card.is-short-card .board-card-title,
 .board-viewport.is-zoom-macro .board-card.is-compact-routine .board-card-title,
 .board-viewport.is-zoom-macro .board-card.is-mini-branch .board-card-title {
   display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: clamp(18px, calc(11.2px / var(--board-zoom, 0.4)), 26px);
-  line-height: 1.2;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: clamp(14px, calc(8.5px / var(--board-zoom, 0.43)), 18px);
+  line-height: 1.18;
 }
 .board-viewport.is-zoom-macro .board-edge-label:not(.is-edge-active):not(.is-hover-lineage) { display: none; }
 .board-viewport.is-zoom-macro .board-out-sec.is-out-open { display: none; }
 .board-viewport.is-zoom-macro .board-outcome-title {
-  font-size: clamp(22px, calc(13px / var(--board-zoom, 0.4)), 30px);
+  font-size: clamp(16px, calc(9.5px / var(--board-zoom, 0.43)), 20px);
+  line-height: 1.2;
+}
+.board-viewport.is-zoom-macro .board-out-item {
+  font-size: clamp(13px, calc(8.5px / var(--board-zoom, 0.43)), 16px);
+  line-height: 1.28;
 }
 
 /* closeup: zoom >= 1.32 — inversely damped text scale reveals deeper card interior without reflow */
@@ -191,10 +202,9 @@
   flex-shrink: 0;
 }
 .board-viewport.is-zoom-closeup .board-card-title {
-  font-size: clamp(9.5px, calc(15px / var(--board-zoom, 1.5)), 11.5px);
+  font-size: clamp(10px, calc(15px / var(--board-zoom, 1.5)), 12px);
   font-weight: var(--fw-semibold);
   line-height: 1.28;
-  -webkit-line-clamp: 2;
   text-wrap: balance;
   flex-shrink: 0;
 }

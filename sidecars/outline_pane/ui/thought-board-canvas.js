@@ -1,5 +1,5 @@
 window.__OUTLINE_BOARD__ = (function () {
-  const EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'file_handoff', 'ref_handoff', 'parallel_explore']);
+  const EDGE_DASH = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'ref_handoff', 'parallel_explore']);
 
   function getLayoutEngine() {
     return window.__OUTLINE_BOARD_LAYOUT__ || null;
@@ -124,7 +124,6 @@ window.__OUTLINE_BOARD__ = (function () {
         globalEmpty: d.globalEmpty || (d.isZh ? '当前筛选条件下暂无并行会话' : 'No parallel sessions match the current filters'),
         globalOpenSession: d.globalOpenSession || (d.isZh ? '跳转对话 ↗' : 'Open chat ↗'),
         globalQuoteToCurrent: d.globalQuoteToCurrent || (d.isZh ? '引用到当前对话' : 'Quote to current chat'),
-        globalConflictBadge: d.globalConflictBadge || (d.isZh ? '冲突' : 'Conflict'),
         globalEvolutionTitle: d.globalEvolutionTitle || (d.isZh ? '判断演进' : 'Judgment evolution'),
         globalSynthesisStale: d.globalSynthesisStale || (d.isZh ? '有新进展 · 可重排' : 'Updates available'),
         globalDraftBadge: d.globalDraftBadge || (d.isZh ? '点击「全局精排」提炼跨会话判断演进' : 'Click Refine global to synthesize cross-session judgment'),
@@ -1146,14 +1145,10 @@ window.__OUTLINE_BOARD__ = (function () {
             `is-c-${blk.colorKey || 'gray'}`,
             blk.isSynthetic ? 'is-synthetic' : '',
             blk.isActive ? 'is-active' : '',
-            blk.hasConflict ? 'is-conflict' : '',
             isCol ? 'is-collapsed' : ''
           ].filter(Boolean).join(' ');
           const rangeHtml = blk.turnRange
             ? `<span class="board-block-range">${escapeHtml(blk.turnRange)}</span>`
-            : '';
-          const conflictPillHtml = blk.hasConflict
-            ? `<span class="board-conflict-tag">${escapeHtml(l.globalConflictBadge)}</span>`
             : '';
           const drillBtnHtml = isGlobal && typeof onDrillSession === 'function' && blk.sourceSessionId
             ? `<button type="button" class="board-block-drill-btn" data-board-drill-session="${escapeHtml(blk.sourceSessionId)}" title="${escapeHtml(l.drillSession)}" aria-label="${escapeHtml(l.drillSession)}">${escapeHtml(l.drillSession)}</button>`
@@ -1174,7 +1169,6 @@ window.__OUTLINE_BOARD__ = (function () {
               !isGlobal ? `    <span class="board-block-idx">${idxBadge}</span>` : '',
               phaseLbl && !isGlobal ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
               `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
-              `    ${conflictPillHtml}`,
               `    ${activePillHtml}`,
               !isGlobal ? `    ${rangeHtml}` : '',
               `    ${drillBtnHtml}`,
@@ -1194,7 +1188,6 @@ window.__OUTLINE_BOARD__ = (function () {
             !isGlobal ? `    <span class="board-block-idx">${idxBadge}</span>` : '',
             phaseLbl && !isGlobal ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
             `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
-            `    ${conflictPillHtml}`,
             `    ${activePillHtml}`,
             !isGlobal ? `    ${rangeHtml}` : '',
             `    ${drillBtnHtml}`,

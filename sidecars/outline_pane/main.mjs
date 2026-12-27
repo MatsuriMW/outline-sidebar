@@ -121,7 +121,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const currentWorkspaceRoot = currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : '';
   const scope = q.scope === 'all' ? 'all' : 'workspace';
   const timeWindow = q.timeWindow === '7d' ? '7d' : 'today';
-  const filter = q.filter === 'attention' || q.filter === 'conflicts' ? q.filter : 'all';
+  const filter = q.filter === 'attention' ? 'attention' : 'all';
   const lang = q.lang === 'en' ? 'en' : 'zh';
   const storeDir = getStoreDir();
   const { sessions, partialSync, discoverSig } = getAgyGlobalDiscover()({

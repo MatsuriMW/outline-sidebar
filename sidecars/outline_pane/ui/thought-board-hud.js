@@ -23,11 +23,9 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
         `<line x1="${(rx + 4.2).toFixed(1)}" y1="${lineY}" x2="${(rx + 4.2 + Number(lineW) * 0.65).toFixed(1)}" y2="${lineY}" stroke="var(--text-muted)" stroke-width="0.9" stroke-opacity="0.55" stroke-linecap="round"/>`
       );
     }).join('');
-    const borderColor = group.hasConflict
-      ? 'rgba(220,130,126,0.85)'
-      : group.isActive
-        ? 'rgba(128,169,216,0.8)'
-        : 'rgba(160,160,154,0.3)';
+    const borderColor = group.isActive
+      ? 'rgba(128,169,216,0.8)'
+      : 'rgba(160,160,154,0.3)';
     return `<svg class="board-switcher-svg" width="80" height="48" viewBox="0 0 80 48" aria-hidden="true">` +
       `<rect x="0.75" y="0.75" width="78.5" height="46.5" rx="5.25" fill="var(--board-surface)" stroke="${borderColor}" stroke-width="1.1"/>` +
       cards +
@@ -166,10 +164,10 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
           ? `<button type="button" class="board-sw-drill-btn" data-board-drill-session="${escapeHtml(g.sourceSessionId)}" title="${escapeHtml(l.drillSession)}">${escapeHtml(l.drillSession)}</button>`
           : '';
         return [
-          `<div class="board-switcher-row${isCur ? ' is-current' : ''}${g.hasConflict ? ' is-conflict' : ''}" data-board-focus-block="${escapeHtml(g.blockId)}" role="button" tabindex="0">`,
+          `<div class="board-switcher-row${isCur ? ' is-current' : ''}" data-board-focus-block="${escapeHtml(g.blockId)}" role="button" tabindex="0">`,
           `  <div class="board-switcher-thumb">${renderMiniThumbSvg(g)}</div>`,
           `  <div class="board-switcher-meta">`,
-          `    <div class="board-switcher-title">${escapeHtml(title)}${g.hasConflict ? ` <span class="board-conflict-tag">${escapeHtml(l.globalConflictBadge)}</span>` : ''}</div>`,
+          `    <div class="board-switcher-title">${escapeHtml(title)}</div>`,
           `    <div class="board-switcher-sub">${escapeHtml(statParts.join(' · '))}</div>`,
           `  </div>`,
           drillBtn,
