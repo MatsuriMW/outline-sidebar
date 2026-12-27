@@ -6465,6 +6465,18 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(dcs[1].chosen, '保留每会话一框');
     assert.deepEqual(dcs[1].rejected, ['打破会话框']);
 
+    // PR #73 Gemini review #1: single-select exact match & multi-select delimiter-boundary match
+    const singlePrefixDcs = agyP.extractAskQuestionDecisions(
+      [{ question: '画布？', options: ['保留', '保留每会话一框', '重做'] }],
+      'A1: 保留每会话一框'
+    );
+    assert.deepEqual(singlePrefixDcs[0].rejected, ['保留', '重做'], 'Single-select does not drop short substring option from rejected');
+    const multiDcs = agyP.extractAskQuestionDecisions(
+      [{ question: '启用哪些？', is_multi_select: true, options: ['(Recommended) 日志', '日志与指标', '链路, 追踪', '告警'] }],
+      'A1: 日志与指标, 链路, 追踪'
+    );
+    assert.deepEqual(multiDcs[0].rejected, ['日志', '告警'], 'Multi-select matches longest boundary option and keeps shorter substring in rejected');
+
     const aqLog = [
       JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '我想看我自己的思维链' }),
       JSON.stringify({ type: 'PLANNER_RESPONSE', source: 'MODEL', content: '请拍板', tool_calls: [{ name: 'ask_question', args: { questions: JSON.stringify(qs) } }] }),
@@ -6479,6 +6491,14 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const aqBoard = boardCore.deriveBoardViewModel(aqTurns, null, { refined: false });
     assert.equal(aqBoard.cards[0].stepKind, 'decision', 'decisionChoices upgrades fallback stepKind to decision');
     assert(aqBoard.cards[0].why.includes('彻底只做思维链') && aqBoard.cards[0].why.includes('拆双视图'), 'Fallback why reflects chosen and rejected');
+    assert.equal(aqBoard.cards[0].whyIsAutoDecision, true, 'Auto fallback why sets whyIsAutoDecision=true');
+
+    const explicitWhyBoard = boardCore.deriveBoardViewModel(
+      [{ ...aqTurns[0], why: 'LLM 独立原因' }],
+      null,
+      { refined: true }
+    );
+    assert.equal(explicitWhyBoard.cards[0].whyIsAutoDecision, false, 'Explicit why sets whyIsAutoDecision=false');
 
     const aqSess = { nodes: aqTurns.map((t) => ({ ...t })) };
     const refinedNodes = olCore.buildNodesFromTopics([{ title: '纯化思维链', phase: 'decide', children: [{ title: '确立纯思维链与单会话框', sourceTurns: [1], status: 'DONE', stepKind: 'decision' }] }]);
@@ -6492,6 +6512,11 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       { id: 'v2-s2', title: 'S2', repoRoot: '/repo/v2', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'Follow-up', status: 'DONE' }] }
     ], { scope: 'all', nowMs });
     assert.equal(aqGlobalVm.cards[0].stepKind, 'decision');
+    assert.equal(aqGlobalVm.cards[0].whyIsAutoDecision, true, 'Global milestone sets whyIsAutoDecision=true when why is auto-filled');
+    const explicitGlobalVm = gCore.buildGlobalBoardViewModel([
+      { id: 'v2-e1', title: 'E1', repoRoot: '/repo/v2', updatedAt: nowMs, nodes: [{ ...mergedL1, why: 'Explicit reason' }] }
+    ], { scope: 'all', nowMs });
+    assert.equal(explicitGlobalVm.cards[0].whyIsAutoDecision, false, 'Global milestone sets whyIsAutoDecision=false when why is explicit');
     const aqSynIn = gCore.buildGlobalSynthesisInput(aqGlobalVm);
     assert(aqSynIn.sessions[0].hypothesesAndRejected.some((s) => s.includes('rejected: 拆双视图')), 'Layer 3 receives rejected ask_question option');
     assert(aqSynIn.sessions[0].conclusions.some((s) => s.includes('chosen: 彻底只做思维链')), 'Layer 3 receives chosen ask_question option');

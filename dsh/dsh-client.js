@@ -7207,7 +7207,9 @@
                         })
                       : []),
                     selCard.why
-                      ? h('div', { className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardWhyLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.why))
+                      ? (!(Array.isArray(selCard.decisionChoices) && selCard.decisionChoices.some((dc) => dc && dc.chosen) && selCard.whyIsAutoDecision)
+                          ? h('div', { className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardWhyLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.why))
+                          : null)
                       : selCard.reasoningPreview
                         ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardThinkingLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.reasoningPreview))
                         : null
