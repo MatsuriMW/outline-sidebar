@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildNodesFromMessages, readJsonSafe, writeJsonAtomic } from '../lib/outline-core.mjs';
-import { buildGlobalSynthesisInput } from '../lib/global-board-core.mjs';
+import { buildGlobalSynthesisInput, isFileSharingEdgeLabel } from '../lib/global-board-core.mjs';
 import {
   buildRefinePrompt,
   parseRefinedPayloadJson,
@@ -334,7 +334,7 @@ export async function synthesizeGlobalSessionsWithModel(
     'Use all 6 inputs: (1) goal & questions, (2) hypothesesAndRejected, (3) pivots & reasons, (4) conclusions & verifiedCount, (5) open items, (6) evidenceLinks (background hard-evidence: same-repo shared files, repo-scoped PR refs, lineage).',
     'summary must weave a coherent multi-sentence evolution (initial goal -> rejected paths / pivots & why -> settled conclusions -> remaining open items & dependencies).',
     'pivots: max 6 highest-signal rejected options or direction changes grounded in the input.',
-    'edges: max 8 semantic links (depends_on when fromSessionId\'s conclusion/output feeds into or informs toSessionId; parallel_explore for distinct paths to same goal). Cite concrete evidence in label; omit uncertain edges.',
+    'edges: max 8 semantic links (depends_on when fromSessionId\'s decision/conclusion/output feeds into or changes judgment in toSessionId; parallel_explore for distinct paths to same goal). NEVER emit depends_on solely because two sessions touched the same file, and NEVER write "共享 <filename>" / "shared file" labels. Cite concrete judgment/decision/problem handoff evidence; omit uncertain edges.',
     'sessionTitles: only rewrite noisy raw titles (URLs, paths, bare digits, or long prompt prefixes); keep already clean titles unchanged.',
     'Use ONLY provided sessionId values; match the dominant conversation language.',
     JSON.stringify(inputPayload)
@@ -370,6 +370,7 @@ export async function synthesizeGlobalSessionsWithModel(
     const toSessionId = String(rawE.toSessionId || '').trim();
     const type = rawE.type === 'depends_on' || rawE.type === 'parallel_explore' ? rawE.type : '';
     if (typeof rawE.label !== 'string' || !rawE.label.trim()) continue;
+    if (isFileSharingEdgeLabel(rawE.label)) continue;
     if (!type || !validIds.has(fromSessionId) || !validIds.has(toSessionId) || fromSessionId === toSessionId) continue;
     const key = `${fromSessionId}->${toSessionId}:${type}`;
     if (seen.has(key)) continue;

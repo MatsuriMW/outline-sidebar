@@ -8,6 +8,7 @@ import {
   upsertCommandEvidence
 } from '../lib/evidence.mjs';
 import { createSessionPersistence, snapshotStaleState } from '../lib/session-store.mjs';
+import { isNeedsSubstantiveTitle } from '../lib/turn-builder.mjs';
 
 /**
  * Resolves an isolated, plugin-owned data directory.
@@ -64,7 +65,7 @@ export function recordHookEvent(payload) {
     }
     if (!session.title) {
       const nextTitle = payload.lastUserInput.replace(/`/g, '').trim().split('\n')[0].slice(0, 48);
-      if (nextTitle) {
+      if (nextTitle && !isNeedsSubstantiveTitle(nextTitle)) {
         session.title = nextTitle;
         dirty = true;
       }

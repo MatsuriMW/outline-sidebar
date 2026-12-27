@@ -87,8 +87,13 @@
 }
 .board-viewport.is-zoom-overview .board-card-head,
 .board-viewport.is-zoom-overview .board-card-conc,
+.board-viewport.is-zoom-overview .board-card-dc-row.is-rejected,
 .board-viewport.is-zoom-overview .board-card-cue,
 .board-viewport.is-zoom-overview .board-card-foot { display: none; }
+.board-viewport.is-zoom-overview .board-card-dc-row.is-chosen {
+  font-size: clamp(11px, calc(9px / var(--board-zoom, 0.6)), 13px);
+  line-height: 1.25;
+}
 .board-viewport.is-zoom-overview .board-card-title {
   font-size: clamp(14px, calc(10px / var(--board-zoom, 0.6)), 17px);
   font-weight: var(--fw-semibold);
@@ -181,6 +186,7 @@
   font-size: clamp(14px, calc(8.5px / var(--board-zoom, 0.43)), 18px);
   line-height: 1.18;
 }
+.board-viewport.is-zoom-macro .board-card-decision,
 .board-viewport.is-zoom-macro .board-edge-label:not(.is-edge-active):not(.is-hover-lineage) { display: none; }
 .board-viewport.is-zoom-macro .board-out-sec.is-out-open { display: none; }
 .board-viewport.is-zoom-macro .board-outcome-title {
