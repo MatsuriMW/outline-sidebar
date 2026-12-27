@@ -1223,6 +1223,8 @@
         globalTime7d: "近 7 天",
         globalFilterAll: "全部",
         globalFilterAttention: "待我介入",
+        globalChoresToggle: "含事务",
+        globalAutoExpandedAll: "当前工作区会话较少，已自动切至全部工作区",
         globalFocusCurrent: "聚焦当前会话",
         globalCopyMd: "复制全局思维链 Markdown",
         globalCopiedMd: "已复制全局思维链 Markdown",
@@ -1529,6 +1531,8 @@
         globalTime7d: "Last 7d",
         globalFilterAll: "All",
         globalFilterAttention: "Needs me",
+        globalChoresToggle: "Chores",
+        globalAutoExpandedAll: "Few workspace sessions — showing all workspaces",
         globalFocusCurrent: "Focus current",
         globalCopyMd: "Copy global thought-chain Markdown",
         globalCopiedMd: "Copied global thought-chain Markdown",
@@ -3273,6 +3277,17 @@
       return 'en';
     }
 
+    function isKeyConclusionNode(node) {
+      if (!node || node.isTopicGroup) return false;
+      if (node.pinned || (Number(node.importance) || 0) > 0) return true;
+      if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
+      const sk = String(node.stepKind || '').trim().toLowerCase();
+      if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
+      if (typeof node.why === 'string' && node.why.trim()) return true;
+      if (node.conclusion && node.verifiedByCommand) return true;
+      return false;
+    }
+
     function buildLocalMarkdown(payload, lens, query, i18n) {
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
       const q = String(query || '').trim().toLowerCase();
@@ -3297,7 +3312,7 @@
           if (!hay.includes(q)) return false;
         }
         if (lens === 'qa') return isQuestionNode(node);
-        if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
+        if (lens === 'conclusions') return isKeyConclusionNode(node);
         if (lens === 'open') {
           if (node.isStale) return true;
           if (node.isStatusManual) return isOpenStatus(node.status);
@@ -3763,8 +3778,14 @@
     function estimateBlockPadTop(blk, isGlobal) {
       const title = String((blk && blk.title) || '').trim();
       const hasSummary = Boolean(blk && blk.summary);
-      const detailUnits = isGlobal ? 17 : 15;
-      const detailLines = Math.max(1, estimateWrappedLines(title, detailUnits, 6));
+      if (isGlobal) {
+        const detailLines = Math.max(1, estimateWrappedLines(title, 24, 6));
+        const detailPad = 12 + detailLines * 19 + 28;
+        const macroLines = Math.max(1, estimateWrappedLines(title, 20, 6));
+        const macroPad = 14 + macroLines * 25;
+        return Math.max(BLOCK_PAD_TOP, detailPad, macroPad);
+      }
+      const detailLines = Math.max(1, estimateWrappedLines(title, 15, 6));
       const detailPad = 14 + detailLines * 18 + (hasSummary ? 18 : 6);
       const macroLines = Math.max(1, estimateWrappedLines(title, 20, 6));
       const macroPad = 14 + macroLines * 25;
@@ -3804,8 +3825,15 @@
       const titleH = titleLinesDetail * 18;
       const concLines = card.conclusion ? estimateWrappedLines(card.conclusion, 34, 2) : 0;
       const concH = concLines > 0 ? 3 + concLines * 16 : 0;
-      const cueText = card.why || '';
-      const cueH = cueText ? 22 : 0;
+      const firstDc = Array.isArray(card.decisionChoices)
+        ? card.decisionChoices.find((dc) => dc && dc.chosen)
+        : null;
+      const dcChosenLines = firstDc ? Math.min(4, Math.max(1, estimateWrappedLines(`✓ ${firstDc.chosen}`, 25, 4))) : 0;
+      const dcRejText = firstDc && Array.isArray(firstDc.rejected) && firstDc.rejected[0] ? String(firstDc.rejected[0]).trim() : '';
+      const dcRejLines = dcRejText ? Math.min(3, Math.max(1, estimateWrappedLines(`✕ ${dcRejText}`, 25, 3))) : 0;
+      const dcH = firstDc ? 8 + dcChosenLines * 16 + (dcRejLines > 0 ? 4 + dcRejLines * 16 : 0) + 8 : 0;
+      const showCue = Boolean(card.why && !(firstDc && card.whyIsAutoDecision));
+      const cueH = showCue ? 22 : 0;
       const hasFooter =
         Boolean(card.isBranch) ||
         Boolean(card.verifiedByCommand) ||
@@ -3813,9 +3841,10 @@
         (Array.isArray(card.openItems) && card.openItems.length > 0) ||
         (Array.isArray(card.touchedFiles) && card.touchedFiles.length > 0);
       const footerH = hasFooter ? 19 : 0;
-      const detailH = padV + headH + titleH + concH + cueH + footerH + 4;
-      const midH = 14 + headH + titleLinesMid * 20 + (card.conclusion ? 20 : 0) + 4;
-      return Math.max(64, Math.round(Math.max(detailH, midH, macroTitleH)));
+      const detailH = padV + headH + titleH + concH + dcH + cueH + footerH + 4;
+      const midH = 14 + headH + titleLinesMid * 20 + (card.conclusion ? 20 : 0) + (dcH > 0 ? dcH + 4 : 0) + 4;
+      const overviewDcH = firstDc ? 18 + (dcChosenLines > 1 ? 14 : 0) : 0;
+      return Math.max(64, Math.round(Math.max(detailH, midH, macroTitleH + overviewDcH)));
     }
 
     function buildArrowHeadPath(tipX, tipY, ux, uy, size = 7) {
@@ -8087,7 +8116,7 @@
             if (!hay.includes(q)) return false;
           }
           if (lens === 'qa') return isQuestionNode(node);
-          if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
+          if (lens === 'conclusions') return isKeyConclusionNode(node);
           if (lens === 'open') {
             if (node.isStale) return true;
             const effSt = getEffectiveStatus(node);
@@ -9014,7 +9043,7 @@
       }
 
       const qaCnt = countableNodes.filter(isQuestionNode).length;
-      const concCnt = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
+      const concCnt = countableNodes.filter(isKeyConclusionNode).length;
       const openCnt = countableNodes.filter((n) => {
         const effSt = getEffectiveStatus(n);
         return Boolean(

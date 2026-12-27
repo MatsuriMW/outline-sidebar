@@ -122,6 +122,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const scope = q.scope === 'all' ? 'all' : 'workspace';
   const timeWindow = q.timeWindow === '7d' ? '7d' : 'today';
   const filter = q.filter === 'attention' ? 'attention' : 'all';
+  const includeChores = q.includeChores === true || q.includeChores === '1' || q.includeChores === 'true';
   const lang = q.lang === 'en' ? 'en' : 'zh';
   const storeDir = getStoreDir();
   const { sessions, partialSync, discoverSig } = getAgyGlobalDiscover()({
@@ -131,7 +132,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const scopeKey = buildGlobalScopeKey({ scope, timeWindow, currentWorkspaceRoot });
   const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
   const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
-  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${scopeKey}|${currentSessionId}|${filter}|${lang}`;
+  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${scopeKey}|${currentSessionId}|${filter}|${lang}|ch:${includeChores ? 1 : 0}`;
   if (typeof q.sinceSig === 'string' && q.sinceSig && q.sinceSig === globalSig) {
     return {
       status: 200,
@@ -163,6 +164,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
     scope,
     timeWindow,
     filter,
+    includeChores,
     partialSync,
     synthesis
   });

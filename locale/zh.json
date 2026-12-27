@@ -248,6 +248,8 @@
   "globalTime7d": "近 7 天",
   "globalFilterAll": "全部",
   "globalFilterAttention": "待我介入",
+  "globalChoresToggle": "含事务",
+  "globalAutoExpandedAll": "当前工作区会话较少，已自动切至全部工作区",
   "globalFocusCurrent": "聚焦当前会话",
   "globalCopyMd": "复制全局思维链 Markdown",
   "globalCopiedMd": "已复制全局思维链 Markdown",
