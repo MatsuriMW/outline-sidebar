@@ -378,6 +378,99 @@ html, body {
   color: var(--text);
 }
 
+.refine-progress-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 9px 7px;
+  margin-bottom: 7px;
+  border-radius: 6px;
+  border: 1px solid var(--tone-warn-border);
+  background: var(--tone-warn-soft);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--text);
+  overflow: hidden;
+}
+.refine-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.refine-progress-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tone-warn);
+  font-weight: var(--fw-semibold);
+}
+.refine-progress-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone-warn);
+  flex-shrink: 0;
+  animation: ol-pulse 1.1s ease-in-out infinite;
+}
+.refine-progress-time {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.refine-progress-track {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone-warn) 18%, transparent);
+  overflow: hidden;
+}
+.refine-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tone-warn);
+  transition: width 0.25s ease;
+}
+.refine-progress-fill.is-indeterminate {
+  width: 34%;
+  animation: ol-refine-sweep 1.25s ease-in-out infinite;
+}
+@keyframes ol-refine-sweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+.refine-progress-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.refine-progress-chips::-webkit-scrollbar { display: none; }
+.refine-progress-chip {
+  flex-shrink: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--tone-warn-border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: var(--fs-2xs);
+}
+
 .swarm-parent-bar {
   display: flex;
   align-items: center;
@@ -724,6 +817,9 @@ button.resume-row {
   color: var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
+@container ol-shell (max-width: 340px) {
+  .view-toggle-btn { padding: 0 5px; font-size: var(--fs-2xs); }
+}
 
 .app-shell.is-board-view .top-zone { padding: 9px 12px 7px; }
 .app-shell.is-board-view .title-bar { margin-bottom: 6px; }
@@ -865,26 +961,6 @@ button.resume-row {
   padding: 1px 4px;
   white-space: nowrap;
 }
-.board-block-open-btn {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-.board-block-open-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.board-block-open-btn svg { width: 10.5px; height: 10.5px; }
-
 .toast-action-btn {
   margin-left: 8px;
   border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
