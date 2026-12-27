@@ -114,6 +114,8 @@ A persistent **version / update** icon button sits at the far right of the heade
 
 ### Reorganizing Long Threads (Refine)
 
+**Automatic Refine uses model quota while the panel is visible.** Opening completed history does not start a model call. When a new reply finishes in the bound session, the panel sends new turns and brief topic summaries to the host’s Refine model. Hiding or closing the panel or switching sessions cancels the automatic job. On failure, the existing outline stays intact. Click Refine to retry. Automatic jobs never use WorkBuddy’s in-chat fallback.
+
 Click the red-boxed second button (**Refine**) in the top-right corner to reorganize topic hierarchy and task statuses (up to 3 levels) in the background and update the session title without posting to the main chat. Under the hood, sparse output, compact schema, parallel Map-Reduce chunking, and a prewarmed standby worker pool significantly reduce actual latency; while running, a live **streaming progress bar** tracks stage, elapsed time, and parsed topic chips (streaming completed blocks onto the Board in real time). Turns containing substantive user questions carry higher weight so they are not merged or hidden; existing pins, edited files, command records, and subagent branches are preserved. Use it when wrapping up a task to review what happened.
 
 <p align="center">
@@ -400,6 +402,7 @@ dsh web
 ### Slash Commands
 
 - `/outline`: open the right-hand Outline panel (also prints Markdown on DeepSeek Harness).
+- `/outline global` opens the global board with session navigation on the left inside the panel. Select a session to focus its block. Narrow panels show numbered buttons with tooltips. Navigation stays available when you switch back to the outline. Select ‹ to hide it.
 - `/outline export [filepath]`: export the current filtered view (`All / Q&A / Decisions / Open`) as Markdown.
 - `/outline regroup`: reorganize parent-child topic grouping (up to 3 levels).
 - `/outline clear`: clear the outline for the current session.
@@ -419,7 +422,7 @@ dsh web
 
 ## Privacy and Safety
 
-- **Local storage, isolated per session**: each session's outline is stored locally in the client's plugin data folder (up to the 100 most recent sessions) and never mixes across sessions.
+- The plugin stores up to 100 outlines locally, one per session. The global board checks for changes every six seconds and matches bare PR numbers only within a known repository. Automatic Refine processes the bound session. In Antigravity, clicking **Link threads** sends goals, milestones, trade-offs, outcomes, open items and file references from multiple sessions to the model.
 - **No credential access**: never reads, extracts, or forwards account tokens, passwords, or internal credentials.
 - **Never sends messages on your behalf**: **Quote** only places the selected item into your composer draft or context; you decide when to send.
 - **Optional background update check**: checks GitHub Releases every 12 hours for newer versions of your installed client edition. Only public release info is fetched and no conversation or user data is uploaded. A dismissible banner appears when an update is available; set `OUTLINE_UPDATE_CHECK=0` to disable it.

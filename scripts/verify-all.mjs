@@ -1412,6 +1412,19 @@ for (const [tName, toolSpec] of registeredTools.entries()) {
 }
 assert(registeredCommands.has('outline'), 'DSH /outline command registered');
 assert.equal(registeredRoutes.length, 1, 'DSH webServer route registered');
+{
+  const receiver = new EventEmitter();
+  const writes = [];
+  receiver.writeHead = (code) => assert.equal(code, 200);
+  receiver.write = (line) => writes.push(line);
+  await registeredRoutes[0].handler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=local' }, receiver);
+  const wake = (sessionId) => registeredCommands.get('outline').handler({ agent: { sessionId }, rawInput: 'global' });
+  wake('other');
+  wake('local');
+  receiver.emit('close');
+  wake('local');
+  assert.deepEqual(writes, [': connected\n\n', 'data: global\n\n']);
+}
 
 mockCtx.emit('session/created', { id: 'sess-dsh-1' });
 mockCtx.emit(
@@ -1604,6 +1617,11 @@ mockDshMessages = [
 ];
 const dshAppended = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
 assert.equal(dshAppended.json.value.refined, true);
+assert.equal(dshAppended.json.value.liveTurn.complete, false, 'DSH tool output is not a terminal response');
+mockDshMessages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'All done' }] });
+mockDshSeq += 1;
+const completedDsh = await callDshRoute('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc&sync=1');
+assert.deepEqual(completedDsh.json.value.liveTurn, { turn: 3, complete: true, pending: true });
 assert.equal(dshAppended.json.value.hasUnrefinedTurns, true);
 assert.equal(dshAppended.json.value.nodes.filter((n) => n.kind === 'turn' && !n.isTopicGroup).length, 3);
 assert.equal(dshAppended.json.value.nodes[1].isStale, false, 'Passing verification in appended turn clears staleness');
@@ -2347,6 +2365,20 @@ assert.equal(syncedA.conversationId, 'thread-codex-a');
 assert.equal(syncedA.hostLocale, 'zh', 'buildCodexOutlinePayload reads localeOverride = "zh-CN" as hostLocale zh');
 assert.equal(syncedA.nodes.some((n) => n.kind === 'subagent' && n.branchMeta.conversationId === 'thread-codex-sub'), true, 'Parent attaches spawned subagent branch');
 assert.equal(syncedA.nodes[0].verifiedByCommand, true);
+{
+  const { completedTranscriptTurn } = await importRel('lib/session-store.mjs');
+  const { buildNodesFromMessages } = await importRel('lib/outline-core.mjs');
+  for (const phase of ['commentary', 'final_answer']) {
+    const rows = [
+      { turn_id: 'a', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Inspect this file' }] }) },
+      { turn_id: 'a', item_json: JSON.stringify({ type: 'agentMessage', phase, text: 'Inspected' }) }
+    ];
+    const turns = buildNodesFromMessages(parseCodexThreadItems(rows));
+    assert.equal(completedTranscriptTurn(turns), phase === 'final_answer' ? 1 : 0);
+    const running = parseCodexThreadItems(rows, [], { a: { status: 'in_progress' } });
+    assert.equal(completedTranscriptTurn(buildNodesFromMessages(running)), 0);
+  }
+}
 
 const syncedSub = codexStore.buildCodexOutlinePayload(codexStore.loadCodexSession('thread-codex-sub'));
 assert.equal(syncedSub.swarmParent && syncedSub.swarmParent.coordinatorId, 'thread-codex-a', 'Child thread exposes parent back-link');
@@ -2358,6 +2390,23 @@ await assert.rejects(
 );
 assert.equal(codexStore.loadCodexSession('thread-codex-a').nodes.length >= 2, true);
 
+assert.deepEqual(syncedA.liveTurn, { turn: 1, complete: true, pending: true });
+{
+  const auto = { id: 'panel-A', turn: 1, after: 0 };
+  const saved = codexStore.loadCodexSession('thread-codex-a');
+  const cancelled = codexRefiner.refineCodexSessionWithLightweightModel('thread-codex-a', {
+    auto,
+    runner: async (prompt, model, hooks) => {
+      assert.equal(codexRefiner.controlAutoRefine('thread-codex-b', auto.id, true), false);
+      assert.equal(codexRefiner.controlAutoRefine('thread-codex-a', 'panel-B', true), false);
+      assert.equal(codexRefiner.controlAutoRefine('thread-codex-a', auto.id, true), true);
+      assert(hooks.signal.aborted);
+      return JSON.stringify({ topics: [{ title: 'Late response', sourceTurns: [1] }] });
+    }
+  });
+  await assert.rejects(cancelled, /abort/i);
+  assert.deepEqual(codexStore.loadCodexSession('thread-codex-a'), saved, 'Late results after close cannot overwrite the outline');
+}
 const refinedA = await codexRefiner.refineCodexSessionWithLightweightModel('thread-codex-a', {
   runner: async () =>
     JSON.stringify({
@@ -3536,11 +3585,15 @@ for (const rel of [
   });
   assert.equal(codexCheck.result.isError, false, 'Codex check_update works even when unbound');
   assert.equal(codexCheck.result.structuredContent.value.status, 'disabled');
+  const inheritedThreadId = process.env.CODEX_THREAD_ID;
+  delete process.env.CODEX_THREAD_ID;
   const codexMarkUnbound = await codexMain.handleRpcRequest({
     jsonrpc: '2.0',
     id: 101,
     method: 'tools/call',
     params: { name: 'outline_panel_action', arguments: { action: 'mark', id: 't1' } }
+  }).finally(() => {
+    if (inheritedThreadId !== undefined) process.env.CODEX_THREAD_ID = inheritedThreadId;
   });
   assert.equal(codexMarkUnbound.result.isError, true, 'Codex stateful action still rejects missing threadId');
 
@@ -5043,6 +5096,31 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       { id: 'i2', title: '轮2', userPreview: 'q2', conclusion: 'c2', turn: 2 },
       { id: 'i3', title: '轮3', userPreview: 'q3', conclusion: 'c3', turn: 3, reasoningPreview: 'tradeoff cue' }
     ];
+    {
+      const { createRefineOrchestrator } = await importRel('lib/refine-runner.mjs');
+      const runner = createRefineOrchestrator();
+      for (const prev of [incSession, { nodes: allInputs.map((n) => ({ ...n, source: 'transcript' })) }]) {
+        const spec = {
+          sessionId: 'incremental',
+          auto: { id: 'foreground', turn: 3, after: 2 },
+          session: { ...prev, completedTurn: 3, syncedTurnCount: 3 },
+          baseNodes: allInputs.map((n) => ({ ...n, finalReply: true })),
+          executePrompt: async ({ mode, plan }) => {
+            assert.equal(mode, 'incremental');
+            assert.deepEqual(JSON.parse(plan.tailTurnsJson).map((n) => n.turn), [3]);
+            return JSON.stringify({ topics: [{ title: 'Last', sourceTurns: [3] }] });
+          }
+        };
+        await assert.rejects(runner.run({ ...spec,
+          executePrompt: async () => JSON.stringify({ topics: [{ title: 'Wrong turn', sourceTurns: [2] }] })
+        }), /outside the new range/);
+        const out = await runner.run(spec);
+        assert.equal(out.topics.at(-1).title, 'Last');
+        assert(out.topics.length >= 2, 'Prior history is preserved even without a previous model pass');
+        await assert.rejects(runner.run({ ...spec, session: { ...spec.session, completedTurn: 0 } }), /No new completed/);
+        await assert.rejects(runner.run({ ...spec, session: { ...spec.session, refined: true, hasUnrefinedTurns: false } }), /No new completed/);
+      }
+    }
     const plan = refineCore.extractIncrementalRefinePlan(incSession, allInputs);
     assert.equal(plan.isIncremental, true, 'extractIncrementalRefinePlan activates when refined + hasUnrefinedTurns');
     assert.equal(plan.maxRefinedTurn, 2, 'maxRefinedTurn derived from curated sourceTurns');
@@ -5710,6 +5788,67 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const boardCore = await importRel('lib/board-core.mjs');
   const refCore = await importRel('lib/refine-core.mjs');
   const boardLayout = await importRel('lib/browser/board-layout.mjs');
+  {
+    const src = fs.readFileSync(path.join(ROOT, 'lib/browser/live-panel.mjs'), 'utf8').replace('export function', 'function').trim();
+    const dsh = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
+    assert(dsh.includes(src.replace(/^(.+)/gm, '    $1')), 'DSH must mirror the zero-import visibility controller');
+    const timers = new Map();
+    let seq = 0;
+    const schedule = (fn) => { timers.set(++seq, fn); return seq; };
+    const clear = (id) => timers.delete(id);
+    const create = vm.runInNewContext('(' + src + ')', {
+      setTimeout: schedule, setInterval: schedule, clearTimeout: clear, clearInterval: clear
+    });
+    const flush = () => {
+      const first = timers.entries().next().value;
+      assert(first);
+      clear(first[0]);
+      return first[1]();
+    };
+    const log = [];
+    let visible = true;
+    let finish;
+    const panel = create({
+      visible: () => visible,
+      busy: () => false,
+      refine: ({ turn, after }) => {
+        log.push(['refine', after, turn]);
+        return new Promise((resolve) => { finish = resolve; });
+      },
+      control: (id, auto, cancel) => log.push([id, auto.turn, cancel])
+    });
+    const observe = (id, turn, complete = true) => panel.observe(id, { turn, complete, pending: true });
+    observe('A', 4);
+    observe('A', 5, false);
+    assert.equal(timers.size, 0);
+    observe('A', 5);
+    observe('A', 5);
+    assert.equal(timers.size, 1);
+    visible = false;
+    await flush();
+    assert.deepEqual(log, [], 'Hidden during debounce must not spend tokens');
+    visible = true;
+    observe('A', 6);
+    observe('A', 7, false);
+    observe('A', 7);
+    const late = flush();
+    observe('A', 7);
+    observe('B', 2);
+    finish();
+    await late;
+    assert.deepEqual(log, [['refine', 6, 7], ['A', 7, true]]);
+    assert.equal(timers.size, 0);
+    observe('B', 3);
+    const success = flush();
+    finish();
+    await success;
+    observe('B', 3);
+    panel.stop();
+    observe('B', 3);
+    assert.equal(timers.size, 0, 'No replay when reopening a completed turn');
+    assert.deepEqual(log.at(-1), ['refine', 2, 3]);
+    assert.equal((await importRel('lib/outline-core.mjs')).buildNodesFromMessages([{ role: 'user', source: { kind: 'user' }, content: '/outline global' }]).length, 0);
+  }
   const gCore = await importRel('lib/global-board-core.mjs');
   const gDisc = await importRel('lib/global-discovery.mjs');
 
@@ -5853,6 +5992,40 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(gVm.blocks[2].sourceSessionId, 'sess-settled', 'settled bucket sorts last');
   assert(gVm.edges.some((e) => e.type === 'file_conflict'), 'Detects same-file conflict across open sessions');
   assert(gVm.edges.some((e) => e.type === 'ref_handoff' && e.label === 'PR #42'), 'Detects PR #42 ref handoff');
+  {
+    const make = (id, repoRoot) => ({
+      id, repoRoot, title: id, updatedAt: nowMs,
+      nodes: Array.from({ length: 9 }, (_, i) => ({
+        id: 'step' + i, turn: i + 1, title: i === 0 ? 'Choose transport' : 'Test',
+        stepKind: i === 1 ? 'pivot' : 'action', why: i === 1 ? 'No event delivery' : '',
+        openItems: i === 8 ? ['Validate reconnect'] : [], verifiedByCommand: i > 2,
+        conclusion: i === 8 ? 'PR #42' : ''
+      }))
+    });
+    const links = (a, b) => gCore.buildGlobalBoardViewModel([make('alpha', a), make('beta', b)], { scope: 'all', nowMs });
+    for (const [a, b] of [['/repo/a', '/repo/b'], ['', ''], ['/repo/a', '']]) {
+      assert(!links(a, b).edges.some((e) => e.type === 'ref_handoff'), 'A bare PR number needs the same known repo');
+    }
+    const same = links('C:\\repo\\a\\', 'C:/repo/a');
+    assert(same.edges.some((e) => e.type === 'ref_handoff'));
+    assert(gCore.globalBoardToMarkdown(same).includes('No event delivery'));
+    const { synthesizeGlobalSessionsWithModel } = await importRel('agy/agy-refine-llm.mjs');
+    const synthesis = await synthesizeGlobalSessionsWithModel(same, { execRunner: async (prompt) => {
+      const input = JSON.parse(prompt.split('\n').at(-1));
+      assert.equal(input[0].goal, 'Choose transport');
+      assert(input[0].milestones.some((step) => step.includes('No event delivery')));
+      assert.deepEqual(input[0].open, ['Validate reconnect']);
+      const edge = { type: 'depends_on', fromSessionId: 'beta', toSessionId: 'alpha', label: 'Uses transport' };
+      return JSON.stringify({ edges: [edge, { ...edge, label: '', type: 'parallel_explore' }, { ...edge, fromSessionId: 'third' }] });
+    } });
+    assert.equal(synthesis.edges.length, 1);
+    const inputs = [make('alpha', '/repo/a'), make('beta', '/repo/a')];
+    const linked = () => gCore.buildGlobalBoardViewModel(inputs, { nowMs, synthesis });
+    assert(linked().edges.some((e) => e.type === 'depends_on'));
+    inputs[0].updatedAt += 100;
+    assert(!linked().edges.some((e) => e.type === 'depends_on'), 'Updated sources invalidate cached synthesis');
+    assert(gCore.buildGlobalBoardViewModel(inputs.slice(1), { nowMs, synthesis }).isFallback);
+  }
   assert.equal(gVm.globalStats.conflictCount, 2, 'Counts conflicting sessions');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
   assert(gMd.includes('全局态势') && gMd.includes('Broken Auth') && gMd.includes('冲突'), 'Markdown export includes global status and conflict');
@@ -6229,7 +6402,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(sidecarApp.includes('state.drilledSessionId === cleanId'), 'IS_SIDEBAR_BOARD host bind keeps global view unless actively drilled');
     assert(/if \(IS_SIDEBAR_BOARD && state\.viewMode === 'global'\) \{\s*state\.drilledSessionId = '';\s*stopLivePoll\(\);/.test(sidecarApp), 'applyBoundConversationId clears drilledSessionId and stops live poll when returning to global');
     assert(/addEventListener\('focus'[\s\S]{0,220}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,160}fetchGlobalOutline\(\)/.test(sidecarApp), 'focus handler refreshes global board instead of polling single session in sidebar global mode');
-    assert(/addEventListener\('visibilitychange'[\s\S]{0,240}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,220}stopLivePoll\(\)/.test(sidecarApp), 'visibilitychange handler keeps live poll stopped in sidebar global mode');
+    assert(sidecarApp.includes("addEventListener('visibilitychange', onVisibilityChange)") && /function onVisibilityChange\(\)[\s\S]{0,240}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,220}stopLivePoll\(\)/.test(sidecarApp), 'visibilitychange handler keeps live poll stopped in sidebar global mode');
     assert(sidecarApp.includes("IS_SIDEBAR_BOARD && state.viewMode === 'global'"), 'IS_SIDEBAR_BOARD startup loads global outline even when conversationId is present');
     const sidecarMainSrcForBoard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
     assert(sidecarMainSrcForBoard.includes("url.pathname === '/board/'") && sidecarApp.includes("location.pathname === '/board/'"), '/board/ trailing slash stays compatible');
@@ -6657,6 +6830,16 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       fs.utimesSync(sMain, futureP, futureP);
       const pr2 = gDiscMod.discoverPersistedHostSessions({ storeDir: pStore, idField: 'sessionId', excludeSubagentOrigin: true });
       assert.equal(pr2.sessions[0].title, 'Main v2 changed', 'Persisted discovery invalidates cache on file change');
+
+      for (const host of ['codex', 'workbuddy', 'dsh']) {
+        const read = (query) => gDiscMod.readPersistedGlobalOutline({
+          host, storeDir: pStore, currentSessionId: 'active', workspace: '/workspace', query
+        });
+        const { globalSig } = read({}).value;
+        assert.equal(read({ sinceSig: globalSig }).unchanged, true);
+        assert(read({ scope: 'all', sinceSig: globalSig }).value);
+        assert(!globalSig.includes(pStore));
+      }
 
       // 6. handleGlobalOutlineGet sinceSig negotiation
       const gFull = agyMainMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: '7d', filter: 'all', lang: 'zh' });

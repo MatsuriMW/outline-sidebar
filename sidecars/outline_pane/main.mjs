@@ -23,6 +23,7 @@ import {
 import { getBrainDir } from '../../agy/agy-store.mjs';
 import { readSwarmParent } from '../../agy/agy-branches.mjs';
 import {
+  controlAutoRefine,
   disposeAgyRefineWorker,
   getRefineProgress,
   prewarmAgyRefineWorker,
@@ -164,7 +165,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
     synthesis
   });
   const markdown = globalBoardToMarkdown(board, lang);
-  const hasSynthesis = Boolean(synthesis);
+  const hasSynthesis = !board.isFallback;
   const updatedAt = Date.now();
   globalPayloadCache.set(globalSig, { board, markdown, partialSync, hasSynthesis, updatedAt });
   return {
@@ -277,6 +278,9 @@ export function handleOutlineAction(body, fallbackConvId = '') {
   if (error) return error;
 
   try {
+    if (action === 'auto_refine_control') {
+      return { status: 200, body: { ok: true, active: controlAutoRefine(convId, data.auto?.id, data.cancel) } };
+    }
     if (action === 'backfill') {
       const payload = backfillOutline(convId);
       return { status: 200, body: { ok: true, value: payload } };
@@ -310,7 +314,7 @@ export function handleOutlineAction(body, fallbackConvId = '') {
       return { status: 200, body: { ok: true, value: payload } };
     }
     if (action === 'refine') {
-      return refineSessionWithLightweightModel(convId, { forceFull: Boolean(data.forceFull) })
+      return refineSessionWithLightweightModel(convId, { forceFull: Boolean(data.forceFull), auto: data.auto })
         .then((payload) => ({ status: 200, body: { ok: true, value: payload } }))
         .catch((err) => ({
           status: 500,

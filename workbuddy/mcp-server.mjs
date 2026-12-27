@@ -6,8 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../lib/global-board-core.mjs';
-import { discoverPersistedHostSessions, resolveGitRepoRoot } from '../lib/global-discovery.mjs';
+import { readPersistedGlobalOutline } from '../lib/global-discovery.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
@@ -16,6 +15,7 @@ import {
 import { listRecentWorkBuddySessions, readWorkBuddyHostLocaleInfo } from './workbuddy-db.mjs';
 import {
   buildWorkBuddyInChatRefineFallback,
+  controlAutoRefine,
   getWorkBuddyRefineProgress,
   refineWorkBuddySessionWithModel
 } from './workbuddy-refine-llm.mjs';
@@ -62,6 +62,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        view: { type: 'string', enum: ['global'] },
         sessionId: { type: 'string', description: SESSION_ID_DESC }
       }
     },
@@ -106,6 +107,8 @@ export const TOOLS = [
         sessionTitle: { type: 'string' },
         topics: { type: 'array' },
         flow: { type: 'object' },
+        auto: { type: 'object', properties: { id: { type: 'string' }, turn: { type: 'integer' }, after: { type: 'integer' } } },
+        cancel: { type: 'boolean' },
         forceFull: { type: 'boolean' },
         force: { type: 'boolean' },
         version: { type: 'string' },
@@ -137,6 +140,7 @@ export const TOOLS = [
       properties: {
         sessionId: { type: 'string' },
         workspace: { type: 'string' },
+        sinceSig: { type: 'string' },
         scope: { type: 'string', enum: ['workspace', 'all'] },
         timeWindow: { type: 'string', enum: ['today', '7d'] },
         filter: { type: 'string', enum: ['all', 'attention', 'conflicts'] },
@@ -345,6 +349,7 @@ export async function handleRpcRequest(msg) {
                 conversationId: sid,
                 hostLocale,
                 hostLocaleExplicit,
+                ...(args.view === 'global' ? { view: 'global' } : {}),
                 outline,
                 sessions: [],
                 updateInfo,
@@ -364,6 +369,7 @@ export async function handleRpcRequest(msg) {
               ok: true,
               sessionId: '',
               conversationId: '',
+              ...(args.view === 'global' ? { view: 'global' } : {}),
               hostLocale,
               hostLocaleExplicit,
               outline: null,
@@ -390,35 +396,10 @@ export async function handleRpcRequest(msg) {
             ws = loadWorkBuddySession(curSid).workspace || '';
           } catch {}
         }
-        const currentWorkspaceRoot = ws ? resolveGitRepoRoot(ws) : '';
-        const { sessions, partialSync } = discoverPersistedHostSessions({
-          storeDir: getWorkBuddyStoreDir(),
-          idField: 'conversationId'
+        const payload = readPersistedGlobalOutline({
+          host: 'workbuddy', storeDir: getWorkBuddyStoreDir(), currentSessionId: curSid, workspace: ws, query: args
         });
-        const board = buildGlobalBoardViewModel(sessions, {
-          currentSessionId: curSid,
-          currentWorkspaceRoot,
-          scope: args.scope === 'all' ? 'all' : 'workspace',
-          timeWindow: args.timeWindow === '7d' ? '7d' : 'today',
-          filter: args.filter === 'attention' || args.filter === 'conflicts' ? args.filter : 'all',
-          partialSync
-        });
-        const lang = args.lang === 'en' ? 'en' : 'zh';
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: jsonToolResult({
-            ok: true,
-            value: {
-              host: 'workbuddy',
-              board,
-              markdown: globalBoardToMarkdown(board, lang),
-              partialSync,
-              hasSynthesis: false,
-              updatedAt: Date.now()
-            }
-          })
-        };
+        return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };
       }
 
       if (toolName === 'outline_panel_get') {
@@ -502,13 +483,16 @@ export async function handleRpcRequest(msg) {
           }
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: refineWorkBuddyOutline(sid, args.topics, opts) }) };
         }
+        if (action === 'auto_refine_control') {
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, active: controlAutoRefine(sid, args.auto?.id, args.cancel) }) };
+        }
         if (action === 'refine') {
           try {
-            const payload = await refineWorkBuddySessionWithModel(sid, { forceFull: Boolean(args.forceFull) });
+            const payload = await refineWorkBuddySessionWithModel(sid, { forceFull: Boolean(args.forceFull), auto: args.auto });
             return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
           } catch (err) {
             const msg = String((err && err.message) || err || '');
-            if (!/No conversation turns|already running/i.test(msg)) {
+            if (!args.auto && !/No conversation turns|already running/i.test(msg)) {
               const fallback = buildWorkBuddyInChatRefineFallback(sid, msg);
               if (fallback) {
                 return { jsonrpc: '2.0', id, result: jsonToolResult(fallback) };

@@ -124,6 +124,7 @@
   "boardFoldRoutine": "+{n} routine",
   "boardSubagentsLabel": "{n} subagents",
   "boardSubagentsCollapse": "Hide {n} subagents",
+  "autoRefineTip": "Auto-refines new replies while visible. Uses model quota.",
   "refineIncrementalTip": "Incrementally organize new turns (Shift+Click for full rebuild)",
   "openConv": "Open ↗",
   "openConvFull": "Open chat ↗",

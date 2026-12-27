@@ -8,6 +8,8 @@ description: >-
 
 Keep the session cognitive map clean, zero-maintenance, and bounded to 3 levels (`MAX_DEPTH = 2`):
 
+For `/outline global` in Antigravity, reply with just `[Outline Board](sidecar://outline-sidebar/outline_pane/board)` to open the global board.
+
 1. **Fast Open (`/outline` or `/outline open`)**:
    - In Antigravity, when the user invokes bare `/outline` or `/outline open` (with no subcommand or extra question), **do NOT call any `outline_*` MCP tool** — the sidecar auto-syncs transcripts in the background. Immediately reply with a single line containing `[Outline](sidecar://outline-sidebar/outline_pane/)` so the per-conversation side panel opens right away.
    - Only call `outline_get` (passing `conversationId` from `<user_information>`) when the user explicitly asks to print the outline text in chat (e.g., `/outline text` or CLI mode without a side pane).

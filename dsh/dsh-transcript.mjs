@@ -276,7 +276,7 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
       evidence.subagentCalls.length > 0 ||
       evidence.artifacts.length > 0;
     if (text || hasEvidence || reasoningPreview) {
-      const msg = { role: 'assistant', source: m.source || { kind: 'model' }, content: text, clearTurnStatus: true };
+      const msg = { role: 'assistant', source: m.source || { kind: 'model' }, content: text, finalReply: Boolean(text && !toolBlocks.length), clearTurnStatus: true };
       if (reasoningPreview) msg.reasoningPreview = reasoningPreview;
       if (hasEvidence) msg.evidence = evidence;
       out.push(msg);

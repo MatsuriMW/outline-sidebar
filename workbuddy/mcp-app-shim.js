@@ -303,6 +303,7 @@
     if (sessions) pendingSessionsCache = sessions;
     if (sid) {
       bindSession(sid, {
+        view: payload.view,
         initialPayload: initialOutline,
         threads: sessions,
         locale: effectiveLocale,
@@ -313,6 +314,7 @@
     } else if (sessions && !currentConvId) {
       emitHostBind({
         conversationId: '',
+        view: payload.view,
         threads: sessions,
         locale: effectiveLocale,
         localeExplicit: effectiveLocaleExplicit,
@@ -321,6 +323,7 @@
       });
     } else if (hl || updateInfo !== undefined || dismissedUpdate !== undefined) {
       emitHostBind({
+        view: payload.view,
         locale: hl,
         localeExplicit: hl ? effectiveLocaleExplicit : hasExplicit ? hlExp : undefined,
         updateInfo: updateInfo,
@@ -521,6 +524,7 @@
         var gArgs = {
           sessionId: (parsed.searchParams.get('conversationId') || parsed.searchParams.get('sessionId') || currentConvId || '').trim(),
           workspace: parsed.searchParams.get('workspace') || '',
+          sinceSig: parsed.searchParams.get('sinceSig') || '',
           scope: parsed.searchParams.get('scope') || 'workspace',
           timeWindow: parsed.searchParams.get('timeWindow') || 'today',
           filter: parsed.searchParams.get('filter') || 'all',

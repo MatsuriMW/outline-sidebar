@@ -422,6 +422,7 @@
         globalScope: IS_SIDEBAR_BOARD ? 'all' : 'workspace',
         globalTimeWindow: IS_SIDEBAR_BOARD ? '7d' : 'today',
         globalFilter: 'all',
+        railOpen: IS_SIDEBAR_BOARD,
         globalBoard: null,
         globalMarkdown: '',
         globalLoading: false,
@@ -499,6 +500,19 @@
       const CLIENT_CACHE_MAX_BYTES = 160 * 1024;
       const sessionPayloadCache = new Map();
       const globalBoardCache = new Map();
+      let panelIntersecting = typeof IntersectionObserver !== 'function';
+      const panelVisible = () => panelIntersecting && document.visibilityState === 'visible';
+      const livePanel = window.__OUTLINE_LIVE_PANEL__.createLivePanel({
+        visible: panelVisible,
+        busy: () => state.busy || state.refining,
+        refine: (auto) => handleRefineClick(false, auto),
+        control: (conversationId, auto, cancel) => {
+          void apiFetch('/api/action', {
+            method: 'POST', keepalive: cancel, headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'auto_refine_control', conversationId, auto, cancel })
+          }).catch(() => {});
+        }
+      });
 
       function lruMapSet(map, key, value, max) {
         if (map.has(key)) map.delete(key);
@@ -678,6 +692,12 @@
         state.conversationId = cleanId;
         state.showThreadPicker = false;
         if (changed) {
+          livePanel.stop();
+          if (!IS_SIDEBAR_BOARD) {
+            state.globalBoard = null;
+            state.globalMarkdown = '';
+          }
+          state.railOpen = IS_SIDEBAR_BOARD;
           state.title = '';
           state.workspace = '';
           state.updatedAt = 0;
@@ -755,8 +775,10 @@
         }
       }
 
+      let openGlobalOnBind = false;
       window.addEventListener('outline-host-bind', (e) => {
         const detail = (e && e.detail) || {};
+        if (detail.view === 'global') openGlobalOnBind = true;
         applyHostLocale(detail.locale, detail.localeExplicit);
         if (detail.initialPayload) {
           applyHostLocale(detail.initialPayload.hostLocale, detail.initialPayload.hostLocaleExplicit);
@@ -770,6 +792,15 @@
         const nextId = typeof detail.conversationId === 'string' ? detail.conversationId.trim() : '';
         if (nextId && (nextId !== state.conversationId || (detail.initialPayload && Array.isArray(detail.initialPayload.nodes)))) {
           applyBoundConversationId(nextId, detail.initialPayload);
+          if (openGlobalOnBind) {
+            openGlobalOnBind = false;
+            setViewMode('global');
+          }
+          return;
+        }
+        if (openGlobalOnBind && state.conversationId) {
+          openGlobalOnBind = false;
+          setViewMode('global');
           return;
         }
         if (!state.conversationId && isCodexHostWithPicker() && !Array.isArray(detail.threads)) {
@@ -890,13 +921,46 @@
           })
         : null;
 
-      async function fetchGlobalOutline() {
+      const rail = document.getElementById('sessionRail');
+      let lastRailHtml = '';
+      function renderSessionRail() {
+        const blocks = state.globalBoard?.blocks || [];
+        rail.hidden = !state.railOpen || !blocks.length;
+        if (rail.hidden) return;
+        const label = t().boardGlobalRoot;
+        rail.setAttribute('aria-label', label);
+        const close = t().close;
+        const html = (IS_SIDEBAR_BOARD ? '' : '<button type="button" title="' + escapeHtml(close) + '" aria-label="' + escapeHtml(close) + '"><b>‹</b><span>' + escapeHtml(label) + '</span></button>') +
+          blocks.map((b, index) => {
+            const title = escapeHtml(b.title + ' · ' + b.keyPoint);
+            return '<button type="button" data-block="' + escapeHtml(b.id) + '" data-bucket="' + escapeHtml(b.bucket) +
+              '" aria-current="' + (b.sourceSessionId === state.conversationId) + '" aria-label="' + title + '" title="' + title +
+              '"><b>' + String(index + 1) + '</b><span>' + escapeHtml(b.title) + '<small>' +
+              escapeHtml(b.keyPoint) + '</small></span></button>';
+          }).join('');
+        if (lastRailHtml !== html) rail.innerHTML = lastRailHtml = html;
+      }
+      rail.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const id = button.dataset.block;
+        if (!id) {
+          state.railOpen = false;
+          renderSessionRail();
+          return;
+        }
+        if (state.drilledSessionId) exitDrilledSession();
+        else if (state.viewMode !== 'global') setViewMode('global');
+        requestAnimationFrame(() => thoughtBoard?.focusBlock(id, { expand: true, pulse: true }));
+      });
+
+      async function fetchGlobalOutline(quiet = false) {
         if (state.globalLoading) return;
         const gKey = getGlobalCacheKey();
         const cachedSnap = globalBoardCache.get(gKey);
         const restoredSig =
           cachedSnap && cachedSnap.board && cachedSnap.sig ? cachedSnap.sig : '';
-        if (cachedSnap && cachedSnap.board) {
+        if (!quiet && cachedSnap && cachedSnap.board) {
           state.globalBoard = cachedSnap.board;
           state.globalMarkdown = cachedSnap.markdown || '';
           state.globalPartialSync = Boolean(cachedSnap.partialSync);
@@ -905,7 +969,7 @@
           if (state.viewMode === 'global') render();
         }
         state.globalLoading = true;
-        renderGlobalFilterBar();
+        if (!quiet) renderGlobalFilterBar();
         try {
           const qs = new URLSearchParams({
             scope: state.globalScope,
@@ -919,6 +983,7 @@
           if (restoredSig) qs.set('sinceSig', restoredSig);
           const res = await apiFetch(`/api/global-outline?${qs.toString()}`);
           const data = await res.json();
+          if (gKey !== getGlobalCacheKey()) return;
           if (data && data.ok && data.unchanged) {
             if (cachedSnap && data.globalSig) {
               cachedSnap.sig = data.globalSig;
@@ -942,10 +1007,12 @@
             }, 8);
           }
         } catch (err) {
-          showToast((err && err.message) || t().failed);
+          if (!quiet) showToast((err && err.message) || t().failed);
         } finally {
           state.globalLoading = false;
-          if (state.viewMode === 'global') render();
+          if (gKey !== getGlobalCacheKey() && state.viewMode === 'global') void fetchGlobalOutline();
+          else if (state.viewMode === 'global') render();
+          else renderSessionRail();
         }
       }
 
@@ -1010,6 +1077,7 @@
       }
 
       function exitDrilledSession() {
+        livePanel.stop();
         stopLivePoll();
         stopRefineMonitors();
         state.drilledSessionId = '';
@@ -1090,6 +1158,10 @@
       function setViewMode(nextMode, { skipRender = false, userAction = true } = {}) {
         const mode = nextMode === 'global' ? 'global' : nextMode === 'board' ? 'board' : 'tree';
         if (userAction) state.userChoseViewMode = true;
+        if (mode === 'global') {
+          state.railOpen = true;
+          renderSessionRail();
+        }
         if (mode === state.viewMode && !skipRender) return;
         state.viewMode = mode;
         state.menuNodeId = null;
@@ -1258,12 +1330,14 @@
           lens: state.lens
         });
         if (sync) qs.set('sync', '1');
-        if (useSince && state.updatedAt > 0) qs.set('since', String(state.updatedAt));
+        const requestedId = state.conversationId;
+        if (useSince && livePanel.bound(requestedId) && state.updatedAt > 0) qs.set('since', String(state.updatedAt));
         const res = await apiFetch(`/api/outline?${qs.toString()}`, { method: 'GET' });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.ok) {
           throw new Error(json.error || `HTTP ${res.status}`);
         }
+        if (requestedId !== state.conversationId) return null;
         if (Object.prototype.hasOwnProperty.call(json, 'refineProgress')) {
           handleRefineProgressUpdate(json.refineProgress || null);
         }
@@ -1281,6 +1355,7 @@
 
       async function apiPostAction(action, extra = {}) {
         if (!state.conversationId) return null;
+        const requestedId = state.conversationId;
         const res = await apiFetch('/api/action', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1294,6 +1369,7 @@
         if (!res.ok || !json.ok) {
           throw new Error(json.error || `HTTP ${res.status}`);
         }
+        if (requestedId !== state.conversationId) return null;
         idlePollStreak = 0;
         ingestPayload(json.value);
         return json.value;
@@ -1375,7 +1451,7 @@
       }
 
       async function handleRefreshClick() {
-        if (state.viewMode === 'global' && IS_SIDEBAR_BOARD) {
+        if (state.viewMode === 'global') {
           if (state.globalLoading) return;
           void fetchGlobalOutline();
           return;
@@ -1417,10 +1493,10 @@
       }
       function scheduleNextPoll() {
         stopLivePoll();
-        if (!state.conversationId || document.visibilityState !== 'visible') return;
+        if (!state.conversationId || !panelVisible()) return;
         livePollTimer = setTimeout(async () => {
           livePollTimer = null;
-          if (!state.conversationId || document.visibilityState !== 'visible') return;
+          if (!state.conversationId || !panelVisible()) return;
           if (!state.busy && !state.refining) {
             await fetchOutline(true, { useSince: true });
           }
@@ -1565,7 +1641,7 @@
         schedulePoll();
       }
 
-      async function handleRefineClick(forceFull = false) {
+      async function handleRefineClick(forceFull = false, auto = null) {
         if (!state.conversationId || state.refining || state.busy) return;
         const reqConvId = state.conversationId;
         clearPendingTitleClick();
@@ -1588,14 +1664,16 @@
         render();
         startRefineMonitors();
         try {
-          await apiPostAction('refine', forceFull ? { forceFull: true } : {});
+          await apiPostAction('refine', auto ? { auto } : forceFull ? { forceFull: true } : {});
           if (state.conversationId !== reqConvId) return;
+          if (state.railOpen || state.viewMode === 'global') void fetchGlobalOutline(true);
           if (state.detail === 1) {
             const indexes = computeDerivedIndexes(state.nodes);
             applyAdaptiveStateForDensity1(state.nodes, state, indexes, getEffectiveStatus);
           } else {
             state.nodeDensityOverrides.clear();
           }
+          if (auto) return;
           showToast(i18n.refineDone, {
             actionLabel: i18n.refineDoneBoardAction,
             durationMs: 4200,
@@ -1603,7 +1681,7 @@
           });
         } catch (err) {
           if (state.conversationId !== reqConvId) return;
-          showToast((err && err.message) || i18n.refineCopied);
+          if (!auto || panelVisible()) showToast((err && err.message) || i18n.refineCopied);
         } finally {
           if (state.conversationId === reqConvId) {
             stopRefineMonitors();
@@ -1853,6 +1931,7 @@
         if (payload.conversationId && state.conversationId && payload.conversationId !== state.conversationId) {
           return;
         }
+        if (!fromCache) livePanel.observe(state.conversationId, payload.liveTurn);
         const localeChanged = applyHostLocale(payload.hostLocale, payload.hostLocaleExplicit);
         const updateChanged = syncUpdateStateFromResponse(payload);
         if (Array.isArray(payload.nodes)) {
@@ -2120,6 +2199,7 @@
       }
 
       function render() {
+        renderSessionRail();
         const i18n = t();
         applyStaticI18n(i18n);
         const isBound = Boolean(state.conversationId);
@@ -2209,6 +2289,8 @@
             : state.refined && state.hasUnrefinedTurns
               ? i18n.refineIncrementalTip
               : i18n.refine;
+          refineEl.title += ' · ' + i18n.autoRefineTip;
+          refineEl.setAttribute('aria-label', refineEl.title);
           refineEl.disabled = state.busy || state.refining;
           refineEl.classList.toggle('is-refining', state.refining);
           refineEl.classList.toggle('is-accent', !state.refined || state.hasUnrefinedTurns);
@@ -2990,6 +3072,11 @@
         else render();
       });
 
+      setInterval(() => {
+        if (panelVisible() && !state.globalSynthesizing && !state.drilledSessionId &&
+            (state.railOpen || state.viewMode === 'global')) void fetchGlobalOutline(true);
+      }, 6000);
+
       let lastFocusSyncAt = 0;
       const FOCUS_SYNC_COOLDOWN_MS = 1500;
       window.addEventListener('focus', () => {
@@ -3007,17 +3094,22 @@
         void fetchOutline(true, { useSince: true });
         scheduleNextPoll();
       });
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+      function onVisibilityChange() {
+        if (!panelVisible()) {
+          livePanel.stop();
+          stopLivePoll();
+          return;
+        }
+        if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
           const now = Date.now();
           if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
             lastFocusSyncAt = now;
             void fetchGlobalOutline();
           }
           stopLivePoll();
-        } else if (document.visibilityState === 'visible' && state.conversationId) {
+        } else if (state.conversationId) {
           const now = Date.now();
-          if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
+          if (!livePanel.bound(state.conversationId) || now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
             lastFocusSyncAt = now;
             idlePollStreak = 0;
             void fetchOutline(true, { useSince: true });
@@ -3026,7 +3118,19 @@
         } else {
           stopLivePoll();
         }
+      }
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      window.addEventListener('pagehide', () => {
+        livePanel.stop();
+        stopLivePoll();
       });
+      window.addEventListener('pageshow', onVisibilityChange);
+      if (typeof IntersectionObserver === 'function') {
+        new IntersectionObserver((entries) => {
+          panelIntersecting = entries.some((entry) => entry.isIntersecting);
+          onVisibilityChange();
+        }).observe(document.querySelector('.app-shell'));
+      }
 
       if (window.sidecar && typeof window.sidecar.getWorkspaceUris === 'function') {
         window.sidecar.getWorkspaceUris().then((uris) => {

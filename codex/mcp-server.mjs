@@ -6,8 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { buildGlobalBoardViewModel, globalBoardToMarkdown } from '../lib/global-board-core.mjs';
-import { discoverPersistedHostSessions, resolveGitRepoRoot } from '../lib/global-discovery.mjs';
+import { readPersistedGlobalOutline } from '../lib/global-discovery.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
@@ -15,6 +14,7 @@ import {
 } from '../lib/mcp-transport.mjs';
 import { listRecentCodexThreads, readCodexHostLocaleInfo } from './codex-db.mjs';
 import {
+  controlAutoRefine,
   getCodexRefineProgress,
   refineCodexSessionWithLightweightModel
 } from './codex-refine-llm.mjs';
@@ -78,6 +78,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        view: { type: 'string', enum: ['global'] },
         threadId: { type: 'string', description: THREAD_ID_DESC }
       }
     },
@@ -124,6 +125,8 @@ export const TOOLS = [
         sessionTitle: { type: 'string' },
         topics: { type: 'array' },
         flow: { type: 'object' },
+        auto: { type: 'object', properties: { id: { type: 'string' }, turn: { type: 'integer' }, after: { type: 'integer' } } },
+        cancel: { type: 'boolean' },
         forceFull: { type: 'boolean' },
         force: { type: 'boolean' },
         version: { type: 'string' },
@@ -155,6 +158,7 @@ export const TOOLS = [
       properties: {
         threadId: { type: 'string' },
         workspace: { type: 'string' },
+        sinceSig: { type: 'string' },
         scope: { type: 'string', enum: ['workspace', 'all'] },
         timeWindow: { type: 'string', enum: ['today', '7d'] },
         filter: { type: 'string', enum: ['all', 'attention', 'conflicts'] },
@@ -378,6 +382,7 @@ export async function handleRpcRequest(msg) {
                 conversationId: tid,
                 hostLocale,
                 hostLocaleExplicit,
+                ...(args.view === 'global' ? { view: 'global' } : {}),
                 outline,
                 threads: [],
                 updateInfo,
@@ -395,6 +400,7 @@ export async function handleRpcRequest(msg) {
             {
               ok: true,
               conversationId: '',
+              ...(args.view === 'global' ? { view: 'global' } : {}),
               hostLocale,
               hostLocaleExplicit,
               outline: null,
@@ -420,35 +426,10 @@ export async function handleRpcRequest(msg) {
             ws = loadCodexSession(curTid).workspace || '';
           } catch {}
         }
-        const currentWorkspaceRoot = ws ? resolveGitRepoRoot(ws) : '';
-        const { sessions, partialSync } = discoverPersistedHostSessions({
-          storeDir: getCodexStoreDir(),
-          idField: 'conversationId'
+        const payload = readPersistedGlobalOutline({
+          host: 'codex', storeDir: getCodexStoreDir(), currentSessionId: curTid, workspace: ws, query: args
         });
-        const board = buildGlobalBoardViewModel(sessions, {
-          currentSessionId: curTid,
-          currentWorkspaceRoot,
-          scope: args.scope === 'all' ? 'all' : 'workspace',
-          timeWindow: args.timeWindow === '7d' ? '7d' : 'today',
-          filter: args.filter === 'attention' || args.filter === 'conflicts' ? args.filter : 'all',
-          partialSync
-        });
-        const lang = args.lang === 'en' ? 'en' : 'zh';
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: jsonToolResult({
-            ok: true,
-            value: {
-              host: 'codex',
-              board,
-              markdown: globalBoardToMarkdown(board, lang),
-              partialSync,
-              hasSynthesis: false,
-              updatedAt: Date.now()
-            }
-          })
-        };
+        return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };
       }
 
       if (toolName === 'outline_panel_get') {
@@ -540,8 +521,11 @@ export async function handleRpcRequest(msg) {
           }
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: refineCodexOutline(tid, args.topics, opts) }) };
         }
+        if (action === 'auto_refine_control') {
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, active: controlAutoRefine(tid, args.auto?.id, args.cancel) }) };
+        }
         if (action === 'refine') {
-          const payload = await refineCodexSessionWithLightweightModel(tid, { forceFull: Boolean(args.forceFull) });
+          const payload = await refineCodexSessionWithLightweightModel(tid, { forceFull: Boolean(args.forceFull), auto: args.auto });
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
         }
         throw new Error(`Unknown action: ${action}`);

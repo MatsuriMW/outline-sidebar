@@ -8,6 +8,8 @@ description: >-
 
 Keep each WorkBuddy session's cognitive map clean, strictly isolated per `sessionId`, and bounded to 3 levels (`MAX_DEPTH = 2`).
 
+For `/outline global`, call `outline_open` with `view: "global"` and the current `sessionId`. Do not select another session or issue a Refine call.
+
 1. **Auto-Open & Manual Open (`/outline`, `/outline open`, or explicit request)**:
    - On the first substantive reply of a brand-new session (only once; do NOT repeat on later turns), call `outline_open` with `{ "sessionId": "<sessionId>" }` (using the `sessionId` injected by `SessionStart`, or `{}` if unavailable) so the Outline right-hand panel opens automatically.
    - Whenever the user invokes `/outline`, `/outline open`, or asks to show the outline, call `outline_open` the same way (the right-hand panel auto-binds via `host/getWBCurrentSessionId`).

@@ -23,6 +23,7 @@ import {
 
 const REFINE_TIMEOUT_MS = 90000;
 const orchestrator = createRefineOrchestrator();
+export const controlAutoRefine = orchestrator.controlAuto;
 
 export function getWorkBuddyRefineProgress(sessionId) {
   return orchestrator.getProgress(sessionId);
@@ -145,6 +146,7 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
       env.PATH = [nodeDir, ...pathParts].filter(Boolean).join(path.delimiter);
     }
     const child = spawn(bin, args, {
+      signal: hooks.signal,
       cwd: os.tmpdir(),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -248,7 +250,7 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
 
 export async function refineWorkBuddySessionWithModel(
   sessionId,
-  { runner = defaultWorkBuddyRefineRunner, model = (process.env.OUTLINE_WORKBUDDY_REFINE_MODEL || '').trim(), forceFull = false } = {}
+  { runner = defaultWorkBuddyRefineRunner, model = (process.env.OUTLINE_WORKBUDDY_REFINE_MODEL || '').trim(), forceFull = false, auto = null } = {}
 ) {
   let session = loadWorkBuddySession(sessionId);
   if (!session.nodes || session.nodes.length === 0) {
@@ -266,6 +268,7 @@ export async function refineWorkBuddySessionWithModel(
     baseNodes,
     compactions: session.compactions || [],
     forceFull,
+    auto,
     compactSchema: false,
     executePrompt: async ({ prompt, hooks }) => {
       const raw = await runner(prompt, model, hooks);
@@ -273,6 +276,7 @@ export async function refineWorkBuddySessionWithModel(
     },
     applyResult: (finalPayload) =>
       refineWorkBuddyOutline(sessionId, finalPayload.topics, {
+        auto,
         sessionTitle: finalPayload.sessionTitle,
         flow: finalPayload.flow
       })

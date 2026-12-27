@@ -33,6 +33,8 @@ import {
 } from '../lib/outline-core.mjs';
 import {
   applySessionSignals,
+  completedTranscriptTurn,
+  liveTurnState,
   clearPendingEvidence,
   createSessionPersistence,
   snapshotStaleState,
@@ -260,6 +262,8 @@ export function clearOutlineSession(sessionId, opts = {}) {
   const syncSig = typeof opts.syncSig === 'string' ? opts.syncSig : '';
   session.clearedTranscriptSig = syncSig;
   session.transcriptSyncSig = syncSig;
+  session.completedTurn = 0;
+  session.refinedAt = 0;
   session.syncedTurnCount = 0;
   session.hasUnrefinedTurns = false;
   saveSession(session);
@@ -313,6 +317,7 @@ export function syncSessionFromDsh(
         tail.status = (!tail.conclusion && !tail.replyPreview) ? 'DONE' : '';
       }
     }
+    session.completedTurn = completedTranscriptTurn(builtTurns);
     signalsChanged = applySessionSignals(session, {
       hasCompactions: true,
       compactions: parsed.compactions,
@@ -455,6 +460,7 @@ export function backfillOutline(sessionId, messages, opts = {}) {
     clearPendingEvidence(session);
     session.clearedTranscriptSig = '';
     session.hasUnrefinedTurns = false;
+    session.completedTurn = completedTranscriptTurn(nodes);
     session.syncedTurnCount = nodes.length;
     if (typeof opts.syncSig === 'string') session.transcriptSyncSig = opts.syncSig;
     saveSession(session);
@@ -472,6 +478,7 @@ export function refineOutline(sessionId, topics, opts = {}) {
   const session = loadSession(sid);
   if (opts.cwd) session.workspace = opts.cwd;
   const transcriptTurns = Array.isArray(opts.transcriptTurns) ? opts.transcriptTurns : [];
+  session.completedTurn = completedTranscriptTurn(transcriptTurns);
   applyGeneratedOutline(session, nodes, true, {
     transcriptTurns,
     sessionTitle: opts.sessionTitle || '',
@@ -497,6 +504,7 @@ export function refineOutline(sessionId, topics, opts = {}) {
   clearPendingEvidence(session);
   session.clearedTranscriptSig = '';
   session.hasUnrefinedTurns = false;
+  session.refinedAt = Date.now();
   saveSession(session);
   return buildOutlinePayload(session);
 }
@@ -529,6 +537,8 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
     workspace: session.workspace || '',
     updatedAt: session.updatedAt,
     refined: Boolean(session.refined),
+    refinedAt: Number(session.refinedAt) || 0,
+    liveTurn: liveTurnState(session),
     hasUnrefinedTurns: Boolean(session.hasUnrefinedTurns),
     parentSession: parentSession || null,
     compactions,
