@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLruCache } from '../../lib/fs-utils.mjs';
+import { createLruCache, writeJsonAtomic } from '../../lib/fs-utils.mjs';
 import { PANEL_CORE_ASSETS, createPanelHtmlAssembler } from '../../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../../lib/update-checker.mjs';
 import { buildGlobalBoardViewModel, buildGlobalScopeKey, globalBoardToMarkdown } from '../../lib/global-board-core.mjs';
@@ -126,7 +126,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const storeDir = getStoreDir();
   const { sessions, partialSync, discoverSig } = getAgyGlobalDiscover()({
     priorityIds: currentSessionId ? [currentSessionId] : [],
-    forceSync: Boolean(q.forceSync)
+    forceSync: q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'
   });
   const scopeKey = buildGlobalScopeKey({ scope, timeWindow, currentWorkspaceRoot });
   const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
@@ -194,8 +194,9 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
   if (action === 'clear_synthesis') {
     const synPath = path.join(storeDir, 'global-synthesis.json');
     let currentWorkspace = typeof data.workspace === 'string' ? data.workspace.trim() : '';
-    if (!currentWorkspace && fallbackConvId) {
-      try { currentWorkspace = loadSessionReadOnly(requireConversationId(fallbackConvId)).workspace || ''; } catch {}
+    const rawConvId = data.conversationId || fallbackConvId || '';
+    if (!currentWorkspace && rawConvId) {
+      try { currentWorkspace = loadSessionReadOnly(requireConversationId(rawConvId)).workspace || ''; } catch {}
     }
     const scopeKey = buildGlobalScopeKey({
       scope: data.scope,
@@ -208,7 +209,7 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
         if (raw && raw.version === 2 && raw.byScope && typeof raw.byScope === 'object') {
           delete raw.byScope[scopeKey];
           if (Object.keys(raw.byScope).length === 0) fs.unlinkSync(synPath);
-          else fs.writeFileSync(synPath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
+          else writeJsonAtomic(synPath, raw);
         } else {
           fs.unlinkSync(synPath);
         }

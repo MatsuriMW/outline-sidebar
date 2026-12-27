@@ -6222,6 +6222,9 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(ctrlSrc.includes('canGlobalRefine') && ctrlSrc.includes("if (state.viewMode === 'global') void handleGlobalSynthesize()"), 'Top-bar Refine button dispatches global synthesis');
     const canvasSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-canvas.js'), 'utf8');
     assert(canvasSrc.includes('const curOpen = pivotsDrawerOpen === null ? hasGlobalContent : pivotsDrawerOpen;'), 'Auto-expanded global evolution card closes on first click');
+    const mainSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
+    assert(mainSrc.includes("q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'"), 'forceSync parses query-string truthy values strictly');
+    assert(mainSrc.includes('const rawConvId = data.conversationId || fallbackConvId || \'\';') && mainSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically');
   }
   assert.equal(gVm.globalStats.conflictCount, 2, 'Counts conflicting sessions');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
