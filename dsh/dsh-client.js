@@ -3276,6 +3276,15 @@
     function buildLocalMarkdown(payload, lens, query, i18n) {
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
       const q = String(query || '').trim().toLowerCase();
+      let lastMainId = '';
+      let maxMainTurn = 0;
+      for (const x of nodes) {
+        if (x && !x.isTopicGroup && x.kind !== 'subagent' && x.kind !== 'swarm') {
+          lastMainId = x.id;
+          const t = Number(x.turn) || 0;
+          if (t > maxMainTurn) maxMainTurn = t;
+        }
+      }
       const matches = (node) => {
         if (q) {
           const hay = [
@@ -3292,16 +3301,6 @@
         if (lens === 'open') {
           if (node.isStale) return true;
           if (node.isStatusManual) return isOpenStatus(node.status);
-          const allNodes = nodes;
-          let lastMainId = '';
-          let maxMainTurn = 0;
-          for (const x of allNodes) {
-            if (x && !x.isTopicGroup && x.kind !== 'subagent' && x.kind !== 'swarm') {
-              lastMainId = x.id;
-              const t = Number(x.turn) || 0;
-              if (t > maxMainTurn) maxMainTurn = t;
-            }
-          }
           const openActive = Array.isArray(node.openItems) && node.openItems.length > 0 && (
             node.id === lastMainId ||
             (Boolean(payload.refined) && !(Boolean(payload.hasUnrefinedTurns) && maxMainTurn > 0 && Number(node.turn) > 0 && Number(node.turn) < maxMainTurn))

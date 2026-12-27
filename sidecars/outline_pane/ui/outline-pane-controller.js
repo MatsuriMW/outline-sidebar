@@ -616,23 +616,8 @@
         let concCount = 0;
         let openOrStaleCount = 0;
 
-        let maxMainTurn = 0;
-        let lastMainNodeId = '';
-        for (const n of nodes) {
-          if (n && !n.isTopicGroup && !isBranchNode(n)) {
-            lastMainNodeId = n.id;
-            const t = Number(n.turn) || 0;
-            if (t > maxMainTurn) maxMainTurn = t;
-          }
-        }
-        const hasActiveOpenItems = (n) => {
-          if (!n || !Array.isArray(n.openItems) || n.openItems.length === 0) return false;
-          if (n.isStatusManual) return isOpenStatus(getEffectiveStatus(n));
-          if (n.id === lastMainNodeId) return true;
-          if (!state.refined) return false;
-          if (state.hasUnrefinedTurns && maxMainTurn > 0 && Number(n.turn) > 0 && Number(n.turn) < maxMainTurn) return false;
-          return true;
-        };
+        const openCtx = computeActiveOpenCtx(nodes);
+        const hasActiveOpenItems = (n) => isOpenItemsActiveLocal(n, openCtx);
 
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
@@ -1812,8 +1797,9 @@
           if (!childrenMap.has(k)) childrenMap.set(k, []);
           childrenMap.get(k).push(n);
         }
+        const mdOpenCtx = computeActiveOpenCtx(state.nodes);
         function subtreeHas(node) {
-          if (matchesNode(node)) return true;
+          if (matchesNode(node, mdOpenCtx)) return true;
           return (childrenMap.get(node.id) || []).some(subtreeHas);
         }
         const lines = [`# ${state.title || i18n.defaultTitle}`, ''];
@@ -2181,7 +2167,29 @@
         attentionRuler.scrollActiveIntoView(nodeId);
       }
 
-      function matchesNode(node) {
+      function computeActiveOpenCtx(allNodes) {
+        let maxMainTurn = 0;
+        let lastMainNodeId = '';
+        for (const x of allNodes || []) {
+          if (x && !x.isTopicGroup && !isBranchNode(x)) {
+            lastMainNodeId = x.id;
+            const t = Number(x.turn) || 0;
+            if (t > maxMainTurn) maxMainTurn = t;
+          }
+        }
+        return { lastMainNodeId, maxMainTurn };
+      }
+
+      function isOpenItemsActiveLocal(n, openCtx) {
+        if (!n || !Array.isArray(n.openItems) || n.openItems.length === 0) return false;
+        if (n.isStatusManual) return isOpenStatus(getEffectiveStatus(n));
+        if (n.id === openCtx.lastMainNodeId) return true;
+        if (!state.refined) return false;
+        if (state.hasUnrefinedTurns && openCtx.maxMainTurn > 0 && Number(n.turn) > 0 && Number(n.turn) < openCtx.maxMainTurn) return false;
+        return true;
+      }
+
+      function matchesNode(node, openCtx) {
         if (state.fileFilter) {
           if (!(node.touchedFiles || []).includes(state.fileFilter)) return false;
         }
@@ -2202,21 +2210,8 @@
           if (node.isStale) return true;
           const effSt = getEffectiveStatus(node);
           if (node.isStatusManual) return isOpenStatus(effSt);
-          const allNodes = state.nodes || [];
-          let lastMainId = '';
-          let maxMainTurn = 0;
-          for (const x of allNodes) {
-            if (x && !x.isTopicGroup && !isBranchNode(x)) {
-              lastMainId = x.id;
-              const t = Number(x.turn) || 0;
-              if (t > maxMainTurn) maxMainTurn = t;
-            }
-          }
-          const openActive = Array.isArray(node.openItems) && node.openItems.length > 0 && (
-            node.id === lastMainId ||
-            (state.refined && !(state.hasUnrefinedTurns && maxMainTurn > 0 && Number(node.turn) > 0 && Number(node.turn) < maxMainTurn))
-          );
-          return Boolean(isOpenStatus(effSt) || openActive);
+          const ctx = openCtx || computeActiveOpenCtx(state.nodes);
+          return Boolean(isOpenStatus(effSt) || isOpenItemsActiveLocal(node, ctx));
         }
         return true;
       }
@@ -2480,8 +2475,9 @@
             if (rbOut.visible) bannerEl.innerHTML = rbOut.html;
           }
 
+          const treeOpenCtx = computeActiveOpenCtx(state.nodes);
           function subtreeHasMatch(node) {
-            if (matchesNode(node)) return true;
+            if (matchesNode(node, treeOpenCtx)) return true;
             return (indexes.childrenMap.get(node.id) || []).some(subtreeHasMatch);
           }
 

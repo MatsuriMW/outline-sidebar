@@ -6653,6 +6653,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 
     // Global file-sharing edge filter & pivot dedup by sessionId
     assert.equal(gCore.isFileSharingEdgeLabel('共享 scan-coordinator.js +8'), true);
+    assert.equal(gCore.isFileSharingEdgeLabel('修改同一文件 foo.ts'), true);
+    assert.equal(gCore.isFileSharingEdgeLabel('修改同文件'), true);
     assert.equal(gCore.isFileSharingEdgeLabel('shared file foo.ts'), true);
     assert.equal(gCore.isFileSharingEdgeLabel('深蓝基线验收延续'), false);
     const dedupVm = gCore.buildGlobalBoardViewModel([
