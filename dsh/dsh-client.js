@@ -1223,6 +1223,8 @@
         globalTime7d: "近 7 天",
         globalFilterAll: "全部",
         globalFilterAttention: "待我介入",
+        globalChoresToggle: "含事务",
+        globalAutoExpandedAll: "当前工作区会话较少，已自动切至全部工作区",
         globalFocusCurrent: "聚焦当前会话",
         globalCopyMd: "复制全局思维链 Markdown",
         globalCopiedMd: "已复制全局思维链 Markdown",
@@ -1529,6 +1531,8 @@
         globalTime7d: "Last 7d",
         globalFilterAll: "All",
         globalFilterAttention: "Needs me",
+        globalChoresToggle: "Chores",
+        globalAutoExpandedAll: "Few workspace sessions — showing all workspaces",
         globalFocusCurrent: "Focus current",
         globalCopyMd: "Copy global thought-chain Markdown",
         globalCopiedMd: "Copied global thought-chain Markdown",
@@ -3273,6 +3277,17 @@
       return 'en';
     }
 
+    function isKeyConclusionNode(node) {
+      if (!node || node.isTopicGroup) return false;
+      if (node.pinned || (Number(node.importance) || 0) > 0) return true;
+      if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
+      const sk = String(node.stepKind || '').trim().toLowerCase();
+      if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
+      if (typeof node.why === 'string' && node.why.trim()) return true;
+      if (node.conclusion && node.verifiedByCommand) return true;
+      return false;
+    }
+
     function buildLocalMarkdown(payload, lens, query, i18n) {
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
       const q = String(query || '').trim().toLowerCase();
@@ -3297,7 +3312,7 @@
           if (!hay.includes(q)) return false;
         }
         if (lens === 'qa') return isQuestionNode(node);
-        if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
+        if (lens === 'conclusions') return isKeyConclusionNode(node);
         if (lens === 'open') {
           if (node.isStale) return true;
           if (node.isStatusManual) return isOpenStatus(node.status);
@@ -8087,7 +8102,7 @@
             if (!hay.includes(q)) return false;
           }
           if (lens === 'qa') return isQuestionNode(node);
-          if (lens === 'conclusions') return Boolean(node.question || node.conclusion);
+          if (lens === 'conclusions') return isKeyConclusionNode(node);
           if (lens === 'open') {
             if (node.isStale) return true;
             const effSt = getEffectiveStatus(node);
@@ -9014,7 +9029,7 @@
       }
 
       const qaCnt = countableNodes.filter(isQuestionNode).length;
-      const concCnt = countableNodes.filter((n) => Boolean(n.question || n.conclusion)).length;
+      const concCnt = countableNodes.filter(isKeyConclusionNode).length;
       const openCnt = countableNodes.filter((n) => {
         const effSt = getEffectiveStatus(n);
         return Boolean(

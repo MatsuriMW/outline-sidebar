@@ -248,6 +248,8 @@
   "globalTime7d": "Last 7d",
   "globalFilterAll": "All",
   "globalFilterAttention": "Needs me",
+  "globalChoresToggle": "Chores",
+  "globalAutoExpandedAll": "Few workspace sessions — showing all workspaces",
   "globalFocusCurrent": "Focus current",
   "globalCopyMd": "Copy global thought-chain Markdown",
   "globalCopiedMd": "Copied global thought-chain Markdown",

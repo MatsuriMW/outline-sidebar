@@ -6696,6 +6696,52 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!/\.board-breadcrumb-pill\s*\{[^}]*(?<!-)\bheight\s*:\s*28px/.test(hudCss), 'Narrow breadcrumb pill does not hardcode height: 28px');
   }
 
+  // 8g-p1. P1 signal filters: global utility chore folding & high-signal conclusions lens
+  {
+    const olCore = await importRel('lib/outline-core.mjs');
+    const choreSessions = [
+      { id: 'ch-m1', title: '架构重构讨论', repoRoot: '/repo/p1', updatedAt: nowMs - 4000, turnCount: 5, nodes: [{ id: 'n1', turn: 1, title: '开始', status: 'DONE' }] },
+      { id: 'ch-m2', title: '白板纯化与门禁', repoRoot: '/repo/p1', updatedAt: nowMs - 3000, turnCount: 4, nodes: [{ id: 'n2', turn: 1, title: '设计', status: 'DONE' }] },
+      { id: 'ch-timer', title: '设定 5 小时定时任务', repoRoot: '/repo/p1', updatedAt: nowMs - 2000, turnCount: 1, nodes: [{ id: 'n3', turn: 1, title: '设定 5 小时定时任务', status: 'DONE' }] },
+      { id: 'ch-mail', title: 'Gmail 新消息总结', repoRoot: '/repo/p1', updatedAt: nowMs - 1500, turnCount: 1, nodes: [{ id: 'n4', turn: 1, title: '总结邮箱新消息', status: 'DONE' }] },
+      { id: 'ch-qa', title: '侧栏验收 QA-A227', repoRoot: '/repo/p1', updatedAt: nowMs - 1000, turnCount: 1, nodes: [{ id: 'n5', turn: 1, title: '确认蓝基线', status: 'DONE' }] },
+      { id: 'ch-attn', title: '设定定时任务失败', repoRoot: '/repo/p1', updatedAt: nowMs - 900, turnCount: 1, nodes: [{ id: 'n6', turn: 1, title: '定时报错', status: 'ERRORED' }] },
+      { id: 'ch-dc', title: '提醒方案拍板', repoRoot: '/repo/p1', updatedAt: nowMs - 800, turnCount: 1, nodes: [{ id: 'n7', turn: 1, title: '选提醒方案', status: 'DONE', decisionChoices: [{ question: '怎么提醒？', chosen: '关掉全部', rejected: ['保留周报'] }] }] },
+      { id: 'ch-pr', title: 'Gmail 插件 PR #99', repoRoot: '/repo/p1', updatedAt: nowMs - 700, turnCount: 1, nodes: [{ id: 'n8', turn: 1, title: 'Merged PR #99', status: 'DONE' }] }
+    ];
+    const foldedVm = gCore.buildGlobalBoardViewModel(choreSessions, { scope: 'all', filter: 'all', includeChores: false, nowMs });
+    assert.equal(foldedVm.globalStats.choreCount, 3, 'Classifies exactly 3 safe utility chore sessions');
+    assert.equal(foldedVm.globalStats.mainCount, 5, 'Keeps main, attention, decisionChoices, and PR sessions');
+    assert.equal(foldedVm.blocks.length, 5, 'Default includeChores=false folds 3 chores out of canvas');
+    assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-attn'), 'Never hides attention chore');
+    assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-dc'), 'Never hides chore with decisionChoices');
+    assert(foldedVm.blocks.some((b) => b.sourceSessionId === 'ch-pr'), 'Never hides chore referencing PR #');
+    assert.equal(foldedVm.choreSessions.length, 3, 'Exposes folded choreSessions metadata');
+    const expandedVm = gCore.buildGlobalBoardViewModel(choreSessions, { scope: 'all', filter: 'all', includeChores: true, nowMs });
+    assert.equal(expandedVm.blocks.length, 8, 'includeChores=true restores all sessions');
+
+    // High-signal conclusions lens (isKeyConclusionNode)
+    const concNodes = [
+      { id: 'c1', turn: 1, title: '普通闲聊', question: '这个怎么看？', conclusion: '大概是这样。' },
+      { id: 'c2', turn: 2, title: '纯操作', conclusion: '已改好样式。', stepKind: 'action' },
+      { id: 'c3', turn: 3, title: '关键决策', conclusion: '仅做思维链', stepKind: 'decision' },
+      { id: 'c4', turn: 4, title: '有验证结论', conclusion: '7/7 PASS', verifiedByCommand: true },
+      { id: 'c5', turn: 5, title: '用户拍板', decisionChoices: [{ question: '选哪个', chosen: 'A', rejected: ['B'] }] },
+      { id: 'c6', turn: 6, title: '用户置顶', conclusion: '记住这条', pinned: true },
+      { id: 'c7', turn: 7, title: '转向', conclusion: '换思路', why: '原方案过重' },
+      { id: 'c8', turn: 8, title: '关键发现', conclusion: '定位根因', stepKind: 'finding' }
+    ];
+    assert.equal(olCore.isKeyConclusionNode(concNodes[0]), false, 'Plain Q&A reply excluded from key conclusions');
+    assert.equal(olCore.isKeyConclusionNode(concNodes[1]), false, 'Unverified action reply excluded from key conclusions');
+    assert.equal(olCore.buildOutlineStats(concNodes).conclusionsCount, 6, 'Stats count only high-signal conclusions');
+    const concMd = olCore.toMarkdown({ title: 'T', nodes: concNodes }, 'conclusions');
+    assert(!concMd.includes('普通闲聊') && !concMd.includes('纯操作') && concMd.includes('关键决策') && concMd.includes('有验证结论'), 'conclusions Markdown filters out low-signal replies');
+
+    // Controller wiring check
+    const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
+    assert(ctrlSrc.includes('data-g-chores') && ctrlSrc.includes('autoExpandedGlobalScope'), 'Controller wires chore toggle and sparse-workspace auto-expand');
+  }
+
   // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt
   const oldSummary = gDisc.buildGlobalSessionSummary({
     conversationId: 'old-1',

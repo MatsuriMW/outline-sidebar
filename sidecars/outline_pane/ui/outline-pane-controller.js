@@ -422,6 +422,9 @@
         globalScope: IS_SIDEBAR_BOARD ? 'all' : 'workspace',
         globalTimeWindow: IS_SIDEBAR_BOARD ? '7d' : 'today',
         globalFilter: 'all',
+        globalIncludeChores: false,
+        userChoseGlobalScope: false,
+        autoExpandedGlobalScope: false,
         railOpen: IS_SIDEBAR_BOARD,
         globalBoard: null,
         globalMarkdown: '',
@@ -592,7 +595,7 @@
       }
 
       function getGlobalCacheKey() {
-        return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
+        return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.globalIncludeChores ? 1 : 0}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
       }
 
       // Invariant: state.nodes is always replaced as a fresh array reference on updates, never mutated in place.
@@ -619,11 +622,22 @@
         const openCtx = computeActiveOpenCtx(nodes);
         const hasActiveOpenItems = (n) => isOpenItemsActiveLocal(n, openCtx);
 
+      function isKeyConclusionNode(node) {
+        if (!node || node.isTopicGroup) return false;
+        if (node.pinned || (Number(node.importance) || 0) > 0) return true;
+        if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
+        const sk = String(node.stepKind || '').trim().toLowerCase();
+        if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
+        if (typeof node.why === 'string' && node.why.trim()) return true;
+        if (node.conclusion && node.verifiedByCommand) return true;
+        return false;
+      }
+
         for (const n of nodes) {
           if (!n || n.isTopicGroup) continue;
           nonGroupCount += 1;
           if (isQuestionNode(n)) qaCount += 1;
-          if (n.question || n.conclusion) concCount += 1;
+          if (isKeyConclusionNode(n)) concCount += 1;
           const effSt = getEffectiveStatus(n);
           if (
             n.isStale ||
@@ -642,7 +656,7 @@
           for (const n of nodes) {
             if (!n) continue;
             if (isQuestionNode(n)) qaCount += 1;
-            if (n.question || n.conclusion) concCount += 1;
+            if (isKeyConclusionNode(n)) concCount += 1;
             const effSt = getEffectiveStatus(n);
             if (
               n.isStale ||
@@ -980,6 +994,7 @@
             filter: state.globalFilter,
             lang: state.lang
           });
+          if (state.globalIncludeChores) qs.set('includeChores', '1');
           if (state.conversationId) qs.set('conversationId', state.conversationId);
           const ws = state.workspace || state.hostWorkspaceRoot || '';
           if (ws) qs.set('workspace', ws);
@@ -995,6 +1010,21 @@
           }
           if (data && data.ok && data.value) {
             const val = data.value;
+            const totalSess = (val.board && val.board.globalStats && val.board.globalStats.totalSessions) || 0;
+            if (
+              !state.userChoseGlobalScope &&
+              !state.autoExpandedGlobalScope &&
+              state.globalScope === 'workspace' &&
+              state.viewMode === 'global' &&
+              totalSess < 3
+            ) {
+              state.autoExpandedGlobalScope = true;
+              state.globalScope = 'all';
+              state.globalLoading = false;
+              showToast(t().globalAutoExpandedAll);
+              void fetchGlobalOutline();
+              return;
+            }
             state.globalBoard = val.board || null;
             state.globalMarkdown = val.markdown || '';
             state.globalPartialSync = Boolean(val.partialSync);
@@ -1161,6 +1191,9 @@
           `  <button type="button" class="global-pill-btn${state.globalFilter === 'all' ? ' active' : ''}" data-g-filter="all">${escapeHtml(i18n.globalFilterAll)}</button>`,
           `  <button type="button" class="global-pill-btn is-warn${state.globalFilter === 'attention' ? ' active' : ''}" data-g-filter="attention">${escapeHtml(i18n.globalFilterAttention)}${st.attentionCount ? ` ${st.attentionCount}` : ''}</button>`,
           `</div>`,
+          st.choreCount > 0 && state.globalFilter === 'all'
+            ? `<button type="button" class="global-pill-btn${state.globalIncludeChores ? ' active' : ''}" data-g-chores="1">${escapeHtml(i18n.globalChoresToggle)} ${st.choreCount}</button>`
+            : '',
           `<span class="global-stat-badge">${escapeHtml(countText)}</span>`,
           state.globalPartialSync ? `<span class="global-partial-badge">${escapeHtml(i18n.globalPartialSync)}</span>` : '',
           `<span style="flex:1;min-width:2px;"></span>`,
@@ -2205,7 +2238,15 @@
           if (!hay.includes(q)) return false;
         }
         if (state.lens === 'qa') return isQuestionNode(node);
-        if (state.lens === 'conclusions') return Boolean(node.question || node.conclusion);
+        if (state.lens === 'conclusions') {
+          if (node.isTopicGroup) return false;
+          if (node.pinned || (Number(node.importance) || 0) > 0) return true;
+          if (Array.isArray(node.decisionChoices) && node.decisionChoices.length > 0) return true;
+          const sk = String(node.stepKind || '').trim().toLowerCase();
+          if (sk === 'decision' || sk === 'pivot' || sk === 'finding') return true;
+          if (typeof node.why === 'string' && node.why.trim()) return true;
+          return Boolean(node.conclusion && node.verifiedByCommand);
+        }
         if (state.lens === 'open') {
           if (node.isStale) return true;
           const effSt = getEffectiveStatus(node);
@@ -3009,11 +3050,19 @@
         const gScopeEl = e.target.closest('[data-g-scope]');
         if (gScopeEl) {
           const next = gScopeEl.getAttribute('data-g-scope');
+          state.userChoseGlobalScope = true;
           if (next && next !== state.globalScope) {
             state.globalScope = next;
             void fetchGlobalOutline();
             renderGlobalFilterBar();
           }
+          return;
+        }
+        const gChoresEl = e.target.closest('[data-g-chores]');
+        if (gChoresEl) {
+          state.globalIncludeChores = !state.globalIncludeChores;
+          void fetchGlobalOutline();
+          renderGlobalFilterBar();
           return;
         }
         const gTimeEl = e.target.closest('[data-g-time]');
