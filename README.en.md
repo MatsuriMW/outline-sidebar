@@ -35,7 +35,7 @@ All four active clients share the same 3-level cognitive outline, read-only Thou
 
 | Client | Version | Host-Specific Capabilities | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.10.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`) with drill-in/return, explicit cross-session **Link threads**, double-click direct chat jump | [Install](#google-antigravity) |
+| **Google Antigravity** | `v1.10.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`) with drill-in/return, explicit cross-session **Link threads**, global-board double-click direct chat jump | [Install](#google-antigravity) |
 | **OpenAI Codex Desktop** | `v1.7.0` | MCP Apps sidebar, manual or optional hook-based automatic session binding, subagent branch tree, double-click snippet copy for `Cmd+F` / `Ctrl+F` | [Install](#openai-codex-desktop) |
 | **WorkBuddy Desktop** | `v1.6.0` | Native right-panel tab, automatic active-session binding, native composer quote pills, noise-free transcript filtering | [Install](#workbuddy-desktop) |
 | **DeepSeek Harness** | `v1.13.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, double-click scroll & highlight in chat | [Install](#deepseek-harness) |

@@ -35,7 +35,7 @@ Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的认知目录与
 
 | 客户端 | 当前版本 | 宿主特色能力 | 跳转 |
 |---|---|---|---|
-| **Google Antigravity** | `v1.10.0` | Per-conversation 官方 Sidecar、左侧栏全屏白板（`/board`）与跨会话钻入返回、显式跨会话「串联脉络」、双击直跳原对话 | [安装](#google-antigravity) |
+| **Google Antigravity** | `v1.10.0` | Per-conversation 官方 Sidecar、左侧栏全屏白板（`/board`）与跨会话钻入返回、显式跨会话「串联脉络」、全局白板双击直跳原对话 | [安装](#google-antigravity) |
 | **OpenAI Codex Desktop** | `v1.7.0` | MCP Apps 侧栏、手动绑定或可选辅助钩子自动绑定、子代理分支树、双击复制定位片段配合 `Cmd+F` / `Ctrl+F` | [安装](#openai-codex-desktop) |
 | **WorkBuddy Desktop** | `v1.6.0` | 原生右侧面板标签页、自动绑定当前会话、点击「引用」插入原生输入框引用标签、过滤无关系统文本 | [安装](#workbuddy-desktop) |
 | **DeepSeek Harness** | `v1.13.0` | 原生右侧栏标签页、全屏打开会话时自动展开右侧栏并进入白板、双击直接滚动到聊天原消息并高亮 | [安装](#deepseek-harness) |
