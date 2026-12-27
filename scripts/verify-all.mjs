@@ -6447,6 +6447,117 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(aggShared[0].evidence, 'a.mjs +3', 'Aggregated evidence label shows first basename + remaining count');
   assert(!aggVm.blocks[0].title.includes('`'), 'Global block titles strip raw backticks');
 
+  // 8g-v2. Thought-chain V2: ask_question decisionChoices pipeline, zero-LLM title purification,
+  //        isWaitingStub demotion, evidenceLinks priority/post-filter cap, and V2 Refine serialization/prompt
+  {
+    const agyP = await importRel('lib/parsers/agy-transcript.mjs');
+    const tb = await importRel('lib/turn-builder.mjs');
+    const olCore = await importRel('lib/outline-core.mjs');
+    const qs = [
+      { question: '全局白板怎么处理冲突红线？', options: ['(Recommended) 拆双视图', '彻底只做思维链'] },
+      { question: '画布如何组织？', options: ['(Recommended) 打破会话框', '保留每会话一框'] }
+    ];
+    const aqResText = 'Created At: 2026-12-27T18:27:44+08:00\nCompleted At: 2026-12-27T18:29:08+08:00\nDuration: 1m24s\nA1: 彻底只做思维链\nA2: 保留每会话一框';
+    const dcs = agyP.extractAskQuestionDecisions(qs, aqResText);
+    assert.equal(dcs.length, 2, 'Extracts both answered ask_question decisions');
+    assert.equal(dcs[0].chosen, '彻底只做思维链');
+    assert.deepEqual(dcs[0].rejected, ['拆双视图'], 'Strips (Recommended) prefix and captures rejected option');
+    assert.equal(dcs[1].chosen, '保留每会话一框');
+    assert.deepEqual(dcs[1].rejected, ['打破会话框']);
+
+    const aqLog = [
+      JSON.stringify({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '我想看我自己的思维链' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', source: 'MODEL', content: '请拍板', tool_calls: [{ name: 'ask_question', args: { questions: JSON.stringify(qs) } }] }),
+      JSON.stringify({ type: 'GENERIC', source: 'MODEL', status: 'DONE', content: aqResText }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', source: 'MODEL', content: '已按你的选择重构完成。' })
+    ].join('\n');
+    const aqMsgs = agyP.parseAntigravityTranscript(aqLog);
+    const aqTurns = tb.buildNodesFromMessages(aqMsgs);
+    assert.equal(aqTurns.length, 1);
+    assert.equal(aqTurns[0].decisionChoices.length, 2, 'buildNodesFromMessages preserves decisionChoices');
+
+    const aqBoard = boardCore.deriveBoardViewModel(aqTurns, null, { refined: false });
+    assert.equal(aqBoard.cards[0].stepKind, 'decision', 'decisionChoices upgrades fallback stepKind to decision');
+    assert(aqBoard.cards[0].why.includes('彻底只做思维链') && aqBoard.cards[0].why.includes('拆双视图'), 'Fallback why reflects chosen and rejected');
+
+    const aqSess = { nodes: aqTurns.map((t) => ({ ...t })) };
+    const refinedNodes = olCore.buildNodesFromTopics([{ title: '纯化思维链', phase: 'decide', children: [{ title: '确立纯思维链与单会话框', sourceTurns: [1], status: 'DONE', stepKind: 'decision' }] }]);
+    olCore.applyGeneratedOutline(aqSess, refinedNodes, true, { transcriptTurns: aqTurns });
+    const mergedL1 = aqSess.nodes.find((n) => !n.isTopicGroup);
+    assert.equal(mergedL1.decisionChoices.length, 2, 'applyGeneratedOutline preserves decisionChoices');
+    assert(mergedL1.why.includes('否决'), 'applyGeneratedOutline fills why from decisionChoices when omitted by LLM');
+
+    const aqGlobalVm = gCore.buildGlobalBoardViewModel([
+      { id: 'v2-s1', title: 'S1', repoRoot: '/repo/v2', updatedAt: nowMs - 1000, nodes: aqSess.nodes },
+      { id: 'v2-s2', title: 'S2', repoRoot: '/repo/v2', updatedAt: nowMs, nodes: [{ id: 'n1', turn: 1, title: 'Follow-up', status: 'DONE' }] }
+    ], { scope: 'all', nowMs });
+    assert.equal(aqGlobalVm.cards[0].stepKind, 'decision');
+    const aqSynIn = gCore.buildGlobalSynthesisInput(aqGlobalVm);
+    assert(aqSynIn.sessions[0].hypothesesAndRejected.some((s) => s.includes('rejected: 拆双视图')), 'Layer 3 receives rejected ask_question option');
+    assert(aqSynIn.sessions[0].conclusions.some((s) => s.includes('chosen: 彻底只做思维链')), 'Layer 3 receives chosen ask_question option');
+
+    // Zero-LLM title purification & WAITING_STUB_RE guard
+    const pureTurns = tb.buildNodesFromMessages([
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'https://x.com/example/status/123456' }], createdAt: nowMs - 5000 },
+      { role: 'assistant', content: [{ type: 'text', text: '已通过 Ego Lite 完整阅读推文指向的原文 排版与字体指南，整理出五项可落地的间距改进。' }], createdAt: nowMs - 4000 },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '继续啊' }], createdAt: nowMs - 3000 },
+      { role: 'assistant', content: [{ type: 'text', text: '实机 E2E 测出 2 个真实缺陷并定位根因。' }], createdAt: nowMs - 2000 },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '好了吗？做完' }], createdAt: nowMs - 1500 },
+      { role: 'assistant', content: [{ type: 'text', text: '正在等待云端 CI 与 Gemini 复审结果。' }], createdAt: nowMs - 1000 }
+    ]);
+    assert(pureTurns[0].title.includes('排版与字体指南') && !pureTurns[0].title.startsWith('https://'), `Bare URL title purified: ${pureTurns[0].title}`);
+    assert(pureTurns[1].title.includes('实机 E2E 测出 2 个真实缺陷'), `Short nudge title purified: ${pureTurns[1].title}`);
+    assert.equal(pureTurns[2].isWaitingStub, true, 'Waiting-only turn flagged isWaitingStub');
+    assert.equal(pureTurns[2].title, '好了吗？做完', 'Waiting stub conclusion does not overwrite title');
+
+    // Waiting stub demoted below real findings/decisions in global milestones
+    const msCards = gCore.projectSessionMilestones({
+      id: 'ms-1',
+      title: 'MS',
+      nodes: [
+        { id: 'm1', turn: 1, title: 'Start', status: 'DONE' },
+        { id: 'm2', turn: 2, title: 'Wait CI', status: 'DONE', isWaitingStub: true },
+        { id: 'm3', turn: 3, title: 'Wait CI 2', status: 'DONE', isWaitingStub: true },
+        { id: 'm4', turn: 4, title: 'Wait CI 3', status: 'DONE', isWaitingStub: true },
+        { id: 'm5', turn: 5, title: 'Real Finding', status: 'DONE', stepKind: 'finding', conclusion: 'Found bug' },
+        { id: 'm6', turn: 6, title: 'Real Decision', status: 'DONE', decisionChoices: [{ question: 'Q', chosen: 'A', rejected: ['B'] }] },
+        { id: 'm7', turn: 7, title: 'End', status: 'DONE' }
+      ]
+    }, 5);
+    assert(msCards.some((c) => c.sourceNodeId === 'm5') && msCards.some((c) => c.sourceNodeId === 'm6'), 'Global milestones keep finding & decisionChoices');
+    assert(!msCards.some((c) => c.sourceNodeId === 'm2' || c.sourceNodeId === 'm3'), 'Waiting stubs demoted out of middle milestone slots');
+
+    // PR #72 Gemini review suggestion #1: evidenceLinks prioritizes lineage/ref_handoff and caps post-filter
+    const manyShared = Array.from({ length: 10 }, (_, idx) => ({
+      id: `ev-s-${idx}`,
+      title: `S${idx}`,
+      repoRoot: '/repo/ev',
+      updatedAt: nowMs - (20 - idx) * 60_000,
+      nodes: [
+        {
+          id: `n-${idx}`,
+          turn: 1,
+          title: idx >= 8 ? 'Follow up PR #77' : 'Work',
+          status: idx >= 8 ? 'ERRORED' : 'DONE',
+          touchedFiles: Array.from({ length: 10 }, (__, j) => `shared-${Math.min(idx, j)}.mjs`)
+        }
+      ]
+    }));
+    const evAllVm = gCore.buildGlobalBoardViewModel(manyShared, { scope: 'all', filter: 'all', nowMs });
+    assert(evAllVm.evidenceLinks.length <= 16, 'evidenceLinks capped at 16');
+    assert(evAllVm.evidenceLinks.some((l) => l.type === 'ref_handoff' && l.evidence === 'PR #77'), 'ref_handoff prioritized ahead of shared_files');
+    const evAttnVm = gCore.buildGlobalBoardViewModel(manyShared, { scope: 'all', filter: 'attention', nowMs });
+    assert(evAttnVm.evidenceLinks.some((l) => l.type === 'ref_handoff' && l.evidence === 'PR #77'), 'Post-filter attention view keeps ref_handoff between visible attention sessions');
+
+    // Refine serialization carries decisions/waitingOnly and prompt teaches V2 cognitive-unit rules
+    const ser = JSON.parse(refCore.serializeSessionForRefine(aqTurns.concat([pureTurns[2]])));
+    assert(Array.isArray(ser[0].decisions) && ser[0].decisions[0].rejected[0] === '拆双视图', 'Refine input includes ask_question decisions');
+    assert.equal(ser[1].waitingOnly, true, 'Refine input tags waitingOnly turn');
+    const refInstr = refCore.buildRefineSystemInstructions({ compactSchema: true });
+    assert(refInstr.includes('MERGE consecutive routine execution') && refInstr.includes('unrelated ops interruptions') && refInstr.includes('judgment/outcome propositions'), 'Refine instructions encode V2 cognitive-unit rules');
+    assert(refInstr.includes('NEVER merge or omit `isUserQuestion`'), 'Refine instructions protect user questions and decisions');
+  }
+
   // 8h. buildGlobalSessionSummary prefers explicit activityAt over refreshed session.updatedAt
   const oldSummary = gDisc.buildGlobalSessionSummary({
     conversationId: 'old-1',

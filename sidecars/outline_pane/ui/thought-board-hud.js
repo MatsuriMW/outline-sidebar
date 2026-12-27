@@ -289,6 +289,15 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     if (card.conclusion) {
       metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.concLabel)}</span><span class="board-insp-val">${escapeHtml(card.conclusion)}</span></div>`);
     }
+    if (Array.isArray(card.decisionChoices) && card.decisionChoices.length > 0) {
+      for (const dc of card.decisionChoices.slice(0, 2)) {
+        if (!dc || !dc.chosen) continue;
+        metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.zh ? '拍板' : 'Chosen')}</span><span class="board-insp-val">${escapeHtml(dc.chosen)}</span></div>`);
+        if (Array.isArray(dc.rejected) && dc.rejected.length > 0) {
+          metaRows.push(`<div class="board-insp-line is-why"><span class="board-insp-key">${escapeHtml(l.zh ? '否决' : 'Rejected')}</span><span class="board-insp-val">${escapeHtml(dc.rejected.join(' / '))}</span></div>`);
+        }
+      }
+    }
     if (card.why) {
       metaRows.push(`<div class="board-insp-line is-why"><span class="board-insp-key">${escapeHtml(l.whyLabel)}</span><span class="board-insp-val">${escapeHtml(card.why)}</span></div>`);
     } else if (card.reasoningPreview) {

@@ -7189,9 +7189,23 @@
                 ),
                 h('button', { type: 'button', className: 'dsh-ol-board-iclose', 'aria-label': i18n.close, onClick: () => setSelectedId(null) }, '×')
               ),
-              selCard.conclusion || selCard.why || selCard.reasoningPreview
+              selCard.conclusion || (Array.isArray(selCard.decisionChoices) && selCard.decisionChoices.length > 0) || selCard.why || selCard.reasoningPreview
                 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px' } },
                     selCard.conclusion ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardConcLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.conclusion)) : null,
+                    ...(Array.isArray(selCard.decisionChoices)
+                      ? selCard.decisionChoices.slice(0, 2).flatMap((dc, dci) => {
+                          if (!dc || !dc.chosen) return [];
+                          const rows = [
+                            h('div', { key: `dc-c-${dci}`, className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.isZh ? '拍板' : 'Chosen'), h('span', { className: 'dsh-ol-board-ival' }, dc.chosen))
+                          ];
+                          if (Array.isArray(dc.rejected) && dc.rejected.length > 0) {
+                            rows.push(
+                              h('div', { key: `dc-r-${dci}`, className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.isZh ? '否决' : 'Rejected'), h('span', { className: 'dsh-ol-board-ival' }, dc.rejected.join(' / ')))
+                            );
+                          }
+                          return rows;
+                        })
+                      : []),
                     selCard.why
                       ? h('div', { className: 'dsh-ol-board-iline why' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardWhyLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.why))
                       : selCard.reasoningPreview
