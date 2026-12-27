@@ -21,6 +21,12 @@
   padding: 7px 10px 6px 11px;
   border-left: 3px solid var(--card-st-color, var(--blk-fg, var(--border-strong)));
 }
+.board-viewport.is-zoom-mid .board-card.is-goal-card {
+  border-left-color: var(--b-teal);
+}
+.board-viewport.is-zoom-mid .board-card.is-goal-card .board-step-chip {
+  display: inline-flex;
+}
 .board-viewport.is-zoom-mid .board-card.is-selected {
   border-left-color: var(--tone-warn);
 }
@@ -62,6 +68,7 @@
   min-height: 22px;
   align-items: flex-start;
 }
+.board-viewport.is-zoom-overview .board-block-goal,
 .board-viewport.is-zoom-overview .board-block-idx,
 .board-viewport.is-zoom-overview .board-phase-pill,
 .board-viewport.is-zoom-overview .board-block-range,
@@ -100,6 +107,10 @@
   padding: 6px 11px 6px 12px;
   justify-content: center;
   border-left: 4px solid var(--card-st-color, var(--blk-fg, var(--border-strong)));
+}
+.board-viewport.is-zoom-overview .board-card.is-goal-card:not(.is-selected) {
+  border-left: 4px solid var(--b-teal);
+  background: color-mix(in srgb, var(--bg) 89%, var(--b-teal-tint));
 }
 .board-viewport.is-zoom-overview .board-card.is-selected {
   border-left-color: var(--tone-warn);
@@ -213,6 +224,7 @@
   font-size: clamp(14px, calc(8.5px / var(--board-zoom, 0.43)), 18px);
   line-height: 1.18;
 }
+.board-viewport.is-zoom-macro .board-block-goal,
 .board-viewport.is-zoom-macro .board-card-decision,
 .board-viewport.is-zoom-macro .board-edge-label:not(.is-edge-active):not(.is-hover-lineage) { display: none; }
 .board-viewport.is-zoom-macro .board-out-sec.is-out-open { display: none; }

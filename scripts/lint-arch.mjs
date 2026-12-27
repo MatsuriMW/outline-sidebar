@@ -858,7 +858,7 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
-const TITLE_SELECTOR_RE = /(?:\.(?:board-block-title|board-block-ws|board-card-title|board-out-text|board-insp-title|board-switcher-title|board-rail-tip-title|board-rail-tip-ws|board-scrub-title|board-crumb-seg|node-title|session-title|artifact-title|ab-title|status-picker-title|dsh-ol-board-btitle|dsh-ol-board-bws|dsh-ol-board-ctitle|dsh-ol-board-otext|dsh-ol-board-ititle|dsh-ol-board-swtitle|dsh-ol-board-rtiptitle|dsh-ol-board-rtipws|dsh-ol-board-scrubtitle|dsh-ol-board-cseg|dsh-ol-ntitle|dsh-ol-title|dsh-ol-ab-title|dsh-ol-sttitle)(?![a-zA-Z0-9_-])|\.(?:ol-sessions|dsh-ol-sessions)\s+span(?![a-zA-Z0-9_-]))/;
+const TITLE_SELECTOR_RE = /(?:\.(?:board-block-title|board-block-ws|board-block-goal-text|board-card-title|board-out-text|board-insp-title|board-switcher-title|board-ov-goal-text|board-sw-inline-goal|board-rail-tip-title|board-rail-tip-ws|board-rail-tip-goal|board-scrub-title|board-crumb-seg|node-title|session-title|artifact-title|ab-title|status-picker-title|dsh-ol-board-btitle|dsh-ol-board-bws|dsh-ol-board-bgoal-txt|dsh-ol-board-ctitle|dsh-ol-board-otext|dsh-ol-board-ititle|dsh-ol-board-swtitle|dsh-ol-board-ovgoal-txt|dsh-ol-board-igoal|dsh-ol-board-rtiptitle|dsh-ol-board-rtipws|dsh-ol-board-rtipgoal|dsh-ol-board-scrubtitle|dsh-ol-board-cseg|dsh-ol-ntitle|dsh-ol-title|dsh-ol-ab-title|dsh-ol-sttitle)(?![a-zA-Z0-9_-])|\.(?:ol-sessions|dsh-ol-sessions)\s+span(?![a-zA-Z0-9_-]))/;
 
 function scanNoTitleTruncation(errs, label, cssText) {
   const clean = String(cssText || "").replace(/\/\*[\s\S]*?\*\//g, "");
