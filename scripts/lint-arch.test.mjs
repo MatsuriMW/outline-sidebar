@@ -432,6 +432,16 @@ test("Shift Left rules enforce AGY README drift, stdin error guards, directives,
     );
     const hudOkErrs = checkPanelAssemblerManifest(tmp);
     assert.ok(!hudOkErrs.some((e) => e.includes("dsh-board-hud-model-mirror")));
+    // 7. dsh/dsh-client.js board-auto-refine mirror check
+    fs.writeFileSync(path.join(tmp, "lib/browser/board-auto-refine.mjs"), "export const GLOBAL_AUTO_REFINE_COOLDOWN_MS = 180000;\nexport function shouldAutoRefineSingleBoard() { return false; }\n");
+    const arDriftErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(arDriftErrs.some((e) => e.includes("dsh-board-auto-refine-mirror")));
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-client.js"),
+      "    function createLivePanel() {\n      return 1;\n    }\n    const HUD_TONE_COLORS = { ok: '#7eb598' };\n    function getHudToneColor(t) { return t; }\n    const GLOBAL_AUTO_REFINE_COOLDOWN_MS = 180000;\n    function shouldAutoRefineSingleBoard() { return false; }\n",
+    );
+    const arOkErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(!arOkErrs.some((e) => e.includes("dsh-board-auto-refine-mirror")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

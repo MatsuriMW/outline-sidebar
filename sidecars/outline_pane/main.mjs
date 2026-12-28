@@ -74,6 +74,7 @@ let cachedGlobalDiscover = null;
 let cachedGlobalDirs = '';
 const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
 const globalPayloadCache = createLruCache(16);
+const globalSynthesizeInFlight = new Map();
 
 function statFileSigSafe(filePath) {
   try {
@@ -226,8 +227,21 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
     try {
       const cur = handleGlobalOutlineGet({ ...data, filter: 'all', forceSync: true }, fallbackConvId);
       const vm = cur.body && cur.body.value && cur.body.value.board;
-      await synthesizeGlobalSessionsWithModel(vm, { storeDir, scopeKey: vm && vm.scopeKey });
-      globalPayloadCache.clear();
+      const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
+      if (globalSynthesizeInFlight.has(resolvedScopeKey)) {
+        await globalSynthesizeInFlight.get(resolvedScopeKey);
+        return handleGlobalOutlineGet(data, fallbackConvId);
+      }
+      const task = synthesizeGlobalSessionsWithModel(vm, { storeDir, scopeKey: resolvedScopeKey })
+        .then((res) => {
+          globalPayloadCache.clear();
+          return res;
+        })
+        .finally(() => {
+          globalSynthesizeInFlight.delete(resolvedScopeKey);
+        });
+      globalSynthesizeInFlight.set(resolvedScopeKey, task);
+      await task;
       return handleGlobalOutlineGet(data, fallbackConvId);
     } catch (err) {
       return { status: 400, body: { ok: false, error: String((err && err.message) || err) } };

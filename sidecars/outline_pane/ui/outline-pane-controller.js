@@ -385,6 +385,7 @@
         ruler: null,
         flow: null,
         board: null,
+        lastLiveTurn: null,
         viewMode: IS_SIDEBAR_BOARD ? 'global' : detectDefaultViewMode(),
         userChoseViewMode: IS_SIDEBAR_BOARD,
         drilledSessionId: '',
@@ -541,10 +542,18 @@
       const globalBoardCache = new Map();
       let panelIntersecting = typeof IntersectionObserver !== 'function';
       const panelVisible = () => panelIntersecting && document.visibilityState === 'visible';
+      const boardAutoRefine = window.__OUTLINE_BOARD_AUTO_REFINE__.createBoardAutoRefineController({
+        storage: typeof localStorage !== 'undefined' ? localStorage : null
+      });
       const livePanel = window.__OUTLINE_LIVE_PANEL__.createLivePanel({
         visible: panelVisible,
         busy: () => state.busy || state.refining,
-        refine: (auto) => handleRefineClick(false, auto),
+        refine: (auto) => {
+          if (state.conversationId && auto && Number.isInteger(auto.turn)) {
+            boardAutoRefine.markSingleBoardAttempted(state.conversationId, auto.turn);
+          }
+          return handleRefineClick(false, auto);
+        },
         control: (conversationId, auto, cancel) => {
           void apiFetch('/api/action', {
             method: 'POST', keepalive: cancel, headers: { 'Content-Type': 'application/json' },
@@ -552,6 +561,20 @@
           }).catch(() => {});
         }
       });
+      let pendingGlobalAutoRefineOnEntry = false;
+      let wasHiddenInGlobalBoard = false;
+
+      function observeLiveAndBoardAutoRefine(convId, liveTurn) {
+        if (!convId || !liveTurn) return;
+        const decision = boardAutoRefine.evaluateSingleBoard({
+          sessionId: convId,
+          viewMode: state.viewMode,
+          visible: panelVisible(),
+          refining: state.refining,
+          liveTurn
+        });
+        livePanel.observe(convId, liveTurn, decision.shouldRefine ? { allowExisting: true } : undefined);
+      }
 
       function getGlobalCacheKey() {
         return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.globalIncludeChores ? 1 : 0}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
@@ -672,6 +695,7 @@
           state.ruler = null;
           state.flow = null;
           state.board = null;
+          state.lastLiveTurn = null;
           state.viewMode = IS_SIDEBAR_BOARD
             ? (state.drilledSessionId === cleanId ? 'board' : 'global')
             : detectDefaultViewMode();
@@ -709,7 +733,8 @@
           state.drilledSessionId = '';
           stopLivePoll();
           render();
-          void fetchGlobalOutline();
+          if (panelVisible()) void enterGlobalView({ triggerAutoRefine: true });
+          else wasHiddenInGlobalBoard = true;
           return;
         }
         loadBoundOutline(initialPayload);
@@ -903,6 +928,25 @@
         requestAnimationFrame(() => thoughtBoard?.focusBlock(id, { expand: true, pulse: true }));
       });
 
+      function enterGlobalView({ triggerAutoRefine = true } = {}) {
+        if (triggerAutoRefine) pendingGlobalAutoRefineOnEntry = true;
+        return fetchGlobalOutline(false);
+      }
+
+      function maybeAutoRefineGlobalEntry() {
+        if (state.viewMode !== 'global' || !panelVisible()) return false;
+        const totalSessions =
+          (state.globalBoard && state.globalBoard.globalStats && state.globalBoard.globalStats.totalSessions) || 0;
+        const canSynthesize = state.globalHost === 'agy' && totalSessions >= 2;
+        const decision = boardAutoRefine.consumeGlobalEntryAutoRefine({
+          canSynthesize,
+          isSynthesizing: state.globalSynthesizing
+        });
+        if (!decision.shouldRefine) return false;
+        void handleGlobalSynthesize({ auto: true });
+        return true;
+      }
+
       async function fetchGlobalOutline(quiet = false) {
         if (state.globalLoading) return;
         const gKey = getGlobalCacheKey();
@@ -918,6 +962,8 @@
           if (state.viewMode === 'global') render();
         }
         state.globalLoading = true;
+        let didAutoExpand = false;
+        let fetchOk = false;
         if (!quiet) renderGlobalFilterBar();
         try {
           const qs = new URLSearchParams({
@@ -935,12 +981,14 @@
           const data = await res.json();
           if (gKey !== getGlobalCacheKey()) return;
           if (data && data.ok && data.unchanged) {
+            fetchOk = true;
             if (cachedSnap && data.globalSig) {
               cachedSnap.sig = data.globalSig;
             }
             return;
           }
           if (data && data.ok && data.value) {
+            fetchOk = true;
             const val = data.value;
             const totalSess = (val.board && val.board.globalStats && val.board.globalStats.totalSessions) || 0;
             if (
@@ -953,6 +1001,7 @@
               state.autoExpandedGlobalScope = true;
               state.globalScope = 'all';
               state.globalLoading = false;
+              didAutoExpand = true;
               showToast(t().globalAutoExpandedAll);
               void fetchGlobalOutline();
               return;
@@ -975,14 +1024,27 @@
           if (!quiet) showToast((err && err.message) || t().failed);
         } finally {
           state.globalLoading = false;
-          if (gKey !== getGlobalCacheKey() && state.viewMode === 'global') void fetchGlobalOutline();
-          else if (state.viewMode === 'global') render();
+          if (didAutoExpand) return;
+          if (gKey !== getGlobalCacheKey() && state.viewMode === 'global') {
+            void fetchGlobalOutline();
+            return;
+          }
+          if (pendingGlobalAutoRefineOnEntry && gKey === getGlobalCacheKey()) {
+            if (!fetchOk || state.viewMode !== 'global') {
+              pendingGlobalAutoRefineOnEntry = false;
+            } else if (panelVisible()) {
+              pendingGlobalAutoRefineOnEntry = false;
+              maybeAutoRefineGlobalEntry();
+            }
+          }
+          if (state.viewMode === 'global') render();
           else renderSessionRail();
         }
       }
 
-      async function handleGlobalSynthesize() {
+      async function handleGlobalSynthesize({ auto = false } = {}) {
         if (state.globalSynthesizing || state.globalHost !== 'agy') return;
+        if (!auto) boardAutoRefine.recordGlobalRefine();
         state.globalSynthesizing = true;
         state.globalSynthStartedAt = Date.now();
         if (state.globalSynthTimer) clearInterval(state.globalSynthTimer);
@@ -1000,6 +1062,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'synthesize',
+              ...(auto ? { auto: true } : {}),
               conversationId: state.conversationId || '',
               workspace: state.workspace || state.hostWorkspaceRoot || '',
               scope: state.globalScope,
@@ -1025,12 +1088,12 @@
               hasSynthesis: state.globalHasSynthesis,
               host: state.globalHost
             }, 8);
-            showToast(t().globalSynthesized);
-          } else {
+            if (!auto) showToast(t().globalSynthesized);
+          } else if (!auto || panelVisible()) {
             showToast((data && data.error) || t().failed);
           }
         } catch (err) {
-          showToast((err && err.message) || t().failed);
+          if (!auto || panelVisible()) showToast((err && err.message) || t().failed);
         } finally {
           if (state.globalSynthTimer) {
             clearInterval(state.globalSynthTimer);
@@ -1065,6 +1128,7 @@
         state.board = null;
         state.ruler = null;
         state.flow = null;
+        state.lastLiveTurn = null;
         state.refining = false;
         state.refineProgress = null;
         state.viewMode = 'global';
@@ -1104,8 +1168,9 @@
         el.innerHTML = out.html;
       }
 
-      function setViewMode(nextMode, { skipRender = false, userAction = true } = {}) {
+      function setViewMode(nextMode, { skipRender = false, userAction = true, autoRefineOnEntry = true } = {}) {
         const mode = nextMode === 'global' ? 'global' : nextMode === 'board' ? 'board' : 'tree';
+        const prevMode = state.viewMode;
         if (userAction) state.userChoseViewMode = true;
         if (mode === 'global') {
           state.railOpen = true;
@@ -1119,7 +1184,15 @@
           attentionRuler.closeZipperPopover();
         }
         if (mode === 'global') {
-          void fetchGlobalOutline();
+          void enterGlobalView({ triggerAutoRefine: Boolean(autoRefineOnEntry && (prevMode !== 'global' || skipRender)) });
+        } else {
+          pendingGlobalAutoRefineOnEntry = false;
+          if (mode === 'board' && state.conversationId && state.lastLiveTurn) {
+            observeLiveAndBoardAutoRefine(state.conversationId, state.lastLiveTurn);
+          }
+        }
+        if (prevMode === 'board' && mode !== 'board') {
+          livePanel.cancelPending();
         }
         if (!skipRender) render();
         if ((mode === 'board' || mode === 'global') && thoughtBoard && !skipRender) {
@@ -1769,7 +1842,10 @@
         if (payload.conversationId && state.conversationId && payload.conversationId !== state.conversationId) {
           return;
         }
-        if (!fromCache) livePanel.observe(state.conversationId, payload.liveTurn);
+        if (!fromCache) {
+          state.lastLiveTurn = payload.liveTurn || null;
+          observeLiveAndBoardAutoRefine(state.conversationId, state.lastLiveTurn);
+        }
         const localeChanged = applyHostLocale(payload.hostLocale, payload.hostLocaleExplicit);
         const updateChanged = syncUpdateStateFromResponse(payload);
         if (Array.isArray(payload.nodes)) {
@@ -2979,23 +3055,41 @@
       });
       function onVisibilityChange() {
         if (!panelVisible()) {
+          if (IS_SIDEBAR_BOARD && state.viewMode === 'global') wasHiddenInGlobalBoard = true;
           livePanel.stop();
           stopLivePoll();
           return;
         }
         if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
+          const isReentry = wasHiddenInGlobalBoard;
+          wasHiddenInGlobalBoard = false;
           const now = Date.now();
-          if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
+          if (isReentry) {
             lastFocusSyncAt = now;
-            void fetchGlobalOutline();
+            void enterGlobalView({ triggerAutoRefine: true });
+          } else {
+            if (pendingGlobalAutoRefineOnEntry && !state.globalLoading && state.globalBoard) {
+              pendingGlobalAutoRefineOnEntry = false;
+              maybeAutoRefineGlobalEntry();
+            }
+            if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
+              lastFocusSyncAt = now;
+              void fetchGlobalOutline();
+            }
           }
           stopLivePoll();
         } else if (state.conversationId) {
+          if (state.viewMode === 'global' && pendingGlobalAutoRefineOnEntry && !state.globalLoading && state.globalBoard) {
+            pendingGlobalAutoRefineOnEntry = false;
+            maybeAutoRefineGlobalEntry();
+          }
           const now = Date.now();
           if (!livePanel.bound(state.conversationId) || now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
             lastFocusSyncAt = now;
             idlePollStreak = 0;
             void fetchOutline(true, { useSince: true });
+          } else if (state.viewMode === 'board' && state.lastLiveTurn) {
+            observeLiveAndBoardAutoRefine(state.conversationId, state.lastLiveTurn);
           }
           startLivePoll();
         } else {
@@ -3025,7 +3119,8 @@
 
       if (IS_SIDEBAR_BOARD && state.viewMode === 'global') {
         render();
-        void fetchGlobalOutline();
+        if (document.visibilityState === 'visible') void enterGlobalView({ triggerAutoRefine: true });
+        else wasHiddenInGlobalBoard = true;
       } else if (state.conversationId) {
         if (searchParams.get('view') === 'global') setViewMode('global', { skipRender: true });
         loadBoundOutline();

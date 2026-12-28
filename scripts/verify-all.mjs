@@ -8282,4 +8282,223 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   console.log('USER_GOAL_HIGHLIGHT_VERIFY_PASSED');
 }
 
+// ---------------------------------------------------------------------------
+// Part N: Board auto-refine entry rules (3-min global cooldown + >3 turns single board)
+// ---------------------------------------------------------------------------
+{
+  const arMod = await importRel('lib/browser/board-auto-refine.mjs');
+  const arSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/board-auto-refine.mjs'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+  const dshSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8').replace(/\r\n/g, '\n');
+  const expectedArMirror = arSrc
+    .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice('export '.length))
+    .split('\n')
+    .map((l) => (l ? `    ${l}` : ''))
+    .join('\n');
+  assert(dshSrc.includes(expectedArMirror), 'DSH must mirror lib/browser/board-auto-refine.mjs verbatim');
+
+  const memMap = new Map();
+  const fakeStorage = {
+    getItem: (k) => (memMap.has(k) ? memMap.get(k) : null),
+    setItem: (k, v) => { memMap.set(k, String(v)); }
+  };
+  let clock = 1_700_000_000_000;
+  const ctrl1 = arMod.createBoardAutoRefineController({ storage: fakeStorage, now: () => clock });
+  assert.deepEqual(
+    ctrl1.consumeGlobalEntryAutoRefine({ canSynthesize: false }),
+    { shouldRefine: false, reason: 'ineligible', remainingMs: 0 },
+    'Ineligible global board (<2 sessions) does not consume cooldown'
+  );
+  assert.equal(ctrl1.getLastGlobalRefineAt(), 0);
+  assert.deepEqual(
+    ctrl1.consumeGlobalEntryAutoRefine({ canSynthesize: true, isSynthesizing: true }),
+    { shouldRefine: false, reason: 'ineligible', remainingMs: 0 },
+    'Already-synthesizing global board does not consume cooldown'
+  );
+  assert.deepEqual(
+    ctrl1.consumeGlobalEntryAutoRefine({ canSynthesize: true }),
+    { shouldRefine: true, reason: 'entry', remainingMs: 0 },
+    'First global board entry triggers auto-refine'
+  );
+  clock += 60_000;
+  const ctrlRemount = arMod.createBoardAutoRefineController({ storage: fakeStorage, now: () => clock });
+  const rCooldown1 = ctrlRemount.consumeGlobalEntryAutoRefine({ canSynthesize: true });
+  assert.equal(rCooldown1.shouldRefine, false, 'Second entry within 3 min skips auto-refine even after remount');
+  assert.equal(rCooldown1.reason, 'cooldown');
+  assert.equal(rCooldown1.remainingMs, 120_000);
+  clock += 119_000;
+  const rCooldown2 = ctrlRemount.consumeGlobalEntryAutoRefine({ canSynthesize: true });
+  assert.equal(rCooldown2.shouldRefine, false, 'Entry at +179s stays in cooldown without extending window');
+  assert.equal(rCooldown2.remainingMs, 1_000);
+  clock += 1_000;
+  assert.deepEqual(
+    ctrlRemount.consumeGlobalEntryAutoRefine({ canSynthesize: true }),
+    { shouldRefine: true, reason: 'entry', remainingMs: 0 },
+    'Entry at +180s triggers auto-refine again'
+  );
+  clock += 30_000;
+  ctrlRemount.recordGlobalRefine(clock);
+  assert.equal(ctrlRemount.getGlobalCooldownRemainingMs(clock + 10_000), 170_000, 'Manual refine refreshes 3-min cooldown window');
+
+  // Single-session board > 3 turns threshold
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'board', liveTurn: { turn: 1, complete: true, pending: true } }), false);
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'board', liveTurn: { turn: 3, complete: true, pending: true } }), false);
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'board', liveTurn: { turn: 4, complete: true, pending: true } }), true);
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'tree', liveTurn: { turn: 4, complete: true, pending: true } }), false);
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'global', liveTurn: { turn: 4, complete: true, pending: true } }), false);
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'board', liveTurn: { turn: 4, complete: false, pending: true } }), false);
+  assert.equal(arMod.shouldAutoRefineSingleBoard({ viewMode: 'board', liveTurn: { turn: 4, complete: true, pending: false } }), false);
+
+  const sCtrl = arMod.createBoardAutoRefineController();
+  assert.equal(sCtrl.evaluateSingleBoard({ sessionId: 's1', viewMode: 'board', visible: true, refining: false, liveTurn: { turn: 3, complete: true, pending: true } }).shouldRefine, false);
+  assert.equal(sCtrl.evaluateSingleBoard({ sessionId: 's1', viewMode: 'board', visible: true, refining: false, liveTurn: { turn: 4, complete: true, pending: true } }).shouldRefine, true);
+  sCtrl.markSingleBoardAttempted('s1', 4);
+  assert.equal(sCtrl.evaluateSingleBoard({ sessionId: 's1', viewMode: 'board', visible: true, refining: false, liveTurn: { turn: 4, complete: true, pending: true } }).reason, 'already-attempted');
+  assert.equal(sCtrl.evaluateSingleBoard({ sessionId: 's1', viewMode: 'board', visible: true, refining: false, liveTurn: { turn: 5, complete: true, pending: true } }).shouldRefine, true);
+  assert.equal(sCtrl.evaluateSingleBoard({ sessionId: 's1', viewMode: 'board', visible: true, refining: false, liveTurn: { turn: 2, complete: true, pending: true } }).reason, 'threshold', 'Turn shrink resets attempted marker');
+  assert.equal(sCtrl.evaluateSingleBoard({ sessionId: 's1', viewMode: 'board', visible: true, refining: false, liveTurn: { turn: 4, complete: true, pending: true } }).shouldRefine, true, 'After reset, turn 4 can trigger again');
+
+  // live-panel allowExisting option
+  const liveMod = await importRel('lib/browser/live-panel.mjs');
+  const timers = new Map();
+  let tSeq = 0;
+  const origSetTimeout = globalThis.setTimeout;
+  const origClearTimeout = globalThis.clearTimeout;
+  const liveLog = [];
+  let lpFinish = null;
+  let lpVisible = true;
+  const lp = (() => {
+    const src = fs.readFileSync(path.join(ROOT, 'lib/browser/live-panel.mjs'), 'utf8').replace('export function', 'function').trim();
+    const factory = vm.runInNewContext('(' + src + ')', {
+      setTimeout: (fn) => { timers.set(++tSeq, fn); return tSeq; },
+      clearTimeout: (id) => timers.delete(id),
+      setInterval: (fn) => { timers.set(++tSeq, fn); return tSeq; },
+      clearInterval: (id) => timers.delete(id)
+    });
+    return factory({
+      visible: () => lpVisible,
+      busy: () => false,
+      refine: (auto) => {
+        liveLog.push(['refine', auto.after, auto.turn]);
+        return new Promise((resolve) => { lpFinish = resolve; });
+      },
+      control: (id, auto, cancel) => liveLog.push(['ctrl', id, auto.turn, cancel])
+    });
+  })();
+  lp.observe('board-1', { turn: 4, complete: true, pending: true }, { allowExisting: true });
+  assert.equal(timers.size, 1, 'allowExisting queues existing completed pending turns immediately');
+  lp.observe('board-1', { turn: 4, complete: true, pending: true }, { allowExisting: true });
+  assert.equal(timers.size, 1, 'allowExisting deduplicates within debounce');
+  const firstTimer = timers.entries().next().value;
+  timers.delete(firstTimer[0]);
+  const lpRun = firstTimer[1]();
+  assert.deepEqual(liveLog, [['refine', 0, 4]], 'allowExisting passes after=0 to organize all turns 1..4');
+  lpFinish();
+  await lpRun;
+  lp.stop();
+  // Unrefined 3-turn session -> turn 4 completes while on board -> upgrades after from 3 to 0
+  liveLog.length = 0;
+  lp.observe('board-2', { turn: 3, complete: true, pending: true });
+  assert.equal(timers.size, 0, '3 turns without allowExisting does not auto-refine');
+  lp.observe('board-2', { turn: 4, complete: true, pending: true }, { allowExisting: true });
+  assert.equal(timers.size, 1);
+  const t2 = timers.entries().next().value;
+  timers.delete(t2[0]);
+  const lpRun2 = t2[1]();
+  assert.deepEqual(liveLog, [['refine', 0, 4]], 'Upgrades after=3 to after=0 when crossing >3 turn threshold on board');
+  lpFinish();
+  await lpRun2;
+  lp.stop();
+  // cancelPending drops queued allowExisting timer and restores after so leaving board inside debounce does not start refine
+  liveLog.length = 0;
+  lp.observe('board-3', { turn: 4, complete: true, pending: true }, { allowExisting: true });
+  assert.equal(timers.size, 1, 'Queues allowExisting timer on board entry');
+  lp.cancelPending();
+  assert.equal(timers.size, 0, 'cancelPending clears queued debounce timer on leaving board');
+  lp.observe('board-3', { turn: 4, complete: true, pending: true });
+  assert.equal(timers.size, 0, 'Restored after prevents re-queueing same turn 4 outside board');
+  lp.stop();
+  void origSetTimeout;
+  void origClearTimeout;
+  void liveMod;
+
+  // refine-runner: auto.after === 0 works on both unrefined (full) and previously refined (incremental) sessions
+  const rrMod = await importRel('lib/refine-runner.mjs');
+  const orch = rrMod.createRefineOrchestrator();
+  const base5 = [1, 2, 3, 4, 5].map((t) => ({
+    id: `t${t}`, turn: t, parentId: null, kind: 'turn', source: 'transcript',
+    title: `Turn ${t}`, userPreview: `Ask ${t}`, finalReply: `Done ${t}`
+  }));
+  const fullRes = await orch.run({
+    sessionId: 'auto-full-5',
+    session: { refined: false, hasUnrefinedTurns: false, completedTurn: 5, syncedTurnCount: 5, nodes: base5 },
+    baseNodes: base5,
+    auto: { id: 'af1', after: 0, turn: 5 },
+    executePrompt: async () => JSON.stringify({
+      sessionTitle: 'Full 5',
+      flow: { goal: 'Verify auto refine', summary: 'All five', edges: [], pivots: [] },
+      topics: [{ title: 'Stage 1', sourceTurns: [], children: base5.map((n) => ({ title: n.title, sourceTurns: [n.turn] })) }]
+    }),
+    applyResult: (p) => p
+  });
+  assert.equal(fullRes.sessionTitle, 'Full 5', 'auto.after=0 full refine succeeds for 5 turns');
+
+  const curated2 = [
+    { id: 'grp-1', parentId: null, isTopicGroup: true, title: 'Init', phase: 'explore', sourceTurns: [] },
+    { id: 'c1', parentId: 'grp-1', turn: 1, source: 'mcp', sourceTurns: [1], title: 'Turn 1', conclusion: 'ok' },
+    { id: 'c2', parentId: 'grp-1', turn: 2, source: 'mcp', sourceTurns: [2], title: 'Turn 2', conclusion: 'ok' }
+  ];
+  const incRes = await orch.run({
+    sessionId: 'auto-inc-5',
+    session: { title: 'Inc', refined: true, hasUnrefinedTurns: true, completedTurn: 5, syncedTurnCount: 5, nodes: curated2 },
+    baseNodes: base5,
+    auto: { id: 'ai1', after: 0, turn: 5 },
+    executePrompt: async ({ mode }) => {
+      assert.equal(mode, 'incremental', 'Previously refined session with auto.after=0 runs incremental mode');
+      return JSON.stringify({
+        sessionTitle: 'Inc',
+        flow: { goal: 'Verify incremental auto refine', summary: 'Extended', edges: [], pivots: [] },
+        topics: [{ title: 'Tail', sourceTurns: [], children: [3, 4, 5].map((t) => ({ title: `Turn ${t}`, sourceTurns: [t] })) }]
+      });
+    },
+    applyResult: (p) => p
+  });
+  assert(incRes.topics.length >= 2, 'auto.after=0 incremental refine merges turns 3..5 cleanly');
+
+  // Legacy completedTurn backfill check in session-store.mjs
+  const ssMod = await importRel('lib/session-store.mjs');
+  const tmpStoreDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-legacy-ct-'));
+  try {
+    let readTurnsCalled = 0;
+    const persistence = ssMod.createSessionPersistence({
+      getStoreDir: () => tmpStoreDir,
+      idField: 'conversationId'
+    });
+    const legacySess = {
+      conversationId: 'leg-1', title: 'Legacy', workspace: '/repo',
+      createdAt: 1, updatedAt: 1, nextSeq: 5, refined: false, refinedAt: 0,
+      hasUnrefinedTurns: false, flow: null, transcriptSyncSig: 'sig-1', clearedTranscriptSig: '',
+      syncedTurnCount: 4, nodes: [1, 2, 3, 4].map((t) => ({ id: `n${t}`, turn: t, title: `T${t}`, source: 'transcript', finalReply: 'ok' }))
+    };
+    persistence.saveSession(legacySess);
+    const store = ssMod.createSyncedOutlineStore({
+      persistence,
+      probeSync: () => ({ sig: 'sig-1', branchSig: '' }),
+      readRootsForSync: () => ({ roots: ['/repo'], meta: {} }),
+      readTranscriptTurns: () => {
+        readTurnsCalled += 1;
+        return [1, 2, 3, 4].map((t) => ({ id: `n${t}`, turn: t, title: `T${t}`, finalReply: 'done' }));
+      },
+      attachBranches: (nodes) => nodes,
+      mergeCuratedBranches: (nodes) => nodes
+    });
+    const synced = store.syncSession('leg-1');
+    assert.equal(readTurnsCalled, 1, 'Legacy session missing completedTurn bypasses early-exit to backfill');
+    assert.equal(synced.completedTurn, 4, 'Legacy session backfills completedTurn');
+  } finally {
+    fs.rmSync(tmpStoreDir, { recursive: true, force: true });
+  }
+
+  console.log('BOARD_AUTO_REFINE_VERIFY_PASSED');
+}
+
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

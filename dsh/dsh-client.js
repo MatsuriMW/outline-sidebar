@@ -2448,9 +2448,10 @@
         }
       }
 
-      function observe(id, live) {
+      function observe(id, live, opts) {
         if (!id || !visible()) return stop();
         if (!live || !Number.isInteger(live.turn)) return;
+        const allowExisting = Boolean(opts && opts.allowExisting);
         if (session !== id || live.turn < after) stop();
         session = id;
         if (run && live.turn > run.turn) {
@@ -2459,21 +2460,154 @@
           after = run.after;
           run = null;
         }
-        // Only turns completed while this panel was visible may start a model call.
-        if (after === null) after = Math.max(0, live.turn - (live.complete ? 0 : 1));
+        // Only turns completed while this panel was visible may start a model call unless explicitly allowed.
+        if (after === null) {
+          after = allowExisting && live.complete && live.pending
+            ? 0
+            : Math.max(0, live.turn - (live.complete ? 0 : 1));
+        } else if (allowExisting && live.complete && live.pending && !run && after > 0) {
+          after = 0;
+        }
         if (!live.pending && live.complete) after = live.turn;
         if (!live.complete || live.turn <= after || !live.pending) {
           clearTimeout(timer);
           pending = null;
           return;
         }
-        if (pending?.turn === live.turn) return;
+        if (pending?.turn === live.turn && pending?.after === after) return;
         clearTimeout(timer);
         pending = { turn: live.turn, after, id: Date.now().toString(36) + Math.random().toString(36).slice(2) };
         timer = setTimeout(start, 600);
       }
 
-      return { observe, stop, bound: (id) => id === session && after !== null };
+      function cancelPending() {
+        clearTimeout(timer);
+        if (pending && !run && after === 0) after = pending.turn;
+        pending = null;
+      }
+
+      return { observe, stop, cancelPending, bound: (id) => id === session && after !== null };
+    }
+
+    const GLOBAL_AUTO_REFINE_COOLDOWN_MS = 3 * 60 * 1000;
+    const SINGLE_BOARD_AUTO_REFINE_MIN_TURNS = 4;
+    const GLOBAL_AUTO_REFINE_STORAGE_KEY = 'outline-board-auto-refine:global-entry-at';
+
+    function shouldAutoRefineSingleBoard({ viewMode, liveTurn, minTurns = SINGLE_BOARD_AUTO_REFINE_MIN_TURNS } = {}) {
+      return Boolean(
+        viewMode === 'board' &&
+        liveTurn &&
+        typeof liveTurn === 'object' &&
+        Number.isInteger(liveTurn.turn) &&
+        liveTurn.turn >= minTurns &&
+        liveTurn.complete === true &&
+        liveTurn.pending === true
+      );
+    }
+
+    function createBoardAutoRefineController({
+      storage = null,
+      storageKey = GLOBAL_AUTO_REFINE_STORAGE_KEY,
+      now = () => Date.now(),
+      cooldownMs = GLOBAL_AUTO_REFINE_COOLDOWN_MS,
+      minTurns = SINGLE_BOARD_AUTO_REFINE_MIN_TURNS
+    } = {}) {
+      let lastGlobalRefineAt = 0;
+      const attemptedSingleTurns = new Map();
+
+      function readStoredTimestamp() {
+        if (!storage || typeof storage.getItem !== 'function') return 0;
+        try {
+          const raw = Number(storage.getItem(storageKey));
+          return Number.isFinite(raw) && raw > 0 ? raw : 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function writeStoredTimestamp(ts) {
+        if (!storage || typeof storage.setItem !== 'function') return;
+        try {
+          storage.setItem(storageKey, String(ts));
+        } catch {
+          // Sandboxed webviews may block storage; keep in-memory timestamp.
+        }
+      }
+
+      function getLastGlobalRefineAt() {
+        const stored = readStoredTimestamp();
+        if (stored > lastGlobalRefineAt) lastGlobalRefineAt = stored;
+        return lastGlobalRefineAt;
+      }
+
+      function getGlobalCooldownRemainingMs(currentTime = now()) {
+        const lastAt = getLastGlobalRefineAt();
+        if (lastAt <= 0) return 0;
+        const elapsed = currentTime - lastAt;
+        if (elapsed < 0) return 0;
+        return Math.max(0, cooldownMs - elapsed);
+      }
+
+      function recordGlobalRefine(currentTime = now()) {
+        if (!Number.isFinite(currentTime) || currentTime <= 0) return;
+        lastGlobalRefineAt = currentTime;
+        writeStoredTimestamp(currentTime);
+      }
+
+      function consumeGlobalEntryAutoRefine({ canSynthesize = false, isSynthesizing = false, currentTime = now() } = {}) {
+        if (!canSynthesize || isSynthesizing) {
+          return { shouldRefine: false, reason: 'ineligible', remainingMs: 0 };
+        }
+        const remainingMs = getGlobalCooldownRemainingMs(currentTime);
+        if (remainingMs > 0) {
+          return { shouldRefine: false, reason: 'cooldown', remainingMs };
+        }
+        recordGlobalRefine(currentTime);
+        return { shouldRefine: true, reason: 'entry', remainingMs: 0 };
+      }
+
+      function evaluateSingleBoard({
+        sessionId = '',
+        viewMode = 'tree',
+        visible = false,
+        refining = false,
+        liveTurn = null
+      } = {}) {
+        if (!sessionId || !visible || refining) {
+          return { shouldRefine: false, reason: 'inactive' };
+        }
+        if (liveTurn && Number.isInteger(liveTurn.turn)) {
+          const prev = attemptedSingleTurns.get(sessionId) || 0;
+          if (liveTurn.turn < prev) attemptedSingleTurns.delete(sessionId);
+        }
+        if (!shouldAutoRefineSingleBoard({ viewMode, liveTurn, minTurns })) {
+          return { shouldRefine: false, reason: 'threshold' };
+        }
+        if ((attemptedSingleTurns.get(sessionId) || 0) >= liveTurn.turn) {
+          return { shouldRefine: false, reason: 'already-attempted' };
+        }
+        return { shouldRefine: true, reason: 'threshold', turn: liveTurn.turn };
+      }
+
+      function markSingleBoardAttempted(sessionId, turn) {
+        if (!sessionId || !Number.isInteger(turn) || turn <= 0) return;
+        const prev = attemptedSingleTurns.get(sessionId) || 0;
+        if (turn > prev) attemptedSingleTurns.set(sessionId, turn);
+      }
+
+      function resetSession(sessionId) {
+        if (sessionId) attemptedSingleTurns.delete(sessionId);
+      }
+
+      return {
+        getLastGlobalRefineAt,
+        getGlobalCooldownRemainingMs,
+        recordGlobalRefine,
+        consumeGlobalEntryAutoRefine,
+        evaluateSingleBoard,
+        markSingleBoardAttempted,
+        resetSession
+      };
     }
 
     // 1:1 parity adapter mirroring lib/browser/density-model.mjs (zero external imports)
@@ -8563,12 +8697,26 @@
       const lastCachedAtRef = useRef((cachedHit && cachedHit.payload && cachedHit.payload.updatedAt) || 0);
       const isPanelVisibleRef = useRef(typeof IntersectionObserver !== 'function');
       const autoStartRef = useRef(null);
+      const lastLiveTurnRef = useRef(null);
+      const viewModeRef = useRef(viewMode);
+      viewModeRef.current = viewMode;
+      const boardAutoRefineRef = useRef(null);
+      if (!boardAutoRefineRef.current) {
+        boardAutoRefineRef.current = createBoardAutoRefineController({
+          storage: typeof localStorage !== 'undefined' ? localStorage : null
+        });
+      }
       const livePanelRef = useRef(null);
       if (!livePanelRef.current) {
         livePanelRef.current = createLivePanel({
           visible: () => aliveRef.current && isPanelVisibleRef.current && document.visibilityState === 'visible',
           busy: () => busyRef.current || refiningRef.current,
-          refine: (auto) => autoStartRef.current(false, auto),
+          refine: (auto) => {
+            if (sidRef.current && auto && Number.isInteger(auto.turn)) {
+              boardAutoRefineRef.current.markSingleBoardAttempted(sidRef.current, auto.turn);
+            }
+            return autoStartRef.current(false, auto);
+          },
           control: (sessionId, auto, cancel) => {
             void fetch(apiUrl('/action'), {
               method: 'POST', keepalive: cancel, headers: { 'Content-Type': 'application/json' },
@@ -8578,6 +8726,17 @@
         });
       }
       const livePanel = livePanelRef.current;
+      const observeLiveWithBoardPolicy = useCallback((sid, live, mode) => {
+        if (!sid || !live) return;
+        const decision = boardAutoRefineRef.current.evaluateSingleBoard({
+          sessionId: sid,
+          viewMode: mode,
+          visible: aliveRef.current && isPanelVisibleRef.current && document.visibilityState === 'visible',
+          refining: refiningRef.current,
+          liveTurn: live
+        });
+        livePanel.observe(sid, live, decision.shouldRefine ? { allowExisting: true } : undefined);
+      }, [livePanel]);
       useEffect(() => {
         window.addEventListener('pagehide', livePanel.stop);
         return () => {
@@ -8606,6 +8765,7 @@
 
       useEffect(() => {
         wakeupMapRef.current = loadWakeupReadMap(sessionId);
+        lastLiveTurnRef.current = null;
         hasAdaptiveInitRef.current = false;
         prevStatusMapRef.current = new Map();
         const isFull = detectDshFullscreen();
@@ -8877,7 +9037,8 @@
             return null;
           }
           idleStreakRef.current = 0;
-          livePanel.observe(sessionId, data.value?.liveTurn);
+          lastLiveTurnRef.current = data.value?.liveTurn || null;
+          observeLiveWithBoardPolicy(sessionId, lastLiveTurnRef.current, viewModeRef.current);
           ingestPayload(data.value);
           return data.value;
         } catch {
@@ -8914,6 +9075,9 @@
             isPanelVisibleRef.current = visible;
             if (!visible) livePanel.stop();
             if (visible && !wasVisible && document.visibilityState === 'visible') {
+              if (viewModeRef.current === 'board' && lastLiveTurnRef.current) {
+                observeLiveWithBoardPolicy(sidRef.current, lastLiveTurnRef.current, 'board');
+              }
               idleStreakRef.current = 0;
               void fetchOutline(true, { useSince: true });
             }
@@ -9052,6 +9216,17 @@
         };
       }, [sessionId, fetchOutline]);
 
+      const prevViewModeRef = useRef(viewMode);
+      useEffect(() => {
+        const prevMode = prevViewModeRef.current;
+        prevViewModeRef.current = viewMode;
+        if (prevMode === 'board' && viewMode !== 'board') {
+          livePanel.cancelPending();
+        } else if (viewMode === 'board' && sessionId && lastLiveTurnRef.current) {
+          observeLiveWithBoardPolicy(sessionId, lastLiveTurnRef.current, 'board');
+        }
+      }, [viewMode, sessionId, livePanel, observeLiveWithBoardPolicy]);
+
       const postAction = useCallback(async (action, extra = {}) => {
         if (!sessionId) return null;
         const res = await fetch(apiUrl('/action'), {
@@ -9065,7 +9240,8 @@
         }
         if (aliveRef.current && sidRef.current === sessionId) {
           idleStreakRef.current = 0;
-          livePanel.observe(sessionId, data.value?.liveTurn);
+          lastLiveTurnRef.current = data.value?.liveTurn || null;
+          observeLiveWithBoardPolicy(sessionId, lastLiveTurnRef.current, viewModeRef.current);
           ingestPayload(data.value);
         }
         return data.value;
