@@ -9254,6 +9254,60 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(!ctrlSrc.includes("state.globalHost === 'agy'") && ctrlSrc.includes('state.homeConversationId'), 'controller unlocks global synthesis and preserves homeConversationId on drill-down');
     assert(dshSrc.includes('/global-action') && dshSrc.includes('dsh-ol-board-bsubbar') && dshSrc.includes('dsh-ol-board-bdrill') && dshSrc.includes('globalIncludeChores') && dshSrc.includes('consumeGlobalEntryAutoRefine'), 'DSH client includes global synthesis, auto-refine, chores toggle, dual-row header, and drill-down');
     assert(dshStoreMod.syncSessionFromDsh !== undefined, 'dsh-store exports syncSessionFromDsh');
+    const dshHostSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-host.mjs'), 'utf8');
+    assert(!dshHostSrc.includes('activeDshSessionsSvc') && !dshHostSrc.includes('activeDshExtras'), 'dsh-host passes sessionsSvc and extrasById via discoverRuntimeOpts with no closure mutable state');
+
+    // Concurrent /global-outline requests must not clobber each other's sessionsService or branch extras
+    const dshConcLive = makeDshSess('dsh-conc-1', 'Concurrent task');
+    const dshConcChild = makeDshSess('dsh-conc-child', 'Child agent', { origin: 'subagent' });
+    let concListCalls = 0;
+    const concSessionsSvc = {
+      get: (id) => (id === 'dsh-conc-1' ? dshConcLive : id === 'dsh-conc-child' ? dshConcChild : undefined),
+      list: () => [dshConcLive, dshConcChild]
+    };
+    const concSubagentSvc = {
+      async listDescendants(parentId) {
+        if (parentId !== 'dsh-conc-1') return [];
+        const callIdx = ++concListCalls;
+        await new Promise((r) => setTimeout(r, callIdx === 1 ? 30 : 2));
+        return [{ id: 'dsh-conc-child', kind: 'child', label: 'Helper', activity: 'idle', status: 'completed', updatedAt: nowMs }];
+      }
+    };
+    const concRoutes = new Map();
+    dshHostMod.apply({
+      on: () => {},
+      effect: () => {},
+      tools: { register: () => () => {} },
+      get: (k) => (k === 'sessions' ? concSessionsSvc : k === 'subagents' ? concSubagentSvc : k === 'llm' ? mockLlm : undefined),
+      inject: (keys, cb) => {
+        if (keys.includes('webServer')) {
+          cb({
+            effect: (fn) => fn(),
+            webServer: { register: (spec) => { concRoutes.set(spec.path, spec.handler); return () => {}; } },
+            sessions: concSessionsSvc,
+            llm: mockLlm
+          });
+        }
+      }
+    });
+    const concHandler = concRoutes.get('/api/dsh-outline-sidebar');
+    const callConc = (subUrl) => new Promise((resolve) => {
+      const req = { method: 'GET', url: subUrl, on: (ev, cb) => { if (ev === 'end') cb(); } };
+      const res = { status: 200, writeHead(s) { this.status = s; }, end(c) { resolve({ status: this.status, json: JSON.parse(c || '{}') }); } };
+      void concHandler(req, res);
+    });
+    const [concA, concB] = await Promise.all([
+      callConc('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&forceSync=1&lang=en'),
+      callConc('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&forceSync=1&lang=en')
+    ]);
+    assert.equal(concA.status, 200);
+    assert.equal(concB.status, 200);
+    const concSessionA = concA.json.value.board.blocks.find((b) => b.sourceSessionId === 'dsh-conc-1');
+    const concSessionB = concB.json.value.board.blocks.find((b) => b.sourceSessionId === 'dsh-conc-1');
+    assert(concSessionA && concSessionB, 'Both concurrent global-outline calls return live session');
+    const persistedConc = dshStoreMod.loadSessionReadOnly('dsh-conc-1');
+    const concSubNode = persistedConc.nodes.find((n) => n.kind === 'subagent');
+    assert(concSubNode && /Child agent/.test(concSubNode.conclusion || concSubNode.branchMeta?.brief || ''), 'Concurrent global-outline preserves sessionsService & branch extras');
   } finally {
     for (const [k, v] of Object.entries(prevParEnv)) {
       if (v === undefined) delete process.env[k];

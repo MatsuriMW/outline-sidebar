@@ -756,8 +756,6 @@ export function apply(ctx) {
     return extrasById;
   };
 
-  let activeDshExtras = new Map();
-  let activeDshSessionsSvc = null;
   const getDshGlobalDiscover = (storeDir) => {
     if (!cachedDshGlobalDiscover || cachedDshGlobalStoreDir !== storeDir) {
       cachedDshGlobalStoreDir = storeDir;
@@ -765,13 +763,15 @@ export function apply(ctx) {
       cachedDshGlobalDiscover = createDshGlobalDiscovery({
         storeDir,
         loadSession: loadSessionReadOnly,
-        syncSession(id, dshSession) {
-          const extra = activeDshExtras.get(id);
+        syncSession(id, dshSession, runtimeOpts = {}) {
+          const extrasById = runtimeOpts && runtimeOpts.extrasById instanceof Map ? runtimeOpts.extrasById : null;
+          const sessionsService = runtimeOpts && runtimeOpts.sessionsSvc ? runtimeOpts.sessionsSvc : null;
+          const extra = extrasById ? extrasById.get(id) : null;
           if (!extra) {
             return syncSessionFromDsh(id, {
               dshSession,
               cwd: resolveDshCwd(ctx, dshSession),
-              sessionsService: activeDshSessionsSvc,
+              sessionsService,
               preserveExistingBranches: true
             });
           }
@@ -779,7 +779,7 @@ export function apply(ctx) {
             dshSession,
             cwd: extra.cwd || resolveDshCwd(ctx, dshSession),
             descendants: extra.descendants,
-            sessionsService: activeDshSessionsSvc,
+            sessionsService,
             agentTeam: extra.agentTeam
           });
         }
@@ -792,26 +792,20 @@ export function apply(ctx) {
     const storeDir = getStoreDir();
     const liveSessions = listLiveDshSessions(sessionsSvc);
     const forceSync = queryObj.forceSync === true || queryObj.forceSync === '1' || queryObj.forceSync === 'true';
-    activeDshSessionsSvc = sessionsSvc;
-    activeDshExtras = await prepareLiveDshGlobalExtras(sessionsSvc, liveSessions, {
+    const extrasById = await prepareLiveDshGlobalExtras(sessionsSvc, liveSessions, {
       priorityIds: curSid ? [curSid] : [],
       forceSync
     });
-    try {
-      return buildHostGlobalOutlineResponse({
-        host: 'dsh',
-        storeDir,
-        discover: getDshGlobalDiscover(storeDir),
-        currentSessionId: curSid,
-        workspace: curWs,
-        query: queryObj,
-        payloadCache: dshGlobalPayloadCache,
-        discoverRuntimeOpts: { liveSessions }
-      });
-    } finally {
-      activeDshExtras = new Map();
-      activeDshSessionsSvc = null;
-    }
+    return buildHostGlobalOutlineResponse({
+      host: 'dsh',
+      storeDir,
+      discover: getDshGlobalDiscover(storeDir),
+      currentSessionId: curSid,
+      workspace: curWs,
+      query: queryObj,
+      payloadCache: dshGlobalPayloadCache,
+      discoverRuntimeOpts: { liveSessions, sessionsSvc, extrasById }
+    });
   };
 
   const invalidateDshGlobalCache = () => {
