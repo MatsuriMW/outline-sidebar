@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { findChromeBin } from "./e2e-smoke.mjs";
 import {
   buildStepEnv,
   checkLocalHostDrift,
@@ -310,6 +311,68 @@ test("verify-loop CLI --help prints usage and exits 0", () => {
   assert.equal(res.status, 0, res.stderr);
   assert.match(res.stdout, /Usage: node scripts\/verify-loop\.mjs/);
   assert.match(res.stdout, /--mode <fast\|full>/);
+  assert.match(res.stdout, /--e2e/);
+});
+
+test("opt-in --e2e includes e2e-smoke after verify-all in fast and full modes", () => {
+  const fullDefault = planVerification({ mode: "full", includeE2e: false });
+  assert.ok(!stepIds(fullDefault).includes("e2e-smoke"));
+
+  const fullE2e = planVerification({ mode: "full", includeE2e: true });
+  const fullIds = stepIds(fullE2e);
+  assert.equal(fullIds.indexOf("e2e-smoke"), fullIds.indexOf("verify-all") + 1);
+
+  const fastE2e = planVerification({ changedFiles: ["sidecars/outline_pane/main.mjs"], mode: "fast", includeE2e: true });
+  const fastIds = stepIds(fastE2e);
+  assert.equal(fastIds.indexOf("e2e-smoke"), fastIds.indexOf("verify-all") + 1);
+
+  const cliRes = spawnSync(process.execPath, [path.join(ROOT_DIR, "scripts/verify-loop.mjs"), "--dry-run", "--json", "--e2e"], {
+    cwd: ROOT_DIR,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(cliRes.status, 0, cliRes.stderr);
+  const parsed = JSON.parse(cliRes.stdout);
+  assert.ok(parsed.steps.some((s) => s.id === "e2e-smoke"));
+});
+
+test("findChromeBin honors CHROME_BIN override, platform defaults, and returns null when missing", () => {
+  assert.equal(
+    findChromeBin({
+      env: { CHROME_BIN: "/custom/chrome" },
+      platform: "linux",
+      exists: (p) => p === "/custom/chrome",
+      which: () => "",
+    }),
+    "/custom/chrome",
+  );
+  assert.equal(
+    findChromeBin({
+      env: {},
+      platform: "darwin",
+      exists: (p) => p === "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      which: () => "",
+    }),
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  );
+  assert.equal(
+    findChromeBin({
+      env: { ProgramFiles: "C:\\Program Files" },
+      platform: "win32",
+      exists: (p) => p === "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      which: () => "",
+    }),
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  );
+  assert.equal(
+    findChromeBin({
+      env: {},
+      platform: "linux",
+      exists: () => false,
+      which: () => "",
+    }),
+    null,
+  );
 });
 
 test("pruneOldVerifyDirs keeps newest N matching directories", () => {

@@ -149,6 +149,7 @@ const USAGE_TEXT = [
   "  --mode <fast|full>   Verification mode (default: fast)",
   "  --base <ref>         Git base ref for diff routing",
   "  --worktree-only      Inspect only unstaged/staged/untracked changes",
+  "  --e2e                Include opt-in headless Chrome CDP browser smoke check",
   "  --dry-run            Print planned steps without running them",
   "  --json               Emit structured JSON output",
   "  -h, --help           Show this help message and exit",
@@ -353,6 +354,12 @@ function makeCatalogSteps(agyValidateCmd = ["agy", "plugin", "validate", "."]) {
       cmd: [process.execPath, "scripts/verify-all.mjs"],
       stripGitEnv: true,
     },
+    "e2e-smoke": {
+      id: "e2e-smoke",
+      label: "node scripts/e2e-smoke.mjs",
+      cmd: [process.execPath, "scripts/e2e-smoke.mjs"],
+      stripGitEnv: true,
+    },
     "agy-plugin-validate": {
       id: "agy-plugin-validate",
       label: "agy plugin validate .",
@@ -404,6 +411,7 @@ export function planVerification({
   hasWorktreeChanges = false,
   hasAgyCli = false,
   agyValidateCmd = null,
+  includeE2e = false,
 } = {}) {
   const normalized = [...new Set(changedFiles.map(normalizeRelPath).filter(Boolean))].sort();
   const catalog = makeCatalogSteps(agyValidateCmd || ["agy", "plugin", "validate", "."]);
@@ -463,6 +471,7 @@ export function planVerification({
 
   if (mode === "full") {
     const ids = ["lint-arch", "test-lint-arch", "test-verify-loop", "fuzz-core", "verify-all"];
+    if (includeE2e) ids.push("e2e-smoke");
     if (hasAgyCli) ids.push("agy-plugin-validate");
     ids.push("git-diff-check");
     if (hasStaged) {
@@ -510,6 +519,9 @@ export function planVerification({
     }
   }
 
+  if (includeE2e) {
+    wanted.add("e2e-smoke");
+  }
   if (!sawAnyMatched || hasWorktreeChanges) {
     wanted.add("git-diff-check");
   }
@@ -527,6 +539,7 @@ export function planVerification({
     "test-verify-loop",
     "fuzz-core",
     "verify-all",
+    "e2e-smoke",
     "agy-plugin-validate",
     "git-diff-check",
     "git-diff-cached-check",
@@ -597,6 +610,7 @@ function parseArgs(argv) {
   let mode = "fast";
   let base = null;
   let worktreeOnly = false;
+  let includeE2e = false;
   let dryRun = false;
   let json = false;
   let help = false;
@@ -617,6 +631,8 @@ function parseArgs(argv) {
       base = arg.slice("--base=".length);
     } else if (arg === "--worktree-only") {
       worktreeOnly = true;
+    } else if (arg === "--e2e") {
+      includeE2e = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
     } else if (arg === "--json") {
@@ -629,7 +645,7 @@ function parseArgs(argv) {
   if (mode !== "fast" && mode !== "full") {
     throw new Error(`Invalid --mode "${mode}" (expected "fast" or "full")`);
   }
-  return { mode, base, worktreeOnly, dryRun, json, help };
+  return { mode, base, worktreeOnly, includeE2e, dryRun, json, help };
 }
 
 function formatDuration(ms) {
@@ -661,6 +677,7 @@ function main() {
     hasWorktreeChanges: gitInfo.hasWorktreeChanges,
     hasAgyCli: Boolean(agyValidateCmd),
     agyValidateCmd,
+    includeE2e: opts.includeE2e,
   });
 
   if (opts.dryRun) {
