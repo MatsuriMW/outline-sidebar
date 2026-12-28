@@ -34,7 +34,7 @@ import {
   updateCodexNodeFlags
 } from './codex-store.mjs';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 export const PANEL_RESOURCE_URI = 'ui://outline-sidebar/panel-v1';
 export const updateChecker = createUpdateChecker({
   platform: 'codex',
