@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildNodesFromMessages } from '../lib/outline-core.mjs';
+import { synthesizeGlobalSessions } from '../lib/global-synthesis.mjs';
 import {
   REFINE_OUTPUT_JSON_SCHEMA,
   buildRefinePrompt,
@@ -76,6 +77,11 @@ export function parseWorkBuddyStreamJsonChunk(line) {
       .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
       .map((c) => c.text)
       .join('');
+    const trimmedJoined = joined.trim();
+    const zeroUsage = !ev.message.usage || (ev.message.usage.input_tokens === 0 && ev.message.usage.output_tokens === 0);
+    if (zeroUsage && /^401\s+unauthorized$|^authentication required$/i.test(trimmedJoined)) {
+      return { kind: 'error', error: 'CodeBuddy CLI requires authentication. Run codebuddy and enter /login.' };
+    }
     if (joined) return { kind: 'delta_full', text: joined };
   }
   return { kind: 'ignored' };
@@ -120,7 +126,12 @@ export function extractRefineOutputText(rawOutput) {
   return text;
 }
 
-function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
+function defaultWorkBuddyRefineRunner(
+  prompt,
+  model,
+  hooks = {},
+  { schema = REFINE_OUTPUT_JSON_SCHEMA, validateEarly = parseRefinedPayloadJson } = {}
+) {
   const bin = resolveWorkBuddyCli();
   const args = [
     '--print',
@@ -130,7 +141,7 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
     '--no-session-persistence',
     '--strict-mcp-config',
     '--json-schema',
-    JSON.stringify(REFINE_OUTPUT_JSON_SCHEMA),
+    JSON.stringify(schema),
     '--tools',
     '',
     '--max-turns',
@@ -197,7 +208,14 @@ function defaultWorkBuddyRefineRunner(prompt, model, hooks = {}) {
           finalResult = parsed.rawResult;
           if (!settled) {
             try {
-              parseRefinedPayloadJson(finalResult);
+              if (typeof validateEarly === 'function') {
+                validateEarly(finalResult);
+              } else {
+                const parsedObj = JSON.parse(finalResult);
+                if (!parsedObj || typeof parsedObj !== 'object' || Array.isArray(parsedObj)) {
+                  throw new Error('not object');
+                }
+              }
               settled = true;
               clearTimeout(timer);
               detachChildProcess(child);
@@ -329,6 +347,19 @@ export function buildWorkBuddyInChatRefineFallback(sessionId, errorMessage = '')
     refinePrompt,
     error: String(errorMessage || '').slice(0, 240)
   };
+}
+
+export async function synthesizeWorkBuddyGlobalSessions(
+  globalVm,
+  { storeDir = '', scopeKey = '', model = (process.env.OUTLINE_WORKBUDDY_REFINE_MODEL || '').trim(), runner = defaultWorkBuddyRefineRunner } = {}
+) {
+  return synthesizeGlobalSessions(globalVm, {
+    storeDir,
+    scopeKey,
+    arrayMaps: true,
+    runModel: async ({ prompt, schema }) =>
+      extractRefineOutputText(await runner(prompt, model, {}, { schema, validateEarly: null }))
+  });
 }
 
 export { REFINE_OUTPUT_JSON_SCHEMA, serializeSessionForRefine, buildRefinePrompt, parseRefinedPayloadJson };

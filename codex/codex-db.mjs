@@ -60,6 +60,11 @@ const PROJECTED_ITEMS_SQL = `
                  OR lower(coalesce(json_extract(item_json, '$.tool'), '')) LIKE '%user_input%'
                THEN json_extract(item_json, '$.arguments')
                ELSE NULL
+             END,
+             'result', CASE
+               WHEN lower(coalesce(json_extract(item_json, '$.tool'), '')) LIKE '%user_input%'
+               THEN json_extract(item_json, '$.result')
+               ELSE NULL
              END
            )
            WHEN item_type = 'fileChange' THEN json_object(
@@ -806,7 +811,8 @@ export function probeCodexThreadSync(threadId) {
   if (rolloutSig) parts.push(`r:${rolloutSig}`);
   if (meta && meta.updatedAtMs) parts.push(`u:${meta.updatedAtMs}`);
   const sig = parts.join('|');
-  const result = { meta, sig, branchSig, combinedSig: `${sig}|${branchSig}` };
+  const extraSig = 'cx2';
+  const result = { meta, sig, branchSig, extraSig, combinedSig: `${sig}|${branchSig}|${extraSig}` };
   if (stateSig || histSig) {
     if (probeCache.size >= PROBE_CACHE_MAX) {
       const oldest = probeCache.keys().next().value;

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildNodesFromMessages } from '../lib/outline-core.mjs';
+import { synthesizeGlobalSessions } from '../lib/global-synthesis.mjs';
 import {
   REFINE_OUTPUT_JSON_SCHEMA,
   buildRefinePrompt,
@@ -55,6 +56,12 @@ export function parseCodexExecJsonEvent(line) {
   if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string' && ev.delta) {
     return { kind: 'delta', text: ev.delta };
   }
+  if (ev.type === 'error' && typeof ev.message === 'string' && ev.message.trim()) {
+    return { kind: 'error', error: ev.message.trim() };
+  }
+  if (ev.type === 'turn.failed' && ev.error && typeof ev.error.message === 'string' && ev.error.message.trim()) {
+    return { kind: 'error', error: ev.error.message.trim() };
+  }
   return { kind: 'ignored' };
 }
 
@@ -76,12 +83,17 @@ export function resolveCodexBinary() {
   return 'codex';
 }
 
-export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = spawn } = {}) {
+export function defaultCodexExecRunner(
+  prompt,
+  model,
+  hooks = {},
+  { spawnFn = spawn, schema = REFINE_OUTPUT_JSON_SCHEMA, validateEarly = parseRefinedPayloadJson } = {}
+) {
   const bin = resolveCodexBinary();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-outline-refine-'));
   const schemaPath = path.join(tmpDir, 'schema.json');
   const outPath = path.join(tmpDir, 'last-message.json');
-  fs.writeFileSync(schemaPath, JSON.stringify(REFINE_OUTPUT_JSON_SCHEMA, null, 2), 'utf8');
+  fs.writeFileSync(schemaPath, JSON.stringify(schema, null, 2), 'utf8');
 
   const args = [
     'exec',
@@ -133,6 +145,7 @@ export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = sp
     if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', () => {});
     let stdout = '';
     let streamText = '';
+    let lastError = '';
     let stderr = '';
     let settled = false;
     let earlyResolved = false;
@@ -141,15 +154,17 @@ export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = sp
       const parsed = parseCodexExecJsonEvent(line);
       if (parsed.kind === 'init') {
         if (typeof hooks.onStage === 'function') hooks.onStage('analyzing');
+      } else if (parsed.kind === 'error' && parsed.error) {
+        lastError = parsed.error;
       } else if (parsed.kind === 'delta') {
         streamText += parsed.text;
         if (typeof hooks.onDelta === 'function') hooks.onDelta(streamText);
       } else if (parsed.kind === 'delta_full' && parsed.text.length >= streamText.length) {
         streamText = parsed.text;
         if (typeof hooks.onDelta === 'function') hooks.onDelta(streamText);
-        if (parsed.done && !settled && streamText.trim()) {
+        if (parsed.done && !settled && streamText.trim() && typeof validateEarly === 'function') {
           try {
-            parseRefinedPayloadJson(streamText);
+            validateEarly(streamText);
             settled = true;
             earlyResolved = true;
             clearTimeout(timer);
@@ -214,7 +229,7 @@ export function defaultCodexExecRunner(prompt, model, hooks = {}, { spawnFn = sp
       }
       cleanup();
       if (code !== 0 && !outputText) {
-        reject(new Error(String(stderr || stdout || `codex exec exited with ${code}`).trim().slice(0, 240)));
+        reject(new Error(String(lastError || stderr || stdout || `codex exec exited with ${code}`).trim().slice(0, 240)));
         return;
       }
       resolve(outputText || streamText || stdout);
@@ -254,6 +269,18 @@ export async function refineCodexSessionWithLightweightModel(
         sessionTitle: finalPayload.sessionTitle,
         flow: finalPayload.flow
       })
+  });
+}
+
+export async function synthesizeCodexGlobalSessions(
+  globalVm,
+  { storeDir = '', scopeKey = '', model = process.env.OUTLINE_CODEX_REFINE_MODEL || DEFAULT_MODEL, runner = defaultCodexExecRunner } = {}
+) {
+  return synthesizeGlobalSessions(globalVm, {
+    storeDir,
+    scopeKey,
+    arrayMaps: true,
+    runModel: ({ prompt, schema }) => runner(prompt, model, {}, { schema, validateEarly: null })
   });
 }
 

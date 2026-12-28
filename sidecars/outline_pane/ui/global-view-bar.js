@@ -17,8 +17,8 @@ window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
     }).join('');
   }
 
-  function renderGlobalFilterBarHtml({ state, isSidebarBoard, i18n, icons, escapeHtml }) {
-    if (isSidebarBoard && state.drilledSessionId && state.viewMode === 'board') {
+  function renderGlobalFilterBarHtml({ state, isSidebarBoard: _isSidebarBoard, i18n, icons, escapeHtml }) {
+    if (state.drilledSessionId && (state.viewMode === 'board' || state.viewMode === 'tree')) {
       return {
         visible: true,
         html: [
@@ -36,7 +36,10 @@ window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
     const countText = typeof i18n.globalSessionsCount === 'function'
       ? i18n.globalSessionsCount(st.totalSessions || 0)
       : String(st.totalSessions || 0);
-    const canSynthesize = state.globalHost === 'agy' && (st.totalSessions || 0) >= 2;
+    const canSynthesizeHost = state.globalCanSynthesize !== undefined
+      ? Boolean(state.globalCanSynthesize)
+      : Boolean(state.globalHost);
+    const canSynthesize = canSynthesizeHost && (st.totalSessions || 0) >= 2;
     return {
       visible: true,
       html: [

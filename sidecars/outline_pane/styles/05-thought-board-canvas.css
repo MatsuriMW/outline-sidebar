@@ -244,6 +244,7 @@
 /* Unified compact block header / subbar icon button base */
 .board-block-fold-btn,
 .board-block-copy-btn,
+.board-block-edit-btn,
 .board-block-open-btn,
 .board-block-drill-btn {
   pointer-events: auto;
@@ -258,12 +259,35 @@
 }
 .board-block-fold-btn,
 .board-block-copy-btn,
+.board-block-edit-btn,
 .board-block-open-btn {
   width: 18px;
   height: 18px;
   border: none;
   background: transparent;
   color: var(--text-muted);
+}
+.board-block-edit-btn { opacity: 0; }
+.board-block:hover .board-block-edit-btn,
+.board-block:focus-within .board-block-edit-btn { opacity: 0.68; }
+.board-block-edit-btn:hover {
+  opacity: 1 !important;
+  background: var(--bg);
+  color: var(--text);
+}
+.board-block-title-input {
+  flex: 1;
+  min-width: 80px;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--b-blue);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 1.35;
+  outline: none;
 }
 .board-block-fold-btn { opacity: 0.7; }
 .board-block-copy-btn { opacity: 0.55; }

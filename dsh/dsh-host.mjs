@@ -14,6 +14,8 @@ import {
   recordTurnNode,
   refineOutline,
   regroupOutlineNodes,
+  renameNodeTitle,
+  renameSessionTitle,
   resolveSessionId,
   syncSessionFromDsh,
   toMarkdown,
@@ -21,7 +23,21 @@ import {
   visibleSessionId
 } from './dsh-store.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { readPersistedGlobalOutline } from '../lib/global-discovery.mjs';
+import { createLruCache } from '../lib/fs-utils.mjs';
+import { buildGlobalScopeKey } from '../lib/global-board-core.mjs';
+import {
+  buildHostGlobalOutlineResponse,
+  clearPersistedGlobalCache,
+  createDshGlobalDiscovery,
+  resolveGitRepoRoot,
+  writeGlobalBoardTitle
+} from '../lib/global-discovery.mjs';
+import {
+  clearCachedGlobalSynthesis,
+  createGlobalSynthesisCoordinator,
+  synthesizeGlobalSessions
+} from '../lib/global-synthesis.mjs';
+import { handleBoardExportAction } from '../lib/board-export-io.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from '../lib/outline-core.mjs';
 import {
   BRANCH_ROLE_LABELS,
@@ -227,7 +243,7 @@ function reduceThinkingControls(controls) {
   return next;
 }
 
-async function refineWithLlm(llm, dshSession, { systemPrompt, userBody }, hooks = {}) {
+async function refineWithLlm(llm, dshSession, { systemPrompt, userBody }, hooks = {}, { purpose = 'outline-refine' } = {}) {
   const rc = typeof dshSession.requestContext === 'function' ? dshSession.requestContext() : undefined;
   const overrideModel = (process.env.OUTLINE_DSH_REFINE_MODEL || '').trim();
   const targetModel = overrideModel || (rc && rc.model) || '';
@@ -259,7 +275,7 @@ async function refineWithLlm(llm, dshSession, { systemPrompt, userBody }, hooks 
       messages: [userMessage],
       system: systemPrompt,
       sessionId: dshSession.id,
-      purpose: 'outline-refine',
+      purpose,
       signal: controller.signal
     })) {
       if (chunk && chunk.type === 'text-delta' && typeof chunk.text === 'string') {
@@ -598,6 +614,205 @@ export function apply(ctx) {
     if (!sid || sid === 'auto' || sid === 'current' || sid === 'default') return '';
     return sid;
   };
+  let cachedDshGlobalDiscover = null;
+  let cachedDshGlobalStoreDir = '';
+  const dshGlobalPayloadCache = createLruCache(16);
+  const dshGlobalSynthCoordinator = createGlobalSynthesisCoordinator();
+
+  const normalizeLiveSessionEntry = (rawItem, fallbackId = '', sessionsSvc = null) => {
+    if (!rawItem) return null;
+    if (typeof rawItem === 'string') {
+      const ds = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(rawItem) : null;
+      return ds ? { id: String(rawItem), dshSession: ds } : null;
+    }
+    if (typeof rawItem !== 'object') return null;
+    const ds = typeof rawItem.deriveMessages === 'function'
+      ? rawItem
+      : rawItem.session && typeof rawItem.session.deriveMessages === 'function'
+        ? rawItem.session
+        : rawItem.id && sessionsSvc && typeof sessionsSvc.get === 'function'
+          ? sessionsSvc.get(rawItem.id)
+          : null;
+    const id = String(rawItem.id || rawItem.sessionId || (ds && (ds.id || ds.sessionId)) || fallbackId || '').trim();
+    if (!id || !ds) return null;
+    if (ds.header && ds.header.origin === 'subagent') return null;
+    return {
+      id,
+      dshSession: ds,
+      cwd: resolveDshCwd(ctx, ds) || String(rawItem.cwd || ''),
+      title: String(rawItem.title || ds.title || (ds.header && ds.header.title) || ''),
+      updatedAt: Number(rawItem.updatedAt || ds.updatedAt || (ds.header && ds.header.updatedAt) || 0)
+    };
+  };
+
+  const listLiveDshSessions = (sessionsSvc) => {
+    if (!sessionsSvc || typeof sessionsSvc !== 'object') return [];
+    const out = [];
+    const seen = new Set();
+    const push = (entry) => {
+      if (!entry || seen.has(entry.id)) return;
+      seen.add(entry.id);
+      out.push(entry);
+    };
+    const scanIterable = (iterable) => {
+      if (!iterable) return;
+      if (iterable instanceof Map) {
+        for (const [k, v] of iterable.entries()) {
+          push(normalizeLiveSessionEntry(v, typeof k === 'string' ? k : '', sessionsSvc));
+        }
+        return;
+      }
+      if (typeof iterable[Symbol.iterator] === 'function') {
+        for (const item of iterable) {
+          if (Array.isArray(item) && item.length === 2) {
+            push(normalizeLiveSessionEntry(item[1], typeof item[0] === 'string' ? item[0] : '', sessionsSvc));
+          } else {
+            push(normalizeLiveSessionEntry(item, '', sessionsSvc));
+          }
+        }
+      }
+    };
+    try {
+      if (typeof sessionsSvc.list === 'function') {
+        scanIterable(sessionsSvc.list());
+      } else if (typeof sessionsSvc.all === 'function') {
+        scanIterable(sessionsSvc.all());
+      } else if (typeof sessionsSvc.values === 'function') {
+        scanIterable(sessionsSvc.values());
+      } else if (sessionsSvc.list && typeof sessionsSvc.list.getSnapshot === 'function') {
+        const snap = sessionsSvc.list.getSnapshot();
+        if (snap && snap.byId && typeof snap.byId === 'object') {
+          for (const [k, v] of Object.entries(snap.byId)) {
+            push(normalizeLiveSessionEntry(v, k, sessionsSvc));
+          }
+        }
+      } else if (typeof sessionsSvc[Symbol.iterator] === 'function') {
+        scanIterable(sessionsSvc);
+      }
+    } catch {
+      // Soft-probe only; ignore host API variations
+    }
+    return out;
+  };
+
+  const resolveDshSessionForLlm = (sessionsSvc, preferredSid, liveSessions = []) => {
+    const hasRoute = (ds) => {
+      if (!ds || typeof ds.requestContext !== 'function') return false;
+      try {
+        const rc = ds.requestContext();
+        const overrideModel = (process.env.OUTLINE_DSH_REFINE_MODEL || '').trim();
+        return Boolean(rc && rc.provider && (overrideModel || rc.model));
+      } catch {
+        return false;
+      }
+    };
+    if (preferredSid && sessionsSvc && typeof sessionsSvc.get === 'function') {
+      const pref = sessionsSvc.get(preferredSid);
+      if (hasRoute(pref)) return pref;
+    }
+    const candidates = liveSessions.length > 0 ? liveSessions : listLiveDshSessions(sessionsSvc);
+    for (const item of candidates) {
+      if (item && hasRoute(item.dshSession)) return item.dshSession;
+    }
+    return null;
+  };
+
+  const prepareLiveDshGlobalExtras = async (sessionsSvc, liveSessions, { priorityIds = [], forceSync = false } = {}) => {
+    const extrasById = new Map();
+    if (!Array.isArray(liveSessions) || liveSessions.length === 0) return extrasById;
+    const prioritySet = new Set((Array.isArray(priorityIds) ? priorityIds : []).map((id) => String(id || '').trim()).filter(Boolean));
+    const ordered = [
+      ...liveSessions.filter((s) => s && prioritySet.has(s.id)),
+      ...liveSessions.filter((s) => s && !prioritySet.has(s.id)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    ];
+    const cap = forceSync ? 16 : 6;
+    const toFetch = [];
+    for (const item of ordered) {
+      if (toFetch.length >= cap) break;
+      if (!item || !item.id || !item.dshSession) continue;
+      let needsSync = true;
+      try {
+        const ro = loadSessionReadOnly(item.id);
+        const seqPart = Number.isFinite(item.dshSession.seq) ? `seq:${item.dshSession.seq}` : '';
+        if (seqPart && ro && ro.transcriptSyncSig && ro.transcriptSyncSig.includes(seqPart)) {
+          needsSync = false;
+        }
+      } catch {
+        needsSync = true;
+      }
+      if (needsSync || forceSync) toFetch.push(item);
+    }
+    await Promise.all(
+      toFetch.map(async (item) => {
+        try {
+          const descendants = await listDshDescendants(ctx, item.id);
+          const agentTeam = readDshAgentTeam(ctx, item.dshSession);
+          extrasById.set(item.id, { descendants, agentTeam, cwd: item.cwd || resolveDshCwd(ctx, item.dshSession) });
+        } catch {
+          // Non-fatal; fallback preserves existing branches
+        }
+      })
+    );
+    return extrasById;
+  };
+
+  const getDshGlobalDiscover = (storeDir) => {
+    if (!cachedDshGlobalDiscover || cachedDshGlobalStoreDir !== storeDir) {
+      cachedDshGlobalStoreDir = storeDir;
+      dshGlobalPayloadCache.clear();
+      cachedDshGlobalDiscover = createDshGlobalDiscovery({
+        storeDir,
+        loadSession: loadSessionReadOnly,
+        syncSession(id, dshSession, runtimeOpts = {}) {
+          const extrasById = runtimeOpts && runtimeOpts.extrasById instanceof Map ? runtimeOpts.extrasById : null;
+          const sessionsService = runtimeOpts && runtimeOpts.sessionsSvc ? runtimeOpts.sessionsSvc : null;
+          const extra = extrasById ? extrasById.get(id) : null;
+          if (!extra) {
+            return syncSessionFromDsh(id, {
+              dshSession,
+              cwd: resolveDshCwd(ctx, dshSession),
+              sessionsService,
+              preserveExistingBranches: true
+            });
+          }
+          return syncSessionFromDsh(id, {
+            dshSession,
+            cwd: extra.cwd || resolveDshCwd(ctx, dshSession),
+            descendants: extra.descendants,
+            sessionsService,
+            agentTeam: extra.agentTeam
+          });
+        }
+      });
+    }
+    return cachedDshGlobalDiscover;
+  };
+
+  const getDshGlobalOutlineResponse = async (sessionsSvc, curSid, curWs, queryObj = {}) => {
+    const storeDir = getStoreDir();
+    const liveSessions = listLiveDshSessions(sessionsSvc);
+    const forceSync = queryObj.forceSync === true || queryObj.forceSync === '1' || queryObj.forceSync === 'true';
+    const extrasById = await prepareLiveDshGlobalExtras(sessionsSvc, liveSessions, {
+      priorityIds: curSid ? [curSid] : [],
+      forceSync
+    });
+    return buildHostGlobalOutlineResponse({
+      host: 'dsh',
+      storeDir,
+      discover: getDshGlobalDiscover(storeDir),
+      currentSessionId: curSid,
+      workspace: curWs,
+      query: queryObj,
+      payloadCache: dshGlobalPayloadCache,
+      discoverRuntimeOpts: { liveSessions, sessionsSvc, extrasById }
+    });
+  };
+
+  const invalidateDshGlobalCache = () => {
+    clearPersistedGlobalCache();
+    dshGlobalPayloadCache.clear();
+  };
+
   const mountWebRoutes = (webServer, sessions, llm) => {
     if (!webServer || typeof webServer.register !== 'function') return;
     return webServer.register({
@@ -646,7 +861,7 @@ export function apply(ctx) {
         }
 
         if (req.method === 'GET' && subPath === '/global-outline') {
-          const curSid = requireDshSessionId(url.searchParams.get('sessionId'));
+          const curSid = requireDshSessionId(url.searchParams.get('sessionId') || url.searchParams.get('conversationId'));
           let curWs = url.searchParams.get('workspace') || '';
           const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
           if (!curWs && curSid) {
@@ -655,10 +870,81 @@ export function apply(ctx) {
               curWs = resolveDshCwd(ctx, dshSess) || (loadSessionReadOnly(curSid).workspace || '');
             } catch {}
           }
-          sendJson(res, 200, readPersistedGlobalOutline({
-            host: 'dsh', storeDir: getStoreDir(), currentSessionId: curSid, workspace: curWs,
-            query: Object.fromEntries(url.searchParams)
-          }));
+          const payload = await getDshGlobalOutlineResponse(
+            sessionsSvc,
+            curSid,
+            curWs,
+            Object.fromEntries(url.searchParams)
+          );
+          sendJson(res, 200, payload);
+          return;
+        }
+
+        if (req.method === 'POST' && subPath === '/global-action') {
+          const body = await readBodyJson(req);
+          const action = String(body.action || '');
+          const storeDir = getStoreDir();
+          const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
+          const llmSvc = llm || getOptionalSvc(ctx, 'llm');
+          const curSid = requireDshSessionId(body.sessionId || body.conversationId);
+          let curWs = typeof body.workspace === 'string' ? body.workspace.trim() : '';
+          if (!curWs && curSid) {
+            try {
+              const dshSess = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(curSid) : undefined;
+              curWs = resolveDshCwd(ctx, dshSess) || (loadSessionReadOnly(curSid).workspace || '');
+            } catch {}
+          }
+          if (action === 'clear_synthesis') {
+            const scopeKey = buildGlobalScopeKey({
+              scope: body.scope,
+              timeWindow: body.timeWindow,
+              currentWorkspaceRoot: curWs ? resolveGitRepoRoot(curWs) : ''
+            });
+            clearCachedGlobalSynthesis(storeDir, scopeKey);
+            invalidateDshGlobalCache();
+            const payload = await getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, body);
+            sendJson(res, 200, payload);
+            return;
+          }
+          if (action === 'synthesize') {
+            if (!llmSvc || typeof llmSvc.prepareCall !== 'function') {
+              sendJson(res, 400, { ok: false, error: 'global synthesize: LLM service unavailable' });
+              return;
+            }
+            const liveSessions = listLiveDshSessions(sessionsSvc);
+            const routeSession = resolveDshSessionForLlm(sessionsSvc, curSid, liveSessions);
+            if (!routeSession) {
+              sendJson(res, 400, { ok: false, error: 'global synthesize: no live session with model route' });
+              return;
+            }
+            try {
+              const cur = await getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, {
+                ...body,
+                filter: 'all',
+                forceSync: true
+              });
+              const vm = cur && cur.value && cur.value.board;
+              const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
+              await dshGlobalSynthCoordinator.runScoped(resolvedScopeKey, () =>
+                synthesizeGlobalSessions(vm, {
+                  storeDir,
+                  scopeKey: resolvedScopeKey,
+                  arrayMaps: true,
+                  runModel: ({ systemPrompt, userBody }) =>
+                    refineWithLlm(llmSvc, routeSession, { systemPrompt, userBody }, {}, { purpose: 'outline-global-refine' })
+                }).then((synthRes) => {
+                  invalidateDshGlobalCache();
+                  return synthRes;
+                })
+              );
+              const updated = await getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, body);
+              sendJson(res, 200, updated);
+            } catch (err) {
+              sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
+            }
+            return;
+          }
+          sendJson(res, 400, { ok: false, error: `Unknown global action: ${action}` });
           return;
         }
 
@@ -734,7 +1020,19 @@ export function apply(ctx) {
             sendJson(res, upRes.status, upRes.body);
             return;
           }
-          const sid = requireDshSessionId(body.sessionId);
+          const expRes = handleBoardExportAction(body);
+          if (expRes) {
+            sendJson(res, expRes.status, expRes.body);
+            return;
+          }
+          if (action === 'rename' && body.target === 'global_board') {
+            const scopeKey = String(body.scopeKey || '').trim() || 'default';
+            const title = writeGlobalBoardTitle(getStoreDir(), scopeKey, body.title);
+            invalidateDshGlobalCache();
+            sendJson(res, 200, { ok: true, value: { scopeKey, title } });
+            return;
+          }
+          const sid = requireDshSessionId(action === 'rename' && body.targetSessionId ? body.targetSessionId : body.sessionId);
           if (!sid) {
             sendJson(res, 400, { ok: false, error: 'A sessionId is required.' });
             return;
@@ -744,6 +1042,16 @@ export function apply(ctx) {
           const dshSession =
             sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(sid) : undefined;
           const parentSession = resolveParentSession(dshSession);
+
+          if (action === 'rename') {
+            const nodeId = typeof body.nodeId === 'string' && body.nodeId ? body.nodeId : (typeof body.id === 'string' ? body.id : '');
+            const payload = nodeId
+              ? renameNodeTitle(sid, nodeId, body.title)
+              : renameSessionTitle(sid, body.title);
+            invalidateDshGlobalCache();
+            sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
+            return;
+          }
 
           if (action === 'mark') {
             if (!body.id || typeof body.id !== 'string' || !body.id.trim()) {
@@ -769,6 +1077,7 @@ export function apply(ctx) {
             const agentTeam = readDshAgentTeam(ctx, dshSession);
             const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
             const payload = clearOutlineSession(sid, { syncSig });
+            invalidateDshGlobalCache();
             sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
@@ -818,6 +1127,7 @@ export function apply(ctx) {
                 agentTeam,
                 syncSig
               });
+              invalidateDshGlobalCache();
               sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             } catch (err) {
               sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
@@ -883,6 +1193,7 @@ export function apply(ctx) {
                   });
                 }
               });
+              invalidateDshGlobalCache();
               sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             } catch (err) {
               sendJson(res, 500, { ok: false, error: String((err && err.message) || err) });

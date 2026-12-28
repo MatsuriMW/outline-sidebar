@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLruCache, writeJsonAtomic } from '../../lib/fs-utils.mjs';
+import { createLruCache } from '../../lib/fs-utils.mjs';
 import { PANEL_CORE_ASSETS, createPanelHtmlAssembler } from '../../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../../lib/update-checker.mjs';
 import { buildGlobalBoardViewModel, buildGlobalScopeKey, globalBoardToMarkdown } from '../../lib/global-board-core.mjs';
-import { createAgyGlobalDiscovery, resolveGitRepoRoot } from '../../lib/global-discovery.mjs';
+import { createAgyGlobalDiscovery, GLOBAL_BOARD_TITLES_FILE, readGlobalBoardTitle, resolveGitRepoRoot, writeGlobalBoardTitle } from '../../lib/global-discovery.mjs';
+import { clearCachedGlobalSynthesis, createGlobalSynthesisCoordinator, readCachedGlobalSynthesis } from '../../lib/global-synthesis.mjs';
+import { handleBoardExportAction } from '../../lib/board-export-io.mjs';
 import {
   backfillOutline,
   buildOutlinePayload,
@@ -16,6 +18,8 @@ import {
   loadSessionReadOnly,
   refineOutline,
   regroupOutlineNodes,
+  renameNodeTitle,
+  renameSessionTitle,
   requireConversationId,
   syncSessionFromTranscript,
   updateNodeFlags
@@ -27,7 +31,6 @@ import {
   disposeAgyRefineWorker,
   getRefineProgress,
   prewarmAgyRefineWorker,
-  readCachedGlobalSynthesis,
   refineSessionWithLightweightModel,
   synthesizeGlobalSessionsWithModel
 } from '../../agy/agy-refine-llm.mjs';
@@ -74,7 +77,7 @@ let cachedGlobalDiscover = null;
 let cachedGlobalDirs = '';
 const GLOBAL_SIG_BUCKET_MS = 5 * 60 * 1000;
 const globalPayloadCache = createLruCache(16);
-const globalSynthesizeInFlight = new Map();
+const globalSynthCoordinator = createGlobalSynthesisCoordinator();
 
 function statFileSigSafe(filePath) {
   try {
@@ -132,8 +135,9 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   });
   const scopeKey = buildGlobalScopeKey({ scope, timeWindow, currentWorkspaceRoot });
   const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
+  const titlesSig = statFileSigSafe(path.join(storeDir, GLOBAL_BOARD_TITLES_FILE));
   const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
-  const globalSig = `${discoverSig}|syn:${synSig}|tb:${timeBucket}|${scopeKey}|${currentSessionId}|${filter}|${lang}|ch:${includeChores ? 1 : 0}`;
+  const globalSig = `${discoverSig}|syn:${synSig}|ttl:${titlesSig}|tb:${timeBucket}|${scopeKey}|${currentSessionId}|${filter}|${lang}|ch:${includeChores ? 1 : 0}`;
   if (typeof q.sinceSig === 'string' && q.sinceSig && q.sinceSig === globalSig) {
     return {
       status: 200,
@@ -152,6 +156,8 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
           markdown: cached.markdown,
           partialSync: cached.partialSync,
           hasSynthesis: cached.hasSynthesis,
+          canSynthesize: true,
+          customBoardTitle: cached.customBoardTitle,
           globalSig,
           updatedAt: cached.updatedAt
         }
@@ -159,6 +165,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
     };
   }
   const synthesis = readCachedGlobalSynthesis(storeDir, scopeKey);
+  const customBoardTitle = readGlobalBoardTitle(storeDir, scopeKey);
   const board = buildGlobalBoardViewModel(sessions, {
     currentSessionId,
     currentWorkspaceRoot,
@@ -172,7 +179,7 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const markdown = globalBoardToMarkdown(board, lang);
   const hasSynthesis = !board.isFallback;
   const updatedAt = Date.now();
-  globalPayloadCache.set(globalSig, { board, markdown, partialSync, hasSynthesis, updatedAt });
+  globalPayloadCache.set(globalSig, { board, markdown, partialSync, hasSynthesis, customBoardTitle, updatedAt });
   return {
     status: 200,
     body: {
@@ -183,6 +190,8 @@ export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
         markdown,
         partialSync,
         hasSynthesis,
+        canSynthesize: true,
+        customBoardTitle,
         globalSig,
         updatedAt
       }
@@ -195,7 +204,6 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
   const action = String(data.action || '');
   const storeDir = getStoreDir();
   if (action === 'clear_synthesis') {
-    const synPath = path.join(storeDir, 'global-synthesis.json');
     let currentWorkspace = typeof data.workspace === 'string' ? data.workspace.trim() : '';
     const rawConvId = data.conversationId || fallbackConvId || '';
     if (!currentWorkspace && rawConvId) {
@@ -206,20 +214,7 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
       timeWindow: data.timeWindow,
       currentWorkspaceRoot: currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : ''
     });
-    try {
-      if (fs.existsSync(synPath)) {
-        const raw = JSON.parse(fs.readFileSync(synPath, 'utf8'));
-        if (raw && raw.version === 2 && raw.byScope && typeof raw.byScope === 'object') {
-          delete raw.byScope[scopeKey];
-          if (Object.keys(raw.byScope).length === 0) fs.unlinkSync(synPath);
-          else writeJsonAtomic(synPath, raw);
-        } else {
-          fs.unlinkSync(synPath);
-        }
-      }
-    } catch {
-      // Non-fatal
-    }
+    clearCachedGlobalSynthesis(storeDir, scopeKey);
     globalPayloadCache.clear();
     return handleGlobalOutlineGet(data, fallbackConvId);
   }
@@ -228,20 +223,12 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
       const cur = handleGlobalOutlineGet({ ...data, filter: 'all', forceSync: true }, fallbackConvId);
       const vm = cur.body && cur.body.value && cur.body.value.board;
       const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
-      if (globalSynthesizeInFlight.has(resolvedScopeKey)) {
-        await globalSynthesizeInFlight.get(resolvedScopeKey);
-        return handleGlobalOutlineGet(data, fallbackConvId);
-      }
-      const task = synthesizeGlobalSessionsWithModel(vm, { storeDir, scopeKey: resolvedScopeKey })
-        .then((res) => {
+      await globalSynthCoordinator.runScoped(resolvedScopeKey, () =>
+        synthesizeGlobalSessionsWithModel(vm, { storeDir, scopeKey: resolvedScopeKey }).then((res) => {
           globalPayloadCache.clear();
           return res;
         })
-        .finally(() => {
-          globalSynthesizeInFlight.delete(resolvedScopeKey);
-        });
-      globalSynthesizeInFlight.set(resolvedScopeKey, task);
-      await task;
+      );
       return handleGlobalOutlineGet(data, fallbackConvId);
     } catch (err) {
       return { status: 400, body: { ok: false, error: String((err && err.message) || err) } };
@@ -313,10 +300,29 @@ export function handleOutlineAction(body, fallbackConvId = '') {
   const updateRes = handleUpdateAction(updateChecker, action, data);
   if (updateRes) return updateRes;
 
-  const { convId, error } = resolveConvOrError(data, fallbackConvId);
+  const exportRes = handleBoardExportAction(data);
+  if (exportRes) return exportRes;
+
+  if (action === 'rename' && data.target === 'global_board') {
+    const scopeKey = String(data.scopeKey || '').trim() || 'default';
+    const title = writeGlobalBoardTitle(getStoreDir(), scopeKey, data.title);
+    globalPayloadCache.clear();
+    return { status: 200, body: { ok: true, value: { scopeKey, title } } };
+  }
+
+  const targetHint = action === 'rename' && data.targetSessionId ? data.targetSessionId : data.conversationId;
+  const { convId, error } = resolveConvOrError({ ...data, conversationId: targetHint }, fallbackConvId);
   if (error) return error;
 
   try {
+    if (action === 'rename') {
+      const nodeId = typeof data.nodeId === 'string' && data.nodeId ? data.nodeId : (typeof data.id === 'string' ? data.id : '');
+      const payload = nodeId
+        ? renameNodeTitle(convId, nodeId, data.title)
+        : renameSessionTitle(convId, data.title);
+      globalPayloadCache.clear();
+      return { status: 200, body: { ok: true, value: payload } };
+    }
     if (action === 'auto_refine_control') {
       return { status: 200, body: { ok: true, active: controlAutoRefine(convId, data.auto?.id, data.cancel) } };
     }
@@ -389,6 +395,7 @@ function startCodeChangeWatcher() {
       path.join(REPO_ROOT, 'lib/status.mjs'),
       path.join(REPO_ROOT, 'lib/harness-signals.mjs'),
       path.join(REPO_ROOT, 'lib/board-core.mjs'),
+      path.join(REPO_ROOT, 'lib/board-export-io.mjs'),
       path.join(REPO_ROOT, 'lib/ruler.mjs'),
       path.join(REPO_ROOT, 'lib/turn-builder.mjs'),
       path.join(REPO_ROOT, 'lib/parsers/agy-transcript.mjs'),
@@ -400,6 +407,7 @@ function startCodeChangeWatcher() {
       path.join(REPO_ROOT, 'lib/session-store.mjs'),
       path.join(REPO_ROOT, 'lib/global-board-core.mjs'),
       path.join(REPO_ROOT, 'lib/global-discovery.mjs'),
+      path.join(REPO_ROOT, 'lib/global-synthesis.mjs'),
       path.join(REPO_ROOT, 'lib/extraction-signals.mjs'),
       path.join(REPO_ROOT, 'lib/panel-assembler.mjs'),
       path.join(REPO_ROOT, 'lib/update-checker.mjs')

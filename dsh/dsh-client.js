@@ -200,7 +200,23 @@
       .dsh-outline-root * { box-sizing: border-box; }
       .dsh-ol-top { position: relative; flex-shrink: 0; padding: 12px 14px 9px; border-bottom: 1px solid color-mix(in srgb, var(--dsh-ol-border) 45%, transparent); background: var(--dsh-ol-bg); }
       .dsh-ol-titlebar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; row-gap: 4px; margin-bottom: 8px; }
-      .dsh-ol-title { flex: 1; min-width: 140px; font-size: var(--dsh-ol-fs-lg); font-weight: var(--dsh-ol-fw-semibold); letter-spacing: var(--dsh-ol-ls-heading); line-height: 1.28; color: var(--dsh-ol-text); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-title-wrap { flex: 1; min-width: 140px; display: flex; align-items: flex-start; gap: 4px; }
+      .dsh-ol-title { flex: 1; min-width: 0; font-size: var(--dsh-ol-fs-lg); font-weight: var(--dsh-ol-fw-semibold); letter-spacing: var(--dsh-ol-ls-heading); line-height: 1.28; color: var(--dsh-ol-text); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-title-edit { width: 20px; height: 20px; opacity: 0; flex-shrink: 0; }
+      .dsh-ol-title-wrap:hover .dsh-ol-title-edit, .dsh-ol-title-wrap:focus-within .dsh-ol-title-edit, .dsh-ol-title-edit:focus-visible { opacity: 0.72; }
+      .dsh-ol-title-edit:hover { opacity: 1; }
+      .dsh-ol-title-input { width: 100%; font-family: inherit; font-size: var(--dsh-ol-fs-lg); font-weight: var(--dsh-ol-fw-semibold); letter-spacing: var(--dsh-ol-ls-heading); line-height: 1.28; color: var(--dsh-ol-text); background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 5px; padding: 1px 6px; outline: none; }
+      .dsh-ol-title-input:focus { border-color: var(--dsh-ol-b-blue); }
+      .dsh-ol-expop { position: absolute; top: 40px; right: 12px; z-index: 62; width: min(268px, calc(100% - 24px)); background: var(--dsh-ol-elevated); border: 1px solid var(--dsh-ol-border-strong); border-radius: 8px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); display: flex; flex-direction: column; gap: 5px; font-size: var(--dsh-ol-fs-sm); color: var(--dsh-ol-text); }
+      .dsh-ol-exhead { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+      .dsh-ol-extitle { font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-sec); }
+      .dsh-ol-exrow { display: flex; align-items: center; gap: 4px; padding: 3px 4px; border-radius: 6px; }
+      .dsh-ol-exrow:hover { background: var(--dsh-ol-hover); }
+      .dsh-ol-exlabel { flex: 1; min-width: 0; font-size: var(--dsh-ol-fs-xs); color: var(--dsh-ol-text); line-height: 1.3; }
+      .dsh-ol-exbtn { border: 1px solid var(--dsh-ol-border); background: var(--dsh-ol-bg); color: var(--dsh-ol-sec); border-radius: 5px; padding: 3px 7px; font-family: inherit; font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-medium); cursor: pointer; white-space: nowrap; }
+      .dsh-ol-exbtn:hover { background: var(--dsh-ol-active); border-color: var(--dsh-ol-border-strong); color: var(--dsh-ol-text); }
+      .dsh-ol-exbtn.primary { background: var(--dsh-ol-text); border-color: var(--dsh-ol-text); color: var(--dsh-ol-bg); }
+      .dsh-ol-exbtn:disabled { opacity: 0.5; pointer-events: none; }
       .dsh-ol-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
       .dsh-ol-ibtn { position: relative; background: transparent; border: none; color: var(--dsh-ol-muted); border-radius: 4px; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
       .dsh-ol-ibtn:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-sec); }
@@ -614,7 +630,9 @@
       .dsh-ol-gbtn.active { background: var(--dsh-ol-bg); color: var(--dsh-ol-text); font-weight: var(--dsh-ol-fw-semibold); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06); }
       .dsh-ol-gbtn.warn.active { color: var(--dsh-ol-b-orange); }
       .dsh-ol-gact { height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: var(--dsh-ol-fs-2xs); line-height: 1; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; white-space: nowrap; }
-      .dsh-ol-gact:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-gact:hover:not(:disabled) { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-gact:disabled { opacity: 0.5; cursor: default; }
+      .dsh-ol-gact svg { width: 11px; height: 11px; flex-shrink: 0; }
       .dsh-ol-gstat { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); margin-left: 2px; white-space: nowrap; }
       .dsh-ol-gpartial { font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-b-orange); background: var(--dsh-ol-b-orange-tint); border: 1px solid var(--dsh-ol-b-orange-border); border-radius: 4px; padding: 1px 4px; white-space: nowrap; }
       .dsh-ol-toast-action { margin-left: 8px; border: 1px solid color-mix(in srgb, var(--dsh-ol-bg) 35%, transparent); background: color-mix(in srgb, var(--dsh-ol-bg) 16%, transparent); color: var(--dsh-ol-bg); font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
@@ -709,9 +727,17 @@
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-brange,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bsum,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bact,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bstatus,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bopen,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bdrill,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bfold,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bedit,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bcopy { display: none; }
-      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bfold { display: inline-flex; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bstatus,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bopen,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bdrill,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bfold,
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bedit { display: inline-flex; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-btitle { white-space: normal; display: block; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: clamp(14px, calc(10.5px / var(--board-zoom, 0.6)), 17px); font-weight: var(--dsh-ol-fw-bold); line-height: 1.22; letter-spacing: var(--dsh-ol-ls-heading); text-wrap: balance; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card { padding: 6px 11px 6px 12px; justify-content: center; border-left: 4px solid var(--card-st-color, var(--blk-fg, var(--dsh-ol-border-strong))); }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.goal-card:not(.selected) { border-left: 4px solid var(--dsh-ol-b-teal); background: color-mix(in srgb, var(--dsh-ol-bg) 89%, var(--dsh-ol-b-teal-tint)); }
@@ -821,15 +847,34 @@
       .dsh-ol-board-blk.collapsed { pointer-events: auto; cursor: pointer; padding: 10px 12px; background: color-mix(in srgb, var(--dsh-ol-bg) 82%, var(--blk-tint, var(--dsh-ol-b-gray-tint))); border-style: dashed; }
       .dsh-ol-board-blk.collapsed:hover { border-style: solid; border-color: var(--blk-fg, var(--dsh-ol-muted)); background: var(--dsh-ol-bg); }
       .dsh-ol-board-bhead { pointer-events: auto; cursor: pointer; display: flex; align-items: flex-start; gap: 5px; min-height: 20px; height: auto; min-width: 0; }
+      .dsh-ol-board-bhead.global { width: 100%; }
+      .dsh-ol-board-bsubbar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-top: 4px; min-height: 20px; min-width: 0; }
+      .dsh-ol-board-bstatus { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); line-height: 1.25; padding: 0 5px; border-radius: 999px; color: var(--dsh-ol-sec); background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-border); white-space: nowrap; }
+      .dsh-ol-board-bstatus.active { color: var(--blk-fg, var(--dsh-ol-b-blue)); border-color: var(--blk-border, var(--dsh-ol-b-blue-border)); }
+      .dsh-ol-board-bspacer { flex: 1; min-width: 2px; }
+      .dsh-ol-board-bopen, .dsh-ol-board-bdrill { pointer-events: auto; flex-shrink: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
+      .dsh-ol-board-bopen { width: 18px; height: 18px; border: none; border-radius: 4px; background: transparent; color: var(--dsh-ol-muted); }
+      .dsh-ol-board-bopen:hover { background: var(--dsh-ol-hover); color: var(--dsh-ol-text); }
+      .dsh-ol-board-bopen svg { width: 11px; height: 11px; }
+      .dsh-ol-board-bdrill { width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--dsh-ol-b-blue-border); background: var(--dsh-ol-b-blue-tint); color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-bdrill:hover { background: var(--dsh-ol-bg); border-color: var(--dsh-ol-b-blue); }
+      .dsh-ol-board-bdrill svg { width: 11px; height: 11px; }
+      .dsh-ol-board-swdrill { flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--dsh-ol-hud-blue-border); background: var(--dsh-ol-hud-blue-bg); color: var(--dsh-ol-hud-blue); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; margin-top: 2px; }
+      .dsh-ol-board-swdrill:hover { background: var(--dsh-ol-hud-blue-bg-hover); }
+      .dsh-ol-board-swdrill svg { width: 12px; height: 12px; }
+      .dsh-ol-board-bws { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-medium); color: var(--dsh-ol-sec); line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; min-width: 0; flex: 0 1 auto; }
       .dsh-ol-board-bidx { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); opacity: 0.85; }
       .dsh-ol-board-bact { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); line-height: 1.25; padding: 0 4px; border-radius: 999px; color: var(--blk-fg, var(--dsh-ol-b-blue)); background: var(--dsh-ol-bg); border: 1px solid var(--blk-border, var(--dsh-ol-b-blue-border)); white-space: nowrap; }
       .dsh-ol-board-bfold { pointer-events: auto; flex-shrink: 0; width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsh-ol-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.7; }
       .dsh-ol-board-bfold:hover { opacity: 1; background: var(--dsh-ol-bg); color: var(--dsh-ol-text); }
+      .dsh-ol-board-bedit { pointer-events: auto; flex-shrink: 0; width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsh-ol-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; }
+      .dsh-ol-board-blk:hover .dsh-ol-board-bedit, .dsh-ol-board-blk:focus-within .dsh-ol-board-bedit { opacity: 0.68; }
+      .dsh-ol-board-bedit:hover { opacity: 1; background: var(--dsh-ol-bg); color: var(--dsh-ol-text); }
+      .dsh-ol-board-binput { flex: 1; min-width: 80px; font-family: inherit; font-size: var(--dsh-ol-fs-sm); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-text); background: var(--dsh-ol-bg); border: 1px solid var(--dsh-ol-b-blue); border-radius: 4px; padding: 0 5px; line-height: 1.35; outline: none; }
       .dsh-ol-board-bcmeta { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dsh-ol-board-btitle { flex: 1; min-width: 0; font-size: var(--dsh-ol-fs-sm); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-text); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
       .dsh-ol-board-brange { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); }
       .dsh-ol-board-bsum { font-size: var(--dsh-ol-fs-xs); line-height: var(--dsh-ol-lh-snug); color: var(--dsh-ol-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-      .dsh-ol-board-bws { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-medium); color: var(--dsh-ol-sec); line-height: 1.3; margin-top: 3px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-b-pill { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); letter-spacing: var(--dsh-ol-ls-caps); line-height: var(--dsh-ol-lh-snug); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--blk-border, var(--dsh-ol-b-gray-border)); color: var(--blk-fg, var(--dsh-ol-b-gray)); background: var(--dsh-ol-bg); white-space: nowrap; }
       .dsh-ol-c-ink { --blk-fg: var(--dsh-ol-b-ink); --blk-tint: var(--dsh-ol-b-ink-tint); --blk-border: var(--dsh-ol-b-ink-border); }
       .dsh-ol-c-gray { --blk-fg: var(--dsh-ol-b-gray); --blk-tint: var(--dsh-ol-b-gray-tint); --blk-border: var(--dsh-ol-b-gray-border); }
@@ -1429,6 +1474,28 @@
         boardLocateGoalTip: "定位用户提出的目标卡片",
         boardOutcomeGoal: "原始目标",
         boardGoalRawLabel: "目标原文",
+        boardZoomSoundOn: "缩放齿轮音 · 开",
+        boardZoomSoundOff: "缩放齿轮音 · 关",
+        boardZoomSoundTip: "缩放跨越档位时播放轻微齿轮声",
+        renameTitleTip: "编辑标题",
+        renameBlockTip: "重命名阶段",
+        renameSessionTip: "重命名会话",
+        renameTitlePlaceholder: "输入标题，留空恢复自动",
+        toastTitleSaved: "已更新标题",
+        toastTitleReset: "已恢复自动标题",
+        exportBoard: "导出白板",
+        exportBoardTitle: "导出白板",
+        exportPng: "高清长图 PNG",
+        exportSvg: "矢量图 SVG",
+        exportMd: "白板文档 Markdown",
+        exportMmd: "Mermaid 流程图",
+        exportCopyShort: "复制",
+        exportSaveShort: "保存",
+        toastExportSaved: "已导出 {name}",
+        toastExportPngCopied: "已复制白板 PNG 图片",
+        toastExportPngCopyUnsupported: "当前宿主不支持复制图片，已改为保存文件",
+        toastExportMdCopied: "已复制完整白板 Markdown",
+        toastExportFailed: "导出失败",
         langBtnLabel: "中",
         langAutoTip: "界面语言：自动（当前中文）· 点击切换",
         langLockedTip: "界面语言：已锁定中文 · 点击切换",
@@ -1757,6 +1824,28 @@
         boardLocateGoalTip: "Jump to user-stated goal card",
         boardOutcomeGoal: "Original goal",
         boardGoalRawLabel: "Original goal",
+        boardZoomSoundOn: "Zoom click · On",
+        boardZoomSoundOff: "Zoom click · Off",
+        boardZoomSoundTip: "Play subtle gear click across semantic zoom tiers",
+        renameTitleTip: "Edit title",
+        renameBlockTip: "Rename section",
+        renameSessionTip: "Rename session",
+        renameTitlePlaceholder: "Enter title, empty to reset",
+        toastTitleSaved: "Title updated",
+        toastTitleReset: "Restored auto title",
+        exportBoard: "Export board",
+        exportBoardTitle: "Export board",
+        exportPng: "High-res PNG",
+        exportSvg: "Vector SVG",
+        exportMd: "Board Markdown",
+        exportMmd: "Mermaid diagram",
+        exportCopyShort: "Copy",
+        exportSaveShort: "Save",
+        toastExportSaved: "Exported {name}",
+        toastExportPngCopied: "Copied board PNG image",
+        toastExportPngCopyUnsupported: "Image clipboard unavailable; saved file instead",
+        toastExportMdCopied: "Copied full board Markdown",
+        toastExportFailed: "Export failed",
         langBtnLabel: "EN",
         langAutoTip: "Language: Auto (English) · Click to switch",
         langLockedTip: "Language: English (locked) · Click to switch",
@@ -2010,6 +2099,7 @@
           return `${prefix}${main}${suffix}`;
         },
         refineStreamIncStart: (n) => formatTpl(d.refineStreamIncStart, { n }),
+        toastExportSaved: (name) => formatTpl(d.toastExportSaved, { name }),
         langSwitchTip: (pref) => (normalizeLangPref(pref) === 'auto' ? d.langAutoTip : d.langLockedTip)
       };
     }
@@ -2131,6 +2221,28 @@
       h('circle', { key: 'a', cx: 8, cy: 8, r: 4.5, stroke: 'currentColor', strokeWidth: 1.35 }),
       h('circle', { key: 'b', cx: 8, cy: 8, r: 1.3, fill: 'currentColor' }),
       h('path', { key: 'c', d: 'M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+    ]);
+    const ICON_EDIT = () => svgIcon(12, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M11.1 2.7l2.2 2.2L5.6 12.6l-3 .7.7-3 7.8-7.6z', stroke: 'currentColor', strokeWidth: 1.35, strokeLinejoin: 'round' }),
+      h('path', { key: 'b', d: 'M9.7 4.1l2.2 2.2', stroke: 'currentColor', strokeWidth: 1.3 })
+    ]);
+    const ICON_DRILL_BOARD = () => svgIcon(12, '0 0 16 16', [
+      h('rect', { key: 'a', x: 2, y: 2.5, width: 12, height: 11, rx: 2, stroke: 'currentColor', strokeWidth: 1.35 }),
+      h('rect', { key: 'b', x: 4.2, y: 4.8, width: 3, height: 3.2, rx: 0.6, fill: 'currentColor' }),
+      h('rect', { key: 'c', x: 8.8, y: 4.8, width: 3, height: 6.4, rx: 0.6, stroke: 'currentColor', strokeWidth: 1.2 }),
+      h('rect', { key: 'd', x: 4.2, y: 9.4, width: 3, height: 1.8, rx: 0.5, fill: 'currentColor' })
+    ]);
+    const ICON_EXPORT = () => svgIcon(14, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M8 9.8V2.8M5.4 5.3L8 2.7l2.6 2.6', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+      h('path', { key: 'b', d: 'M2.8 9.6v2.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1V9.6', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+    ]);
+    const ICON_SOUND_ON = () => svgIcon(12, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M2.8 6.2h2.4L8.5 3.4v9.2L5.2 9.8H2.8V6.2z', stroke: 'currentColor', strokeWidth: 1.35, strokeLinejoin: 'round' }),
+      h('path', { key: 'b', d: 'M10.8 5.6a3.4 3.4 0 0 1 0 4.8M12.6 3.9a5.8 5.8 0 0 1 0 8.2', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
+    ]);
+    const ICON_SOUND_OFF = () => svgIcon(12, '0 0 16 16', [
+      h('path', { key: 'a', d: 'M2.8 6.2h2.4L8.5 3.4v9.2L5.2 9.8H2.8V6.2z', stroke: 'currentColor', strokeWidth: 1.35, strokeLinejoin: 'round' }),
+      h('path', { key: 'b', d: 'M10.7 6l3.4 4M14.1 6l-3.4 4', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' })
     ]);
     const ICON_TOPIC = () => svgIcon(12, '0 0 16 16', [
       h('rect', { key: 'a', x: 2.5, y: 2.8, width: 4.4, height: 4.4, rx: 1, stroke: 'currentColor', strokeWidth: 1.4 }),
@@ -4026,6 +4138,25 @@
       return z < 0.68 ? 'overview' : z < 0.88 ? 'mid' : z >= 1.32 ? 'closeup' : 'detail';
     }
 
+    const SEMANTIC_ZOOM_STEPS = ['macro', 'overview', 'mid', 'detail', 'closeup'];
+    const SEMANTIC_ZOOM_BOUNDS = [0.48, 0.68, 0.88, 1.32];
+
+    function getSemanticZoomStep(zoom, prevStep = -1, hysteresis = 0.015) {
+      const z = Number(zoom) || 1;
+      if (!Number.isInteger(prevStep) || prevStep < 0 || prevStep >= SEMANTIC_ZOOM_STEPS.length) {
+        if (z < SEMANTIC_ZOOM_BOUNDS[0]) return 0;
+        if (z < SEMANTIC_ZOOM_BOUNDS[1]) return 1;
+        if (z < SEMANTIC_ZOOM_BOUNDS[2]) return 2;
+        if (z < SEMANTIC_ZOOM_BOUNDS[3]) return 3;
+        return 4;
+      }
+      let cur = prevStep;
+      const h = Math.max(0, Number(hysteresis) || 0);
+      while (cur < SEMANTIC_ZOOM_STEPS.length - 1 && z >= SEMANTIC_ZOOM_BOUNDS[cur] + h) cur += 1;
+      while (cur > 0 && z < SEMANTIC_ZOOM_BOUNDS[cur - 1] - h) cur -= 1;
+      return cur;
+    }
+
     /**
      * Hit-test whether a world coordinate lies inside any phase block or step card
      * (the "board" content surface vs. the blank dot-grid background outside it).
@@ -5745,7 +5876,7 @@
       return groups;
     }
 
-    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, getDistinctBlockGoal, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
+    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, SEMANTIC_ZOOM_STEPS, SEMANTIC_ZOOM_BOUNDS, getSemanticZoomStep, isPointOnBoardContent, isHostFullscreenLike, getDistinctBlockGoal, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
     })();
 
     // Zero-import pure view-model & sparkline geometry helpers for the dark frosted Board HUD.
@@ -5963,6 +6094,785 @@
         ? groups.filter((g) => (pivotsByBlockId.get(g.blockId) || []).length > 0)
         : groups;
       return { pivotsByBlockId, unmappedPivots, groupsWithPivotsCount, effectiveFilter, visibleGroups };
+    }
+
+    // Zero-import procedural Web Audio gear-click controller for 5-tier semantic board zoom.
+    // Shared across AGY, Codex, WorkBuddy (wrapped as window.__OUTLINE_BOARD_SOUND__) and mirrored verbatim in dsh/dsh-client.js.
+
+    const ZOOM_SOUND_STORAGE_KEY = 'outline-sidebar:board-zoom-sound';
+    const ZOOM_SOUND_COOLDOWN_MS = 65;
+
+    function createBoardZoomSoundController({
+      storage = null,
+      audioContextFactory = null,
+      nowFn = () => Date.now()
+    } = {}) {
+      let enabled = true;
+      if (storage && typeof storage.getItem === 'function') {
+        try {
+          const raw = storage.getItem(ZOOM_SOUND_STORAGE_KEY);
+          if (raw === '0' || raw === 'false') enabled = false;
+        } catch (_) {}
+      }
+
+      let lastStep = -1;
+      let lastPlayedAt = 0;
+      let audioCtx = null;
+      let noiseBuffer = null;
+
+      function resolveAudioContext() {
+        if (audioCtx) return audioCtx;
+        let ctx = null;
+        if (typeof audioContextFactory === 'function') {
+          try {
+            ctx = audioContextFactory();
+          } catch (_) {
+            ctx = null;
+          }
+        } else if (typeof window !== 'undefined') {
+          const Ctor = window.AudioContext || window.webkitAudioContext;
+          if (typeof Ctor === 'function') {
+            try {
+              ctx = new Ctor();
+            } catch (_) {
+              ctx = null;
+            }
+          }
+        }
+        if (!ctx) return null;
+        audioCtx = ctx;
+        return audioCtx;
+      }
+
+      function ensureNoiseBuffer(ctx) {
+        if (noiseBuffer) return noiseBuffer;
+        if (typeof ctx.createBuffer !== 'function') return null;
+        const sr = Number(ctx.sampleRate) || 44100;
+        const len = Math.max(64, Math.round(sr * 0.024));
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i += 1) {
+          const env = Math.exp((-i / len) * 6.5);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+        noiseBuffer = buf;
+        return noiseBuffer;
+      }
+
+      function playGearClick(stepIndex = 2, direction = 1) {
+        const ctx = resolveAudioContext();
+        if (!ctx) return false;
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          try {
+            const res = ctx.resume();
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          const t = Number(ctx.currentTime) || 0;
+          const idx = Math.max(0, Math.min(4, Math.round(Number(stepIndex) || 0)));
+          const up = direction >= 0;
+
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.85, t);
+          master.connect(ctx.destination);
+
+          const buf = ensureNoiseBuffer(ctx);
+          if (buf && typeof ctx.createBufferSource === 'function' && typeof ctx.createBiquadFilter === 'function') {
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.Q.setValueAtTime(5.5, t);
+            filter.frequency.setValueAtTime(up ? 2550 + idx * 165 : 2150 + idx * 130, t);
+            const clickGain = ctx.createGain();
+            clickGain.gain.setValueAtTime(0.0001, t);
+            clickGain.gain.linearRampToValueAtTime(0.075, t + 0.0015);
+            clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.019);
+            src.connect(filter);
+            filter.connect(clickGain);
+            clickGain.connect(master);
+            src.start(t);
+            src.stop(t + 0.026);
+          }
+
+          if (typeof ctx.createOscillator === 'function') {
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            const startFreq = up ? 340 + idx * 32 : 290 + idx * 24;
+            const endFreq = up ? 210 + idx * 18 : 155 + idx * 14;
+            osc.frequency.setValueAtTime(startFreq, t);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + 0.02);
+            const bodyGain = ctx.createGain();
+            bodyGain.gain.setValueAtTime(0.0001, t);
+            bodyGain.gain.linearRampToValueAtTime(0.032, t + 0.0015);
+            bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+            osc.connect(bodyGain);
+            bodyGain.connect(master);
+            osc.start(t);
+            osc.stop(t + 0.026);
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      function setEnabled(next) {
+        enabled = Boolean(next);
+        if (storage && typeof storage.setItem === 'function') {
+          try {
+            storage.setItem(ZOOM_SOUND_STORAGE_KEY, enabled ? '1' : '0');
+          } catch (_) {}
+        }
+        return enabled;
+      }
+
+      function syncStep(zoom, getStepFn) {
+        if (typeof getStepFn !== 'function') return lastStep;
+        lastStep = getStepFn(zoom, -1);
+        return lastStep;
+      }
+
+      function reset() {
+        lastStep = -1;
+      }
+
+      function onUserZoom(zoom, getStepFn) {
+        if (typeof getStepFn !== 'function') return false;
+        const nextStep = getStepFn(zoom, lastStep);
+        if (lastStep < 0) {
+          lastStep = nextStep;
+          return false;
+        }
+        if (nextStep === lastStep) return false;
+        const dir = nextStep > lastStep ? 1 : -1;
+        lastStep = nextStep;
+        if (!enabled) return false;
+        const now = nowFn();
+        if (now - lastPlayedAt < ZOOM_SOUND_COOLDOWN_MS) return false;
+        lastPlayedAt = now;
+        return playGearClick(nextStep, dir);
+      }
+
+      function dispose() {
+        if (audioCtx && typeof audioCtx.close === 'function') {
+          try {
+            const res = audioCtx.close();
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+          } catch (_) {}
+        }
+        audioCtx = null;
+        noiseBuffer = null;
+      }
+
+      return {
+        isEnabled,
+        setEnabled,
+        syncStep,
+        reset,
+        playGearClick,
+        onUserZoom,
+        dispose
+      };
+    }
+
+    // Zero-import pure SVG/PNG/Markdown board exporter.
+    // Shared across AGY, Codex, WorkBuddy (wrapped as window.__OUTLINE_BOARD_EXPORT__) and mirrored verbatim in dsh/dsh-client.js.
+
+    function sanitizeExportBaseName(title, fallback = 'outline-board') {
+      const cleaned = String(title || '')
+        .replace(/`/g, '')
+        .replace(/[\u0000-\u001f\u007f]/g, '')
+        .replace(/[\\/:*?"<>|]+/g, ' ')
+        .replace(/\s+/g, '-')
+        .replace(/^\.+/, '')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 48);
+      return cleaned || fallback;
+    }
+
+    function buildExportFilename(title, ext, now = new Date()) {
+      const safeExt = String(ext || 'md').toLowerCase().replace(/[^a-z0-9]/g, '') || 'md';
+      const d = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+      const pad2 = (n) => (n < 10 ? `0${n}` : String(n));
+      const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+      return `${sanitizeExportBaseName(title)}-${stamp}.${safeExt}`;
+    }
+
+    function boardToFullMarkdown(boardVm, opts = {}) {
+      const zh = opts.lang !== 'en';
+      const isGlobal = Boolean(boardVm && boardVm.boardKind === 'global');
+      const defaultTitle = isGlobal ? (zh ? '全局白板' : 'Global Board') : (zh ? '思维白板' : 'Thought Board');
+      const cleanTitle = String(opts.title || defaultTitle).replace(/`/g, '').replace(/\s+/g, ' ').trim() || defaultTitle;
+      const mermaidText = typeof opts.mermaidText === 'string' ? opts.mermaidText.trim() : '';
+
+      if (isGlobal) {
+        let base = typeof opts.globalMarkdown === 'string' ? opts.globalMarkdown.trim() : '';
+        if (base) {
+          base = base.replace(/^#\s+.*$/m, () => `# ${cleanTitle}`);
+        } else {
+          const blocks = Array.isArray(boardVm && boardVm.blocks) ? boardVm.blocks : [];
+          const cards = Array.isArray(boardVm && boardVm.cards) ? boardVm.cards : [];
+          const cardById = new Map(cards.map((c) => [c.id, c]));
+          const lines = [`# ${cleanTitle}`];
+          if (boardVm.goal) {
+            lines.push('', `## ${zh ? '核心目标' : 'Overarching Goal'}`, '', boardVm.goal);
+          }
+          if (boardVm.summary) {
+            lines.push('', `## ${zh ? '判断演进' : 'Judgment Evolution'}`, '', boardVm.summary);
+          }
+          for (const blk of blocks) {
+            lines.push('', `## ${blk.title}${blk.turnRange ? ` (${blk.turnRange})` : ''}`);
+            for (const cid of blk.stepIds || []) {
+              const c = cardById.get(cid);
+              if (!c) continue;
+              lines.push(`- ${c.turn > 0 ? `#${c.turn} ` : ''}${c.title}${c.conclusion ? ` — ${c.conclusion}` : ''}`);
+            }
+          }
+          base = lines.join('\n');
+        }
+        if (mermaidText) {
+          base += `\n\n## ${zh ? '思维链图' : 'Thought-Chain Diagram'}\n\n\`\`\`mermaid\n${mermaidText}\n\`\`\``;
+        }
+        return base.trim();
+      }
+
+      const lines = [`# ${cleanTitle}`];
+      const vm = boardVm && typeof boardVm === 'object' ? boardVm : {};
+      const blocks = Array.isArray(vm.blocks) ? vm.blocks : [];
+      const cards = Array.isArray(vm.cards) ? vm.cards : [];
+      const cardById = new Map(cards.map((c) => [c.id, c]));
+      const phaseLabel = typeof opts.phaseLabel === 'function' ? opts.phaseLabel : (k) => String(k || '');
+
+      const goalText = String(vm.goal || (vm.outcome && vm.outcome.goal) || '').trim();
+      if (goalText) {
+        lines.push('', `## ${zh ? '核心目标' : 'Original Goal'}`, '', goalText);
+      }
+      if (vm.summary) {
+        lines.push('', vm.summary);
+      }
+      if (Array.isArray(vm.pivots) && vm.pivots.length > 0) {
+        lines.push('', `## ${zh ? '关键转向' : 'Key Pivots'}`);
+        for (const p of vm.pivots) {
+          if (!p) continue;
+          const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || '';
+          if (!arrow && !p.reason) continue;
+          lines.push(`- **${arrow || (zh ? '转向' : 'Pivot')}**${p.reason ? ` — ${p.reason}` : ''}`);
+        }
+      }
+
+      if (blocks.length > 0) {
+        lines.push('', `## ${zh ? '阶段与推进' : 'Stages & Steps'}`);
+        for (let i = 0; i < blocks.length; i += 1) {
+          const blk = blocks[i];
+          if (!blk) continue;
+          const pLbl = blk.phase ? phaseLabel(blk.phase) : '';
+          const bTitle = blk.title || (zh ? `阶段 ${i + 1}` : `Stage ${i + 1}`);
+          lines.push('', `### ${pLbl ? `[${pLbl}] ` : ''}${bTitle}${blk.turnRange ? ` (${blk.turnRange})` : ''}`);
+          if (blk.summary) lines.push('', blk.summary);
+          for (const cid of blk.stepIds || []) {
+            const c = cardById.get(cid);
+            if (!c) continue;
+            const turnTag = c.isBranch ? '↳ ' : c.turn > 0 ? `#${c.turn} ` : '';
+            const stMark = c.effectiveStatus ? ` [${c.effectiveStatus}]` : '';
+            lines.push(`- **${turnTag}${c.title}**${stMark}${c.conclusion ? ` — ${c.conclusion}` : ''}`);
+            for (const dc of Array.isArray(c.decisionChoices) ? c.decisionChoices : []) {
+              if (!dc || !dc.chosen) continue;
+              const rej = Array.isArray(dc.rejected) && dc.rejected.length > 0 ? ` (${zh ? '否决' : 'Rejected'}: ${dc.rejected.join(' / ')})` : '';
+              lines.push(`  - ✓ ${dc.chosen}${rej}`);
+            }
+            if (c.why && !c.whyIsAutoDecision) {
+              lines.push(`  - ${zh ? '理由' : 'Why'}: ${c.why}`);
+            }
+            for (const oi of Array.isArray(c.openItems) ? c.openItems : []) {
+              lines.push(`  - [ ] ${oi}`);
+            }
+          }
+        }
+      }
+
+      const outcome = vm.outcome;
+      if (outcome) {
+        const hasOut =
+          (Array.isArray(outcome.decisions) && outcome.decisions.length > 0) ||
+          (Array.isArray(outcome.files) && outcome.files.length > 0) ||
+          (Array.isArray(outcome.openItems) && outcome.openItems.length > 0) ||
+          (Array.isArray(outcome.deliverableRefs) && outcome.deliverableRefs.length > 0);
+        if (hasOut) {
+          lines.push('', `## ${zh ? '成果总账' : 'Session Outcome'}`);
+          for (const d of outcome.decisions || []) {
+            lines.push(`- **${d.turn > 0 ? `#${d.turn} ` : ''}${d.title}**${d.conclusion ? ` — ${d.conclusion}` : ''}`);
+          }
+          if (Array.isArray(outcome.deliverableRefs) && outcome.deliverableRefs.length > 0) {
+            lines.push(`- ${zh ? '关联交付' : 'Refs'}: ${outcome.deliverableRefs.join(', ')}`);
+          }
+          if (Array.isArray(outcome.files) && outcome.files.length > 0) {
+            lines.push(`- ${zh ? `改动文件 (${outcome.totalFilesCount || outcome.files.length})` : `Modified files (${outcome.totalFilesCount || outcome.files.length})`}: ${outcome.files.map((f) => `\`${f}\``).join(', ')}`);
+          }
+          for (const o of outcome.openItems || []) {
+            lines.push(`- [ ] ${o.turn > 0 ? `#${o.turn} ` : ''}${o.text}`);
+          }
+        }
+      }
+
+      if (mermaidText) {
+        lines.push('', `## ${zh ? '思维链图' : 'Thought-Chain Diagram'}`, '', '```mermaid', mermaidText, '```');
+      }
+
+      return lines.join('\n').trim();
+    }
+
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function charWidthPx(ch, fontSize) {
+      const code = ch.charCodeAt(0);
+      if (code > 0x7f) return fontSize * 0.96;
+      if (/[ilI.,:;'!|()\[\] ]/.test(ch)) return fontSize * 0.34;
+      if (/[mwMW]/.test(ch)) return fontSize * 0.82;
+      if (/[A-Z]/.test(ch)) return fontSize * 0.66;
+      return fontSize * 0.56;
+    }
+
+    function measureTextWidth(text, fontSize) {
+      let w = 0;
+      const s = String(text || '');
+      for (let i = 0; i < s.length; i += 1) {
+        w += charWidthPx(s[i], fontSize);
+      }
+      return w;
+    }
+
+    function wrapSvgLines(text, maxWidthPx, fontSize, maxLines = 10) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return [];
+      const cap = Math.max(24, Number(maxWidthPx) || 180);
+      const lines = [];
+      let cur = '';
+      let curW = 0;
+      for (let i = 0; i < clean.length; i += 1) {
+        const ch = clean[i];
+        const cw = charWidthPx(ch, fontSize);
+        if (cur && curW + cw > cap) {
+          if (lines.length + 1 >= maxLines) {
+            lines.push(cur);
+            return lines;
+          }
+          lines.push(cur.trimEnd());
+          if (ch === ' ') {
+            cur = '';
+            curW = 0;
+          } else {
+            cur = ch;
+            curW = cw;
+          }
+        } else {
+          cur += ch;
+          curW += cw;
+        }
+      }
+      if (cur.trim()) lines.push(cur.trim());
+      return lines;
+    }
+
+    const EXPORT_LIGHT_PALETTE = {
+      surface: '#f7f5f0',
+      cardBg: '#faf9f6',
+      cardElevated: '#f1efe9',
+      dot: 'rgba(24,24,23,0.12)',
+      text: '#181817',
+      textSecondary: '#575650',
+      textMuted: '#78766e',
+      border: '#dad7cd',
+      borderStrong: '#c4c1b6',
+      colors: {
+        ink: { fg: '#343330', tint: '#eceae4', border: '#c5c2b9' },
+        gray: { fg: '#6f6e68', tint: '#efefea', border: '#d2d0c7' },
+        blue: { fg: '#466e9b', tint: '#edf2f7', border: '#adc0d4' },
+        green: { fg: '#45775d', tint: '#edf3ef', border: '#aec4b7' },
+        orange: { fg: '#a56426', tint: '#f6efe8', border: '#d8b796' },
+        red: { fg: '#b24c4a', tint: '#f7eded', border: '#d9aeac' },
+        violet: { fg: '#6c5b93', tint: '#f1eef6', border: '#c2b9d4' },
+        yellow: { fg: '#8c7023', tint: '#f6f2e5', border: '#d6c697' },
+        teal: { fg: '#1f6b70', tint: '#e8f2f2', border: '#9fc3c5' }
+      },
+      status: {
+        TODO: '#5c86b4',
+        DOING: '#c8635f',
+        PAUSED: '#b39a3e',
+        TOREVIEW: '#b39a3e',
+        NEEDOK: '#bf7a45',
+        ERRORED: '#93606b',
+        DONE: '#629c7f',
+        CANCELLED: '#a4a8ac'
+      }
+    };
+
+    const EXPORT_DARK_PALETTE = {
+      surface: '#191917',
+      cardBg: '#22221f',
+      cardElevated: '#2a2a26',
+      dot: 'rgba(244,243,238,0.09)',
+      text: '#f0efe9',
+      textSecondary: '#b7b5ac',
+      textMuted: '#8d8b83',
+      border: '#383733',
+      borderStrong: '#4c4a44',
+      colors: {
+        ink: { fg: '#d6d4cc', tint: '#262623', border: '#46453f' },
+        gray: { fg: '#a4a29a', tint: '#242421', border: '#42413c' },
+        blue: { fg: '#89b1dc', tint: '#1f262e', border: '#384c63' },
+        green: { fg: '#80b99b', tint: '#1f2823', border: '#365043' },
+        orange: { fg: '#e2a86b', tint: '#2a241e', border: '#5c4630' },
+        red: { fg: '#df8b87', tint: '#2b2020', border: '#5e3937' },
+        violet: { fg: '#b1a0d6', tint: '#25222c', border: '#4a405f' },
+        yellow: { fg: '#d5b962', tint: '#29261d', border: '#574c2c' },
+        teal: { fg: '#6ac2c6', tint: '#1d2728', border: '#34585a' }
+      },
+      status: {
+        TODO: '#7aa4d1',
+        DOING: '#dc7c78',
+        PAUSED: '#cfb45a',
+        TOREVIEW: '#cfb45a',
+        NEEDOK: '#d9955e',
+        ERRORED: '#b9838f',
+        DONE: '#78b896',
+        CANCELLED: '#8c8f93'
+      }
+    };
+
+    const DASH_EDGE_TYPES = new Set(['pivots_to', 'revises', 'branches_to', 'raises', 'ref_handoff', 'parallel_explore']);
+
+    function renderSvgTextLines(lines, x, y, { fontSize = 12, lineHeight = 16, fill = '#181817', weight = '400', family = 'sans-serif' } = {}) {
+      if (!lines || !lines.length) return '';
+      const tspans = lines
+        .map((line, i) => `<tspan x="${x.toFixed(1)}" dy="${i === 0 ? 0 : lineHeight}">${escapeXml(line)}</tspan>`)
+        .join('');
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${escapeXml(family)}" font-size="${fontSize}" font-weight="${weight}" fill="${escapeXml(fill)}">${tspans}</text>`;
+    }
+
+    function renderBoardToSvg(layout, boardVm, opts = {}) {
+      const isDark = opts.theme === 'dark';
+      const basePal = isDark ? EXPORT_DARK_PALETTE : EXPORT_LIGHT_PALETTE;
+      const pal = {
+        ...basePal,
+        ...(opts.palette && typeof opts.palette === 'object' ? opts.palette : {}),
+        colors: {
+          ...basePal.colors,
+          ...(opts.palette && opts.palette.colors ? opts.palette.colors : {})
+        },
+        status: {
+          ...basePal.status,
+          ...(opts.statusColors && typeof opts.statusColors === 'object' ? opts.statusColors : {})
+        }
+      };
+      const zh = opts.lang !== 'en';
+      const fontSans = "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
+      const fontMono = "'SF Mono', ui-monospace, Menlo, Consolas, monospace";
+      const formatTurn = typeof opts.formatTurn === 'function' ? opts.formatTurn : (t) => `#${t}`;
+      const phaseLabel = typeof opts.phaseLabel === 'function' ? opts.phaseLabel : (p) => String(p || '');
+      const stepLabel = typeof opts.stepLabel === 'function' ? opts.stepLabel : (s) => String(s || '');
+
+      const isGlobal = Boolean(boardVm && boardVm.boardKind === 'global');
+      const blocks = layout && Array.isArray(layout.blocks) ? layout.blocks : [];
+      const cards = layout && Array.isArray(layout.cards) ? layout.cards : [];
+      const edges = layout && Array.isArray(layout.edges) ? layout.edges : [];
+      const foldPills = layout && Array.isArray(layout.foldPills) ? layout.foldPills : [];
+      const branchClusters = layout && Array.isArray(layout.branchClusters) ? layout.branchClusters : [];
+      const compactionDivs = layout && Array.isArray(layout.compactionDividers) ? layout.compactionDividers : [];
+      const outcomeRect = layout && layout.outcomeRect ? layout.outcomeRect : null;
+
+      const cb = layout && layout.contentBounds && layout.contentBounds.width > 0 && layout.contentBounds.height > 0
+        ? layout.contentBounds
+        : {
+            x: 0,
+            y: 0,
+            width: Math.max(320, Number(layout && layout.width) || 320),
+            height: Math.max(200, Number(layout && layout.height) || 200)
+          };
+
+      const pad = 28;
+      const contentW = Math.max(360, Math.ceil(cb.width));
+      const width = contentW + pad * 2;
+      const rawTitle = String(opts.title || (isGlobal ? (zh ? '全局白板' : 'Global Board') : (zh ? '思维白板' : 'Thought Board'))).replace(/`/g, '').trim();
+      const titleLines = wrapSvgLines(rawTitle, width - pad * 2, 20, 3);
+      const goalText = boardVm && boardVm.goal ? String(boardVm.goal).replace(/\s+/g, ' ').trim() : '';
+      const goalLines = goalText ? wrapSvgLines(`◎ ${goalText}`, width - pad * 2 - 20, 12, 2) : [];
+      const unitLbl = isGlobal ? (zh ? `${blocks.length} 个会话` : `${blocks.length} sessions`) : (zh ? `${blocks.length} 个阶段` : `${blocks.length} stages`);
+      const cardLbl = zh ? `${cards.length} 张卡片` : `${cards.length} cards`;
+      const metaLine = `${unitLbl} · ${cardLbl}`;
+      const headerH = 22 + titleLines.length * 26 + 18 + (goalLines.length > 0 ? 12 + goalLines.length * 17 : 0) + 14;
+      const height = Math.ceil(headerH + cb.height + pad * 2);
+      const ox = pad - (Number(cb.x) || 0);
+      const oy = headerH + pad - (Number(cb.y) || 0);
+
+      const colorOf = (key) => pal.colors[key] || pal.colors.gray;
+      const parts = [];
+      parts.push(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+        `<defs>`,
+        `  <pattern id="ol-dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">`,
+        `    <circle cx="1" cy="1" r="1.05" fill="${escapeXml(pal.dot)}"/>`,
+        `  </pattern>`,
+        `</defs>`,
+        `<rect width="${width}" height="${height}" fill="${escapeXml(pal.surface)}"/>`,
+        `<rect y="${headerH}" width="${width}" height="${height - headerH}" fill="url(#ol-dot-grid)"/>`,
+        `<rect width="${width}" height="${headerH}" fill="${escapeXml(pal.cardBg)}"/>`,
+        `<line x1="0" y1="${headerH}" x2="${width}" y2="${headerH}" stroke="${escapeXml(pal.border)}" stroke-width="1"/>`
+      );
+
+      // Header
+      let hy = 30;
+      parts.push(renderSvgTextLines(titleLines, pad, hy, { fontSize: 20, lineHeight: 26, fill: pal.text, weight: '700', family: fontSans }));
+      hy += titleLines.length * 26;
+      parts.push(`<text x="${pad}" y="${hy}" font-family="${escapeXml(fontMono)}" font-size="11" fill="${escapeXml(pal.textMuted)}">${escapeXml(metaLine)}</text>`);
+      if (goalLines.length > 0) {
+        const gy = hy + 12;
+        const gh = goalLines.length * 17 + 10;
+        const teal = colorOf('teal');
+        parts.push(`<rect x="${pad}" y="${gy}" width="${width - pad * 2}" height="${gh}" rx="6" fill="${escapeXml(teal.tint)}" stroke="${escapeXml(teal.border)}" stroke-width="1"/>`);
+        parts.push(renderSvgTextLines(goalLines, pad + 10, gy + 16, { fontSize: 12, lineHeight: 17, fill: teal.fg, weight: '500', family: fontSans }));
+      }
+
+      parts.push(`<g transform="translate(${ox.toFixed(1)}, ${oy.toFixed(1)})">`);
+
+      // Blocks
+      for (let i = 0; i < blocks.length; i += 1) {
+        const blk = blocks[i];
+        if (!blk) continue;
+        const col = colorOf(blk.colorKey);
+        const dash = blk.isSynthetic || blk.isCollapsed ? ' stroke-dasharray="5 3"' : '';
+        const sw = blk.isActive ? 1.8 : 1;
+        parts.push(`<rect x="${blk.x}" y="${blk.y}" width="${blk.w}" height="${blk.h}" rx="12" fill="${escapeXml(col.tint)}" stroke="${escapeXml(col.border)}" stroke-width="${sw}"${dash}/>`);
+
+        const bx = blk.x + 12;
+        let by = blk.y + 22;
+        const pLbl = !isGlobal && blk.phase ? phaseLabel(blk.phase) : '';
+        const bTitle = blk.title || (zh ? `阶段 ${i + 1}` : `Stage ${i + 1}`);
+        const pw = pLbl ? Math.max(30, Math.ceil(measureTextWidth(pLbl, 10)) + 14) : 0;
+        const titleX = pLbl ? bx + pw + 8 : bx;
+        if (pLbl) {
+          parts.push(`<rect x="${bx}" y="${by - 12}" width="${pw}" height="16" rx="8" fill="${escapeXml(pal.cardBg)}" stroke="${escapeXml(col.border)}" stroke-width="1"/>`);
+          parts.push(`<text x="${bx + pw / 2}" y="${by - 1}" text-anchor="middle" font-family="${escapeXml(fontSans)}" font-size="10" font-weight="600" fill="${escapeXml(col.fg)}">${escapeXml(pLbl)}</text>`);
+        }
+        const maxTitleW = Math.max(80, blk.x + blk.w - 12 - titleX);
+        const bLines = wrapSvgLines(bTitle, maxTitleW, 13, 4);
+        parts.push(renderSvgTextLines(bLines, titleX, by, { fontSize: 13, lineHeight: 17, fill: pal.text, weight: '700', family: fontSans }));
+        by += Math.max(1, bLines.length) * 17;
+
+        if (isGlobal && blk.workspaceName) {
+          parts.push(`<text x="${bx}" y="${by + 2}" font-family="${escapeXml(fontMono)}" font-size="10" fill="${escapeXml(pal.textMuted)}">${escapeXml(blk.workspaceName)}</text>`);
+          by += 15;
+        } else if (!isGlobal && blk.summary && !blk.isCollapsed) {
+          const sLines = wrapSvgLines(blk.summary, blk.w - 24, 11, 2);
+          parts.push(renderSvgTextLines(sLines, bx, by + 2, { fontSize: 11, lineHeight: 14, fill: pal.textSecondary, family: fontSans }));
+        }
+        if (isGlobal && blk.goal && !blk.isCollapsed) {
+          const norm = (s) => String(s || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+          const ng = norm(blk.goal);
+          const nt = norm(bTitle);
+          if (ng && (!nt || (ng !== nt && !(nt.length >= 8 && (ng.startsWith(nt) || nt.startsWith(ng)))))) {
+            const teal = colorOf('teal');
+            const gLines = wrapSvgLines(`◎ ${blk.goal}`, blk.w - 28, 11, 2);
+            parts.push(renderSvgTextLines(gLines, bx, by + 3, { fontSize: 11, lineHeight: 14, fill: teal.fg, family: fontSans }));
+          }
+        }
+      }
+
+      // Connector rails & edges
+      for (const cl of branchClusters) {
+        if (cl && cl.connectorPath) {
+          parts.push(`<path d="${escapeXml(cl.connectorPath)}" fill="none" stroke="${escapeXml(pal.borderStrong)}" stroke-width="1.2"/>`);
+        }
+      }
+      for (const c of cards) {
+        if (c && c.connectorPath) {
+          parts.push(`<path d="${escapeXml(c.connectorPath)}" fill="none" stroke="${escapeXml(pal.borderStrong)}" stroke-width="1.2"/>`);
+        }
+      }
+      const edgeColor = (type) => {
+        if (type === 'pivots_to' || type === 'revises' || type === 'ref_handoff') return colorOf('orange').fg;
+        if (type === 'branches_to') return colorOf('blue').fg;
+        if (type === 'merges_into' || type === 'lineage') return colorOf('violet').fg;
+        if (type === 'blocks') return colorOf('red').fg;
+        if (type === 'raises' || type === 'depends_on') return colorOf('yellow').fg;
+        if (type === 'resolves') return colorOf('green').fg;
+        return pal.borderStrong;
+      };
+      const orderedEdges = [
+        ...edges.filter((e) => e && !e.isSemantic),
+        ...edges.filter((e) => e && e.isSemantic)
+      ];
+      for (const e of orderedEdges) {
+        const stroke = e.isSemantic ? edgeColor(e.type) : pal.borderStrong;
+        const op = e.isSemantic ? '0.86' : '0.52';
+        const sw = e.isSemantic ? '1.7' : '1.2';
+        const dash = DASH_EDGE_TYPES.has(e.type) ? ' stroke-dasharray="5 3.5"' : '';
+        parts.push(`<g opacity="${op}"><path d="${escapeXml(e.path)}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="${sw}" stroke-linecap="round"${dash}/><path d="${escapeXml(e.arrowPath)}" fill="${escapeXml(stroke)}"/></g>`);
+      }
+
+      // Compaction dividers
+      for (const cd of compactionDivs) {
+        if (!cd) continue;
+        parts.push(`<line x1="${cd.x}" y1="${cd.y}" x2="${cd.x + cd.w}" y2="${cd.y}" stroke="${escapeXml(pal.borderStrong)}" stroke-width="1" stroke-dasharray="4 3"/>`);
+      }
+
+      // Fold pills & branch clusters
+      for (const p of foldPills) {
+        if (!p) continue;
+        const lbl = `+${p.count}`;
+        parts.push(`<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="14" fill="${escapeXml(pal.cardElevated)}" stroke="${escapeXml(pal.borderStrong)}" stroke-width="1"/>`);
+        parts.push(`<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + 4}" text-anchor="middle" font-family="${escapeXml(fontMono)}" font-size="11" fill="${escapeXml(pal.textSecondary)}">${escapeXml(lbl)}</text>`);
+      }
+      for (const cl of branchClusters) {
+        if (!cl) continue;
+        const col = cl.errorCount > 0 ? colorOf('red') : colorOf('blue');
+        const lbl = cl.expanded ? `− ${cl.count}` : `↳ ${cl.count}`;
+        parts.push(`<rect x="${cl.x}" y="${cl.y}" width="${cl.w}" height="${cl.h}" rx="8" fill="${escapeXml(col.tint)}" stroke="${escapeXml(col.border)}" stroke-width="1"/>`);
+        parts.push(`<text x="${cl.x + 12}" y="${cl.y + cl.h / 2 + 4}" font-family="${escapeXml(fontMono)}" font-size="11" fill="${escapeXml(col.fg)}">${escapeXml(lbl)}</text>`);
+      }
+
+      // Cards
+      for (const c of cards) {
+        if (!c) continue;
+        const isGoal = c.stepKind === 'goal';
+        const col = colorOf(c.stepColorKey || 'gray');
+        const stCol = isGoal ? colorOf('teal').fg : (pal.status[String(c.effectiveStatus || 'TODO').toUpperCase()] || pal.status.TODO);
+        const fill = isGoal ? colorOf('teal').tint : pal.cardBg;
+        const stroke = isGoal ? colorOf('teal').border : pal.borderStrong;
+        parts.push(`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="8" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="1"/>`);
+        parts.push(`<rect x="${c.x}" y="${c.y + 6}" width="3" height="${Math.max(12, c.h - 12)}" rx="1.5" fill="${escapeXml(stCol)}"/>`);
+
+        const cx = c.x + 11;
+        const innerW = Math.max(80, c.w - 20);
+        let cy = c.y + 18;
+        const turnText = c.isBranch ? '↳' : c.turn > 0 ? formatTurn(c.turn) : '';
+        const sLbl = c.stepKind ? (isGoal ? `◎ ${stepLabel(c.stepKind)}` : stepLabel(c.stepKind)) : '';
+        let headX = cx;
+        if (turnText) {
+          parts.push(`<text x="${headX}" y="${cy}" font-family="${escapeXml(fontMono)}" font-size="10" fill="${escapeXml(pal.textMuted)}">${escapeXml(turnText)}</text>`);
+          headX += turnText.length * 6.5 + 8;
+        }
+        if (sLbl) {
+          const sw = Math.max(28, Math.ceil(measureTextWidth(sLbl, 10)) + 12);
+          parts.push(`<rect x="${headX}" y="${cy - 10}" width="${sw}" height="14" rx="7" fill="${escapeXml(col.tint)}" stroke="${escapeXml(col.border)}" stroke-width="0.8"/>`);
+          parts.push(`<text x="${headX + sw / 2}" y="${cy}" text-anchor="middle" font-family="${escapeXml(fontSans)}" font-size="10" font-weight="600" fill="${escapeXml(col.fg)}">${escapeXml(sLbl)}</text>`);
+        }
+        cy += 16;
+
+        const tLines = wrapSvgLines(c.title, innerW, 12, 5);
+        parts.push(renderSvgTextLines(tLines, cx, cy, { fontSize: 12, lineHeight: 16, fill: pal.text, weight: '600', family: fontSans }));
+        cy += Math.max(1, tLines.length) * 16;
+
+        const bottomLimit = c.y + c.h - 8;
+        if (c.conclusion && cy + 12 <= bottomLimit) {
+          const cLines = wrapSvgLines(c.conclusion, innerW, 11, 2);
+          parts.push(renderSvgTextLines(cLines, cx, cy + 1, { fontSize: 11, lineHeight: 14, fill: pal.textSecondary, family: fontSans }));
+          cy += cLines.length * 14 + 3;
+        }
+
+        const firstDc = Array.isArray(c.decisionChoices) ? c.decisionChoices.find((dc) => dc && dc.chosen) : null;
+        if (firstDc && cy + 14 <= bottomLimit) {
+          const dcLines = wrapSvgLines(`✓ ${firstDc.chosen}`, innerW - 6, 11, 2);
+          parts.push(renderSvgTextLines(dcLines, cx + 2, cy + 2, { fontSize: 11, lineHeight: 14, fill: colorOf('green').fg, weight: '500', family: fontSans }));
+          cy += dcLines.length * 14 + 2;
+        } else if (c.why && cy + 14 <= bottomLimit) {
+          const wLines = wrapSvgLines(c.why, innerW, 10, 2);
+          parts.push(renderSvgTextLines(wLines, cx, cy + 2, { fontSize: 10, lineHeight: 14, fill: colorOf('orange').fg, family: fontSans }));
+        }
+      }
+
+      // Edge labels (drawn on top with opaque pill background so lines never cross text)
+      for (const e of orderedEdges) {
+        if (!e.isSemantic || !e.label || !e.labelPos) continue;
+        const col = edgeColor(e.type);
+        const estW = Math.min(130, Math.max(36, e.label.length * 9 + 14));
+        const lx = e.lane >= 0 ? e.labelPos.x : e.labelPos.x - estW / 2;
+        const ly = e.labelPos.y - 9;
+        parts.push(`<rect x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" width="${estW.toFixed(1)}" height="18" rx="9" fill="${escapeXml(pal.cardBg)}" stroke="${escapeXml(col)}" stroke-width="0.9"/>`);
+        parts.push(`<text x="${(lx + estW / 2).toFixed(1)}" y="${(ly + 12.5).toFixed(1)}" text-anchor="middle" font-family="${escapeXml(fontSans)}" font-size="10" font-weight="500" fill="${escapeXml(col)}">${escapeXml(e.label)}</text>`);
+      }
+
+      // Outcome card
+      if (outcomeRect && boardVm && boardVm.outcome) {
+        const out = boardVm.outcome;
+        const r = outcomeRect;
+        parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" fill="${escapeXml(pal.cardBg)}" stroke="${escapeXml(pal.borderStrong)}" stroke-width="1.2"/>`);
+        const ox2 = r.x + 14;
+        const maxW = Math.max(120, r.w - 28);
+        let oy2 = r.y + 24;
+        parts.push(`<text x="${ox2}" y="${oy2}" font-family="${escapeXml(fontSans)}" font-size="13" font-weight="700" fill="${escapeXml(pal.text)}">${escapeXml(zh ? '成果总账' : 'Outcome')}</text>`);
+        oy2 += 18;
+        const outLimit = r.y + r.h - 10;
+        for (const d of (out.decisions || []).slice(0, 6)) {
+          if (oy2 + 12 > outLimit) break;
+          const dl = wrapSvgLines(`• ${d.turn > 0 ? `${formatTurn(d.turn)} ` : ''}${d.title}`, maxW, 11, 2);
+          parts.push(renderSvgTextLines(dl, ox2, oy2, { fontSize: 11, lineHeight: 15, fill: pal.textSecondary, family: fontSans }));
+          oy2 += dl.length * 15 + 3;
+        }
+        for (const o of (out.openItems || []).slice(0, 4)) {
+          if (oy2 + 12 > outLimit) break;
+          const ol = wrapSvgLines(`○ ${o.text}`, maxW, 11, 2);
+          parts.push(renderSvgTextLines(ol, ox2, oy2, { fontSize: 11, lineHeight: 15, fill: colorOf('orange').fg, family: fontSans }));
+          oy2 += ol.length * 15 + 3;
+        }
+      }
+
+      parts.push(`</g>`, `</svg>`);
+      return { svg: parts.join('\n'), width, height };
+    }
+
+    function svgToPngData(svgString, width, height, { scale = 2, maxDim = 8192 } = {}) {
+      return new Promise((resolve, reject) => {
+        if (typeof Image !== 'function' || typeof document === 'undefined' || !document.createElement) {
+          reject(new Error('Canvas PNG export is unavailable in this environment.'));
+          return;
+        }
+        const w = Math.max(1, Number(width) || 1);
+        const h = Math.max(1, Number(height) || 1);
+        const dpr = Math.max(1, Math.min(scale, maxDim / w, maxDim / h));
+        const cw = Math.round(w * dpr);
+        const ch = Math.round(h * dpr);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('2D canvas context unavailable.'));
+              return;
+            }
+            ctx.drawImage(img, 0, 0, cw, ch);
+            const dataUrl = canvas.toDataURL('image/png');
+            const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+            if (typeof canvas.toBlob === 'function') {
+              canvas.toBlob((blob) => {
+                resolve({ blob, base64, width: cw, height: ch });
+              }, 'image/png');
+            } else {
+              resolve({ blob: null, base64, width: cw, height: ch });
+            }
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = () => reject(new Error('Failed to rasterize SVG image.'));
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(String(svgString || ''))}`;
+      });
     }
 
     function AttentionRuler({
@@ -6468,7 +7378,12 @@
       isFilterActive,
       matchesCard,
       isRefining,
+      canGlobalRefine = false,
       isStreamingPreview,
+      drillContext = null,
+      onDrillSession = null,
+      onExitDrill = null,
+      onOpenConversation = null,
       onQuoteNode,
       onRevealInTree,
       onDoubleClickNode,
@@ -6477,6 +7392,8 @@
       onCopyMermaid,
       onCopyHandoff,
       onCopyOutcome,
+      onRenameBlock,
+      onOpenExport,
       fitTrigger,
       boardApiRef
     }) {
@@ -6497,6 +7414,19 @@
       const [narrativeCollapsed, setNarrativeCollapsed] = useState(false);
       const [overviewListFilter, setOverviewListFilter] = useState('all');
       const [zoomPopOpen, setZoomPopOpen] = useState(false);
+      const [editingBlockId, setEditingBlockId] = useState('');
+      const [editingBlockValue, setEditingBlockValue] = useState('');
+      const blockEditCommittedRef = useRef(false);
+      const boardSoundRef = useRef(null);
+      if (!boardSoundRef.current && typeof createBoardZoomSoundController === 'function') {
+        boardSoundRef.current = createBoardZoomSoundController({
+          storage: typeof localStorage !== 'undefined' ? localStorage : null
+        });
+      }
+      const [zoomSoundEnabled, setZoomSoundEnabled] = useState(() => (boardSoundRef.current ? boardSoundRef.current.isEnabled() : false));
+      useEffect(() => () => {
+        if (boardSoundRef.current) boardSoundRef.current.dispose();
+      }, []);
       const [topHudRevealed, setTopHudRevealed] = useState(false);
       const [dockRevealed, setDockRevealed] = useState(false);
       const ticksTrackRef = useRef(null);
@@ -6579,6 +7509,10 @@
         }
         camRef.current = bounded;
         setCam(bounded);
+        if (boardSoundRef.current && typeof BOARD_LAYOUT_HELPERS.getSemanticZoomStep === 'function') {
+          if (optsTx.userZoom) boardSoundRef.current.onUserZoom(bounded.zoom, BOARD_LAYOUT_HELPERS.getSemanticZoomStep);
+          else boardSoundRef.current.syncStep(bounded.zoom, BOARD_LAYOUT_HELPERS.getSemanticZoomStep);
+        }
       }, [vpSize.w, vpSize.h]);
 
       const syncDockVisibility = useCallback((optsVis = {}) => {
@@ -6692,6 +7626,10 @@
         setNarrativeCollapsed(false);
         setOverviewListFilter('all');
         setZoomPopOpen(false);
+        setEditingBlockId('');
+        setEditingBlockValue('');
+        blockEditCommittedRef.current = false;
+        if (boardSoundRef.current) boardSoundRef.current.reset();
         topHandleRef.current = false;
         topHoverRef.current = false;
         topFocusRef.current = false;
@@ -6890,7 +7828,7 @@
           const cur = camRef.current;
           if (e.metaKey || e.ctrlKey) {
             const delta = Math.max(-120, Math.min(120, dy));
-            applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.004)));
+            applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.004)), { userZoom: true });
             return;
           }
           const worldPt = BOARD_LAYOUT_HELPERS.boardPoint(cur, sx, sy);
@@ -6898,7 +7836,7 @@
           if (onBoard) {
             if (Math.abs(dy) > 0) {
               const delta = Math.max(-120, Math.min(120, dy));
-              applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.0035)));
+              applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(cur, sx, sy, Math.exp(-delta * 0.0035)), { userZoom: true });
             } else if (dx !== 0) {
               applyCam(BOARD_LAYOUT_HELPERS.panned(cur, -dx, 0));
             }
@@ -6913,7 +7851,7 @@
       const handlePointerDown = (e) => {
         if (e.button !== 0) return;
         stopCamAnim();
-        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-dhandle, .dsh-ol-board-thandle, .dsh-ol-board-lrail, .dsh-ol-board-hudbar, .dsh-ol-board-cmdbar, .dsh-ol-board-swpop, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-bgoal, .dsh-ol-board-ocopy')) return;
+        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-dhandle, .dsh-ol-board-thandle, .dsh-ol-board-lrail, .dsh-ol-board-hudbar, .dsh-ol-board-cmdbar, .dsh-ol-board-swpop, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-bedit, .dsh-ol-board-bdrill, .dsh-ol-board-bopen, .dsh-ol-board-binput, .dsh-ol-board-bgoal, .dsh-ol-board-ocopy')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-dsh-board-card], .dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip, .dsh-ol-board-oitem')
         );
@@ -7410,10 +8348,11 @@
           stepCard,
           closePopovers,
           hasPopoverOpen: () => Boolean(isSheetOpenNow || zoomPopOpen),
-          closeInspector: () => { if (!selectedId) return false; setSelectedId(null); return true; }
+          closeInspector: () => { if (!selectedId) return false; setSelectedId(null); return true; },
+          getExportContext: () => ({ layout: layoutRef.current, boardVm: boardRef.current, sessionTitle, lang })
         };
         return () => { boardApiRef.current = null; };
-      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextGoal, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, isSheetOpenNow, zoomPopOpen, selectedId]);
+      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextGoal, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, isSheetOpenNow, zoomPopOpen, selectedId, sessionTitle, lang]);
 
       const toggleCluster = (cid) => {
         setExpandedClusters((cur) => {
@@ -7638,6 +8577,129 @@
                     const cls = `dsh-ol-board-blk dsh-ol-c-${blk.colorKey || 'gray'}${isGlobalBlk ? ' global' : ''}${blk.isSynthetic ? ' synthetic' : ''}${blk.isActive ? ' active' : ''}${isCol ? ' collapsed' : ''}${isPulse ? ' dsh-ol-locate-pulse' : ''}`;
                     if (isCol) {
                       const meta = i18n.boardCollapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
+                      const isEditableBlk = Boolean(onRenameBlock && (isGlobalBlk ? blk.sourceSessionId : blk.rootNodeId));
+                      const isEditingBlk = Boolean(isEditableBlk && editingBlockId === blk.id);
+                      const commitBlkEdit = (save) => {
+                        if (blockEditCommittedRef.current) return;
+                        blockEditCommittedRef.current = true;
+                        const nextVal = editingBlockValue;
+                        setEditingBlockId('');
+                        setEditingBlockValue('');
+                        if (save && onRenameBlock) {
+                          onRenameBlock({
+                            blockId: blk.id,
+                            rootNodeId: blk.rootNodeId || '',
+                            sourceSessionId: blk.sourceSessionId || '',
+                            isGlobal: isGlobalBlk,
+                            title: nextVal,
+                            prevTitle: blk.title || ''
+                          });
+                        }
+                      };
+                      const blkTitleEl = isEditingBlk
+                        ? h('input', {
+                            type: 'text',
+                            className: 'dsh-ol-board-binput',
+                            autoFocus: true,
+                            maxLength: 60,
+                            value: editingBlockValue,
+                            placeholder: i18n.renameTitlePlaceholder,
+                            'aria-label': isGlobalBlk ? i18n.renameSessionTip : i18n.renameBlockTip,
+                            onClick: (ev) => ev.stopPropagation(),
+                            onChange: (ev) => setEditingBlockValue(ev.target.value),
+                            onKeyDown: (ev) => {
+                              if (ev.nativeEvent && ev.nativeEvent.isComposing) return;
+                              ev.stopPropagation();
+                              if (ev.key === 'Enter') { ev.preventDefault(); commitBlkEdit(true); }
+                              else if (ev.key === 'Escape') { ev.preventDefault(); commitBlkEdit(false); }
+                            },
+                            onBlur: () => commitBlkEdit(true)
+                          })
+                        : h('span', {
+                            className: 'dsh-ol-board-btitle',
+                            title: blkTitle,
+                            onDoubleClick: isEditableBlk && !isGlobalBlk
+                              ? (ev) => {
+                                  ev.stopPropagation();
+                                  blockEditCommittedRef.current = false;
+                                  setEditingBlockValue(blkTitle);
+                                  setEditingBlockId(blk.id);
+                                }
+                              : undefined
+                          }, blkTitle);
+                      const blkEditBtn = isEditableBlk && !isEditingBlk
+                        ? h('button', {
+                            type: 'button',
+                            className: 'dsh-ol-board-bedit',
+                            title: isGlobalBlk ? i18n.renameSessionTip : i18n.renameBlockTip,
+                            'aria-label': isGlobalBlk ? i18n.renameSessionTip : i18n.renameBlockTip,
+                            onClick: (ev) => {
+                              ev.stopPropagation();
+                              blockEditCommittedRef.current = false;
+                              setEditingBlockValue(blkTitle);
+                              setEditingBlockId(blk.id);
+                            }
+                          }, ICON_EDIT())
+                        : null;
+                      const globalStatusText = isGlobalBlk
+                        ? (blk.bucket === 'active' || blk.hasDoing
+                            ? i18n.boardStageActiveBadge
+                            : blk.isActive
+                              ? i18n.boardStageCurrentBadge
+                              : (lang === 'zh' ? (blk.statusLabelZh || '') : (blk.statusLabelEn || '')))
+                        : '';
+                      const blkFoldBtnCol = h('button', {
+                        type: 'button',
+                        className: 'dsh-ol-board-bfold',
+                        title: i18n.boardExpandBlock,
+                        'aria-label': i18n.boardExpandBlock,
+                        onClick: (ev) => {
+                          ev.stopPropagation();
+                          toggleBlockFold(blk.id);
+                        }
+                      }, CHEVRON_RIGHT());
+                      if (isGlobalBlk) {
+                        const blkDrillBtnCol = onDrillSession && blk.sourceSessionId
+                          ? h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-bdrill',
+                              title: i18n.boardDrillSession,
+                              'aria-label': i18n.boardDrillSession,
+                              onClick: (ev) => { ev.stopPropagation(); onDrillSession(blk.sourceSessionId); }
+                            }, ICON_DRILL_BOARD())
+                          : null;
+                        const blkOpenBtnCol = onOpenConversation && blk.sourceSessionId
+                          ? h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-bopen',
+                              title: i18n.globalOpenSession,
+                              'aria-label': i18n.globalOpenSession,
+                              onClick: (ev) => { ev.stopPropagation(); onOpenConversation(blk.sourceSessionId); }
+                            }, ICON_EXTERNAL())
+                          : null;
+                        return h('div', {
+                          key: blk.id,
+                          className: cls,
+                          style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` },
+                          onClick: (ev) => {
+                            if (Date.now() < suppressClickUntilRef.current) return;
+                            ev.stopPropagation();
+                            focusBlock(blk.id);
+                          }
+                        },
+                          h('div', { className: 'dsh-ol-board-bhead global' }, blkTitleEl),
+                          h('div', { className: 'dsh-ol-board-bsubbar' },
+                            globalWs ? h('span', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null,
+                            globalStatusText ? h('span', { className: `dsh-ol-board-bstatus${blk.isActive ? ' active' : ''}` }, globalStatusText) : null,
+                            h('span', { className: 'dsh-ol-board-bspacer' }),
+                            blkEditBtn,
+                            blkDrillBtnCol,
+                            blkOpenBtnCol,
+                            blkFoldBtnCol
+                          ),
+                          h('div', { className: 'dsh-ol-board-bcmeta' }, meta)
+                        );
+                      }
                       return h('div', {
                         key: blk.id,
                         className: cls,
@@ -7651,22 +8713,154 @@
                         h('div', { className: 'dsh-ol-board-bhead' },
                           h('span', { className: 'dsh-ol-board-bidx' }, idxBadge),
                           blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
-                          h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
+                          blkTitleEl,
                           blk.isActive ? h('span', { className: 'dsh-ol-board-bact' }, blk.hasDoing ? i18n.boardStageActiveBadge : i18n.boardStageCurrentBadge) : null,
                           blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
+                          blkEditBtn,
+                          blkFoldBtnCol
+                        ),
+                        h('div', { className: 'dsh-ol-board-bcmeta' }, `${meta}${blk.summary ? ` · ${blk.summary}` : ''}`)
+                      );
+                    }
+                    const isEditableBlkExp = Boolean(onRenameBlock && (isGlobalBlk ? blk.sourceSessionId : blk.rootNodeId));
+                    const isEditingBlkExp = Boolean(isEditableBlkExp && editingBlockId === blk.id);
+                    const commitBlkEditExp = (save) => {
+                      if (blockEditCommittedRef.current) return;
+                      blockEditCommittedRef.current = true;
+                      const nextVal = editingBlockValue;
+                      setEditingBlockId('');
+                      setEditingBlockValue('');
+                      if (save && onRenameBlock) {
+                        onRenameBlock({
+                          blockId: blk.id,
+                          rootNodeId: blk.rootNodeId || '',
+                          sourceSessionId: blk.sourceSessionId || '',
+                          isGlobal: isGlobalBlk,
+                          title: nextVal,
+                          prevTitle: blk.title || ''
+                        });
+                      }
+                    };
+                    const blkTitleExpEl = isEditingBlkExp
+                      ? h('input', {
+                          type: 'text',
+                          className: 'dsh-ol-board-binput',
+                          autoFocus: true,
+                          maxLength: 60,
+                          value: editingBlockValue,
+                          placeholder: i18n.renameTitlePlaceholder,
+                          'aria-label': isGlobalBlk ? i18n.renameSessionTip : i18n.renameBlockTip,
+                          onClick: (ev) => ev.stopPropagation(),
+                          onChange: (ev) => setEditingBlockValue(ev.target.value),
+                          onKeyDown: (ev) => {
+                            if (ev.nativeEvent && ev.nativeEvent.isComposing) return;
+                            ev.stopPropagation();
+                            if (ev.key === 'Enter') { ev.preventDefault(); commitBlkEditExp(true); }
+                            else if (ev.key === 'Escape') { ev.preventDefault(); commitBlkEditExp(false); }
+                          },
+                          onBlur: () => commitBlkEditExp(true)
+                        })
+                      : h('span', {
+                          className: 'dsh-ol-board-btitle',
+                          title: blkTitle,
+                          onDoubleClick: isEditableBlkExp && !isGlobalBlk
+                            ? (ev) => {
+                                ev.stopPropagation();
+                                blockEditCommittedRef.current = false;
+                                setEditingBlockValue(blkTitle);
+                                setEditingBlockId(blk.id);
+                              }
+                            : undefined
+                        }, blkTitle);
+                    const blkEditExpBtn = isEditableBlkExp && !isEditingBlkExp
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-board-bedit',
+                          title: isGlobalBlk ? i18n.renameSessionTip : i18n.renameBlockTip,
+                          'aria-label': isGlobalBlk ? i18n.renameSessionTip : i18n.renameBlockTip,
+                          onClick: (ev) => {
+                            ev.stopPropagation();
+                            blockEditCommittedRef.current = false;
+                            setEditingBlockValue(blkTitle);
+                            setEditingBlockId(blk.id);
+                          }
+                        }, ICON_EDIT())
+                      : null;
+                    if (isGlobalBlk) {
+                      const gStatusText = blk.bucket === 'active' || blk.hasDoing
+                        ? i18n.boardStageActiveBadge
+                        : blk.isActive
+                          ? i18n.boardStageCurrentBadge
+                          : (lang === 'zh' ? (blk.statusLabelZh || '') : (blk.statusLabelEn || ''));
+                      const gGoal = BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk);
+                      return h('div', {
+                        key: blk.id,
+                        className: cls,
+                        style: { left: `${blk.x}px`, top: `${blk.y}px`, width: `${blk.w}px`, height: `${blk.h}px` },
+                        onClick: (ev) => {
+                          if (Date.now() < suppressClickUntilRef.current) return;
+                          ev.stopPropagation();
+                          selectActiveBlock(blk.id);
+                        }
+                      },
+                        h('div', {
+                          className: 'dsh-ol-board-bhead global',
+                          title: i18n.boardLocateStageTip,
+                          onClick: (ev) => {
+                            if (Date.now() < suppressClickUntilRef.current) return;
+                            ev.stopPropagation();
+                            focusBlock(blk.id);
+                          }
+                        }, blkTitleExpEl),
+                        h('div', { className: 'dsh-ol-board-bsubbar' },
+                          globalWs ? h('span', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null,
+                          gStatusText ? h('span', { className: `dsh-ol-board-bstatus${blk.isActive ? ' active' : ''}` }, gStatusText) : null,
+                          h('span', { className: 'dsh-ol-board-bspacer' }),
+                          blkEditExpBtn,
+                          onDrillSession && blk.sourceSessionId
+                            ? h('button', {
+                                type: 'button',
+                                className: 'dsh-ol-board-bdrill',
+                                title: i18n.boardDrillSession,
+                                'aria-label': i18n.boardDrillSession,
+                                onClick: (ev) => { ev.stopPropagation(); onDrillSession(blk.sourceSessionId); }
+                              }, ICON_DRILL_BOARD())
+                            : null,
+                          onOpenConversation && blk.sourceSessionId
+                            ? h('button', {
+                                type: 'button',
+                                className: 'dsh-ol-board-bopen',
+                                title: i18n.globalOpenSession,
+                                'aria-label': i18n.globalOpenSession,
+                                onClick: (ev) => { ev.stopPropagation(); onOpenConversation(blk.sourceSessionId); }
+                              }, ICON_EXTERNAL())
+                            : null,
                           h('button', {
                             type: 'button',
                             className: 'dsh-ol-board-bfold',
-                            title: i18n.boardExpandBlock,
-                            'aria-label': i18n.boardExpandBlock,
+                            title: i18n.boardCollapseBlock,
+                            'aria-label': i18n.boardCollapseBlock,
                             onClick: (ev) => {
                               ev.stopPropagation();
                               toggleBlockFold(blk.id);
                             }
-                          }, CHEVRON_RIGHT())
+                          }, CHEVRON_DOWN())
                         ),
-                        isGlobalBlk && globalWs ? h('div', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null,
-                        h('div', { className: 'dsh-ol-board-bcmeta' }, `${meta}${!isGlobalBlk && blk.summary ? ` · ${blk.summary}` : ''}`)
+                        gGoal
+                          ? h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-bgoal',
+                              title: `${i18n.boardGoalLabel}: ${gGoal}`,
+                              onClick: (ev) => {
+                                if (Date.now() < suppressClickUntilRef.current) return;
+                                ev.stopPropagation();
+                                if (blk.goalCardId) focusCard(blk.goalCardId);
+                              }
+                            },
+                              h('span', { 'aria-hidden': 'true', style: { flexShrink: 0, fontWeight: 600 } }, '◎'),
+                              h('span', { className: 'dsh-ol-board-bgoal-txt' }, gGoal)
+                            )
+                          : null
                       );
                     }
                     return h('div', {
@@ -7690,9 +8884,10 @@
                       },
                         h('span', { className: 'dsh-ol-board-bidx' }, idxBadge),
                         blk.phase ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${blk.colorKey || 'gray'}` }, phaseMap[blk.phase] || '') : null,
-                        h('span', { className: 'dsh-ol-board-btitle', title: blkTitle }, blkTitle),
+                        blkTitleExpEl,
                         blk.isActive ? h('span', { className: 'dsh-ol-board-bact' }, blk.hasDoing ? i18n.boardStageActiveBadge : i18n.boardStageCurrentBadge) : null,
                         blk.turnRange ? h('span', { className: 'dsh-ol-board-brange' }, blk.turnRange) : null,
+                        blkEditExpBtn,
                         h('button', {
                           type: 'button',
                           className: 'dsh-ol-board-bfold',
@@ -7716,24 +8911,7 @@
                           }
                         }, ICON_COPY())
                       ),
-                      isGlobalBlk
-                        ? (globalWs ? h('div', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null)
-                        : (blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null),
-                      isGlobalBlk && BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk)
-                        ? h('button', {
-                            type: 'button',
-                            className: 'dsh-ol-board-bgoal',
-                            title: `${i18n.boardGoalLabel}: ${BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk)}`,
-                            onClick: (ev) => {
-                              if (Date.now() < suppressClickUntilRef.current) return;
-                              ev.stopPropagation();
-                              if (blk.goalCardId) focusCard(blk.goalCardId);
-                            }
-                          },
-                            h('span', { 'aria-hidden': 'true', style: { flexShrink: 0, fontWeight: 600 } }, '◎'),
-                            h('span', { className: 'dsh-ol-board-bgoal-txt' }, BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk))
-                          )
-                        : null
+                      blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null
                     );
                   })
                 ),
@@ -8136,7 +9314,15 @@
                         onClick: toggleSheet
                       },
                         h('span', { className: 'dsh-ol-board-ctrail' },
-                          h('span', { className: 'dsh-ol-board-cseg root' }, isGlobalBoard ? i18n.boardGlobalRoot : (sessionTitle || i18n.defaultTitle)),
+                          drillContext && drillContext.rootLabel
+                            ? h('span', { className: 'dsh-ol-board-cseg root' }, drillContext.rootLabel)
+                            : h('span', { className: 'dsh-ol-board-cseg root' }, isGlobalBoard ? i18n.boardGlobalRoot : (sessionTitle || i18n.defaultTitle)),
+                          drillContext && drillContext.sessionTitle
+                            ? h('span', { className: 'dsh-ol-board-csep2' }, '/')
+                            : null,
+                          drillContext && drillContext.sessionTitle
+                            ? h('span', { className: 'dsh-ol-board-cseg' }, drillContext.sessionTitle)
+                            : null,
                           curBlkTitle ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
                           curBlkTitle ? h('span', { className: 'dsh-ol-board-cseg' }, curBlkTitle) : null,
                           selCard ? h('span', { className: 'dsh-ol-board-csep2' }, '/') : null,
@@ -8281,27 +9467,47 @@
                                       onClick: (ev) => { ev.stopPropagation(); setOverviewSheetOpen(false); focusCard(p.nodeId); }
                                     }, `↳ ${arrow}`);
                                   })
-                                )
+                                ),
+                                isGlobalBoard && onDrillSession && g.sourceSessionId
+                                  ? h('button', {
+                                      type: 'button',
+                                      className: 'dsh-ol-board-swdrill',
+                                      title: i18n.boardDrillSession,
+                                      'aria-label': i18n.boardDrillSession,
+                                      onClick: (ev) => { ev.stopPropagation(); setOverviewSheetOpen(false); onDrillSession(g.sourceSessionId); }
+                                    }, ICON_DRILL_BOARD())
+                                  : null
                               );
                             })
                           ),
-                          blocksList.length >= 2 || footHint
+                          blocksList.length >= 2 || (drillContext && onExitDrill) || footHint
                             ? h('div', { className: 'dsh-ol-board-swfoot' },
-                                blocksList.length >= 2
-                                  ? h('button', {
-                                      type: 'button',
-                                      className: 'dsh-ol-board-swfbtn',
-                                      onClick: () => { setOverviewSheetOpen(false); toggleCollapseOthers(); }
-                                    }, hasExpandedOther ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
-                                  : h('span', null),
+                                h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+                                  blocksList.length >= 2
+                                    ? h('button', {
+                                        type: 'button',
+                                        className: 'dsh-ol-board-swfbtn',
+                                        onClick: () => { setOverviewSheetOpen(false); toggleCollapseOthers(); }
+                                      }, hasExpandedOther ? i18n.boardCollapseOthers : i18n.boardExpandAllBlocks)
+                                    : null,
+                                  drillContext && onExitDrill
+                                    ? h('button', {
+                                        type: 'button',
+                                        className: 'dsh-ol-board-swfbtn',
+                                        onClick: () => { setOverviewSheetOpen(false); onExitDrill(); }
+                                      }, `← ${i18n.boardBackToGlobal}`)
+                                    : null
+                                ),
                                 footHint ? h('span', { className: 'dsh-ol-board-swfh' }, footHint) : null
                               )
                             : null
                         )
                       : null,
-                    !isSheetOpen && !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
-                      ? h('div', { className: 'dsh-ol-board-dpill' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
-                      : null
+                    !isSheetOpen && !hasRealPivot && isGlobalBoard && canGlobalRefine && !isRefining
+                      ? h('div', { className: 'dsh-ol-board-dpill' }, i18n.globalDraftBadge)
+                      : !isSheetOpen && !hasRealPivot && board && board.isFallback && board.boardKind !== 'global'
+                        ? h('div', { className: 'dsh-ol-board-dpill' }, isRefining ? i18n.boardDraftRefiningHint : i18n.boardDraftHint)
+                        : null
                   )
                 );
               })()
@@ -8454,9 +9660,9 @@
                   zoomPopOpen
                     ? h('div', { className: 'dsh-ol-board-zpop' },
                         h('div', { className: 'dsh-ol-board-zprow' },
-                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomOut, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 0.84)); } }, ICON_MINUS()),
-                          h('button', { type: 'button', className: 'dsh-ol-board-zppct', title: i18n.boardZoomReset, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1 / camRef.current.zoom), { animate: true }); } }, `${Math.round(cam.zoom * 100)}%`),
-                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomIn, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1.19)); } }, ICON_PLUS())
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomOut, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 0.84), { userZoom: true }); } }, ICON_MINUS()),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zppct', title: i18n.boardZoomReset, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1 / camRef.current.zoom), { animate: true, userZoom: true }); } }, `${Math.round(cam.zoom * 100)}%`),
+                          h('button', { type: 'button', className: 'dsh-ol-board-zpbtn', title: i18n.boardZoomIn, onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, 1.19), { userZoom: true }); } }, ICON_PLUS())
                         ),
                         h('div', { className: 'dsh-ol-board-zppresets' },
                           [0.5, 0.75, 1, 1.5].map((p) =>
@@ -8464,7 +9670,7 @@
                               key: p,
                               type: 'button',
                               className: `dsh-ol-board-zppreset${Math.abs(cam.zoom - p) < 0.04 ? ' active' : ''}`,
-                              onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, p / camRef.current.zoom), { animate: true }); }
+                              onClick: () => { stopCamAnim(); userAdjustedCamRef.current = true; const w = (vpRef.current && vpRef.current.clientWidth) || vpSize.w; const hh = (vpRef.current && vpRef.current.clientHeight) || vpSize.h; applyCam(BOARD_LAYOUT_HELPERS.zoomedAt(camRef.current, w / 2, hh / 2, p / camRef.current.zoom), { animate: true, userZoom: true }); }
                             }, `${Math.round(p * 100)}%`)
                           )
                         ),
@@ -8476,6 +9682,24 @@
                           : null,
                         h('div', { className: 'dsh-ol-board-zpacts' },
                           h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); userAdjustedCamRef.current = false; setSelectedId(null); fitCamera(); } }, ICON_FIT_VIEW(), h('span', null, i18n.boardFit)),
+                          h('button', {
+                            type: 'button',
+                            className: `dsh-ol-board-zpitem${zoomSoundEnabled ? ' active' : ''}`,
+                            'aria-pressed': zoomSoundEnabled ? 'true' : 'false',
+                            title: i18n.boardZoomSoundTip,
+                            onClick: () => {
+                              if (boardSoundRef.current) {
+                                const next = boardSoundRef.current.setEnabled(!boardSoundRef.current.isEnabled());
+                                setZoomSoundEnabled(next);
+                                if (next && typeof BOARD_LAYOUT_HELPERS.getSemanticZoomStep === 'function') {
+                                  boardSoundRef.current.playGearClick(BOARD_LAYOUT_HELPERS.getSemanticZoomStep(camRef.current.zoom, -1), 1);
+                                }
+                              }
+                            }
+                          }, zoomSoundEnabled ? ICON_SOUND_ON() : ICON_SOUND_OFF(), h('span', null, zoomSoundEnabled ? i18n.boardZoomSoundOn : i18n.boardZoomSoundOff)),
+                          onOpenExport
+                            ? h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); onOpenExport(); } }, ICON_EXPORT(), h('span', null, i18n.exportBoard))
+                            : null,
                           h('button', { type: 'button', className: 'dsh-ol-board-zpitem', onClick: () => { setZoomPopOpen(false); if (onCopyMermaid) onCopyMermaid(BOARD_LAYOUT_HELPERS.boardToMermaid(board, lang)); } }, ICON_MERMAID(), h('span', null, i18n.boardCopyMermaid))
                         )
                       )
@@ -8613,11 +9837,16 @@
                 : null,
               h('div', { className: 'dsh-ol-board-iacts' },
                 h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onQuoteNode && onQuoteNode(selCard.id) }, ICON_QUOTE(), h('span', null, board && board.boardKind === 'global' ? i18n.globalQuoteToCurrent : i18n.quote)),
+                board && board.boardKind === 'global' && onDrillSession && selCard.sourceSessionId
+                  ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onDrillSession(selCard.sourceSessionId) }, ICON_DRILL_BOARD(), h('span', null, i18n.boardDrillSession))
+                  : null,
                 !(board && board.boardKind === 'global' && selCard.sourceSessionId && selCard.sourceSessionId !== sessionId)
                   ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onRevealInTree && onRevealInTree(selCard.id) }, i18n.boardReveal)
                   : null,
                 selCard.touchedFiles && selCard.touchedFiles[0] ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenFile && onOpenFile(selCard.touchedFiles[0]) }, ICON_FILE(), h('span', null, i18n.boardOpenFile)) : null,
-                selCard.isBranch && selCard.branchMeta && (selCard.branchMeta.sessionId || selCard.branchMeta.conversationId) ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenBranch && onOpenBranch(selCard.branchMeta) }, ICON_EXTERNAL(), h('span', null, i18n.boardOpenChat)) : null
+                board && board.boardKind === 'global' && onOpenConversation && selCard.sourceSessionId
+                  ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenConversation(selCard.sourceSessionId) }, ICON_EXTERNAL(), h('span', null, i18n.globalOpenSession))
+                  : selCard.isBranch && selCard.branchMeta && (selCard.branchMeta.sessionId || selCard.branchMeta.conversationId) ? h('button', { type: 'button', className: 'dsh-ol-board-ibtn', onClick: () => onOpenBranch && onOpenBranch(selCard.branchMeta) }, ICON_EXTERNAL(), h('span', null, i18n.boardOpenChat)) : null
               )
             )
           : null
@@ -8682,10 +9911,35 @@
       const [globalScope, setGlobalScope] = useState('workspace');
       const [globalTimeWindow, setGlobalTimeWindow] = useState('today');
       const [globalFilter, setGlobalFilter] = useState('all');
+      const [globalIncludeChores, setGlobalIncludeChores] = useState(false);
       const [globalBoard, setGlobalBoard] = useState(null);
       const [globalMarkdown, setGlobalMarkdown] = useState('');
+      const [globalCustomTitle, setGlobalCustomTitle] = useState('');
       const [globalPartialSync, setGlobalPartialSync] = useState(false);
+      const [globalHasSynthesis, setGlobalHasSynthesis] = useState(false);
+      const [globalCanSynthesize, setGlobalCanSynthesize] = useState(true);
       const [globalLoading, setGlobalLoading] = useState(false);
+      const [globalSynthesizing, setGlobalSynthesizing] = useState(false);
+      const [globalSynthStartedAt, setGlobalSynthStartedAt] = useState(0);
+      const [globalSynthElapsedSec, setGlobalSynthElapsedSec] = useState('0.0');
+      const [drilledSessionId, setDrilledSessionId] = useState('');
+      const [drilledPayload, setDrilledPayload] = useState(null);
+      const drilledReqRef = useRef(0);
+      const userChoseGlobalScopeRef = useRef(false);
+      const autoExpandedGlobalScopeRef = useRef(false);
+      const pendingGlobalAutoRefineRef = useRef(false);
+      const wasHiddenInGlobalRef = useRef(false);
+      const globalSynthesizingRef = useRef(false);
+      const globalBoardRef = useRef(null);
+      const globalCanSynthesizeRef = useRef(true);
+      globalSynthesizingRef.current = globalSynthesizing;
+      globalBoardRef.current = globalBoard;
+      globalCanSynthesizeRef.current = globalCanSynthesize;
+      const [exportPopoverOpen, setExportPopoverOpen] = useState(false);
+      const [exportingFormat, setExportingFormat] = useState('');
+      const [editingTitle, setEditingTitle] = useState(false);
+      const [editingTitleValue, setEditingTitleValue] = useState('');
+      const titleCommitRef = useRef(false);
 
       const detail = densityState.detail;
       const rootRef = useRef(null);
@@ -8770,6 +10024,11 @@
         prevStatusMapRef.current = new Map();
         const isFull = detectDshFullscreen();
         setViewMode(isFull ? 'board' : 'tree');
+        setDrilledSessionId('');
+        setDrilledPayload(null);
+        userChoseGlobalScopeRef.current = false;
+        autoExpandedGlobalScopeRef.current = false;
+        pendingGlobalAutoRefineRef.current = false;
         setFileFilter('');
         setHoveredFile('');
         setHoveredNodeId(null);
@@ -8803,7 +10062,12 @@
           const view = requestedViews.get(sessionId);
           if (!view) return;
           requestedViews.delete(sessionId);
-          if (view === 'global') setRailOpen(true);
+          if (view === 'global') {
+            setRailOpen(true);
+            setDrilledSessionId('');
+            setDrilledPayload(null);
+            pendingGlobalAutoRefineRef.current = true;
+          }
           setViewMode(view);
         };
         wake();
@@ -9073,9 +10337,21 @@
             const visible = entries.some((e) => e.isIntersecting);
             const wasVisible = isPanelVisibleRef.current;
             isPanelVisibleRef.current = visible;
-            if (!visible) livePanel.stop();
+            if (!visible) {
+              if (viewModeRef.current === 'global') wasHiddenInGlobalRef.current = true;
+              livePanel.stop();
+            }
             if (visible && !wasVisible && document.visibilityState === 'visible') {
-              if (viewModeRef.current === 'board' && lastLiveTurnRef.current) {
+              if (viewModeRef.current === 'global') {
+                if (wasHiddenInGlobalRef.current) {
+                  wasHiddenInGlobalRef.current = false;
+                  pendingGlobalAutoRefineRef.current = true;
+                  void fetchGlobalOutline();
+                } else if (pendingGlobalAutoRefineRef.current && globalBoardRef.current) {
+                  pendingGlobalAutoRefineRef.current = false;
+                  maybeAutoRefineGlobalEntry();
+                }
+              } else if (viewModeRef.current === 'board' && lastLiveTurnRef.current) {
                 observeLiveWithBoardPolicy(sidRef.current, lastLiveTurnRef.current, 'board');
               }
               idleStreakRef.current = 0;
@@ -9224,6 +10500,11 @@
           livePanel.cancelPending();
         } else if (viewMode === 'board' && sessionId && lastLiveTurnRef.current) {
           observeLiveWithBoardPolicy(sessionId, lastLiveTurnRef.current, 'board');
+        }
+        if (prevMode !== 'global' && viewMode === 'global') {
+          pendingGlobalAutoRefineRef.current = true;
+        } else if (viewMode !== 'global') {
+          pendingGlobalAutoRefineRef.current = false;
         }
       }, [viewMode, sessionId, livePanel, observeLiveWithBoardPolicy]);
 
@@ -9422,8 +10703,11 @@
       }, [sessionId, getSidebarRight, showNotice, i18n]);
 
       useEffect(() => {
-        if ((!menu && !statusPicker && !updatePopoverOpen) || typeof window === 'undefined') return undefined;
+        if ((!menu && !statusPicker && !updatePopoverOpen && !exportPopoverOpen) || typeof window === 'undefined') return undefined;
         const close = (e) => {
+          if (exportPopoverOpen && !(e && e.target && e.target.closest && e.target.closest('.dsh-ol-expop, .dsh-ol-expbtn-trigger'))) {
+            setExportPopoverOpen(false);
+          }
           if (updatePopoverOpen && !(e && e.target && e.target.closest && e.target.closest('.dsh-ol-updatepop, .dsh-ol-updatebtn-trigger'))) {
             setUpdatePopoverOpen(false);
           }
@@ -9436,6 +10720,7 @@
         };
         const onKey = (e) => {
           if (e.key === 'Escape') {
+            setExportPopoverOpen(false);
             setUpdatePopoverOpen(false);
             setMenu(null);
             setStatusPicker(null);
@@ -9447,7 +10732,7 @@
           window.removeEventListener('mousedown', close);
           window.removeEventListener('keydown', onKey);
         };
-      }, [menu, statusPicker, updatePopoverOpen]);
+      }, [menu, statusPicker, updatePopoverOpen, exportPopoverOpen]);
 
       const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
       const compactions = Array.isArray(payload.compactions) ? payload.compactions : [];
@@ -10573,16 +11858,58 @@
         return () => window.removeEventListener('keydown', onKey);
       }, [viewMode]);
 
+      const openSessionInDsh = useCallback((targetSid) => {
+        const clean = String(targetSid || '').trim();
+        if (!clean) return;
+        const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
+        const sessionsSvc = readHostSvc(hostCtx, 'sessions');
+        try {
+          if (sessionsSvc && typeof sessionsSvc.select === 'function') {
+            sessionsSvc.select(clean);
+            return;
+          }
+          if (sessionsSvc && typeof sessionsSvc.activate === 'function') {
+            sessionsSvc.activate(clean);
+            return;
+          }
+          if (sessionsSvc && typeof sessionsSvc.open === 'function') {
+            sessionsSvc.open(clean);
+            return;
+          }
+        } catch {}
+        copyTextFallback(clean);
+        showNotice(i18n.copiedConvId);
+      }, [getHostCtx, showNotice, i18n]);
+
       const globalCacheRef = useRef(new Map());
       const globalRequest = useRef(0);
+      const handleGlobalSynthesizeRef = useRef(null);
+
+      const maybeAutoRefineGlobalEntry = useCallback(() => {
+        if (viewModeRef.current !== 'global' || !isPanelVisibleRef.current || document.visibilityState !== 'visible') return false;
+        const totalSessions =
+          (globalBoardRef.current && globalBoardRef.current.globalStats && globalBoardRef.current.globalStats.totalSessions) || 0;
+        const canSyn = Boolean(globalCanSynthesizeRef.current) && totalSessions >= 2;
+        const decision = boardAutoRefineRef.current.consumeGlobalEntryAutoRefine({
+          canSynthesize: canSyn,
+          isSynthesizing: globalSynthesizingRef.current
+        });
+        if (!decision.shouldRefine) return false;
+        if (typeof handleGlobalSynthesizeRef.current === 'function') {
+          void handleGlobalSynthesizeRef.current({ auto: true });
+        }
+        return true;
+      }, []);
+
       const fetchGlobalOutline = useCallback(async (opts = {}) => {
         if (!sessionId) return;
         const request = ++globalRequest.current;
         const sc = opts.scope || globalScope;
         const tw = opts.timeWindow || globalTimeWindow;
         const fl = opts.filter || globalFilter;
+        const ic = opts.includeChores !== undefined ? Boolean(opts.includeChores) : globalIncludeChores;
         const ws = (payload && payload.workspace) || '';
-        const gKey = `${sessionId}:${sc}:${tw}:${fl}:${lang}:${ws}`;
+        const gKey = `${sessionId}:${sc}:${tw}:${fl}:${ic ? 1 : 0}:${lang}:${ws}`;
         const cached = globalCacheRef.current.get(gKey);
         const restoredSig = cached && cached.board && cached.sig ? cached.sig : '';
         if (!opts.quiet && cached && cached.board) {
@@ -10590,9 +11917,14 @@
           globalCacheRef.current.set(gKey, cached);
           setGlobalBoard(cached.board);
           setGlobalMarkdown(cached.markdown || '');
+          setGlobalCustomTitle(cached.customBoardTitle || '');
           setGlobalPartialSync(Boolean(cached.partialSync));
+          setGlobalHasSynthesis(Boolean(cached.hasSynthesis));
+          setGlobalCanSynthesize(cached.canSynthesize !== undefined ? Boolean(cached.canSynthesize) : true);
         }
         if (!opts.quiet) setGlobalLoading(true);
+        let didAutoExpand = false;
+        let fetchOk = false;
         try {
           const qs = new URLSearchParams({
             sessionId,
@@ -10601,22 +11933,42 @@
             filter: fl,
             lang
           });
+          if (ic) qs.set('includeChores', '1');
           if (ws) qs.set('workspace', ws);
           if (restoredSig) qs.set('sinceSig', restoredSig);
           const res = await fetch(apiUrl(`/global-outline?${qs.toString()}`), { cache: 'no-store' });
           const data = await res.json();
           if (request !== globalRequest.current || sidRef.current !== sessionId) return;
           if (data && data.ok && data.unchanged) {
+            fetchOk = true;
             if (cached && data.globalSig) cached.sig = data.globalSig;
             return;
           }
           if (data && data.ok && data.value && aliveRef.current) {
+            fetchOk = true;
             const val = data.value;
+            const totalSess = (val.board && val.board.globalStats && val.board.globalStats.totalSessions) || 0;
+            if (
+              !userChoseGlobalScopeRef.current &&
+              !autoExpandedGlobalScopeRef.current &&
+              sc === 'workspace' &&
+              viewModeRef.current === 'global' &&
+              totalSess < 3
+            ) {
+              autoExpandedGlobalScopeRef.current = true;
+              didAutoExpand = true;
+              setGlobalScope('all');
+              showNotice(i18n.globalAutoExpandedAll);
+              return;
+            }
             const entry = {
               sig: val.globalSig || '',
               board: val.board || null,
               markdown: val.markdown || '',
-              partialSync: Boolean(val.partialSync)
+              customBoardTitle: typeof val.customBoardTitle === 'string' ? val.customBoardTitle : '',
+              partialSync: Boolean(val.partialSync),
+              hasSynthesis: Boolean(val.hasSynthesis),
+              canSynthesize: val.canSynthesize !== undefined ? Boolean(val.canSynthesize) : true
             };
             const map = globalCacheRef.current;
             if (map.has(gKey)) map.delete(gKey);
@@ -10625,39 +11977,402 @@
               if (oldest !== undefined) map.delete(oldest);
             }
             map.set(gKey, entry);
+            globalBoardRef.current = entry.board;
+            globalCanSynthesizeRef.current = entry.canSynthesize;
             setGlobalBoard(entry.board);
             setGlobalMarkdown(entry.markdown);
+            setGlobalCustomTitle(entry.customBoardTitle);
             setGlobalPartialSync(entry.partialSync);
+            setGlobalHasSynthesis(entry.hasSynthesis);
+            setGlobalCanSynthesize(entry.canSynthesize);
           }
         } catch {}
         finally {
-          if (aliveRef.current && request === globalRequest.current) setGlobalLoading(false);
+          if (aliveRef.current && request === globalRequest.current) {
+            setGlobalLoading(false);
+            if (!didAutoExpand && pendingGlobalAutoRefineRef.current) {
+              if (!fetchOk || viewModeRef.current !== 'global') {
+                pendingGlobalAutoRefineRef.current = false;
+              } else if (isPanelVisibleRef.current && document.visibilityState === 'visible') {
+                pendingGlobalAutoRefineRef.current = false;
+                maybeAutoRefineGlobalEntry();
+              }
+            }
+          }
         }
-      }, [sessionId, globalScope, globalTimeWindow, globalFilter, lang, payload && payload.workspace]);
+      }, [sessionId, globalScope, globalTimeWindow, globalFilter, globalIncludeChores, lang, payload && payload.workspace, showNotice, i18n, maybeAutoRefineGlobalEntry]);
+
+      useEffect(() => {
+        if (!globalSynthesizing) return undefined;
+        const tickId = setInterval(() => {
+          if (!aliveRef.current) return;
+          setGlobalSynthElapsedSec(Math.max(0, (Date.now() - (globalSynthStartedAt || Date.now())) / 1000).toFixed(1));
+        }, 250);
+        return () => clearInterval(tickId);
+      }, [globalSynthesizing, globalSynthStartedAt]);
+
+      const handleGlobalSynthesize = useCallback(async ({ auto = false } = {}) => {
+        if (globalSynthesizingRef.current || !globalCanSynthesizeRef.current) return;
+        if (!auto) boardAutoRefineRef.current.recordGlobalRefine();
+        globalSynthesizingRef.current = true;
+        setGlobalSynthesizing(true);
+        setGlobalSynthStartedAt(Date.now());
+        setGlobalSynthElapsedSec('0.0');
+        try {
+          const res = await fetch(apiUrl('/global-action'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'synthesize',
+              ...(auto ? { auto: true } : {}),
+              sessionId: sessionId || '',
+              workspace: (payload && payload.workspace) || '',
+              scope: globalScope,
+              timeWindow: globalTimeWindow,
+              filter: globalFilter,
+              includeChores: globalIncludeChores,
+              lang
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!aliveRef.current || sidRef.current !== sessionId) return;
+          if (res.ok && data && data.ok && data.value) {
+            const val = data.value;
+            globalCacheRef.current.clear();
+            const entry = {
+              sig: val.globalSig || '',
+              board: val.board || null,
+              markdown: val.markdown || '',
+              customBoardTitle: typeof val.customBoardTitle === 'string' ? val.customBoardTitle : globalCustomTitle,
+              partialSync: Boolean(val.partialSync),
+              hasSynthesis: Boolean(val.hasSynthesis),
+              canSynthesize: val.canSynthesize !== undefined ? Boolean(val.canSynthesize) : true
+            };
+            const gKey = `${sessionId}:${globalScope}:${globalTimeWindow}:${globalFilter}:${globalIncludeChores ? 1 : 0}:${lang}:${(payload && payload.workspace) || ''}`;
+            globalCacheRef.current.set(gKey, entry);
+            globalBoardRef.current = entry.board;
+            globalCanSynthesizeRef.current = entry.canSynthesize;
+            setGlobalBoard(entry.board);
+            setGlobalMarkdown(entry.markdown);
+            setGlobalCustomTitle(entry.customBoardTitle);
+            setGlobalPartialSync(entry.partialSync);
+            setGlobalHasSynthesis(entry.hasSynthesis);
+            setGlobalCanSynthesize(entry.canSynthesize);
+            if (!auto) showNotice(i18n.globalSynthesized);
+          } else if (!auto || isPanelVisibleRef.current) {
+            showNotice((data && data.error) || i18n.failed);
+          }
+        } catch (err) {
+          if (!auto || isPanelVisibleRef.current) showNotice((err && err.message) || i18n.failed);
+        } finally {
+          globalSynthesizingRef.current = false;
+          if (aliveRef.current) {
+            setGlobalSynthesizing(false);
+            setGlobalSynthStartedAt(0);
+          }
+        }
+      }, [sessionId, globalScope, globalTimeWindow, globalFilter, globalIncludeChores, globalCustomTitle, lang, payload && payload.workspace, showNotice, i18n]);
+      handleGlobalSynthesizeRef.current = handleGlobalSynthesize;
+
+      const enterDrilledSession = useCallback(async (targetSid) => {
+        const clean = String(targetSid || '').trim();
+        if (!clean) return;
+        if (clean === sessionId) {
+          drilledReqRef.current += 1;
+          setDrilledSessionId('');
+          setDrilledPayload(null);
+          setViewMode('board');
+          setBoardFitTrigger((v) => v + 1);
+          return;
+        }
+        const reqId = ++drilledReqRef.current;
+        setDrilledSessionId(clean);
+        setDrilledPayload(null);
+        setViewMode('global');
+        setBoardFitTrigger((v) => v + 1);
+        try {
+          const res = await fetch(apiUrl(`/outline?sessionId=${encodeURIComponent(clean)}&sync=1`), { cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          if (aliveRef.current && reqId === drilledReqRef.current && res.ok && data && data.ok && data.value) {
+            setDrilledPayload(data.value);
+          }
+        } catch {}
+      }, [sessionId]);
+
+      const exitDrilledSession = useCallback(() => {
+        drilledReqRef.current += 1;
+        setDrilledSessionId('');
+        setDrilledPayload(null);
+        setViewMode('global');
+        setBoardFitTrigger((v) => v + 1);
+        void fetchGlobalOutline({ quiet: true });
+      }, [fetchGlobalOutline]);
 
       useEffect(() => {
         if (viewMode !== 'global' && !railOpen) return undefined;
         void fetchGlobalOutline();
         const timer = setInterval(() => {
-          if (isPanelVisibleRef.current && document.visibilityState === 'visible') {
+          if (isPanelVisibleRef.current && document.visibilityState === 'visible' && !globalSynthesizingRef.current) {
             void fetchGlobalOutline({ quiet: true });
           }
         }, 6000);
         return () => clearInterval(timer);
-      }, [viewMode, railOpen, globalScope, globalTimeWindow, globalFilter, sessionId, fetchGlobalOutline, payload.refinedAt]);
+      }, [viewMode, railOpen, globalScope, globalTimeWindow, globalFilter, globalIncludeChores, sessionId, fetchGlobalOutline, payload.refinedAt]);
 
       const isGlobal = viewMode === 'global';
+      const isDrilled = Boolean(isGlobal && drilledSessionId);
       const isBoard = viewMode === 'board' || isGlobal;
       const livePreview = refining && refineProgress && refineProgress.previewPayload ? refineProgress.previewPayload : null;
       const effectiveBoard = livePreview && livePreview.board ? livePreview.board : payload.board;
-      const effectiveHeaderTitle = String(
-        (livePreview && livePreview.title) ||
-        (refining && refineProgress && refineProgress.sessionTitle) ||
-        payload.title ||
-        i18n.defaultTitle
-      ).replace(/`/g, '');
+      const effectiveHeaderTitle = isDrilled
+        ? String((drilledPayload && drilledPayload.title) || drilledSessionId.slice(0, 12)).replace(/`/g, '')
+        : isGlobal
+          ? String(globalCustomTitle || i18n.boardGlobalRoot).trim()
+          : String(
+              (livePreview && livePreview.title) ||
+              (refining && refineProgress && refineProgress.sessionTitle) ||
+              payload.title ||
+              i18n.defaultTitle
+            ).replace(/`/g, '');
 
-      const refineProgressBarEl = refining
+      const handleRenameTitle = async (rawTitle) => {
+        const clean = String(rawTitle || '').replace(/`/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        setEditingTitle(false);
+        setEditingTitleValue('');
+        if (isDrilled) {
+          const currentDrilledTitle = String((drilledPayload && drilledPayload.title) || '').trim();
+          if (clean && clean === currentDrilledTitle) return;
+          try {
+            const res = await fetch(apiUrl('/action'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'rename', targetSessionId: drilledSessionId, sessionId: drilledSessionId, title: clean })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+            if (json.value) {
+              setDrilledPayload(json.value);
+              if (drilledSessionId === sessionId) applyPayload(json.value);
+            }
+            globalCacheRef.current.clear();
+            showNotice(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+          } catch (err) {
+            showNotice((err && err.message) || i18n.failed);
+          }
+          return;
+        }
+        if (isGlobal) {
+          const scopeKey = (globalBoard && globalBoard.scopeKey) || `${globalScope}:${globalTimeWindow}:*`;
+          if (clean === globalCustomTitle) return;
+          setGlobalCustomTitle(clean);
+          try {
+            const res = await fetch(apiUrl('/action'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'rename', target: 'global_board', scopeKey, title: clean })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+            globalCacheRef.current.clear();
+            showNotice(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+          } catch (err) {
+            showNotice((err && err.message) || i18n.failed);
+            void fetchGlobalOutline({ quiet: true });
+          }
+          return;
+        }
+        if (!sessionId || (clean && clean === payload.title)) return;
+        try {
+          const res = await fetch(apiUrl('/action'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'rename', sessionId, title: clean })
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+          if (json.value) applyPayload(json.value);
+          globalCacheRef.current.clear();
+          showNotice(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+        } catch (err) {
+          showNotice((err && err.message) || i18n.failed);
+        }
+      };
+
+      const handleRenameBlock = async (info) => {
+        if (!info) return;
+        const clean = String(info.title || '').replace(/`/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (clean && clean === String(info.prevTitle || '').trim()) return;
+        try {
+          if (info.isGlobal && info.sourceSessionId) {
+            const res = await fetch(apiUrl('/action'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'rename', targetSessionId: info.sourceSessionId, sessionId: info.sourceSessionId, title: clean })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+            globalCacheRef.current.clear();
+            showNotice(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+            await fetchGlobalOutline({ quiet: true });
+          } else if (info.rootNodeId) {
+            const targetSid = isDrilled ? drilledSessionId : sessionId;
+            if (!targetSid) return;
+            const res = await fetch(apiUrl('/action'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'rename', sessionId: targetSid, nodeId: info.rootNodeId, title: clean })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+            if (json.value) {
+              if (isDrilled) {
+                setDrilledPayload(json.value);
+                if (targetSid === sessionId) applyPayload(json.value);
+                globalCacheRef.current.clear();
+              } else {
+                applyPayload(json.value);
+              }
+            }
+            showNotice(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+          }
+        } catch (err) {
+          showNotice((err && err.message) || i18n.failed);
+        }
+      };
+
+      const saveDshBoardExport = async ({ filename, format, content, encoding, toastMessage }) => {
+        try {
+          const res = await fetch(apiUrl('/action'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'export_board', sessionId: (isDrilled ? drilledSessionId : sessionId) || '', filename, format, content, encoding })
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.ok && json.value) {
+            showNotice(toastMessage || i18n.toastExportSaved(json.value.filename || filename));
+            return true;
+          }
+        } catch {}
+        try {
+          let blob;
+          if (format === 'png') {
+            const bin = atob(content);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+            blob = new Blob([arr], { type: 'image/png' });
+          } else {
+            blob = new Blob([content], { type: format === 'svg' ? 'image/svg+xml;charset=utf-8' : 'text/plain;charset=utf-8' });
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showNotice(toastMessage || i18n.toastExportSaved(filename));
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      const handleBoardExport = async (format, mode = 'save') => {
+        const ctx = boardApiRef.current && typeof boardApiRef.current.getExportContext === 'function'
+          ? boardApiRef.current.getExportContext()
+          : null;
+        if (!ctx || !ctx.boardVm) {
+          showNotice(i18n.toastExportFailed);
+          return;
+        }
+        const boardTitle = effectiveHeaderTitle;
+        const mermaidText = BOARD_LAYOUT_HELPERS.boardToMermaid(ctx.boardVm, lang);
+        setExportingFormat(format);
+        try {
+          if (format === 'mmd') {
+            if (mode === 'copy') {
+              copyTextFallback(mermaidText);
+              showNotice(i18n.toastMermaidCopied);
+            } else {
+              await saveDshBoardExport({ filename: buildExportFilename(boardTitle, 'mmd'), format: 'mmd', content: mermaidText, encoding: 'utf8' });
+            }
+          } else if (format === 'md') {
+            const md = boardToFullMarkdown(ctx.boardVm, {
+              title: boardTitle,
+              lang,
+              mermaidText,
+              globalMarkdown,
+              phaseLabel: (k) => ((localeDictStore.getDomain(lang, 'phase') || {})[k] || '')
+            });
+            if (mode === 'copy') {
+              copyTextFallback(md);
+              showNotice(i18n.toastExportMdCopied);
+            } else {
+              await saveDshBoardExport({ filename: buildExportFilename(boardTitle, 'md'), format: 'md', content: md, encoding: 'utf8' });
+            }
+          } else if ((format === 'svg' || format === 'png') && ctx.layout) {
+            const isDark = forceTheme === 'dark' || (!forceTheme && typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            const rendered = renderBoardToSvg(ctx.layout, ctx.boardVm, {
+              title: boardTitle,
+              lang,
+              theme: isDark ? 'dark' : 'light',
+              formatTurn,
+              phaseLabel: (k) => ((localeDictStore.getDomain(lang, 'phase') || {})[k] || ''),
+              stepLabel: (k) => ((localeDictStore.getDomain(lang, 'step') || {})[k] || '')
+            });
+            if (format === 'svg') {
+              await saveDshBoardExport({ filename: buildExportFilename(boardTitle, 'svg'), format: 'svg', content: rendered.svg, encoding: 'utf8' });
+            } else {
+              const png = await svgToPngData(rendered.svg, rendered.width, rendered.height, { scale: 2 });
+              if (mode === 'copy') {
+                let copied = false;
+                try {
+                  if (png.blob && typeof ClipboardItem === 'function' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.blob })]);
+                    copied = true;
+                  }
+                } catch { copied = false; }
+                if (copied) {
+                  showNotice(i18n.toastExportPngCopied);
+                } else {
+                  await saveDshBoardExport({
+                    filename: buildExportFilename(boardTitle, 'png'),
+                    format: 'png',
+                    content: png.base64,
+                    encoding: 'base64',
+                    toastMessage: i18n.toastExportPngCopyUnsupported
+                  });
+                }
+              } else {
+                await saveDshBoardExport({ filename: buildExportFilename(boardTitle, 'png'), format: 'png', content: png.base64, encoding: 'base64' });
+              }
+            }
+          } else {
+            showNotice(i18n.toastExportFailed);
+          }
+          setExportPopoverOpen(false);
+        } catch (err) {
+          showNotice((err && err.message) || i18n.toastExportFailed);
+        } finally {
+          setExportingFormat('');
+        }
+      };
+
+      const refineProgressBarEl = isGlobal && !isDrilled && globalSynthesizing
+        ? h('div', { className: 'dsh-ol-refinebar' },
+            h('div', { className: 'dsh-ol-refinehead' },
+              h('span', { className: 'dsh-ol-refinestage' },
+                h('span', { className: 'dsh-ol-refinedot', 'aria-hidden': 'true' }),
+                h('span', null, i18n.globalSynthesizing)
+              ),
+              h('span', { className: 'dsh-ol-refinetime' }, `${globalSynthElapsedSec}s`)
+            ),
+            h('div', { className: 'dsh-ol-refinetrack' },
+              h('div', { className: 'dsh-ol-refinefill indeterminate' })
+            )
+          )
+        : refining
         ? (() => {
             const prog = refineProgress || {};
             const stageMap = {
@@ -10718,7 +12433,64 @@
         },
         h('div', { className: 'dsh-ol-top' },
           h('div', { className: 'dsh-ol-titlebar' },
-            h('div', { className: 'dsh-ol-title' }, effectiveHeaderTitle),
+            h('div', { className: 'dsh-ol-title-wrap' },
+              editingTitle
+                ? h('input', {
+                    type: 'text',
+                    className: 'dsh-ol-title-input',
+                    autoFocus: true,
+                    maxLength: 60,
+                    value: editingTitleValue,
+                    placeholder: i18n.renameTitlePlaceholder,
+                    'aria-label': i18n.renameTitleTip,
+                    onChange: (ev) => setEditingTitleValue(ev.target.value),
+                    onKeyDown: (ev) => {
+                      if (ev.nativeEvent && ev.nativeEvent.isComposing) return;
+                      ev.stopPropagation();
+                      if (ev.key === 'Enter') {
+                        ev.preventDefault();
+                        if (!titleCommitRef.current) {
+                          titleCommitRef.current = true;
+                          void handleRenameTitle(editingTitleValue);
+                        }
+                      } else if (ev.key === 'Escape') {
+                        ev.preventDefault();
+                        titleCommitRef.current = true;
+                        setEditingTitle(false);
+                        setEditingTitleValue('');
+                      }
+                    },
+                    onBlur: () => {
+                      if (!titleCommitRef.current) {
+                        titleCommitRef.current = true;
+                        void handleRenameTitle(editingTitleValue);
+                      }
+                    }
+                  })
+                : h('div', {
+                    className: 'dsh-ol-title',
+                    onDoubleClick: () => {
+                      if (isGlobal || sessionId) {
+                        titleCommitRef.current = false;
+                        setEditingTitleValue(isDrilled ? ((drilledPayload && drilledPayload.title) || '') : isGlobal ? globalCustomTitle : (payload.title || ''));
+                        setEditingTitle(true);
+                      }
+                    }
+                  }, effectiveHeaderTitle),
+              !editingTitle && (isGlobal || sessionId)
+                ? h('button', {
+                    type: 'button',
+                    className: 'dsh-ol-ibtn dsh-ol-title-edit',
+                    title: i18n.renameTitleTip,
+                    'aria-label': i18n.renameTitleTip,
+                    onClick: () => {
+                      titleCommitRef.current = false;
+                      setEditingTitleValue(isDrilled ? ((drilledPayload && drilledPayload.title) || '') : isGlobal ? globalCustomTitle : (payload.title || ''));
+                      setEditingTitle(true);
+                    }
+                  }, ICON_EDIT())
+                : null
+            ),
             h('div', { className: 'dsh-ol-viewtoggle', role: 'tablist', 'aria-label': i18n.viewModeLabel },
               h('button', {
                 type: 'button',
@@ -10726,7 +12498,7 @@
                 role: 'tab',
                 'aria-selected': viewMode === 'tree',
                 title: i18n.viewTreeTip,
-                onClick: () => setViewMode('tree')
+                onClick: () => { drilledReqRef.current += 1; setDrilledSessionId(''); setDrilledPayload(null); setViewMode('tree'); }
               }, i18n.viewTree),
               h('button', {
                 type: 'button',
@@ -10735,6 +12507,9 @@
                 'aria-selected': viewMode === 'board',
                 title: i18n.viewBoardTip,
                 onClick: () => {
+                  drilledReqRef.current += 1;
+                  setDrilledSessionId('');
+                  setDrilledPayload(null);
                   setViewMode('board');
                   setBoardFitTrigger((v) => v + 1);
                 }
@@ -10746,6 +12521,10 @@
                 'aria-selected': isGlobal,
                 title: i18n.viewGlobalTip,
                 onClick: () => {
+                  if (isDrilled) {
+                    exitDrilledSession();
+                    return;
+                  }
                   setRailOpen(true);
                   setViewMode('global');
                   setBoardFitTrigger((v) => v + 1);
@@ -10775,31 +12554,48 @@
                 className: `dsh-ol-ibtn${busy ? ' busy' : ''}`,
                 title: i18n.refresh,
                 'aria-label': i18n.refresh,
-                disabled: !sessionId || busy,
-                onClick: () => isGlobal ? void fetchGlobalOutline() : void handleRefresh()
+                disabled: (!isGlobal && !sessionId) || busy,
+                onClick: () => isDrilled ? void enterDrilledSession(drilledSessionId) : isGlobal ? void fetchGlobalOutline() : void handleRefresh()
               }, ICON_REFRESH()),
-              sessionId && nodes.length > 0
+              isGlobal && !isDrilled && globalCanSynthesize && (((globalBoard && globalBoard.globalStats && globalBoard.globalStats.totalSessions) || 0) >= 2)
                 ? h('button', {
-                    className: `dsh-ol-ibtn${refining ? ' refining' : ''}${!payload.refined || payload.hasUnrefinedTurns ? ' accent' : ''}`,
-                    title: (refining
-                      ? i18n.refining
-                      : payload.refined && payload.hasUnrefinedTurns
-                        ? i18n.refineIncrementalTip
-                        : i18n.refine) + ' · ' + i18n.autoRefineTip,
-                    'aria-label': (refining ? i18n.refining : i18n.refine) + ' · ' + i18n.autoRefineTip,
-                    disabled: busy || refining,
-                    onClick: (e) => void handleRefine(Boolean(e && e.shiftKey))
+                    className: `dsh-ol-ibtn${globalSynthesizing ? ' refining' : ''}${!globalHasSynthesis || Boolean(globalBoard && globalBoard.synthesisStale) ? ' accent' : ''}`,
+                    title: globalSynthesizing ? i18n.globalSynthesizing : i18n.globalRefineTip,
+                    'aria-label': globalSynthesizing ? i18n.globalSynthesizing : i18n.globalRefineTip,
+                    disabled: globalSynthesizing,
+                    onClick: () => void handleGlobalSynthesize()
                   }, ICON_REFINE())
-                : null,
+                : !isGlobal && sessionId && nodes.length > 0
+                  ? h('button', {
+                      className: `dsh-ol-ibtn${refining ? ' refining' : ''}${!payload.refined || payload.hasUnrefinedTurns ? ' accent' : ''}`,
+                      title: (refining
+                        ? i18n.refining
+                        : payload.refined && payload.hasUnrefinedTurns
+                          ? i18n.refineIncrementalTip
+                          : i18n.refine) + ' · ' + i18n.autoRefineTip,
+                      'aria-label': (refining ? i18n.refining : i18n.refine) + ' · ' + i18n.autoRefineTip,
+                      disabled: busy || refining,
+                      onClick: (e) => void handleRefine(Boolean(e && e.shiftKey))
+                    }, ICON_REFINE())
+                  : null,
               h('button', {
-                className: 'dsh-ol-ibtn',
-                title: i18n.copyMd,
-                'aria-label': i18n.copyMd,
+                className: 'dsh-ol-ibtn dsh-ol-expbtn-trigger',
+                title: isBoard ? i18n.exportBoard : i18n.copyMd,
+                'aria-label': isBoard ? i18n.exportBoard : i18n.copyMd,
+                'aria-expanded': isBoard ? exportPopoverOpen : undefined,
                 onClick: () => {
+                  if (isBoard) {
+                    setExportPopoverOpen((v) => {
+                      const next = !v;
+                      if (next) setUpdatePopoverOpen(false);
+                      return next;
+                    });
+                    return;
+                  }
                   copyTextFallback(buildLocalMarkdown(payload, lens, query, i18n));
                   showNotice(i18n.copiedMd);
                 }
-              }, ICON_MD()),
+              }, isBoard ? ICON_EXPORT() : ICON_MD()),
               !isBoard
                 ? h('button', {
                     className: 'dsh-ol-ibtn',
@@ -11007,6 +12803,33 @@
                 );
               })()
             : null,
+          isBoard && exportPopoverOpen
+            ? h('div', { className: 'dsh-ol-expop', role: 'dialog' },
+                h('div', { className: 'dsh-ol-exhead' },
+                  h('span', { className: 'dsh-ol-extitle' }, i18n.exportBoardTitle),
+                  h('button', { type: 'button', className: 'dsh-ol-upclose', 'aria-label': i18n.close, onClick: () => setExportPopoverOpen(false) }, '×')
+                ),
+                h('div', { className: 'dsh-ol-exrow' },
+                  h('span', { className: 'dsh-ol-exlabel' }, i18n.exportPng),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('png', 'copy') }, i18n.exportCopyShort),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn primary', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('png', 'save') }, i18n.exportSaveShort)
+                ),
+                h('div', { className: 'dsh-ol-exrow' },
+                  h('span', { className: 'dsh-ol-exlabel' }, i18n.exportSvg),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn primary', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('svg', 'save') }, i18n.exportSaveShort)
+                ),
+                h('div', { className: 'dsh-ol-exrow' },
+                  h('span', { className: 'dsh-ol-exlabel' }, i18n.exportMd),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('md', 'copy') }, i18n.exportCopyShort),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn primary', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('md', 'save') }, i18n.exportSaveShort)
+                ),
+                h('div', { className: 'dsh-ol-exrow' },
+                  h('span', { className: 'dsh-ol-exlabel' }, i18n.exportMmd),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('mmd', 'copy') }, i18n.exportCopyShort),
+                  h('button', { type: 'button', className: 'dsh-ol-exbtn primary', disabled: Boolean(exportingFormat), onClick: () => void handleBoardExport('mmd', 'save') }, i18n.exportSaveShort)
+                )
+              )
+            : null,
           refineProgressBarEl,
           updateInfo && updateInfo.latestVersion && updateInfo.latestVersion !== dismissedUpdateVer
             ? h('div', { className: 'dsh-ol-updatebar' },
@@ -11126,64 +12949,154 @@
                 h('button', { type: 'button', 'aria-label': i18n.clearFileFilter, onClick: () => setFileFilter('') }, '×')
               )
             : null,
-          isGlobal
-            ? (() => {
-                const st = (globalBoard && globalBoard.globalStats) || {};
-                return h('div', { className: 'dsh-ol-gbar' },
-                  h('div', { className: 'dsh-ol-ggroup' },
-                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalScope === 'workspace' ? ' active' : ''}`, onClick: () => setGlobalScope('workspace') }, i18n.globalScopeWorkspace),
-                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalScope === 'all' ? ' active' : ''}`, onClick: () => setGlobalScope('all') }, i18n.globalScopeAll)
-                  ),
-                  h('div', { className: 'dsh-ol-ggroup' },
-                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalTimeWindow === 'today' ? ' active' : ''}`, onClick: () => setGlobalTimeWindow('today') }, i18n.globalTimeToday),
-                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalTimeWindow === '7d' ? ' active' : ''}`, onClick: () => setGlobalTimeWindow('7d') }, i18n.globalTime7d)
-                  ),
-                  h('div', { className: 'dsh-ol-ggroup' },
-                    h('button', { type: 'button', className: `dsh-ol-gbtn${globalFilter === 'all' ? ' active' : ''}`, onClick: () => setGlobalFilter('all') }, i18n.globalFilterAll),
-                    h('button', { type: 'button', className: `dsh-ol-gbtn warn${globalFilter === 'attention' ? ' active' : ''}`, onClick: () => setGlobalFilter('attention') }, `${i18n.globalFilterAttention}${st.attentionCount ? ` ${st.attentionCount}` : ''}`)
-                  ),
-                  h('span', { className: 'dsh-ol-gstat' }, i18n.globalSessionsCount(st.totalSessions || 0)),
-                  globalPartialSync ? h('span', { className: 'dsh-ol-gpartial' }, i18n.globalPartialSync) : null,
-                  h('span', { style: { flex: 1, minWidth: '2px' } }),
-                  sessionId
-                    ? h('button', {
-                        type: 'button',
-                        className: 'dsh-ol-gact',
-                        title: i18n.globalFocusCurrent,
-                        onClick: () => {
-                          if (boardApiRef.current && boardApiRef.current.focusCurrent) boardApiRef.current.focusCurrent();
+          isDrilled
+            ? h('div', { className: 'dsh-ol-gbar' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-gact',
+                  onClick: () => exitDrilledSession()
+                }, `← ${i18n.boardBackToGlobal}`),
+                h('span', { className: 'dsh-ol-gstat' }, (drilledPayload && drilledPayload.title) || drilledSessionId.slice(0, 12)),
+                h('span', { style: { flex: 1, minWidth: '2px' } }),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-ol-gact',
+                  onClick: () => openSessionInDsh(drilledSessionId)
+                }, ICON_EXTERNAL(), h('span', null, i18n.globalOpenSession))
+              )
+            : isGlobal
+              ? (() => {
+                  const st = (globalBoard && globalBoard.globalStats) || {};
+                  const canSyn = globalCanSynthesize && (st.totalSessions || 0) >= 2;
+                  return h('div', { className: 'dsh-ol-gbar' },
+                    h('div', { className: 'dsh-ol-ggroup' },
+                      h('button', { type: 'button', className: `dsh-ol-gbtn${globalScope === 'workspace' ? ' active' : ''}`, onClick: () => { userChoseGlobalScopeRef.current = true; setGlobalScope('workspace'); } }, i18n.globalScopeWorkspace),
+                      h('button', { type: 'button', className: `dsh-ol-gbtn${globalScope === 'all' ? ' active' : ''}`, onClick: () => { userChoseGlobalScopeRef.current = true; setGlobalScope('all'); } }, i18n.globalScopeAll)
+                    ),
+                    h('div', { className: 'dsh-ol-ggroup' },
+                      h('button', { type: 'button', className: `dsh-ol-gbtn${globalTimeWindow === 'today' ? ' active' : ''}`, onClick: () => setGlobalTimeWindow('today') }, i18n.globalTimeToday),
+                      h('button', { type: 'button', className: `dsh-ol-gbtn${globalTimeWindow === '7d' ? ' active' : ''}`, onClick: () => setGlobalTimeWindow('7d') }, i18n.globalTime7d)
+                    ),
+                    h('div', { className: 'dsh-ol-ggroup' },
+                      h('button', { type: 'button', className: `dsh-ol-gbtn${globalFilter === 'all' ? ' active' : ''}`, onClick: () => setGlobalFilter('all') }, i18n.globalFilterAll),
+                      h('button', { type: 'button', className: `dsh-ol-gbtn warn${globalFilter === 'attention' ? ' active' : ''}`, onClick: () => setGlobalFilter('attention') }, `${i18n.globalFilterAttention}${st.attentionCount ? ` ${st.attentionCount}` : ''}`)
+                    ),
+                    st.choreCount > 0 && globalFilter === 'all'
+                      ? h('button', {
+                          type: 'button',
+                          className: `dsh-ol-gbtn${globalIncludeChores ? ' active' : ''}`,
+                          onClick: () => setGlobalIncludeChores((v) => !v)
+                        }, `${i18n.globalChoresToggle} ${st.choreCount}`)
+                      : null,
+                    h('span', { className: 'dsh-ol-gstat' }, i18n.globalSessionsCount(st.totalSessions || 0)),
+                    globalPartialSync ? h('span', { className: 'dsh-ol-gpartial' }, i18n.globalPartialSync) : null,
+                    h('span', { style: { flex: 1, minWidth: '2px' } }),
+                    sessionId
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-gact',
+                          title: i18n.globalFocusCurrent,
+                          onClick: () => {
+                            if (boardApiRef.current && boardApiRef.current.focusCurrent) boardApiRef.current.focusCurrent();
+                          }
+                        }, ICON_TARGET(), h('span', null, i18n.globalFocusCurrent))
+                      : null,
+                    canSyn
+                      ? h('button', {
+                          type: 'button',
+                          className: 'dsh-ol-gact',
+                          disabled: globalSynthesizing,
+                          title: i18n.globalRefineTip,
+                          onClick: () => void handleGlobalSynthesize()
+                        }, ICON_REFINE(), h('span', null, globalSynthesizing ? i18n.globalSynthesizing : i18n.globalSynthesizeBtn))
+                      : null,
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-ol-gact',
+                      title: i18n.globalCopyMd,
+                      onClick: () => {
+                        if (globalMarkdown) {
+                          copyTextFallback(globalMarkdown);
+                          showNotice(i18n.globalCopiedMd);
                         }
-                      }, ICON_TARGET(), h('span', null, i18n.globalFocusCurrent))
-                    : null,
-                  h('button', {
-                    type: 'button',
-                    className: 'dsh-ol-gact',
-                    title: i18n.globalCopyMd,
-                    onClick: () => {
-                      if (globalMarkdown) {
-                        copyTextFallback(globalMarkdown);
-                        showNotice(i18n.globalCopiedMd);
                       }
-                    }
-                  }, ICON_COPY())
-                );
-              })()
-            : null
+                    }, ICON_COPY())
+                  );
+                })()
+              : null
         ),
-        isGlobal
+        isDrilled
           ? h(ThoughtBoard, {
-              board: globalBoard,
-              sessionId: `global:${sessionId || ''}:${globalScope}:${globalTimeWindow}:${globalFilter}`,
-              sessionTitle: i18n.viewGlobalTip,
+              board: drilledPayload && drilledPayload.board ? drilledPayload.board : null,
+              sessionId: drilledSessionId,
+              sessionTitle: (drilledPayload && drilledPayload.title) || drilledSessionId.slice(0, 12),
               lang,
               i18n,
-              nodesCount: globalBoard && Array.isArray(globalBoard.cards) ? globalBoard.cards.length : 0,
+              nodesCount: drilledPayload && Array.isArray(drilledPayload.nodes) ? drilledPayload.nodes.length : 0,
               isFilterActive: false,
               matchesCard: () => true,
-              isRefining: globalLoading,
+              isRefining: false,
               isStreamingPreview: false,
+              drillContext: {
+                rootLabel: i18n.boardGlobalRoot,
+                sessionTitle: (drilledPayload && drilledPayload.title) || drilledSessionId.slice(0, 12)
+              },
+              onExitDrill: exitDrilledSession,
+              onOpenConversation: openSessionInDsh,
               fitTrigger: boardFitTrigger,
               boardApiRef,
+              onQuoteNode: (nodeId) => {
+                const dn = drilledPayload && Array.isArray(drilledPayload.nodes)
+                  ? drilledPayload.nodes.find((n) => n && n.id === nodeId)
+                  : null;
+                if (!dn) return;
+                const text = `${dn.turn > 0 ? `#${dn.turn} ` : ''}${dn.title || ''}${dn.conclusion ? ` — ${dn.conclusion}` : ''}`;
+                prefillDshComposer(text, sessionId, getHostCtx, {
+                  title: dn.title || '',
+                  turn: dn.turn || 0,
+                  conclusion: dn.conclusion || ''
+                });
+                copyTextFallback(text);
+                showNotice(i18n.quotedMsg);
+              },
+              onRevealInTree: () => {},
+              onDoubleClickNode: () => {},
+              onOpenFile: openFileInDsh,
+              onOpenBranch: openSubagentInDsh,
+              onCopyMermaid: (mmd) => {
+                copyTextFallback(mmd);
+                showNotice(i18n.toastMermaidCopied);
+              },
+              onCopyHandoff: (md) => {
+                if (!md) return;
+                copyTextFallback(md);
+                showNotice(i18n.toastStageCopied);
+              },
+              onCopyOutcome: (md) => {
+                if (!md) return;
+                copyTextFallback(md);
+                showNotice(i18n.toastOutcomeCopied);
+              },
+              onRenameBlock: (info) => void handleRenameBlock(info),
+              onOpenExport: () => { setExportPopoverOpen(true); setUpdatePopoverOpen(false); }
+            })
+          : isGlobal
+            ? h(ThoughtBoard, {
+                board: globalBoard,
+                sessionId: `global:${sessionId || ''}:${globalScope}:${globalTimeWindow}:${globalFilter}:${globalIncludeChores ? 1 : 0}`,
+                sessionTitle: i18n.viewGlobalTip,
+                lang,
+                i18n,
+                nodesCount: globalBoard && Array.isArray(globalBoard.cards) ? globalBoard.cards.length : 0,
+                isFilterActive: false,
+                matchesCard: () => true,
+                isRefining: globalSynthesizing,
+                canGlobalRefine: globalCanSynthesize && ((globalBoard && globalBoard.globalStats && globalBoard.globalStats.totalSessions) || 0) >= 2,
+                isStreamingPreview: false,
+                onDrillSession: enterDrilledSession,
+                onOpenConversation: openSessionInDsh,
+                fitTrigger: boardFitTrigger,
+                boardApiRef,
               onQuoteNode: (nodeId) => {
                 const gc = globalBoard && Array.isArray(globalBoard.cards)
                   ? globalBoard.cards.find((c) => c.id === nodeId)
@@ -11216,7 +13129,9 @@
                 if (!md) return;
                 copyTextFallback(md);
                 showNotice(i18n.toastOutcomeCopied);
-              }
+              },
+              onRenameBlock: (info) => void handleRenameBlock(info),
+              onOpenExport: () => { setExportPopoverOpen(true); setUpdatePopoverOpen(false); }
             })
           : isBoard
           ? h(ThoughtBoard, {
@@ -11262,7 +13177,9 @@
                 if (!md) return;
                 copyTextFallback(md);
                 showNotice(i18n.toastOutcomeCopied);
-              }
+              },
+              onRenameBlock: (info) => void handleRenameBlock(info),
+              onOpenExport: () => { setExportPopoverOpen(true); setUpdatePopoverOpen(false); }
             })
           : h('div', { className: 'dsh-ol-scroll', ref: scrollRef, onMouseLeave: () => { setHoveredFile(''); setHoveredNodeId(null); } },
               nodes.length === 0
@@ -11339,6 +13256,11 @@
                 key: b.id, type: 'button', title, 'aria-label': title,
                 'aria-current': b.sourceSessionId === sessionId, 'data-bucket': b.bucket,
                 onClick: () => {
+                  if (drilledSessionId) {
+                    drilledReqRef.current += 1;
+                    setDrilledSessionId('');
+                    setDrilledPayload(null);
+                  }
                   setViewMode('global');
                   requestAnimationFrame(() => boardApiRef.current?.focusBlock(b.id));
                 }

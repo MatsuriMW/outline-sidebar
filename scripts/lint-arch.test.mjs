@@ -464,6 +464,19 @@ test("Shift Left rules enforce AGY README drift, stdin error guards, directives,
     );
     const arOkErrs = checkPanelAssemblerManifest(tmp);
     assert.ok(!arOkErrs.some((e) => e.includes("dsh-board-auto-refine-mirror")));
+    // 8. dsh/dsh-client.js board-sound and board-export mirror checks
+    fs.writeFileSync(path.join(tmp, "lib/browser/board-sound.mjs"), "export const ZOOM_SOUND_COOLDOWN_MS = 65;\nexport function createBoardZoomSoundController() {}\n");
+    fs.writeFileSync(path.join(tmp, "lib/browser/board-export.mjs"), "export function sanitizeExportBaseName(t) { return t; }\n");
+    const seDriftErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(seDriftErrs.some((e) => e.includes("dsh-board-sound-mirror")));
+    assert.ok(seDriftErrs.some((e) => e.includes("dsh-board-export-mirror")));
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-client.js"),
+      "    function createLivePanel() {\n      return 1;\n    }\n    const HUD_TONE_COLORS = { ok: '#7eb598' };\n    function getHudToneColor(t) { return t; }\n    const GLOBAL_AUTO_REFINE_COOLDOWN_MS = 180000;\n    function shouldAutoRefineSingleBoard() { return false; }\n    const ZOOM_SOUND_COOLDOWN_MS = 65;\n    function createBoardZoomSoundController() {}\n    function sanitizeExportBaseName(t) { return t; }\n",
+    );
+    const seOkErrs = checkPanelAssemblerManifest(tmp);
+    assert.ok(!seOkErrs.some((e) => e.includes("dsh-board-sound-mirror")));
+    assert.ok(!seOkErrs.some((e) => e.includes("dsh-board-export-mirror")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
