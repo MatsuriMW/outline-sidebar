@@ -6,7 +6,7 @@
 
 Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的认知目录与 **Heptabase 式有界思维链白板** 插件：一方面汇总改动文件、敲定方案、验证状态与成果总账，帮你**看清自己做了什么**；另一方面把长对话里的探索、假设、关键转折、取舍理由与最终定论抽离成最多 3 层的结构目录、单会话思维链白板和同宿主并行会话的**全局泳道白板**（全屏打开会话时默认进入白板，分屏保持目录），配合底部刻度尺随时接回思路。
 
-现役维护四个客户端版本：**Google Antigravity（`v1.12.0`）**、**OpenAI Codex Desktop（`v1.9.0`）**、**WorkBuddy Desktop（`v1.8.0`）** 与 **DeepSeek Harness（`v1.15.0`）**。
+现役维护四个客户端版本：**Google Antigravity（`v1.13.0`）**、**OpenAI Codex Desktop（`v1.10.0`）**、**WorkBuddy Desktop（`v1.9.0`）** 与 **DeepSeek Harness（`v1.16.0`）**。
 
 ## 目录
 
@@ -31,14 +31,14 @@ Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的认知目录与
 
 ## 支持哪些客户端
 
-全部四个现役客户端共享同一套 3 层认知目录、只读思维链白板（自适应 2–6 列排版、五档渐进语义缩放、统一深炭黑磨砂精确把手 HUD、常驻左侧 `104px` 可点击轨迹缩略轨、矿石青 `◎` 用户目标锚点、胶片刻度尺与血缘高亮）、同宿主全局白板、流式进度条 Refine、智能自动精排策略（全局入口 3 分钟冷却 / 单会话白板超 3 轮触发）与顶栏版本更新浮层。
+全部四个现役客户端共享同一套 3 层认知目录、只读思维链白板（自适应 2–6 列排版、五档渐进语义缩放与可选缩放音效、统一深炭黑磨砂精确把手 HUD、常驻左侧 `104px` 可点击轨迹缩略轨、矿石青 `◎` 用户目标锚点、胶片刻度尺、血缘高亮、标题/区块重命名及 PNG/SVG/Markdown/Mermaid 多格式导出）、同宿主活跃并行会话发现与全局精排白板（含 `含事务` 开关与右栏原位钻取/返回）、流式进度条 Refine、智能自动精排策略（全局入口 3 分钟冷却 / 单会话白板超 3 轮触发）与顶栏版本更新浮层。
 
 | 客户端 | 当前版本 | 宿主特色能力 | 跳转 |
 |---|---|---|---|
-| **Google Antigravity** | `v1.12.0` | Per-conversation 官方 Sidecar、左侧栏全屏白板（`/board`，默认今日视图）与跨会话钻入返回、显式跨会话「全局精排」、全局白板双击直跳原对话 | [安装](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.9.0` | MCP Apps 侧栏、手动绑定或可选辅助钩子自动绑定、子代理分支树、双击复制定位片段配合 `Cmd+F` / `Ctrl+F` | [安装](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.8.0` | 原生右侧面板标签页、自动绑定当前会话、点击「引用」插入原生输入框引用标签、过滤无关系统文本 | [安装](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.15.0` | 原生右侧栏标签页、全屏打开会话时自动展开右侧栏并进入白板、双击直接滚动到聊天原消息并高亮 | [安装](#deepseek-harness) |
+| **Google Antigravity** | `v1.13.0` | Per-conversation 官方 Sidecar、左侧栏全屏白板（`/board`，默认今日视图）与跨会话钻入返回、全局精排与判断演进卡、全局白板双击直跳原对话 | [安装](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.10.0` | MCP Apps 侧栏、手动绑定或可选辅助钩子自动绑定、活跃会话发现与全局精排、右栏原位钻取/返回、子代理分支树与选项决策提取 | [安装](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.9.0` | 原生右侧面板标签页、自动绑定当前会话、活跃会话发现与全局精排、右栏原位钻取/返回、原生输入框引用标签与选项决策提取 | [安装](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.16.0` | 原生右侧栏标签页、全屏打开会话时自动展开右侧栏并进入白板、实时会话全局发现与全局精排、右栏原位钻取/返回、双击直滚原消息高亮 | [安装](#deepseek-harness) |
 
 原 **Claude Code** 版本（`v0.15.0`）已冻结归档，折叠在文末。
 
@@ -200,19 +200,19 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 
 **手动下载安装包：**
 
-- **Google Antigravity（`v1.12.0`）**：[`outline-sidebar-antigravity-v1.12.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.12.0.zip)
-- **OpenAI Codex Desktop（`v1.9.0`）**：[`outline-sidebar-codex-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.9.0.zip)
-- **WorkBuddy Desktop（`v1.8.0`）**：[`outline-sidebar-workbuddy-v1.8.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.8.0.zip)
-- **DeepSeek Harness（`v1.15.0`）**：[`dsh-plugin-outline-sidebar-1.15.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.15.0.tgz)
-- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.12.0)
+- **Google Antigravity（`v1.13.0`）**：[`outline-sidebar-antigravity-v1.13.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip)
+- **OpenAI Codex Desktop（`v1.10.0`）**：[`outline-sidebar-codex-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.10.0.zip)
+- **WorkBuddy Desktop（`v1.9.0`）**：[`outline-sidebar-workbuddy-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.9.0.zip)
+- **DeepSeek Harness（`v1.16.0`）**：[`dsh-plugin-outline-sidebar-1.16.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.16.0.tgz)
+- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.13.0)
 
 ### Google Antigravity
 
 要求：**Node.js 18+** 与 `agy` CLI。[如何打开 →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.12.0.zip
-unzip -o outline-sidebar-antigravity-v1.12.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip
+unzip -o outline-sidebar-antigravity-v1.13.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -240,7 +240,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与自动绑定当前会话</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.9.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.10.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 开启 `/outline` 自动绑定当前会话的辅助钩子（首次安装后在 Codex 设置的 Hooks 页面批准一次）：
 
 ```bash
@@ -270,7 +270,7 @@ cd outline-sidebar && npm run sync:workbuddy
 3. 完成后告诉我版本号、提醒重启 WorkBuddy Desktop 并说明打开入口。
 ```
 
-- 独立压缩包：[`outline-sidebar-workbuddy-v1.8.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.8.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-workbuddy-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.9.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
 - 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
 - 直连模式：`npm run sync:workbuddy -- --mcp-direct`
@@ -279,7 +279,7 @@ cd outline-sidebar && npm run sync:workbuddy
 
 ### DeepSeek Harness
 
-- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.15.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.15.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.15.0.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
+- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.16.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.16.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.16.0.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
 
 <details>
 <summary>Web 端安装</summary>
@@ -352,8 +352,8 @@ dsh web
 | **顶部栏** | 右侧 6 枚图标（`2`） | `中/EN` 语言切换 · 刷新同步 · **Refine**（`⇧点击` 强制全量） · 复制当前视图 Markdown · 全部展开/折叠 · **版本更新** 浮层 |
 | **目录视图** | 3 秒回魂卡（`3`）与四分类 + 搜索（`4`） | 置顶当前话题、最新定论与阻塞提醒；切换 **全览 / 问答 / 结论 / 待定** 并即时检索 |
 | **目录视图** | 行首图标 & `…` / 右键（`5`） | 切换 8 种状态（`Shift+Click` 快切）；行内展开置顶、重要度 `0–3`、单向引用与折叠 |
-| **单会话白板** | 精确把手 HUD、左侧轨迹轨与胶片刻度尺 | 上下 `44×13px` 把手唤醒深炭黑磨砂命令条（`◎ 目标 / 当前任务 / 待处理 / 演进 / 成果`）与胶片刻度尺；左侧常驻 `104px` 轨迹缩略轨（`[` / `]` 切阶段）；底部缩放菜单含 `骨干 \| 全部`、纵横切换、`适应画布`、**复制 Mermaid** |
-| **全局白板** | 筛选栏、左侧轨迹轨、目标条与 `进入白板` | 按工作区 / 时间 / 状态筛选；常驻 `80×48` 可点击轨迹轨（点击节点直达卡片不退出全局视图）；统一图标按钮 `进入白板` + 项目名常显 + 矿石青目标条；**全局精排**（AGY 含入口 3 分钟冷却自动触发）与跳回原对话 |
+| **单会话白板** | 精确把手 HUD、左侧轨迹轨与胶片刻度尺 | 上下 `44×13px` 把手唤醒深炭黑磨砂命令条（`◎ 目标 / 当前任务 / 待处理 / 演进 / 成果`）与胶片刻度尺；左侧常驻 `104px` 轨迹缩略轨（`[` / `]` 切阶段）；支持标题/区块重命名、可选缩放音效、底部缩放菜单含 `骨干 \| 全部`、纵横切换、`适应画布` 及 **PNG / SVG / Markdown / Mermaid** 多格式导出 |
+| **全局白板** | 筛选栏、左侧轨迹轨、目标条与 `进入白板` | 按工作区 / 时间 / 状态 / `含事务` 筛选；活跃并行会话自动发现；常驻 `80×48` 可点击轨迹轨；统一图标按钮 `进入白板` + 项目名常显 + 矿石青目标条；四端均支持 **全局精排**（入口 3 分钟冷却自动触发）、右栏原位钻取/返回与跳回原对话 |
 | **底部栏** | 注意力刻度尺（`6`）、滑块与用量条（`7`） | 单格逐层展开、压缩拉链汇总引用；切换密度 `1 / 2 / 3` 并显示上下文 token / `%` |
 
 ### 常用操作与快捷键
@@ -378,12 +378,12 @@ dsh web
 | **双击定位原文** | 展开详情并复制片段配合查找 | 展开详情并复制片段配合查找 | 展开详情并复制片段配合查找 | 直接滚动聊天区到原消息并高亮 |
 | **引用通道** | 剪贴板或上下文，不自动发送 | 剪贴板或上下文，不自动发送 | 原生输入框引用标签，不自动发送 | 输入框草稿和剪贴板，不自动发送 |
 | **Refine 后端** | 后台流式静默整理（进度条 + 实时预览） | 后台流式静默整理（进度条 + 实时预览） | CLI 已登录时后台静默整理；自动精排失败时不回落对话，手动 Refine 可回落对话内整理 | 当前会话模型流式整理（进度条 + 实时预览） |
-| **全局白板** | 完整支持（含显式与入口 3 分钟冷却自动「全局精排」、目标条与判断演进卡、直跳对话与左侧栏 `/board` 全屏钻入返回） | 层 2 思维链聚合 + 筛选 + 轨迹轨 + 总账复制 | 层 2 思维链聚合 + 筛选 + 轨迹轨 + 总账复制 | 层 2 思维链聚合 + 筛选 + 轨迹轨 + 总账复制 |
+| **全局白板** | 完整支持（活跃并行会话发现、`含事务` 开关、显式与入口 3 分钟冷却自动「全局精排」、目标条与判断演进卡、右栏原位钻取/返回、直跳对话与左侧栏 `/board` 全屏视图） | 完整支持（活跃并行会话发现、`含事务` 开关、显式与入口 3 分钟冷却自动「全局精排」、目标条与判断演进卡、右栏原位钻取/返回） | 完整支持（活跃并行会话发现、`含事务` 开关、显式与入口 3 分钟冷却自动「全局精排」、目标条与判断演进卡、右栏原位钻取/返回） | 完整支持（实时会话发现、`含事务` 开关、显式与入口 3 分钟冷却自动「全局精排」、目标条与判断演进卡、右栏原位钻取/返回） |
 
 ## 隐私与安全
 
 - **本机独立存储**：大纲按会话单独保存在本机，最多保留最近 100 个会话；全局视图每 6 秒检查同宿主会话变化，且仅在已知同一仓库内匹配裸 `PR #N` 引用。
-- **按需模型调用**：可见面板自动增量精排只发送绑定会话的新增轮次与已有话题摘要；单会话处于**白板视图**且已完成未精排对话超过 3 轮（`>= 4`）时会自动触发精排（离开白板即取消未启动防抖）。Antigravity 下点击「全局精排」（或全局视图下的顶栏 **Refine**），以及从侧边栏**首次进入或距上次触发满 3 分钟后重新进入全局视图**时（3 分钟内二次进入保持原样，窗口时间戳保存在本机 `localStorage`），才会向模型传递跨会话六要素摘要（初始目标与核心问题、关键假设和被否决方案、重要转向及原因、已确定结论与成果、尚未解决问题、跨会话硬证据依赖）。
+- **按需模型调用**：可见面板自动增量精排只发送绑定会话的新增轮次与已有话题摘要；单会话处于**白板视图**且已完成未精排对话超过 3 轮（`>= 4`）时会自动触发精排（离开白板即取消未启动防抖）。四端在点击「全局精排」（或全局视图下的顶栏 **Refine**），以及从侧边栏**首次进入或距上次触发满 3 分钟后重新进入全局视图**时（3 分钟内二次进入保持原样，窗口时间戳保存在本机 `localStorage`），才会向模型传递跨会话六要素摘要（初始目标与核心问题、关键假设和被否决方案、重要转向及原因、已确定结论与成果、尚未解决问题、跨会话硬证据依赖）。
 - **不读取凭证、不代发消息**：绝不读取账号令牌、密码或内部凭证；「引用」与「填入升级指令」只填入草稿或剪贴板，由你自己决定是否发送。
 - **可选版本检查**：每 12 小时读取一次 GitHub Releases 公开元数据，不上传任何对话或个人数据；设置 `OUTLINE_UPDATE_CHECK=0` 可关闭。
 
