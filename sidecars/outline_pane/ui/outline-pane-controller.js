@@ -934,7 +934,7 @@
       }
 
       function maybeAutoRefineGlobalEntry() {
-        if (state.viewMode !== 'global' || document.visibilityState !== 'visible') return false;
+        if (state.viewMode !== 'global' || !panelVisible()) return false;
         const totalSessions =
           (state.globalBoard && state.globalBoard.globalStats && state.globalBoard.globalStats.totalSessions) || 0;
         const canSynthesize = state.globalHost === 'agy' && totalSessions >= 2;
@@ -1030,8 +1030,12 @@
             return;
           }
           if (pendingGlobalAutoRefineOnEntry && gKey === getGlobalCacheKey()) {
-            pendingGlobalAutoRefineOnEntry = false;
-            if (fetchOk && state.viewMode === 'global') maybeAutoRefineGlobalEntry();
+            if (!fetchOk || state.viewMode !== 'global') {
+              pendingGlobalAutoRefineOnEntry = false;
+            } else if (panelVisible()) {
+              pendingGlobalAutoRefineOnEntry = false;
+              maybeAutoRefineGlobalEntry();
+            }
           }
           if (state.viewMode === 'global') render();
           else renderSessionRail();
@@ -1181,8 +1185,14 @@
         }
         if (mode === 'global') {
           void enterGlobalView({ triggerAutoRefine: Boolean(autoRefineOnEntry && (prevMode !== 'global' || skipRender)) });
-        } else if (mode === 'board' && state.conversationId && state.lastLiveTurn) {
-          observeLiveAndBoardAutoRefine(state.conversationId, state.lastLiveTurn);
+        } else {
+          pendingGlobalAutoRefineOnEntry = false;
+          if (mode === 'board' && state.conversationId && state.lastLiveTurn) {
+            observeLiveAndBoardAutoRefine(state.conversationId, state.lastLiveTurn);
+          }
+        }
+        if (prevMode === 'board' && mode !== 'board') {
+          livePanel.cancelPending();
         }
         if (!skipRender) render();
         if ((mode === 'board' || mode === 'global') && thoughtBoard && !skipRender) {
@@ -3057,12 +3067,22 @@
           if (isReentry) {
             lastFocusSyncAt = now;
             void enterGlobalView({ triggerAutoRefine: true });
-          } else if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
-            lastFocusSyncAt = now;
-            void fetchGlobalOutline();
+          } else {
+            if (pendingGlobalAutoRefineOnEntry && !state.globalLoading && state.globalBoard) {
+              pendingGlobalAutoRefineOnEntry = false;
+              maybeAutoRefineGlobalEntry();
+            }
+            if (now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
+              lastFocusSyncAt = now;
+              void fetchGlobalOutline();
+            }
           }
           stopLivePoll();
         } else if (state.conversationId) {
+          if (state.viewMode === 'global' && pendingGlobalAutoRefineOnEntry && !state.globalLoading && state.globalBoard) {
+            pendingGlobalAutoRefineOnEntry = false;
+            maybeAutoRefineGlobalEntry();
+          }
           const now = Date.now();
           if (!livePanel.bound(state.conversationId) || now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {
             lastFocusSyncAt = now;

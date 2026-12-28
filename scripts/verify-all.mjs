@@ -8408,6 +8408,15 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   lpFinish();
   await lpRun2;
   lp.stop();
+  // cancelPending drops queued allowExisting timer and restores after so leaving board inside debounce does not start refine
+  liveLog.length = 0;
+  lp.observe('board-3', { turn: 4, complete: true, pending: true }, { allowExisting: true });
+  assert.equal(timers.size, 1, 'Queues allowExisting timer on board entry');
+  lp.cancelPending();
+  assert.equal(timers.size, 0, 'cancelPending clears queued debounce timer on leaving board');
+  lp.observe('board-3', { turn: 4, complete: true, pending: true });
+  assert.equal(timers.size, 0, 'Restored after prevents re-queueing same turn 4 outside board');
+  lp.stop();
   void origSetTimeout;
   void origClearTimeout;
   void liveMod;

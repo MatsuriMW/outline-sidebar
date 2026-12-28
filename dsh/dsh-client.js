@@ -2480,7 +2480,13 @@
         timer = setTimeout(start, 600);
       }
 
-      return { observe, stop, bound: (id) => id === session && after !== null };
+      function cancelPending() {
+        clearTimeout(timer);
+        if (pending && !run && after === 0) after = pending.turn;
+        pending = null;
+      }
+
+      return { observe, stop, cancelPending, bound: (id) => id === session && after !== null };
     }
 
     const GLOBAL_AUTO_REFINE_COOLDOWN_MS = 3 * 60 * 1000;
@@ -9210,11 +9216,16 @@
         };
       }, [sessionId, fetchOutline]);
 
+      const prevViewModeRef = useRef(viewMode);
       useEffect(() => {
-        if (viewMode === 'board' && sessionId && lastLiveTurnRef.current) {
+        const prevMode = prevViewModeRef.current;
+        prevViewModeRef.current = viewMode;
+        if (prevMode === 'board' && viewMode !== 'board') {
+          livePanel.cancelPending();
+        } else if (viewMode === 'board' && sessionId && lastLiveTurnRef.current) {
           observeLiveWithBoardPolicy(sessionId, lastLiveTurnRef.current, 'board');
         }
-      }, [viewMode, sessionId, observeLiveWithBoardPolicy]);
+      }, [viewMode, sessionId, livePanel, observeLiveWithBoardPolicy]);
 
       const postAction = useCallback(async (action, extra = {}) => {
         if (!sessionId) return null;
