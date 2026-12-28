@@ -77,10 +77,12 @@
 .board-viewport.is-zoom-overview .board-block-status-pill,
 .board-viewport.is-zoom-overview .board-block-fold-btn,
 .board-viewport.is-zoom-overview .board-block-copy-btn,
+.board-viewport.is-zoom-overview .board-block-edit-btn,
 .board-viewport.is-zoom-overview .board-block-open-btn,
 .board-viewport.is-zoom-overview .board-block-drill-btn { display: none; }
 .board-viewport.is-zoom-overview .board-block:hover .board-block-status-pill,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-fold-btn,
+.board-viewport.is-zoom-overview .board-block:hover .board-block-edit-btn,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-open-btn,
 .board-viewport.is-zoom-overview .board-block:hover .board-block-drill-btn { display: inline-flex; }
 .board-viewport.is-zoom-overview .board-block-subbar {

@@ -136,7 +136,7 @@ const syncedStore = createSyncedOutlineStore({
         session.workspace = meta.cwd;
       }
     } else if (phase === 'full') {
-      if (meta && meta.title && (!session.title || session.title.startsWith('Turn #'))) {
+      if (meta && meta.title && !session.isTitleManual && (!session.title || session.title.startsWith('Turn #'))) {
         session.title = meta.title.slice(0, 48);
       }
     }
@@ -170,6 +170,8 @@ export const syncCodexSession = syncedStore.syncSession;
 export const regroupCodexOutlineNodes = syncedStore.regroupOutlineNodes;
 export const clearCodexOutlineSession = syncedStore.clearOutlineSession;
 export const updateCodexNodeFlags = syncedStore.updateNodeFlags;
+export const renameCodexSessionTitle = syncedStore.renameSessionTitle;
+export const renameCodexNodeTitle = syncedStore.renameNodeTitle;
 export const refineCodexOutline = syncedStore.refineOutline;
 export const buildCodexOutlinePayload = syncedStore.buildOutlinePayload;
 

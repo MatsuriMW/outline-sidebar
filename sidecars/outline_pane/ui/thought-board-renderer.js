@@ -38,12 +38,13 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
     return { svgHtml, edgeLabelsHtml };
   }
 
-  function renderBoardBlocksHtml({ blocks, isGlobal, hasDrillCallback, labels: l, icons, escapeHtml }) {
+  function renderBoardBlocksHtml({ blocks, isGlobal, hasDrillCallback, editingBlockId = '', canRenameBlock = false, labels: l, icons, escapeHtml }) {
     const drillBoardIcon = (icons && icons.ICON_DRILL_BOARD) || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_DRILL_BOARD) || '';
     const extIcon = (icons && icons.ICON_EXTERNAL) || '↗';
     const chevRight = (icons && icons.ICON_CHEVRON_RIGHT) || '';
     const chevDown = (icons && icons.ICON_CHEVRON_DOWN) || '';
     const copyIcon = (icons && icons.ICON_COPY) || '';
+    const editIcon = (icons && icons.ICON_EDIT) || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_EDIT) || '';
     return (blocks || [])
       .map((blk, blkIdx) => {
         const phaseLbl = blk.phase ? l.phaseLabel(blk.phase) : '';
@@ -51,6 +52,14 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
         const idxBadge = String(blkIdx + 1).padStart(2, '0');
         const blkTitle = blk.title || l.stageFallback(stageNum);
         const isCol = Boolean(blk.isCollapsed);
+        const isEditable = Boolean(canRenameBlock && (isGlobal ? blk.sourceSessionId : blk.rootNodeId));
+        const isEditing = Boolean(isEditable && editingBlockId === blk.id);
+        const titleElHtml = isEditing
+          ? `<input type="text" class="board-block-title-input" data-board-block-input="${escapeHtml(blk.id)}" value="${escapeHtml(blkTitle)}" maxlength="60" placeholder="${escapeHtml(l.renameTitlePlaceholder || '')}" aria-label="${escapeHtml(isGlobal ? (l.renameSessionTip || l.renameTitleTip || '') : (l.renameBlockTip || l.renameTitleTip || ''))}" />`
+          : `<span class="board-block-title"${isEditable && !isGlobal ? ` data-board-editable-block="${escapeHtml(blk.id)}"` : ''} title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`;
+        const editBtnHtml = isEditable && !isEditing
+          ? `<button type="button" class="board-block-edit-btn" data-board-edit-block="${escapeHtml(blk.id)}" title="${escapeHtml(isGlobal ? (l.renameSessionTip || '') : (l.renameBlockTip || ''))}" aria-label="${escapeHtml(isGlobal ? (l.renameSessionTip || '') : (l.renameBlockTip || ''))}">${editIcon}</button>`
+          : '';
         const blkCls = [
           'board-block',
           `is-c-${blk.colorKey || 'gray'}`,
@@ -101,6 +110,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
             `  ${globalWsHtml}`,
             `  ${globalStatusHtml}`,
             `  <span class="board-block-sub-spacer"></span>`,
+            `  ${editBtnHtml}`,
             `  ${drillBtnHtml}`,
             `  ${openConvBtnHtml}`,
             `  ${foldBtnHtml}`,
@@ -111,7 +121,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
             return [
               `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" data-board-focus-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
               `  <div class="board-block-head is-global-head"${blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''}>`,
-              `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+              `    ${titleElHtml}`,
               `  </div>`,
               `  ${globalSubbarHtml}`,
               `  <div class="board-block-collapsed-meta">${escapeHtml(metaText)}</div>`,
@@ -121,7 +131,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
           return [
             `<div class="${blkCls}" data-board-block="${escapeHtml(blk.id)}" style="left:${blk.x}px;top:${blk.y}px;width:${blk.w}px;height:${blk.h}px;">`,
             `  <div class="board-block-head is-global-head" data-board-focus-block="${escapeHtml(blk.id)}"${blk.sourceSessionId ? ` data-board-block-session="${escapeHtml(blk.sourceSessionId)}"` : ''} title="${escapeHtml(l.locateStageTip)}">`,
-            `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+            `    ${titleElHtml}`,
             `  </div>`,
             `  ${globalSubbarHtml}`,
             goalStripHtml ? `  ${goalStripHtml}` : '',
@@ -135,9 +145,10 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
             `  <div class="board-block-head">`,
             `    <span class="board-block-idx">${idxBadge}</span>`,
             phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
-            `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+            `    ${titleElHtml}`,
             `    ${activePillHtml}`,
             `    ${rangeHtml}`,
+            `    ${editBtnHtml}`,
             `    ${foldBtnHtml}`,
             `  </div>`,
             `  <div class="board-block-collapsed-meta">${escapeHtml(metaText)}${blk.summary ? ` · ${escapeHtml(blk.summary)}` : ''}</div>`,
@@ -152,9 +163,10 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
           `  <div class="board-block-head" data-board-focus-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.locateStageTip)}">`,
           `    <span class="board-block-idx">${idxBadge}</span>`,
           phaseLbl ? `    <span class="board-phase-pill is-c-${escapeHtml(blk.colorKey || 'gray')}">${escapeHtml(phaseLbl)}</span>` : '',
-          `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
+          `    ${titleElHtml}`,
           `    ${activePillHtml}`,
           `    ${rangeHtml}`,
+          `    ${editBtnHtml}`,
           `    ${foldBtnHtml}`,
           `    <button type="button" class="board-block-copy-btn" data-board-copy-block="${escapeHtml(blk.id)}" title="${escapeHtml(l.copyStage)}" aria-label="${escapeHtml(l.copyStage)}">${copyIcon}</button>`,
           `  </div>`,

@@ -138,11 +138,11 @@ const syncedStore = createSyncedOutlineStore({
       if (!session.workspace && meta && meta.cwd) {
         session.workspace = meta.cwd;
       }
-      if (!session.title && meta && meta.title) {
+      if (!session.title && !session.isTitleManual && meta && meta.title) {
         session.title = meta.title.slice(0, 48);
       }
     } else if (phase === 'full') {
-      if (meta && meta.title && !session.refined && (!session.title || session.title.startsWith('Turn #'))) {
+      if (meta && meta.title && !session.refined && !session.isTitleManual && (!session.title || session.title.startsWith('Turn #'))) {
         session.title = meta.title.slice(0, 48);
       }
     }
@@ -173,6 +173,8 @@ export const syncWorkBuddySession = syncedStore.syncSession;
 export const regroupWorkBuddyOutlineNodes = syncedStore.regroupOutlineNodes;
 export const clearWorkBuddyOutlineSession = syncedStore.clearOutlineSession;
 export const updateWorkBuddyNodeFlags = syncedStore.updateNodeFlags;
+export const renameWorkBuddySessionTitle = syncedStore.renameSessionTitle;
+export const renameWorkBuddyNodeTitle = syncedStore.renameNodeTitle;
 export const refineWorkBuddyOutline = syncedStore.refineOutline;
 export const buildWorkBuddyOutlinePayload = syncedStore.buildOutlinePayload;
 

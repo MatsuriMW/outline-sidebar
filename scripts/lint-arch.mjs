@@ -35,7 +35,7 @@ const SYNC_SCRIPTS = [
   "codex/sync-codex.mjs",
   "workbuddy/sync-workbuddy.mjs",
 ];
-const ALLOWED_ZH_LATIN_TOKENS = new Set(["Markdown", "Mermaid", "ID", "PR", "v", "B", "F"]);
+const ALLOWED_ZH_LATIN_TOKENS = new Set(["Markdown", "Mermaid", "ID", "PR", "v", "B", "F", "PNG", "SVG"]);
 const PERSONAL_PATH_RE = /\/Users\/([A-Za-z0-9._-]+)\//g;
 const ALLOWED_USERS = new Set(["example", "<user>"]);
 const IMPORT_FROM_RE = /\b(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g;
@@ -866,6 +866,24 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
     const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
     if (!dshSrc.includes(expectedHudMirror)) {
       errs.push("dsh/dsh-client.js: [dsh-board-hud-model-mirror] must mirror lib/browser/board-hud-model.mjs verbatim with 4-space indent");
+    }
+  }
+  for (const [modRel, tag] of [
+    ["lib/browser/board-sound.mjs", "dsh-board-sound-mirror"],
+    ["lib/browser/board-export.mjs", "dsh-board-export-mirror"],
+  ]) {
+    const modAbs = path.join(rootDir, modRel);
+    if (fs.existsSync(modAbs) && fs.existsSync(dshClientAbs)) {
+      const modSrc = fs.readFileSync(modAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
+      const expectedMirror = modSrc
+        .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice("export ".length))
+        .split("\n")
+        .map((l) => (l ? `    ${l}` : ""))
+        .join("\n");
+      const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
+      if (!dshSrc.includes(expectedMirror)) {
+        errs.push(`dsh/dsh-client.js: [${tag}] must mirror ${modRel} verbatim with 4-space indent`);
+      }
     }
   }
   return errs;

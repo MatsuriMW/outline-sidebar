@@ -1863,7 +1863,8 @@ assert.equal(teamBranches2[0].status, 'DONE', 'Completed Agent Team task transit
 
 // Browser ModuleLoader test
 const clientCode = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
-assert(!clientCode.includes('http://') && !clientCode.includes('https://'), 'Zero external URLs in client.js');
+const clientNoSvgNs = clientCode.replaceAll('xmlns="http://www.w3.org/2000/svg"', '');
+assert(!clientNoSvgNs.includes('http://') && !clientNoSvgNs.includes('https://'), 'Zero external URLs in client.js');
 assert(clientCode.includes("CLIENT_BUILD = '1.15.0'"), 'client.js version updated to 1.15.0');
 assert(!clientCode.includes('v${CLIENT_BUILD}'), 'client.js must not display version number in UI');
 assert(!clientCode.includes("padStart(2, '0')"), 'client.js does not zero-pad turn numbers');
@@ -2662,7 +2663,7 @@ assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected
 const cReplies = codexMcpRes.out;
 assert.equal(cReplies[0].result.serverInfo.version, '1.9.0');
 const codexTools = cReplies[1].result.tools;
-assert.equal(codexTools.length, 12, 'Codex MCP server exposes 12 tools');
+assert.equal(codexTools.length, 13, 'Codex MCP server exposes 13 tools');
 assert(codexTools.some((t) => t.name === 'outline_panel_global_get'), 'Codex MCP server exposes outline_panel_global_get');
 const panelTool = codexTools.find((t) => t.name === 'outline_panel');
 assert.deepEqual(panelTool._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
@@ -2675,7 +2676,7 @@ assert.equal(panelResItem.mimeType, 'text/html;profile=mcp-app');
 assert.equal(panelResItem._meta['openai/ui'].preferredDisplayMode, 'fullscreen');
 assert(!panelResItem.text.includes('/preload.js'), 'Assembled Codex HTML inlines shim instead of /preload.js');
 assert(!panelResItem.text.includes('https://'), 'Assembled Codex HTML contains zero https:// URLs');
-assert(!/http:\/\/(?!localhost\b)/.test(panelResItem.text), 'Assembled Codex HTML contains zero external http:// URLs');
+assert(!/http:\/\/(?!localhost\b)/.test(panelResItem.text.replaceAll('xmlns="http://www.w3.org/2000/svg"', '')), 'Assembled Codex HTML contains zero external http:// URLs');
 assert.equal(cReplies[4].result.structuredContent.conversationId, '', 'Static outline_panel {} does NOT guess latest thread');
 assert.equal(cReplies[4].result.structuredContent.hostLocale, 'zh', 'outline_panel returns hostLocale zh');
 assert.equal(cReplies[4].result.structuredContent.threads.length, 2, 'Static outline_panel {} returns recent user threads (excludes subagent)');
@@ -3314,9 +3315,10 @@ for (const rel of [
         !html.includes('/* __OUTLINE_APP__ */'),
       `${label} assembled HTML has no unresolved markers`
     );
-    const scrubbed = label === 'Codex'
+    const scrubbed = (label === 'Codex'
       ? html.replaceAll("new URL(url, 'http://localhost')", '')
-      : html;
+      : html
+    ).replaceAll('xmlns="http://www.w3.org/2000/svg"', '');
     assert(!scrubbed.includes('http://') && !scrubbed.includes('https://'), `${label} assembled HTML has zero external URLs`);
     assert(!html.includes('bottom: 40px'), `${label} assembled HTML has no bottom: 40px overlay`);
   }
@@ -4516,7 +4518,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
       assert(!posted.some((m) => m.method === 'ui/message'), 'In-chat Refine fallback must not send ui/message on sessionId mismatch');
     }
     assert(!wbHtml.includes('/* __OUTLINE_'), 'WorkBuddy HTML has no unresolved inline markers');
-    assert(!/https?:\/\/[^\s"'`)>]+/.test(wbHtml.replaceAll("new URL(url, 'http://localhost')", '')), 'WorkBuddy HTML has no external URLs');
+    assert(!/https?:\/\/[^\s"'`)>]+/.test(wbHtml.replaceAll("new URL(url, 'http://localhost')", '').replaceAll('xmlns="http://www.w3.org/2000/svg"', '')), 'WorkBuddy HTML has no external URLs');
 
     const wbToolsList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 4, method: 'tools/list' });
     const openTool = wbToolsList.result.tools.find((t) => t.name === 'outline_open');
@@ -4935,12 +4937,15 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"hi"}}}').kind, 'delta');
   assert.equal(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","structured_output":{"topics":[]}}').kind, 'result');
   assert.deepEqual(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"result","is_error":true,"errors":["401 Authentication required"]}'), { kind: 'error', error: 'CodeBuddy CLI requires authentication. Run codebuddy and enter /login.' });
+  assert.deepEqual(wbRefMod.parseWorkBuddyStreamJsonChunk('{"type":"assistant","message":{"content":[{"type":"text","text":"401 Unauthorized"}],"usage":{"input_tokens":0,"output_tokens":0}}}'), { kind: 'error', error: 'CodeBuddy CLI requires authentication. Run codebuddy and enter /login.' });
   const wbRefSrc = fs.readFileSync(path.join(ROOT, 'workbuddy/workbuddy-refine-llm.mjs'), 'utf8');
   assert(wbRefSrc.includes("'--no-session-persistence'") && wbRefSrc.includes("'--strict-mcp-config'") && wbRefSrc.includes("'stream-json'") && wbRefSrc.includes('detachChildProcess') && wbRefSrc.includes('createRefineOrchestrator'), 'WorkBuddy refine disables persistence/MCP boot, streams, uses orchestrator, and early-resolves');
   assert(wbRefSrc.includes("child.stdin.on('error'") && wbRefSrc.includes("child.kill('SIGTERM')"), 'WorkBuddy refine guards stdin EPIPE and terminates error child');
 
   const codexRefMod = await importRel('codex/codex-refine-llm.mjs');
   assert.deepEqual(codexRefMod.parseCodexExecJsonEvent('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}'), { kind: 'delta_full', text: '{}', done: true });
+  assert.deepEqual(codexRefMod.parseCodexExecJsonEvent('{"type":"error","message":"usage limit reached"}'), { kind: 'error', error: 'usage limit reached' });
+  assert.deepEqual(codexRefMod.parseCodexExecJsonEvent('{"type":"turn.failed","error":{"message":"You hit your usage limit."}}'), { kind: 'error', error: 'You hit your usage limit.' });
   const codexRefSrc = fs.readFileSync(path.join(ROOT, 'codex/codex-refine-llm.mjs'), 'utf8');
   assert(codexRefSrc.includes("child.stdin.on('error'"), 'Codex refine guards stdin EPIPE on abort');
   for (const flag of ["'--ignore-rules'", "'--json'", "'--effort'", "'--no-read-memories'", "'--no-subagents'", "'--web-search'", "'--reasoning-summary'", "'--verbosity'"]) {
@@ -5321,7 +5326,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(clientCode.includes('dsh-ol-refinebar'), 'DSH client.js renders streaming Refine progress bar');
     assert(clientCode.includes('isSheetOpen ? ICON_CHEVRON_UP() : CHEVRON_DOWN()'), 'DSH ThoughtBoard invokes chevron icon functions');
     assert(!clientCode.includes('📄'), 'DSH ThoughtBoard uses monochrome ICON_FILE instead of emoji');
-    assert(!/https?:\/\//.test(clientCode), 'DSH client.js contains zero external http/https URLs');
+    assert(!/https?:\/\//.test(clientCode.replaceAll('xmlns="http://www.w3.org/2000/svg"', '')), 'DSH client.js contains zero external http/https URLs');
     assert(clientCode.includes('dsh-ol-board-outcome') && clientCode.includes('dsh-ol-board-fpill') && clientCode.includes('dsh-ol-board-bcluster'), 'DSH client.js renders outcome card, fold pills, and branch clusters');
     assert(clientCode.includes('dsh-ol-board-locrow') && clientCode.includes('dsh-ol-board-stagerail') && clientCode.includes('zoom-overview') && clientCode.includes('dsh-ol-board-otag'), 'DSH client.js renders Heptabase nav, locate row, stage rail, semantic zoom, and pathless outcome tags');
     assert(clientCode.includes('BOARD_LAYOUT_HELPERS.clampCamera') && clientCode.includes('BOARD_LAYOUT_HELPERS.focusRect') && clientCode.includes('BOARD_LAYOUT_HELPERS.getZoomTier'), 'DSH client.js uses clampCamera, focusRect, and getZoomTier');
@@ -6282,7 +6287,8 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     );
     const mainSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
     assert(mainSrc.includes("q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'"), 'forceSync parses query-string truthy values strictly');
-    assert(mainSrc.includes('const rawConvId = data.conversationId || fallbackConvId || \'\';') && mainSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically');
+    const gsSrc = fs.readFileSync(path.join(ROOT, 'lib/global-synthesis.mjs'), 'utf8');
+    assert(mainSrc.includes("const rawConvId = data.conversationId || fallbackConvId || '';") && mainSrc.includes('clearCachedGlobalSynthesis(storeDir, scopeKey)') && gsSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically via global-synthesis.mjs');
   }
   assert.equal(gVm.globalStats.conflictCount, undefined, 'Global stats drops conflictCount');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
@@ -7182,7 +7188,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   ]) {
     const html = createPanelHtmlAssembler({ repoRoot: ROOT, shimPath: host.shimPath })();
     assert(!/\/\*\s*__OUTLINE_/.test(html), `${host.name} assembled HTML has unresolved __OUTLINE_ placeholder`);
-    const extUrls = [...html.matchAll(/https?:\/\/([^\s"'`/:)>]+)/g)]
+    const extUrls = [...html.replaceAll('xmlns="http://www.w3.org/2000/svg"', '').matchAll(/https?:\/\/([^\s"'`/:)>]+)/g)]
       .map((m) => m[1])
       .filter((h) => h !== '127.0.0.1' && h !== 'localhost');
     assert.deepEqual(extUrls, [], `${host.name} assembled HTML contains unexpected external URL(s): ${extUrls.join(', ')}`);
@@ -7372,7 +7378,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(sidecarApp.includes('state.drilledSessionId === cleanId'), 'IS_SIDEBAR_BOARD host bind keeps global view unless actively drilled');
     assert(/if \(IS_SIDEBAR_BOARD && state\.viewMode === 'global'\) \{\s*state\.drilledSessionId = '';\s*stopLivePoll\(\);/.test(sidecarApp), 'applyBoundConversationId clears drilledSessionId and stops live poll when returning to global');
     assert(/addEventListener\('focus'[\s\S]{0,220}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,160}fetchGlobalOutline\(\)/.test(sidecarApp), 'focus handler refreshes global board instead of polling single session in sidebar global mode');
-    assert(sidecarApp.includes("addEventListener('visibilitychange', onVisibilityChange)") && /function onVisibilityChange\(\)[\s\S]{0,240}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,220}stopLivePoll\(\)/.test(sidecarApp), 'visibilitychange handler keeps live poll stopped in sidebar global mode');
+    assert(sidecarApp.includes("addEventListener('visibilitychange', onVisibilityChange)") && /function onVisibilityChange\(\)[\s\S]{0,240}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,900}stopLivePoll\(\)/.test(sidecarApp), 'visibilitychange handler keeps live poll stopped in sidebar global mode');
     assert(sidecarApp.includes("IS_SIDEBAR_BOARD && state.viewMode === 'global'"), 'IS_SIDEBAR_BOARD startup loads global outline even when conversationId is present');
     const sidecarMainSrcForBoard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
     assert(sidecarMainSrcForBoard.includes("url.pathname === '/board/'") && sidecarApp.includes("location.pathname === '/board/'"), '/board/ trailing slash stays compatible');
@@ -8499,6 +8505,765 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   }
 
   console.log('BOARD_AUTO_REFINE_VERIFY_PASSED');
+}
+
+// Part O: 5-tier semantic zoom gear sound, manual title locks, and multi-format board export (4 hosts)
+{
+  const blMod = await importRel('lib/browser/board-layout.mjs');
+  const bsMod = await importRel('lib/browser/board-sound.mjs');
+  const beMod = await importRel('lib/browser/board-export.mjs');
+  const beIoMod = await importRel('lib/board-export-io.mjs');
+  const ocMod = await importRel('lib/outline-core.mjs');
+  const ssMod = await importRel('lib/session-store.mjs');
+  const gdMod = await importRel('lib/global-discovery.mjs');
+  const gbMod = await importRel('lib/global-board-core.mjs');
+  const codexStoreMod = await importRel('codex/codex-store.mjs');
+  const wbStoreMod = await importRel('workbuddy/workbuddy-store.mjs');
+  const dshStoreMod = await importRel('dsh/dsh-store.mjs');
+  const agyStoreMod = await importRel('agy/agy-store.mjs');
+  const codexRpcMod = await importRel('codex/mcp-server.mjs');
+  const wbRpcMod = await importRel('workbuddy/mcp-server.mjs');
+
+  // 1) 5-tier semantic zoom steps with ±0.015 hysteresis
+  assert.equal(blMod.SEMANTIC_ZOOM_STEPS.length, 5);
+  assert.equal(blMod.getSemanticZoomStep(0.30, -1), 0, 'macro tier');
+  assert.equal(blMod.getSemanticZoomStep(0.55, -1), 1, 'overview tier');
+  assert.equal(blMod.getSemanticZoomStep(0.75, -1), 2, 'mid tier');
+  assert.equal(blMod.getSemanticZoomStep(1.00, -1), 3, 'detail tier');
+  assert.equal(blMod.getSemanticZoomStep(1.50, -1), 4, 'closeup tier');
+  assert.equal(blMod.getSemanticZoomStep(0.490, 0), 0, 'hysteresis prevents upward chatter from 0 -> 1 inside +0.015');
+  assert.equal(blMod.getSemanticZoomStep(0.496, 0), 1, 'crosses 0 -> 1 above bound + hysteresis');
+  assert.equal(blMod.getSemanticZoomStep(0.470, 1), 1, 'hysteresis prevents downward chatter from 1 -> 0 inside -0.015');
+  assert.equal(blMod.getSemanticZoomStep(0.464, 1), 0, 'crosses 1 -> 0 below bound - hysteresis');
+  assert.equal(blMod.getSemanticZoomStep(1.50, 0), 4, 'multi-tier jump lands directly on target tier');
+
+  // 2) Web Audio gear click controller (cooldown, persistence, direction, dispose)
+  const fakeStorageMap = new Map();
+  const fakeStorage = {
+    getItem: (k) => (fakeStorageMap.has(k) ? fakeStorageMap.get(k) : null),
+    setItem: (k, v) => fakeStorageMap.set(k, String(v))
+  };
+  let mockNow = 1000;
+  let closedCount = 0;
+  const oscStartFreqs = [];
+  const mockAudioFactory = () => ({
+    state: 'suspended',
+    currentTime: 0,
+    sampleRate: 44100,
+    destination: {},
+    resume: () => Promise.resolve(),
+    close: () => { closedCount += 1; return Promise.resolve(); },
+    createGain: () => ({
+      gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      connect() {}
+    }),
+    createBuffer: (_c, len) => ({ getChannelData: () => new Float32Array(len) }),
+    createBufferSource: () => ({ buffer: null, connect() {}, start() {}, stop() {} }),
+    createBiquadFilter: () => ({
+      type: '',
+      Q: { setValueAtTime() {} },
+      frequency: { setValueAtTime() {} },
+      connect() {}
+    }),
+    createOscillator: () => ({
+      type: '',
+      frequency: {
+        setValueAtTime(val) { oscStartFreqs.push(val); },
+        exponentialRampToValueAtTime() {}
+      },
+      connect() {},
+      start() {},
+      stop() {}
+    })
+  });
+  const snd = bsMod.createBoardZoomSoundController({
+    storage: fakeStorage,
+    audioContextFactory: mockAudioFactory,
+    nowFn: () => mockNow
+  });
+  assert.equal(snd.isEnabled(), true, 'gear sound defaults ON');
+  assert.equal(snd.syncStep(0.75, blMod.getSemanticZoomStep), 2);
+  assert.equal(oscStartFreqs.length, 0, 'syncStep must remain silent');
+  assert.equal(snd.onUserZoom(0.76, blMod.getSemanticZoomStep), false, 'same tier stays silent');
+  assert.equal(snd.onUserZoom(1.00, blMod.getSemanticZoomStep), true, 'crossing tier plays ascending click');
+  assert.equal(oscStartFreqs.length, 1);
+  const ascFreq = oscStartFreqs[0];
+  // Within 65ms cooldown -> suppressed
+  mockNow += 30;
+  assert.equal(snd.onUserZoom(1.50, blMod.getSemanticZoomStep), false, 'cooldown suppresses rapid clicks');
+  mockNow += 60;
+  assert.equal(snd.onUserZoom(0.55, blMod.getSemanticZoomStep), true, 'descending click plays after cooldown');
+  assert.equal(oscStartFreqs.length, 2);
+  assert.ok(ascFreq > oscStartFreqs[1], 'ascending click uses higher start pitch than descending click');
+  snd.setEnabled(false);
+  assert.equal(fakeStorageMap.get(bsMod.ZOOM_SOUND_STORAGE_KEY), '0', 'mute persists to storage');
+  mockNow += 100;
+  assert.equal(snd.onUserZoom(1.50, blMod.getSemanticZoomStep), false, 'muted controller stays silent');
+  snd.dispose();
+  assert.equal(closedCount, 1, 'dispose closes created AudioContext');
+
+  // 3) isTitleManual locks survive Refine, purify, and global synthesis
+  const testSess = {
+    conversationId: 's-lock-1',
+    title: 'Initial Auto Title',
+    isTitleManual: false,
+    refined: false,
+    nodes: [
+      { id: 't1', turn: 1, title: 'Auto Turn 1', parentId: '', source: 'transcript', isTopicGroup: false },
+      { id: 't2', turn: 2, title: 'Auto Turn 2', parentId: '', source: 'transcript', isTopicGroup: false }
+    ]
+  };
+  assert.equal(ocMod.renameSessionTitleInSession(testSess, 'My Custom `Board`'), true);
+  assert.equal(testSess.title, 'My Custom Board');
+  assert.equal(testSess.isTitleManual, true);
+  // Rename node t1 before Refine
+  assert.equal(ocMod.renameNodeTitleInSession(testSess, 't1', 'Locked Stage Title'), true);
+  assert.equal(testSess.nodes[0].isTitleManual, true);
+  ocMod.applyGeneratedOutline(
+    testSess,
+    [
+      { id: 'root-1', turn: 1, title: 'Refined Root', isTopicGroup: true, sourceTurns: [1] },
+      { id: 'child-1', turn: 1, title: 'Refined Child 1', parentId: 'root-1', sourceTurns: [1] },
+      { id: 'child-2', turn: 2, title: 'Refined Child 2', parentId: 'root-1', sourceTurns: [2] }
+    ],
+    { refined: true, sessionTitle: 'Refined Should Not Overwrite' }
+  );
+  assert.equal(testSess.title, 'My Custom Board', 'Refine must preserve manual session title');
+  assert.equal(testSess.isTitleManual, true);
+  assert.equal(testSess.nodes.find((n) => n.id === 'child-1').title, 'Locked Stage Title', 'Refine preserves manual node title by turn');
+  assert.equal(testSess.nodes.find((n) => n.id === 'child-1').isTitleManual, true);
+
+  // Also test L0 root manual title preservation across Refine
+  const l0Sess = {
+    conversationId: 's-lock-l0',
+    title: 'Auto',
+    isTitleManual: false,
+    refined: true,
+    nodes: [
+      { id: 'old-r1', turn: 1, title: 'Manual L0 Stage', isTitleManual: true, isTopicGroup: true, parentId: '', sourceTurns: [1, 2] },
+      { id: 'old-c1', turn: 1, title: 'C1', parentId: 'old-r1', sourceTurns: [1] }
+    ]
+  };
+  ocMod.applyGeneratedOutline(
+    l0Sess,
+    [
+      { id: 'new-r1', turn: 1, title: 'LLM Overwrite', isTopicGroup: true, parentId: '', sourceTurns: [1, 2] },
+      { id: 'new-c1', turn: 1, title: 'C1', parentId: 'new-r1', sourceTurns: [1] }
+    ],
+    { refined: true, sessionTitle: 'New Auto Session' }
+  );
+  assert.equal(l0Sess.nodes.find((n) => n.id === 'new-r1').title, 'Manual L0 Stage', 'Refine preserves manual L0 root title');
+  assert.equal(l0Sess.nodes.find((n) => n.id === 'new-r1').isTitleManual, true);
+
+  // Empty rename clears isTitleManual and falls back to first non-group node title
+  ocMod.renameSessionTitleInSession(testSess, '   ');
+  assert.equal(testSess.isTitleManual, false);
+  assert.equal(testSess.title, 'Locked Stage Title');
+
+  // purifySessionTitleIfDirty respects isTitleManual
+  const tmpPurifyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-purify-lock-'));
+  try {
+    const persistence = ssMod.createSessionPersistence({ getStoreDir: () => tmpPurifyDir, idField: 'conversationId' });
+    persistence.saveSession({
+      conversationId: 'p-1',
+      title: 'Turn #1',
+      isTitleManual: true,
+      workspace: '/repo',
+      createdAt: 1,
+      updatedAt: 1,
+      nextSeq: 2,
+      refined: false,
+      refinedAt: 0,
+      hasUnrefinedTurns: false,
+      flow: null,
+      transcriptSyncSig: 'old',
+      clearedTranscriptSig: '',
+      nodes: [{ id: 't1', turn: 1, title: 'Turn #1', source: 'transcript' }]
+    });
+    const store = ssMod.createSyncedOutlineStore({
+      persistence,
+      probeSync: () => ({ sig: 'new', branchSig: '' }),
+      readRootsForSync: () => ({ roots: ['/repo'], meta: {} }),
+      readTranscriptTurns: () => [{ id: 't1', turn: 1, title: 'Substantive New Title', finalReply: 'done' }],
+      attachBranches: (nodes) => nodes,
+      mergeCuratedBranches: (nodes) => nodes
+    });
+    const synced = store.syncSession('p-1');
+    assert.equal(synced.title, 'Turn #1', 'purifySessionTitleIfDirty must not overwrite manual title');
+    assert.equal(synced.isTitleManual, true);
+  } finally {
+    fs.rmSync(tmpPurifyDir, { recursive: true, force: true });
+  }
+
+  // Global board synthesis.sessionTitles respects block.isTitleManual
+  const gNow = Date.now();
+  const gVm = gbMod.buildGlobalBoardViewModel(
+    [
+      {
+        id: 'g-manual',
+        title: 'Pinned Global Name',
+        isTitleManual: true,
+        workspace: '/repo',
+        repoRoot: '/repo',
+        updatedAt: gNow,
+        refined: true,
+        flowSummary: '',
+        flowGoal: 'Keep title',
+        flowPivots: [],
+        nodes: [{ id: 'n1', turn: 1, title: 'Step 1', conclusion: 'ok', status: 'DONE', updatedAt: gNow }]
+      },
+      {
+        id: 'g-auto',
+        title: 'Raw Auto Name',
+        isTitleManual: false,
+        workspace: '/repo',
+        repoRoot: '/repo',
+        updatedAt: gNow,
+        refined: true,
+        flowSummary: '',
+        flowGoal: 'Allow rename',
+        flowPivots: [],
+        nodes: [{ id: 'n2', turn: 1, title: 'Step 2', conclusion: 'ok', status: 'DONE', updatedAt: gNow }]
+      }
+    ],
+    {
+      scope: 'all',
+      timeWindow: 'all',
+      synthesis: {
+        sources: [['g-manual', gNow], ['g-auto', gNow]],
+        goal: 'Test goal',
+        summary: 'Test summary',
+        sessionTitles: { 'g-manual': 'Should Not Replace', 'g-auto': 'Synthesized Name' },
+        pivots: [],
+        edges: []
+      }
+    }
+  );
+  assert.equal(gVm.blocks.find((b) => b.sourceSessionId === 'g-manual').title, 'Pinned Global Name');
+  assert.equal(gVm.blocks.find((b) => b.sourceSessionId === 'g-auto').title, 'Synthesized Name');
+
+  // 4) Export formatting, SVG rendering, literal `$` safety, and safe file I/O
+  assert.equal(beMod.sanitizeExportBaseName('A/B:C*D?`E`'), 'A-B-C-D-E');
+  assert.equal(beMod.buildExportFilename('My Board', 'SVG', new Date(2026, 11, 28, 9, 5)), 'My-Board-20261228-0905.svg');
+  const sampleBoardVm = {
+    boardKind: 'single',
+    goal: 'Ship <safe> & clean export',
+    summary: 'Summary line',
+    blocks: [
+      { id: 'b1', title: 'Architecture & Design', phase: 'decision', summary: 'Picked pure SVG', stepIds: ['c1'] }
+    ],
+    cards: [
+      {
+        id: 'c1',
+        turn: 1,
+        title: 'Decision <SVG> & PNG',
+        stepKind: 'decision',
+        stepColorKey: 'orange',
+        effectiveStatus: 'DONE',
+        conclusion: 'Native vector SVG',
+        decisionChoices: [{ chosen: 'Pure SVG', rejected: ['foreignObject'] }],
+        why: 'Avoids tainted canvas'
+      }
+    ],
+    outcome: { decisions: [{ turn: 1, title: 'Export done' }], files: ['lib/browser/board-export.mjs'], openItems: [{ text: 'Smoke test' }] }
+  };
+  const sampleLayout = {
+    contentBounds: { x: 0, y: 0, width: 420, height: 320 },
+    blocks: [{ id: 'b1', x: 10, y: 10, w: 380, h: 200, title: 'Architecture & Design', phase: 'decision', colorKey: 'orange', summary: 'Picked pure SVG' }],
+    cards: [{ id: 'c1', x: 24, y: 74, w: 340, h: 112, turn: 1, title: 'Decision <SVG> & PNG', stepKind: 'decision', stepColorKey: 'orange', effectiveStatus: 'DONE', conclusion: 'Native vector SVG', decisionChoices: [{ chosen: 'Pure SVG' }] }],
+    edges: [{ id: 'e1', type: 'pivots_to', isSemantic: true, label: '转向', path: 'M 100 100 L 200 100', arrowPath: 'M 198 96 L 204 100 L 198 104 Z', lane: 0, labelPos: { x: 110, y: 90 } }],
+    foldPills: [],
+    branchClusters: [],
+    compactionDividers: [],
+    outcomeRect: { x: 10, y: 224, w: 380, h: 88 }
+  };
+  const mdGlobal = beMod.boardToFullMarkdown({ boardKind: 'global', blocks: [], cards: [] }, {
+    title: 'Cost $& Check $1',
+    globalMarkdown: '# Old Title\n\nBody text'
+  });
+  assert.ok(mdGlobal.startsWith('# Cost $& Check $1\n'), 'literal $ characters in title must not expand regex tokens');
+  const mdSingle = beMod.boardToFullMarkdown(sampleBoardVm, { title: 'Export Plan', mermaidText: 'graph LR\n A-->B', phaseLabel: () => 'Decision' });
+  assert.ok(mdSingle.includes('# Export Plan') && mdSingle.includes('```mermaid') && mdSingle.includes('lib/browser/board-export.mjs'));
+
+  const svgLight = beMod.renderBoardToSvg(sampleLayout, sampleBoardVm, {
+    title: 'Title <1> & "2"',
+    theme: 'light',
+    lang: 'en',
+    phaseLabel: () => 'Implementation',
+    stepLabel: () => 'Decision'
+  });
+  const svgDark = beMod.renderBoardToSvg(sampleLayout, sampleBoardVm, { title: 'Dark Board', theme: 'dark', lang: 'en' });
+  assert.ok(svgLight.svg.includes('xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(!svgLight.svg.includes('<foreignObject'), 'SVG export must never emit <foreignObject>');
+  assert.ok(svgLight.svg.includes('Title &lt;1&gt; &amp; &quot;2&quot;'), 'XML escapes title safely');
+  assert.ok(svgDark.svg.includes('#191917'), 'dark theme uses warm-charcoal surface');
+  // Verify English phase pill does not overlap block title (titleX >= pillX + pillW)
+  const pillMatch = svgLight.svg.match(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="16" rx="8"[^>]*\/>\s*<text[^>]*>Implementation<\/text>\s*<text x="([\d.]+)"/);
+  assert.ok(pillMatch, 'renders English phase pill and block title');
+  assert.ok(Number(pillMatch[3]) > Number(pillMatch[1]) + Number(pillMatch[2]), `English phase pill (${pillMatch[1]}+${pillMatch[2]}) must not overlap title x=${pillMatch[3]}`);
+
+  // 5) Safe file I/O + 4-host rename / export_board / open_file integration
+  const prevEnv = {
+    OUTLINE_EXPORT_DIR: process.env.OUTLINE_EXPORT_DIR,
+    OUTLINE_SIDEBAR_DATA_DIR: process.env.OUTLINE_SIDEBAR_DATA_DIR,
+    OUTLINE_CODEX_DATA_DIR: process.env.OUTLINE_CODEX_DATA_DIR,
+    OUTLINE_WORKBUDDY_DATA_DIR: process.env.OUTLINE_WORKBUDDY_DATA_DIR,
+    DSH_OUTLINE_DATA_DIR: process.env.DSH_OUTLINE_DATA_DIR
+  };
+  const tmpExportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-export-'));
+  const tmpO_Agy = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-o-agy-'));
+  const tmpO_Codex = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-o-codex-'));
+  const tmpO_Wb = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-o-wb-'));
+  const tmpO_Dsh = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-o-dsh-'));
+  const validPngB64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]).toString('base64');
+
+  try {
+    process.env.OUTLINE_EXPORT_DIR = tmpExportDir;
+    process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpO_Agy;
+    process.env.OUTLINE_CODEX_DATA_DIR = tmpO_Codex;
+    process.env.OUTLINE_WORKBUDDY_DATA_DIR = tmpO_Wb;
+    process.env.DSH_OUTLINE_DATA_DIR = tmpO_Dsh;
+
+    // writeBoardExportFile checks
+    const w1 = beIoMod.writeBoardExportFile({ filename: '../../evil/path.svg', format: 'svg', content: svgLight.svg });
+    const w2 = beIoMod.writeBoardExportFile({ filename: 'path.svg', format: 'svg', content: svgLight.svg });
+    assert.equal(w1.filename, 'path.svg', 'strips path traversal');
+    assert.equal(w2.filename, 'path-2.svg', 'adds non-colliding suffix');
+    assert.equal(path.dirname(w1.path), path.resolve(tmpExportDir));
+    const wp = beIoMod.writeBoardExportFile({ filename: 'snap.png', format: 'png', content: validPngB64, encoding: 'base64' });
+    assert.ok(fs.existsSync(wp.path) && wp.bytes === 12);
+    assert.equal(beIoMod.handleBoardExportAction({ action: 'export_board', filename: 'bad.png', format: 'png', content: Buffer.from('notpng').toString('base64'), encoding: 'base64' }).status, 400);
+    assert.equal(beIoMod.handleBoardExportAction({ action: 'export_board', filename: 'x.exe', format: 'exe', content: 'abc' }).status, 400);
+    assert.equal(beIoMod.handleBoardExportAction({ action: 'export_board', filename: 'big.md', format: 'md', content: 'a'.repeat(beIoMod.MAX_EXPORT_BYTES + 1) }).status, 400);
+
+    // global-board-titles.json CRUD
+    assert.equal(gdMod.writeGlobalBoardTitle(tmpO_Agy, 'scope-a', 'AGY Global Custom'), 'AGY Global Custom');
+    assert.equal(gdMod.readGlobalBoardTitle(tmpO_Agy, 'scope-a'), 'AGY Global Custom');
+    assert.equal(gdMod.writeGlobalBoardTitle(tmpO_Agy, 'scope-a', ''), '');
+    assert.equal(gdMod.readGlobalBoardTitle(tmpO_Agy, 'scope-a'), '');
+
+    // AGY integration
+    agyStoreMod.recordTurnNode({ conversationId: 'agy-o-1', title: 'Initial AGY', conclusion: 'ok' });
+    const agyNodes = agyStoreMod.loadSessionReadOnly('agy-o-1').nodes;
+    const agyExp = sidecarMod.handleOutlineAction({ action: 'export_board', filename: 'agy-test.md', format: 'md', content: '# AGY' });
+    assert.equal(agyExp.status, 200);
+    assert.equal(sidecarMod.handleOutlineAction({ action: 'rename', target: 'global_board', scopeKey: 'all:today:*', title: 'AGY Board Title' }).status, 200);
+    const agyGlobal = sidecarMod.handleGlobalOutlineGet({ scope: 'all', timeWindow: 'today', filter: 'all', lang: 'zh' });
+    assert.equal(agyGlobal.body.value.customBoardTitle, 'AGY Board Title');
+    const agyRenSess = sidecarMod.handleOutlineAction({ action: 'rename', targetSessionId: 'agy-o-1', title: 'AGY Renamed Session' });
+    assert.equal(agyRenSess.status, 200);
+    assert.equal(agyRenSess.body.value.title, 'AGY Renamed Session');
+    assert.equal(agyRenSess.body.value.isTitleManual, true);
+    const agyRenNode = sidecarMod.handleOutlineAction({ action: 'rename', conversationId: 'agy-o-1', nodeId: agyNodes[0].id, title: 'AGY Renamed Node' });
+    assert.equal(agyRenNode.body.value.nodes[0].title, 'AGY Renamed Node');
+    assert.equal(agyRenNode.body.value.nodes[0].isTitleManual, true);
+
+    // Codex integration (no threadId needed for export_board, global_board rename, open_file)
+    codexStoreMod.recordCodexTurnNode({ threadId: 'codex-o-1', title: 'Initial Codex', conclusion: 'ok' });
+    const codexNodeId = codexStoreMod.loadCodexSessionReadOnly('codex-o-1').nodes[0].id;
+    const cxExp = await codexRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'export_board', filename: 'cx.mmd', format: 'mmd', content: 'graph LR\nA-->B' } } });
+    assert.equal(cxExp.result.structuredContent.ok, true);
+    const cxOpen = await codexRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'open_file', path: cxExp.result.structuredContent.value.path } } });
+    assert.equal(cxOpen.result.structuredContent.ok, true, 'Codex open_file works without threadId');
+    const cxGlob = await codexRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'rename', target: 'global_board', scopeKey: 'all:today:*', title: 'Codex Board Title' } } });
+    assert.equal(cxGlob.result.structuredContent.value.title, 'Codex Board Title');
+    const cxRenSess = await codexRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'rename', targetSessionId: 'codex-o-1', title: 'Codex Renamed' } } });
+    assert.equal(cxRenSess.result.structuredContent.value.title, 'Codex Renamed');
+    assert.equal(cxRenSess.result.structuredContent.value.isTitleManual, true);
+    const cxRenNode = await codexRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'rename', threadId: 'codex-o-1', nodeId: codexNodeId, title: 'Codex Node' } } });
+    assert.equal(cxRenNode.result.structuredContent.value.nodes[0].title, 'Codex Node');
+
+    // WorkBuddy integration (no sessionId needed for export_board, global_board rename, open_file)
+    wbStoreMod.recordWorkBuddyTurnNode({ sessionId: 'wb-o-1', title: 'Initial WB', conclusion: 'ok' });
+    const wbNodeId = wbStoreMod.loadWorkBuddySessionReadOnly('wb-o-1').nodes[0].id;
+    const wbExp = await wbRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'export_board', filename: 'wb.md', format: 'md', content: '# WB' } } });
+    assert.equal(wbExp.result.structuredContent.ok, true);
+    const wbOpen = await wbRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'open_file', path: wbExp.result.structuredContent.value.path } } });
+    assert.equal(wbOpen.result.structuredContent.ok, true, 'WorkBuddy open_file works without sessionId');
+    const wbGlob = await wbRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'rename', target: 'global_board', scopeKey: 'all:today:*', title: 'WB Board Title' } } });
+    assert.equal(wbGlob.result.structuredContent.value.title, 'WB Board Title');
+    const wbRenSess = await wbRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'rename', targetSessionId: 'wb-o-1', title: 'WB Renamed' } } });
+    assert.equal(wbRenSess.result.structuredContent.value.title, 'WB Renamed');
+    assert.equal(wbRenSess.result.structuredContent.value.isTitleManual, true);
+    const wbRenNode = await wbRpcMod.handleRpcRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'outline_panel_action', arguments: { action: 'rename', sessionId: 'wb-o-1', nodeId: wbNodeId, title: 'WB Node' } } });
+    assert.equal(wbRenNode.result.structuredContent.value.nodes[0].title, 'WB Node');
+
+    // DSH integration via registered HTTP route
+    dshStoreMod.recordTurnNode({ sessionId: 'dsh-o-1', title: 'Initial DSH', conclusion: 'ok' });
+    const dshNodeId = dshStoreMod.loadSessionReadOnly('dsh-o-1').nodes[0].id;
+    const dshExp = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'export_board', filename: 'dsh.md', format: 'md', content: '# DSH' });
+    assert.equal(dshExp.status, 200);
+    assert.equal(dshExp.json.ok, true);
+    const dshGlobRen = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'rename', target: 'global_board', scopeKey: 'all:today:*', title: 'DSH Board Title' });
+    assert.equal(dshGlobRen.status, 200);
+    const dshGlobGet = await callDshRoute('GET', '/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&lang=zh');
+    assert.equal(dshGlobGet.status, 200);
+    assert.equal(dshGlobGet.json.value.customBoardTitle, 'DSH Board Title');
+    const dshRenSess = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'rename', targetSessionId: 'dsh-o-1', title: 'DSH Renamed' });
+    assert.equal(dshRenSess.status, 200);
+    assert.equal(dshRenSess.json.value.title, 'DSH Renamed');
+    assert.equal(dshRenSess.json.value.isTitleManual, true);
+    const dshRenNode = await callDshRoute('POST', '/api/dsh-outline-sidebar/action', { action: 'rename', sessionId: 'dsh-o-1', nodeId: dshNodeId, title: 'DSH Node' });
+    assert.equal(dshRenNode.status, 200);
+    assert.equal(dshRenNode.json.value.nodes[0].title, 'DSH Node');
+  } finally {
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    gdMod.clearPersistedGlobalCache();
+    fs.rmSync(tmpExportDir, { recursive: true, force: true });
+    fs.rmSync(tmpO_Agy, { recursive: true, force: true });
+    fs.rmSync(tmpO_Codex, { recursive: true, force: true });
+    fs.rmSync(tmpO_Wb, { recursive: true, force: true });
+    fs.rmSync(tmpO_Dsh, { recursive: true, force: true });
+  }
+
+  console.log('BOARD_SOUND_RENAME_EXPORT_VERIFY_PASSED');
+}
+
+// === Multi-Client Global Synthesis, Active Discovery, Drill-Down & Decision Choices Parity ===
+{
+  const gsMod = await importRel('lib/global-synthesis.mjs');
+  const gdMod = await importRel('lib/global-discovery.mjs');
+  const extMod = await importRel('lib/extraction-signals.mjs');
+  const cxParser = await importRel('lib/parsers/codex-transcript.mjs');
+  const wbParser = await importRel('lib/parsers/workbuddy-transcript.mjs');
+  const cxRefineMod = await importRel('codex/codex-refine-llm.mjs');
+  const wbRefineMod = await importRel('workbuddy/workbuddy-refine-llm.mjs');
+  const dshStoreMod = await importRel('dsh/dsh-store.mjs');
+  const dshHostMod = await importRel('dsh/dsh-host.mjs');
+  const { handleRpcRequest: handleCxRpc, TOOLS: cxTools } = await importRel('codex/mcp-server.mjs');
+  const { handleRpcRequest: handleWbRpc, TOOLS: wbTools } = await importRel('workbuddy/mcp-server.mjs');
+
+  // 1. Strict JSON schema check (OpenAI/CodeBuddy requirement: every object has additionalProperties:false + all properties required)
+  const checkStrictSchema = (node, trail = '$') => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'object') {
+      assert.equal(node.additionalProperties, false, `${trail} must set additionalProperties: false`);
+      const propKeys = Object.keys(node.properties || {}).sort();
+      const reqKeys = [...(node.required || [])].sort();
+      assert.deepEqual(reqKeys, propKeys, `${trail} required must match all properties`);
+      for (const [k, v] of Object.entries(node.properties || {})) checkStrictSchema(v, `${trail}.${k}`);
+    }
+    if (node.type === 'array' && node.items) checkStrictSchema(node.items, `${trail}[]`);
+  };
+  checkStrictSchema(gsMod.GLOBAL_SYNTHESIS_JSON_SCHEMA);
+  assert(cxTools.some((t) => t.name === 'outline_panel_global_action'), 'Codex exposes outline_panel_global_action');
+  assert(wbTools.some((t) => t.name === 'outline_panel_global_action'), 'WorkBuddy exposes outline_panel_global_action');
+
+  // 2. Prompt synthetic filter compatibility + array/object map parsing + file-sharing edge rejection
+  const msgs = gsMod.buildGlobalSynthesisMessages({ sessions: [] }, { arrayMaps: true });
+  assert(msgs.prompt.startsWith("Synthesize how the user's judgment evolved across parallel coding sessions on the same host."), 'Global synthesis prompt matches internal synthetic filter');
+  const validIds = new Set(['s1', 's2']);
+  const arrParsed = gsMod.parseAndValidateGlobalSynthesis(JSON.stringify({
+    structured_output: {
+      goal: 'Unify parity',
+      summary: 'Moved from AGY-only to 4-host core.',
+      pivots: [{ sessionId: 's1', from: 'AGY only', to: 'Shared core', reason: 'Zero drift' }],
+      edges: [
+        { fromSessionId: 's1', toSessionId: 's2', type: 'depends_on', label: '共享 foo.mjs' },
+        { fromSessionId: 's1', toSessionId: 's2', type: 'depends_on', label: 'Schema drives UI' }
+      ],
+      sessionTitles: [{ sessionId: 's1', title: 'Core extraction' }],
+      sessionGoals: [{ sessionId: 's2', goal: 'Wire all hosts' }]
+    }
+  }), { blocks: [{ sourceSessionId: 's1', updatedAt: 10 }, { sourceSessionId: 's2', updatedAt: 20 }], validIds, scopeKey: 'all:today:*' });
+  assert.equal(arrParsed.edges.length, 1, 'File-sharing edge rejected while valid edge kept');
+  assert.equal(arrParsed.edges[0].label, 'Schema drives UI');
+  assert.equal(arrParsed.sessionTitles.s1, 'Core extraction');
+  assert.equal(arrParsed.sessionGoals.s2, 'Wire all hosts');
+  const mapParsed = gsMod.parseAndValidateGlobalSynthesis(JSON.stringify({
+    goal: 'Legacy map',
+    summary: 'Still parsed cleanly',
+    pivots: [],
+    edges: [],
+    sessionTitles: { s1: 'Legacy title' },
+    sessionGoals: { s2: 'Legacy goal' }
+  }), { blocks: [], validIds, scopeKey: 'k' });
+  assert.equal(mapParsed.sessionTitles.s1, 'Legacy title');
+  assert.equal(mapParsed.sessionGoals.s2, 'Legacy goal');
+
+  // 3. Coordinator dedup + v2 scoped persistence + clear
+  const coord = gsMod.createGlobalSynthesisCoordinator();
+  let runCount = 0;
+  const [r1, r2] = await Promise.all([
+    coord.runScoped('scope-a', async () => { runCount += 1; await new Promise((r) => setTimeout(r, 10)); return 'ok'; }),
+    coord.runScoped('scope-a', async () => { runCount += 1; return 'dup'; })
+  ]);
+  assert.equal(runCount, 1, 'Concurrent global synthesis deduplicates by scopeKey');
+  assert.equal(r1, 'ok');
+  assert.equal(r2, 'ok');
+
+  const tmpPar = fs.mkdtempSync(path.join(os.tmpdir(), 'outline-parity-'));
+  const prevParEnv = {
+    OUTLINE_CODEX_HOME: process.env.OUTLINE_CODEX_HOME,
+    OUTLINE_CODEX_DATA_DIR: process.env.OUTLINE_CODEX_DATA_DIR,
+    OUTLINE_WORKBUDDY_HOME: process.env.OUTLINE_WORKBUDDY_HOME,
+    OUTLINE_WORKBUDDY_DATA_DIR: process.env.OUTLINE_WORKBUDDY_DATA_DIR,
+    DSH_OUTLINE_DATA_DIR: process.env.DSH_OUTLINE_DATA_DIR
+  };
+  try {
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+
+    // 4. Codex active discovery + synthesis + clear_synthesis
+    const cxHome = path.join(tmpPar, 'codex-home');
+    const cxData = path.join(tmpPar, 'codex-data');
+    const cxRollDir = path.join(cxHome, 'sessions', '2026', '12', '28');
+    fs.mkdirSync(cxRollDir, { recursive: true });
+    process.env.OUTLINE_CODEX_HOME = cxHome;
+    process.env.OUTLINE_CODEX_DATA_DIR = cxData;
+    const cxId1 = '11111111-1111-4111-8111-111111111111';
+    const cxId2 = '22222222-2222-4222-8222-222222222222';
+    const writeRollout = (id, text) => {
+      fs.writeFileSync(path.join(cxRollDir, `rollout-2026-12-28-${id}.jsonl`), [
+        JSON.stringify({ type: 'session_meta', timestamp: nowIso, payload: { id, cwd: '/repo/parity' } }),
+        JSON.stringify({ type: 'event_msg', timestamp: nowIso, payload: { type: 'item_completed', turn_id: 't1', item: { type: 'userMessage', content: [{ type: 'text', text }] } } }),
+        JSON.stringify({ type: 'event_msg', timestamp: nowIso, payload: { type: 'item_completed', turn_id: 't1', item: { type: 'agentMessage', text: `Done: ${text}` } } })
+      ].join('\n'), 'utf8');
+    };
+    writeRollout(cxId1, 'Design shared synthesis core');
+    writeRollout(cxId2, 'Wire Codex global view');
+    // Synthetic CLI session must be excluded
+    writeRollout('33333333-3333-4333-8333-333333333333', "Synthesize how the user's judgment evolved across parallel coding sessions");
+
+    const cxGlob = await handleCxRpc({
+      jsonrpc: '2.0', id: 10, method: 'tools/call',
+      params: { name: 'outline_panel_global_get', arguments: { scope: 'all', timeWindow: 'today', filter: 'all', includeChores: true, lang: 'en' } }
+    });
+    const cxVal = cxGlob.result.structuredContent.value;
+    assert.equal(cxVal.canSynthesize, true);
+    assert.equal(cxVal.hasSynthesis, false);
+    assert.equal(cxVal.board.globalStats.totalSessions, 2, 'Codex actively discovers 2 unsynced rollouts and filters synthetic');
+
+    const cxSynth = await cxRefineMod.synthesizeCodexGlobalSessions(cxVal.board, {
+      storeDir: cxData,
+      scopeKey: cxVal.board.scopeKey,
+      runner: async (_prompt, _model, _hooks, opts) => {
+        assert.equal(opts.schema, gsMod.GLOBAL_SYNTHESIS_JSON_SCHEMA);
+        return JSON.stringify({
+          goal: 'Codex global parity',
+          summary: 'Core first then host wiring.',
+          pivots: [{ sessionId: cxId1, from: 'Old', to: 'New', reason: 'Unified' }],
+          edges: [{ fromSessionId: cxId1, toSessionId: cxId2, type: 'depends_on', label: 'Core schema' }],
+          sessionTitles: [{ sessionId: cxId1, title: 'Shared Core' }],
+          sessionGoals: [{ sessionId: cxId2, goal: 'Enable Codex global' }]
+        });
+      }
+    });
+    assert.equal(cxSynth.sessionTitles[cxId1], 'Shared Core');
+    const cxAfter = await handleCxRpc({
+      jsonrpc: '2.0', id: 11, method: 'tools/call',
+      params: { name: 'outline_panel_global_get', arguments: { scope: 'all', timeWindow: 'today', filter: 'all', lang: 'en' } }
+    });
+    assert.equal(cxAfter.result.structuredContent.value.hasSynthesis, true);
+    assert.equal(cxAfter.result.structuredContent.value.board.goal, 'Codex global parity');
+    const cxCleared = await handleCxRpc({
+      jsonrpc: '2.0', id: 12, method: 'tools/call',
+      params: { name: 'outline_panel_global_action', arguments: { action: 'clear_synthesis', scope: 'all', timeWindow: 'today' } }
+    });
+    assert.equal(cxCleared.result.structuredContent.value.hasSynthesis, false);
+
+    // 5. WorkBuddy active discovery + synthesis (no in-chat fallback) + clear_synthesis
+    const wbHome = path.join(tmpPar, 'wb-home');
+    const wbData = path.join(tmpPar, 'wb-data');
+    const wbProj = path.join(wbHome, 'projects', 'parity');
+    fs.mkdirSync(wbProj, { recursive: true });
+    process.env.OUTLINE_WORKBUDDY_HOME = wbHome;
+    process.env.OUTLINE_WORKBUDDY_DATA_DIR = wbData;
+    const writeWbJsonl = (sid, text) => {
+      fs.writeFileSync(path.join(wbProj, `${sid}.jsonl`), [
+        JSON.stringify({ type: 'message', role: 'user', cwd: '/repo/parity', content: [{ type: 'text', text }], timestamp: nowMs - 2000 }),
+        JSON.stringify({ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'text', text: `OK: ${text}` }], timestamp: nowMs - 1000 })
+      ].join('\n'), 'utf8');
+    };
+    writeWbJsonl('wb-par-1', 'WorkBuddy session one');
+    writeWbJsonl('wb-par-2', 'WorkBuddy session two');
+
+    const wbGlob = await handleWbRpc({
+      jsonrpc: '2.0', id: 20, method: 'tools/call',
+      params: { name: 'outline_panel_global_get', arguments: { scope: 'all', timeWindow: 'today', filter: 'all', includeChores: true, lang: 'zh' } }
+    });
+    const wbVal = wbGlob.result.structuredContent.value;
+    assert.equal(wbVal.canSynthesize, true);
+    assert.equal(wbVal.board.globalStats.totalSessions, 2, 'WorkBuddy actively discovers 2 unsynced JSONL sessions');
+
+    await wbRefineMod.synthesizeWorkBuddyGlobalSessions(wbVal.board, {
+      storeDir: wbData,
+      scopeKey: wbVal.board.scopeKey,
+      runner: async () => JSON.stringify({
+        type: 'result',
+        structured_output: {
+          goal: 'WorkBuddy 齐平',
+          summary: '完成主动发现与全局精排。',
+          pivots: [],
+          edges: [{ fromSessionId: 'wb-par-1', toSessionId: 'wb-par-2', type: 'parallel_explore', label: '并行验证' }],
+          sessionTitles: [{ sessionId: 'wb-par-1', title: '会话一' }],
+          sessionGoals: [{ sessionId: 'wb-par-2', goal: '验证全局视图' }]
+        }
+      })
+    });
+    const wbAfter = await handleWbRpc({
+      jsonrpc: '2.0', id: 21, method: 'tools/call',
+      params: { name: 'outline_panel_global_get', arguments: { scope: 'all', timeWindow: 'today', filter: 'all', lang: 'zh' } }
+    });
+    assert.equal(wbAfter.result.structuredContent.value.hasSynthesis, true);
+    assert.equal(wbAfter.result.structuredContent.value.board.goal, 'WorkBuddy 齐平');
+
+    // 6. DSH live session discovery + branch preservation + /global-action synthesize & clear_synthesis
+    const dshData = path.join(tmpPar, 'dsh-data');
+    process.env.DSH_OUTLINE_DATA_DIR = dshData;
+    const makeDshSess = (id, text, extra = {}) => ({
+      id,
+      seq: 2,
+      activity: 'idle',
+      cwd: '/repo/parity',
+      title: text,
+      updatedAt: nowMs,
+      header: { origin: extra.origin || 'user', cwd: '/repo/parity', title: text, updatedAt: nowMs },
+      requestContext: () => ({ provider: 'mock', model: 'mock-model' }),
+      deriveMessages: () => [
+        { id: `${id}-u`, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] },
+        { id: `${id}-a`, role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: `Reply ${text}` }] }
+      ],
+      snapshotEvents: () => []
+    });
+    const dshLive1 = makeDshSess('dsh-g-1', 'DSH task alpha');
+    const dshLive2 = makeDshSess('dsh-g-2', 'DSH task beta');
+    const dshSub = makeDshSess('dsh-g-sub', 'Subagent hidden', { origin: 'subagent' });
+    const dshRoutes = new Map();
+    const mockSessionsSvc = {
+      get: (id) => (id === 'dsh-g-1' ? dshLive1 : id === 'dsh-g-2' ? dshLive2 : id === 'dsh-g-sub' ? dshSub : undefined),
+      list: () => [dshLive1, dshLive2, dshSub]
+    };
+    const mockLlm = {
+      prepareCall: async () => ({
+        config: {},
+        stream: async function* () {
+          yield {
+            type: 'text-delta',
+            index: 0,
+            text: JSON.stringify({
+              goal: 'DSH global parity',
+              summary: 'DSH live sessions synthesized.',
+              pivots: [],
+              edges: [{ fromSessionId: 'dsh-g-1', toSessionId: 'dsh-g-2', type: 'depends_on', label: 'Alpha informs beta' }],
+              sessionTitles: [{ sessionId: 'dsh-g-1', title: 'Alpha' }],
+              sessionGoals: [{ sessionId: 'dsh-g-2', goal: 'Beta' }]
+            })
+          };
+          yield { type: 'finish', reason: { kind: 'stop' } };
+        }
+      })
+    };
+    const dshCtx = {
+      on: () => {},
+      effect: () => {},
+      tools: { register: () => () => {} },
+      get: (k) => (k === 'sessions' ? mockSessionsSvc : k === 'llm' ? mockLlm : undefined),
+      inject: (keys, cb) => {
+        if (keys.includes('webServer')) {
+          cb({
+            effect: (fn) => fn(),
+            webServer: {
+              register: (spec) => { dshRoutes.set(spec.path, spec.handler); return () => {}; }
+            },
+            sessions: mockSessionsSvc,
+            llm: mockLlm
+          });
+        }
+      }
+    };
+    dshHostMod.apply(dshCtx);
+    const dshHandler = dshRoutes.get('/api/dsh-outline-sidebar');
+    assert(dshHandler, 'DSH web handler mounted');
+    const callDshParity = (method, subUrl, body = null) => new Promise((resolve) => {
+      const req = {
+        method,
+        url: subUrl,
+        on: (ev, cb) => {
+          if (ev === 'data' && body !== null) cb(Buffer.from(JSON.stringify(body)));
+          if (ev === 'end') cb();
+        }
+      };
+      const res = {
+        status: 200,
+        body: '',
+        writeHead(s) { this.status = s; },
+        end(c) { this.body = c; resolve({ status: this.status, json: JSON.parse(c || '{}') }); }
+      };
+      void dshHandler(req, res);
+    });
+    const dshGlobGet = await callDshParity('GET', '/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+    assert.equal(dshGlobGet.status, 200);
+    assert.equal(dshGlobGet.json.value.canSynthesize, true);
+    assert.equal(dshGlobGet.json.value.board.globalStats.totalSessions, 2, 'DSH discovers 2 live sessions and excludes subagent');
+    const dshSynthRes = await callDshParity('POST', '/api/dsh-outline-sidebar/global-action', { action: 'synthesize', sessionId: 'dsh-g-1', scope: 'all', timeWindow: 'today', filter: 'all', lang: 'en' });
+    assert.equal(dshSynthRes.status, 200);
+    assert.equal(dshSynthRes.json.value.hasSynthesis, true);
+    assert.equal(dshSynthRes.json.value.board.goal, 'DSH global parity');
+    const dshClearRes = await callDshParity('POST', '/api/dsh-outline-sidebar/global-action', { action: 'clear_synthesis', sessionId: 'dsh-g-1', scope: 'all', timeWindow: 'today' });
+    assert.equal(dshClearRes.json.value.hasSynthesis, false);
+
+    // 7. Codex & WorkBuddy decisionChoices extraction
+    const decQs = [{ question: 'Pick strategy?', options: ['(Recommended) Shared core', 'Duplicate per host', 'Manual'] }];
+    assert.deepEqual(
+      extMod.extractStructuredQuestionDecisions(decQs, '"Pick strategy?"="Shared core"'),
+      [{ question: 'Pick strategy?', chosen: 'Shared core', rejected: ['Duplicate per host', 'Manual'] }]
+    );
+    const cxDecParsed = cxParser.parseCodexThreadItemsWithSignals([
+      { turn_id: 't1', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Choose approach' }] }) },
+      { turn_id: 't1', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'completed', arguments: { questions: decQs }, result: { answers: { 'Pick strategy?': 'Shared core' } } }) },
+      { turn_id: 't2', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Next' }] }) },
+      { turn_id: 't2', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'cancelled', arguments: { questions: decQs }, result: { answers: { 'Pick strategy?': 'Manual' } } }) }
+    ], ['/repo']);
+    const cxDecTurns = buildNodesFromMessages(cxDecParsed.messages, ['/repo']);
+    assert.equal(cxDecTurns[0].decisionChoices.length, 1, 'Completed Codex request_user_input produces decisionChoices');
+    assert.equal(cxDecTurns[0].decisionChoices[0].chosen, 'Shared core');
+    assert.equal(cxDecTurns[1].decisionChoices, undefined, 'Cancelled request_user_input must not produce false decisionChoices');
+
+    const cxReplyParsed = cxParser.parseCodexThreadItemsWithSignals([
+      { turn_id: 't1', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: 'Ask user' }] }) },
+      { turn_id: 't1', item_type: 'mcpToolCall', item_json: JSON.stringify({ type: 'mcpToolCall', server: 'ui', tool: 'request_user_input', status: 'completed', arguments: { questions: decQs } }) },
+      { turn_id: 't2', item_type: 'userMessage', item_json: JSON.stringify({ type: 'userMessage', content: [{ type: 'text', text: '<send_user_message_question_reply>[{"question":"Pick strategy?","answer":"Duplicate per host"}]</send_user_message_question_reply>' }] }) }
+    ], ['/repo']);
+    const cxReplyTurns = buildNodesFromMessages(cxReplyParsed.messages, ['/repo']);
+    assert.equal(cxReplyTurns[0].decisionChoices[0].chosen, 'Duplicate per host', 'send_user_message_question_reply attaches decisionChoices to asking turn');
+
+    const wbDecParsed = wbParser.parseWorkBuddyTranscriptWithSignals([
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'text', text: 'Pick wb' }], timestamp: 1000 }),
+      JSON.stringify({ type: 'function_call', callId: 'q1', name: 'AskUserQuestion', arguments: JSON.stringify({ questions: decQs }), timestamp: 1001 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'q1', name: 'AskUserQuestion', status: 'completed', output: { type: 'text', text: '"Pick strategy?"="Shared core"' }, timestamp: 1002 }),
+      JSON.stringify({ type: 'message', role: 'user', providerData: { startsNewUserRequest: true }, content: [{ type: 'text', text: 'Cancel wb' }], timestamp: 2000 }),
+      JSON.stringify({ type: 'function_call', callId: 'q2', name: 'AskUserQuestion', arguments: JSON.stringify({ questions: decQs }), timestamp: 2001 }),
+      JSON.stringify({ type: 'function_call_result', callId: 'q2', name: 'AskUserQuestion', status: 'cancelled', output: { type: 'text', text: 'cancelled' }, timestamp: 2002 })
+    ].join('\n'), ['/repo']);
+    const wbDecTurns = buildNodesFromMessages(wbDecParsed.messages, ['/repo']);
+    assert.equal(wbDecTurns[0].decisionChoices.length, 1, 'Completed WorkBuddy AskUserQuestion extracts decisionChoices');
+    assert.deepEqual(wbDecTurns[0].decisionChoices[0].rejected, ['Duplicate per host', 'Manual']);
+    assert.equal(wbDecTurns[1].decisionChoices, undefined, 'Cancelled AskUserQuestion must not emit decisionChoices');
+
+    // 8. UI parity checks: shared bar, mcp-app-bridge, controller, and DSH client
+    const barSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/global-view-bar.js'), 'utf8');
+    const bridgeSrc = fs.readFileSync(path.join(ROOT, 'lib/browser/mcp-app-bridge.mjs'), 'utf8');
+    const ctrlSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
+    const dshSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
+    assert(!barSrc.includes("state.globalHost === 'agy'"), 'global-view-bar.js no longer gates synthesis to AGY');
+    assert(bridgeSrc.includes('includeChores') && bridgeSrc.includes('/api/global-action') && bridgeSrc.includes('outline_panel_global_action'), 'mcp-app-bridge forwards includeChores and global-action');
+    assert(!ctrlSrc.includes("state.globalHost === 'agy'") && ctrlSrc.includes('state.homeConversationId'), 'controller unlocks global synthesis and preserves homeConversationId on drill-down');
+    assert(dshSrc.includes('/global-action') && dshSrc.includes('dsh-ol-board-bsubbar') && dshSrc.includes('dsh-ol-board-bdrill') && dshSrc.includes('globalIncludeChores') && dshSrc.includes('consumeGlobalEntryAutoRefine'), 'DSH client includes global synthesis, auto-refine, chores toggle, dual-row header, and drill-down');
+    assert(dshStoreMod.syncSessionFromDsh !== undefined, 'dsh-store exports syncSessionFromDsh');
+  } finally {
+    for (const [k, v] of Object.entries(prevParEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    gdMod.clearPersistedGlobalCache();
+    fs.rmSync(tmpPar, { recursive: true, force: true });
+  }
+
+  console.log('MULTI_CLIENT_PARITY_VERIFY_PASSED');
 }
 
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

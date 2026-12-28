@@ -412,9 +412,12 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     ].join('');
   }
 
-  function renderZoomPopoverHtml({ zoom, effectiveDetail, canToggleDetail, labels: l, icons, escapeHtml }) {
+  function renderZoomPopoverHtml({ zoom, effectiveDetail, canToggleDetail, zoomSoundEnabled = true, labels: l, icons, escapeHtml }) {
     const pct = `${Math.round(zoom * 100)}%`;
     const presets = [0.5, 0.75, 1, 1.5];
+    const soundIcon = zoomSoundEnabled ? (icons.ICON_SOUND_ON || '') : (icons.ICON_SOUND_OFF || '');
+    const soundLabel = zoomSoundEnabled ? (l.zoomSoundOn || (l.zh ? '缩放齿轮音 · 开' : 'Zoom click · On')) : (l.zoomSoundOff || (l.zh ? '缩放齿轮音 · 关' : 'Zoom click · Off'));
+    const exportLabel = l.exportBoard || (l.zh ? '导出白板' : 'Export board');
     return [
       `<div class="board-zp-row">`,
       `  <button type="button" class="board-zp-btn" data-board-cmd="zoom-out" title="${escapeHtml(l.zoomOut)}">${icons.ICON_MINUS}</button>`,
@@ -432,6 +435,8 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
         : '',
       `<div class="board-zp-actions">`,
       `  <button type="button" class="board-zp-item" data-board-cmd="fit">${icons.ICON_FIT_VIEW}<span>${escapeHtml(l.fit)}</span></button>`,
+      `  <button type="button" class="board-zp-item${zoomSoundEnabled ? ' is-active' : ''}" data-board-cmd="toggle-sound" aria-pressed="${zoomSoundEnabled ? 'true' : 'false'}" title="${escapeHtml(l.zoomSoundTip || soundLabel)}">${soundIcon}<span>${escapeHtml(soundLabel)}</span></button>`,
+      `  <button type="button" class="board-zp-item" data-board-cmd="open-export">${icons.ICON_EXPORT || ''}<span>${escapeHtml(exportLabel)}</span></button>`,
       `  <button type="button" class="board-zp-item" data-board-cmd="copy-mermaid">${icons.ICON_MERMAID}<span>${escapeHtml(l.copyMermaid)}</span></button>`,
       `</div>`
     ].join('');

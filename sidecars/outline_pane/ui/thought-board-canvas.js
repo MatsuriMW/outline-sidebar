@@ -37,6 +37,10 @@ window.__OUTLINE_BOARD__ = (function () {
       ICON_CHEVRON_LEFT,
       ICON_CHEVRON_UP,
       ICON_OVERVIEW_EXPAND,
+      ICON_EDIT,
+      ICON_EXPORT,
+      ICON_SOUND_ON,
+      ICON_SOUND_OFF,
       onQuoteNode,
       onRevealInTree,
       onDoubleClickNode,
@@ -46,7 +50,9 @@ window.__OUTLINE_BOARD__ = (function () {
       onCopyHandoff,
       onCopyOutcome,
       onDrillSession,
-      onExitDrill
+      onExitDrill,
+      onRenameBlock,
+      onOpenExport
     } = opts;
 
     let lastBoardVm = null;
@@ -103,6 +109,16 @@ window.__OUTLINE_BOARD__ = (function () {
     let canGlobalRefineFlag = false;
     let pendingAutoFit = false;
     let resizeObs = null;
+    let editingBlockId = '';
+    let blockEditCommitted = false;
+
+    const boardSoundMod = typeof window !== 'undefined' ? window.__OUTLINE_BOARD_SOUND__ : null;
+    const boardSound =
+      boardSoundMod && typeof boardSoundMod.createBoardZoomSoundController === 'function'
+        ? boardSoundMod.createBoardZoomSoundController({
+            storage: typeof localStorage !== 'undefined' ? localStorage : null
+          })
+        : null;
 
     let dom = null;
 
@@ -228,6 +244,14 @@ window.__OUTLINE_BOARD__ = (function () {
         locateGoalTip: d.boardLocateGoalTip || (d.isZh ? '定位用户提出的目标卡片' : 'Jump to user-stated goal card'),
         outcomeGoal: d.boardOutcomeGoal || (d.isZh ? '原始目标' : 'Original goal'),
         goalRawLabel: d.boardGoalRawLabel || (d.isZh ? '目标原文' : 'Original goal'),
+        zoomSoundOn: d.boardZoomSoundOn || (d.isZh ? '缩放齿轮音 · 开' : 'Zoom click · On'),
+        zoomSoundOff: d.boardZoomSoundOff || (d.isZh ? '缩放齿轮音 · 关' : 'Zoom click · Off'),
+        zoomSoundTip: d.boardZoomSoundTip || (d.isZh ? '缩放跨越档位时播放轻微齿轮声' : 'Play subtle gear click across semantic zoom tiers'),
+        exportBoard: d.exportBoard || (d.isZh ? '导出白板' : 'Export board'),
+        renameTitleTip: d.renameTitleTip || (d.isZh ? '编辑标题' : 'Edit title'),
+        renameBlockTip: d.renameBlockTip || (d.isZh ? '重命名阶段' : 'Rename section'),
+        renameSessionTip: d.renameSessionTip || (d.isZh ? '重命名会话' : 'Rename session'),
+        renameTitlePlaceholder: d.renameTitlePlaceholder || (d.isZh ? '输入标题，留空恢复自动' : 'Enter title, empty to reset'),
         locateStageTip: d.boardLocateStageTip || '',
         stageActiveBadge: d.boardStageActiveBadge || (d.isZh ? '进行中' : 'Active'),
         stageCurrentBadge: d.boardStageCurrentBadge || (d.isZh ? '当前' : 'Current'),
@@ -372,6 +396,10 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.style.setProperty('--board-zoom', cam.zoom.toFixed(4));
       updateZoomReadout();
       applyZoomTierClass();
+      if (boardSound && engine && typeof engine.getSemanticZoomStep === 'function') {
+        if (optsTx.userZoom) boardSound.onUserZoom(cam.zoom, engine.getSemanticZoomStep);
+        else boardSound.syncStep(cam.zoom, engine.getSemanticZoomStep);
+      }
     }
 
     function triggerPulse(blockId, cardId) {
@@ -1038,6 +1066,9 @@ window.__OUTLINE_BOARD__ = (function () {
         ICON_FILE,
         ICON_EXTERNAL,
         ICON_DRILL_BOARD: ICON_DRILL_BOARD || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_DRILL_BOARD) || '',
+        ICON_EXPORT: ICON_EXPORT || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_EXPORT) || '',
+        ICON_SOUND_ON: ICON_SOUND_ON || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_SOUND_ON) || '',
+        ICON_SOUND_OFF: ICON_SOUND_OFF || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_SOUND_OFF) || '',
         getStatusMeta,
         renderStatusSvg
       };
@@ -1050,7 +1081,11 @@ window.__OUTLINE_BOARD__ = (function () {
         ICON_STALE,
         ICON_SUBAGENT,
         ICON_SWARM,
-        ICON_COPY
+        ICON_COPY,
+        ICON_EDIT: ICON_EDIT || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_EDIT) || '',
+        ICON_EXPORT: ICON_EXPORT || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_EXPORT) || '',
+        ICON_SOUND_ON: ICON_SOUND_ON || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_SOUND_ON) || '',
+        ICON_SOUND_OFF: ICON_SOUND_OFF || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_SOUND_OFF) || ''
       };
     }
 
@@ -1292,6 +1327,7 @@ window.__OUTLINE_BOARD__ = (function () {
         zoom: cam.zoom,
         effectiveDetail: getEffectiveDetailMode(),
         canToggleDetail,
+        zoomSoundEnabled: boardSound ? boardSound.isEnabled() : false,
         labels: labels(),
         icons: getHudIcons(),
         escapeHtml
@@ -1431,10 +1467,19 @@ window.__OUTLINE_BOARD__ = (function () {
           blocks: lastLayout.blocks,
           isGlobal,
           hasDrillCallback: typeof onDrillSession === 'function',
+          editingBlockId,
+          canRenameBlock: typeof onRenameBlock === 'function',
           labels: l,
           icons: canvasIcons,
           escapeHtml
         });
+        if (editingBlockId) {
+          const inp = dom.blocksLayer.querySelector('[data-board-block-input]');
+          if (inp && typeof inp.focus === 'function') {
+            inp.focus();
+            if (typeof inp.select === 'function') inp.select();
+          }
+        }
         dom.cardsLayer.innerHTML = renderer.renderBoardCardsLayerHtml({
           layout: lastLayout,
           boardVm: lastBoardVm,
@@ -1520,6 +1565,7 @@ window.__OUTLINE_BOARD__ = (function () {
           const delta = Math.max(-120, Math.min(120, dy));
           const factor = Math.exp(-delta * 0.004);
           cam = engine.zoomedAt(cam, sx, sy, factor);
+          applyTransform({ userZoom: true });
         } else {
           const worldPt = engine.boardPoint(cam, sx, sy);
           const onBoard =
@@ -1530,20 +1576,22 @@ window.__OUTLINE_BOARD__ = (function () {
               const delta = Math.max(-120, Math.min(120, dy));
               const factor = Math.exp(-delta * 0.0035);
               cam = engine.zoomedAt(cam, sx, sy, factor);
+              applyTransform({ userZoom: true });
             } else if (dx !== 0) {
               cam = engine.panned(cam, -dx, 0);
+              applyTransform();
             }
           } else {
             cam = engine.panned(cam, -dx, -dy);
+            applyTransform();
           }
         }
-        applyTransform();
       }, { passive: false });
 
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         stopCamAnimation();
-        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-dock-handle, .board-top-handle, .board-left-rail, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-drill-btn, .board-block-open-btn, .board-block-goal, .board-outcome-copy-btn')) return;
+        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-dock-handle, .board-top-handle, .board-left-rail, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-edit-btn, .board-block-title-input, .board-block-drill-btn, .board-block-open-btn, .board-block-goal, .board-outcome-copy-btn')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
         );
@@ -1997,7 +2045,18 @@ window.__OUTLINE_BOARD__ = (function () {
             const { w, h } = getViewportSize();
             userAdjustedCamera = true;
             cam = engine.zoomedAt(cam, w / 2, h / 2, targetZoom / cam.zoom);
-            applyTransform({ animate: true });
+            applyTransform({ animate: true, userZoom: true });
+          }
+          return;
+        }
+        const editBlockBtn = e.target.closest('[data-board-edit-block]');
+        if (editBlockBtn) {
+          e.stopPropagation();
+          const bid = editBlockBtn.getAttribute('data-board-edit-block') || '';
+          if (bid && typeof onRenameBlock === 'function') {
+            editingBlockId = bid;
+            blockEditCommitted = false;
+            renderCanvas({ forceFit: false });
           }
           return;
         }
@@ -2060,19 +2119,33 @@ window.__OUTLINE_BOARD__ = (function () {
             const { w, h } = getViewportSize();
             userAdjustedCamera = true;
             cam = engine.zoomedAt(cam, w / 2, h / 2, 0.84);
-            applyTransform();
+            applyTransform({ userZoom: true });
           } else if (cmd === 'zoom-in' && engine) {
             const { w, h } = getViewportSize();
             userAdjustedCamera = true;
             cam = engine.zoomedAt(cam, w / 2, h / 2, 1.19);
-            applyTransform();
+            applyTransform({ userZoom: true });
           } else if (cmd === 'zoom-reset') {
             if (engine) {
               const { w, h } = getViewportSize();
               userAdjustedCamera = true;
               cam = engine.zoomedAt(cam, w / 2, h / 2, 1 / cam.zoom);
-              applyTransform({ animate: true });
+              applyTransform({ animate: true, userZoom: true });
             }
+          } else if (cmd === 'toggle-sound') {
+            if (boardSound) {
+              const next = boardSound.setEnabled(!boardSound.isEnabled());
+              if (next && engine && typeof engine.getSemanticZoomStep === 'function') {
+                boardSound.playGearClick(engine.getSemanticZoomStep(cam.zoom, -1), 1);
+              }
+            }
+            renderZoomPopover();
+            syncDockVisibility();
+          } else if (cmd === 'open-export') {
+            zoomPopOpen = false;
+            renderZoomPopover();
+            syncDockVisibility();
+            if (typeof onOpenExport === 'function') onOpenExport();
           } else if (cmd === 'step-prev') {
             stepCard(-1);
           } else if (cmd === 'step-next') {
@@ -2148,7 +2221,41 @@ window.__OUTLINE_BOARD__ = (function () {
         }
       });
 
+      const finishBlockEdit = (commit, inputEl) => {
+        if (!editingBlockId || blockEditCommitted) return;
+        blockEditCommitted = true;
+        const bid = editingBlockId;
+        const nextTitle = inputEl ? String(inputEl.value || '') : '';
+        const blk = lastLayout && Array.isArray(lastLayout.blocks) ? lastLayout.blocks.find((b) => b && b.id === bid) : null;
+        editingBlockId = '';
+        renderCanvas({ forceFit: false });
+        if (commit && blk && typeof onRenameBlock === 'function') {
+          onRenameBlock({
+            blockId: blk.id,
+            rootNodeId: blk.rootNodeId || '',
+            sourceSessionId: blk.sourceSessionId || '',
+            isGlobal: isGlobalBoard(),
+            title: nextTitle,
+            prevTitle: blk.title || ''
+          });
+        }
+      };
+
+      stageEl.addEventListener('focusout', (e) => {
+        const inp = e.target && e.target.closest && e.target.closest('[data-board-block-input]');
+        if (inp) finishBlockEdit(true, inp);
+      });
+
       stageEl.addEventListener('dblclick', (e) => {
+        const editTitle = e.target && e.target.closest && e.target.closest('[data-board-editable-block]');
+        if (editTitle && !isGlobalBoard() && typeof onRenameBlock === 'function') {
+          e.preventDefault();
+          e.stopPropagation();
+          editingBlockId = editTitle.getAttribute('data-board-editable-block') || '';
+          blockEditCommitted = false;
+          renderCanvas({ forceFit: false });
+          return;
+        }
         const blkHead = e.target && e.target.closest && e.target.closest('[data-board-block-session]');
         if (blkHead && isGlobalBoard() && typeof onDrillSession === 'function') {
           e.preventDefault();
@@ -2175,6 +2282,18 @@ window.__OUTLINE_BOARD__ = (function () {
 
       stageEl.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
+        const blkInput = e.target && e.target.closest && e.target.closest('[data-board-block-input]');
+        if (blkInput) {
+          e.stopPropagation();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            finishBlockEdit(true, blkInput);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            finishBlockEdit(false, blkInput);
+          }
+          return;
+        }
         if (e.key !== 'Enter' && e.key !== ' ') return;
         const exitEl = e.target && e.target.closest && e.target.closest('[data-board-exit-drill]');
         if (exitEl && typeof onExitDrill === 'function') {
@@ -2288,6 +2407,9 @@ window.__OUTLINE_BOARD__ = (function () {
           attentionCycleIdx = 0;
           pivotCycleIdx = 0;
           goalCycleIdx = 0;
+          editingBlockId = '';
+          blockEditCommitted = false;
+          if (boardSound) boardSound.reset();
         }
         const nextDrillKey = p.drillContext
           ? `${p.drillContext.rootLabel || ''}|${p.drillContext.sessionTitle || ''}`
@@ -2371,6 +2493,14 @@ window.__OUTLINE_BOARD__ = (function () {
       },
       getCamera() {
         return { ...cam };
+      },
+      getExportContext() {
+        return {
+          layout: lastLayout,
+          boardVm: lastBoardVm,
+          sessionTitle: lastSessionTitle,
+          lang: lastLang
+        };
       }
     };
   }

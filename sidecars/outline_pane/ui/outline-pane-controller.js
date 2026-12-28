@@ -44,6 +44,10 @@
         ICON_MINUS,
         ICON_PLUS,
         ICON_TARGET,
+        ICON_EDIT,
+        ICON_EXPORT,
+        ICON_SOUND_ON,
+        ICON_SOUND_OFF,
         ZIPPER_RULER_SVG,
         FIRE_MS,
         STATUS_GROUPS,
@@ -389,6 +393,7 @@
         viewMode: IS_SIDEBAR_BOARD ? 'global' : detectDefaultViewMode(),
         userChoseViewMode: IS_SIDEBAR_BOARD,
         drilledSessionId: '',
+        homeConversationId: '',
         compactions: [],
         contextUsage: null,
         branchFileConflicts: {},
@@ -434,6 +439,10 @@
         updateChecking: false,
         updateCheckStatus: '',
         updateCheckedAt: 0,
+        exportPopoverOpen: false,
+        exportingFormat: '',
+        editingTitle: false,
+        globalCustomTitle: '',
         globalScope: IS_SIDEBAR_BOARD ? 'all' : 'workspace',
         globalTimeWindow: 'today',
         globalFilter: 'all',
@@ -449,6 +458,7 @@
         globalSynthTimer: null,
         globalPartialSync: false,
         globalHasSynthesis: false,
+        globalCanSynthesize: false,
         globalHost: ''
       };
 
@@ -675,19 +685,25 @@
         return result;
       }
 
-      function applyBoundConversationId(nextConvId, initialPayload) {
+      function applyBoundConversationId(nextConvId, initialPayload, opts = {}) {
         const cleanId = String(nextConvId || '').trim();
         if (!cleanId) return;
+        const preserveGlobalBoard = Boolean(opts && opts.preserveGlobalBoard);
+        const nextViewMode = opts && typeof opts.nextViewMode === 'string' ? opts.nextViewMode : '';
         const changed = cleanId !== state.conversationId;
         state.conversationId = cleanId;
         state.showThreadPicker = false;
         if (changed) {
           livePanel.stop();
-          if (!IS_SIDEBAR_BOARD) {
+          if (!IS_SIDEBAR_BOARD && !preserveGlobalBoard) {
             state.globalBoard = null;
             state.globalMarkdown = '';
+            state.globalHasSynthesis = false;
+            state.globalCanSynthesize = false;
           }
-          state.railOpen = IS_SIDEBAR_BOARD;
+          if (!preserveGlobalBoard) {
+            state.railOpen = IS_SIDEBAR_BOARD;
+          }
           state.title = '';
           state.workspace = '';
           state.updatedAt = 0;
@@ -698,8 +714,8 @@
           state.lastLiveTurn = null;
           state.viewMode = IS_SIDEBAR_BOARD
             ? (state.drilledSessionId === cleanId ? 'board' : 'global')
-            : detectDefaultViewMode();
-          state.userChoseViewMode = IS_SIDEBAR_BOARD;
+            : (nextViewMode || detectDefaultViewMode());
+          state.userChoseViewMode = IS_SIDEBAR_BOARD || Boolean(nextViewMode);
           stopRefineMonitors();
           state.refining = false;
           state.refineStartedAt = 0;
@@ -852,8 +868,18 @@
             ICON_CHEVRON_LEFT,
             ICON_CHEVRON_UP,
             ICON_OVERVIEW_EXPAND,
-            onDrillSession: IS_SIDEBAR_BOARD ? (sid) => enterDrilledSession(sid) : undefined,
-            onExitDrill: IS_SIDEBAR_BOARD ? () => exitDrilledSession() : undefined,
+            ICON_EDIT,
+            ICON_EXPORT,
+            ICON_SOUND_ON,
+            ICON_SOUND_OFF,
+            onDrillSession: (sid) => enterDrilledSession(sid),
+            onExitDrill: () => exitDrilledSession(),
+            onRenameBlock: (info) => { void handleRenameBlock(info); },
+            onOpenExport: () => {
+              state.exportPopoverOpen = true;
+              state.updatePopoverOpen = false;
+              render();
+            },
             onQuoteNode: (nodeId) => {
               const i18n = t();
               if (state.viewMode === 'global' && state.globalBoard && Array.isArray(state.globalBoard.cards)) {
@@ -937,7 +963,7 @@
         if (state.viewMode !== 'global' || !panelVisible()) return false;
         const totalSessions =
           (state.globalBoard && state.globalBoard.globalStats && state.globalBoard.globalStats.totalSessions) || 0;
-        const canSynthesize = state.globalHost === 'agy' && totalSessions >= 2;
+        const canSynthesize = Boolean(state.globalCanSynthesize) && totalSessions >= 2;
         const decision = boardAutoRefine.consumeGlobalEntryAutoRefine({
           canSynthesize,
           isSynthesizing: state.globalSynthesizing
@@ -958,6 +984,10 @@
           state.globalMarkdown = cachedSnap.markdown || '';
           state.globalPartialSync = Boolean(cachedSnap.partialSync);
           state.globalHasSynthesis = Boolean(cachedSnap.hasSynthesis);
+          state.globalCanSynthesize = cachedSnap.canSynthesize !== undefined
+            ? Boolean(cachedSnap.canSynthesize)
+            : Boolean(cachedSnap.host);
+          state.globalCustomTitle = cachedSnap.customBoardTitle || '';
           if (cachedSnap.host) state.globalHost = cachedSnap.host;
           if (state.viewMode === 'global') render();
         }
@@ -1010,6 +1040,10 @@
             state.globalMarkdown = val.markdown || '';
             state.globalPartialSync = Boolean(val.partialSync);
             state.globalHasSynthesis = Boolean(val.hasSynthesis);
+            state.globalCanSynthesize = val.canSynthesize !== undefined
+              ? Boolean(val.canSynthesize)
+              : Boolean(val.host);
+            state.globalCustomTitle = typeof val.customBoardTitle === 'string' ? val.customBoardTitle : '';
             state.globalHost = val.host || '';
             lruMapSet(globalBoardCache, gKey, {
               sig: val.globalSig || '',
@@ -1017,6 +1051,8 @@
               markdown: state.globalMarkdown,
               partialSync: state.globalPartialSync,
               hasSynthesis: state.globalHasSynthesis,
+              canSynthesize: state.globalCanSynthesize,
+              customBoardTitle: state.globalCustomTitle,
               host: state.globalHost
             }, 8);
           }
@@ -1043,7 +1079,7 @@
       }
 
       async function handleGlobalSynthesize({ auto = false } = {}) {
-        if (state.globalSynthesizing || state.globalHost !== 'agy') return;
+        if (state.globalSynthesizing || !state.globalCanSynthesize) return;
         if (!auto) boardAutoRefine.recordGlobalRefine();
         state.globalSynthesizing = true;
         state.globalSynthStartedAt = Date.now();
@@ -1068,6 +1104,7 @@
               scope: state.globalScope,
               timeWindow: state.globalTimeWindow,
               filter: state.globalFilter,
+              includeChores: state.globalIncludeChores,
               lang: state.lang
             })
           });
@@ -1078,6 +1115,12 @@
             state.globalMarkdown = val.markdown || '';
             state.globalPartialSync = Boolean(val.partialSync);
             state.globalHasSynthesis = Boolean(val.hasSynthesis);
+            state.globalCanSynthesize = val.canSynthesize !== undefined
+              ? Boolean(val.canSynthesize)
+              : Boolean(val.host || state.globalHost);
+            if (typeof val.customBoardTitle === 'string') {
+              state.globalCustomTitle = val.customBoardTitle;
+            }
             state.globalHost = val.host || state.globalHost || '';
             globalBoardCache.clear();
             lruMapSet(globalBoardCache, gKey, {
@@ -1086,6 +1129,8 @@
               markdown: state.globalMarkdown,
               partialSync: state.globalPartialSync,
               hasSynthesis: state.globalHasSynthesis,
+              canSynthesize: state.globalCanSynthesize,
+              customBoardTitle: state.globalCustomTitle,
               host: state.globalHost
             }, 8);
             if (!auto) showToast(t().globalSynthesized);
@@ -1108,16 +1153,40 @@
       function enterDrilledSession(sessionId) {
         const cleanId = String(sessionId || '').trim();
         if (!cleanId) return;
+        if (!IS_SIDEBAR_BOARD && !state.drilledSessionId) {
+          state.homeConversationId = state.conversationId || '';
+        }
         state.drilledSessionId = cleanId;
         state.viewMode = 'board';
         state.userChoseViewMode = true;
-        applyBoundConversationId(cleanId, null);
+        if (cleanId !== state.conversationId) {
+          applyBoundConversationId(cleanId, null, { preserveGlobalBoard: true, nextViewMode: 'board' });
+        } else {
+          render();
+        }
         if (thoughtBoard) {
           requestAnimationFrame(() => thoughtBoard.fitView({ resetFocus: true }));
         }
       }
 
       function exitDrilledSession() {
+        if (!IS_SIDEBAR_BOARD) {
+          const homeId = state.homeConversationId || '';
+          state.drilledSessionId = '';
+          state.homeConversationId = '';
+          state.viewMode = 'global';
+          state.userChoseViewMode = true;
+          if (homeId && homeId !== state.conversationId) {
+            applyBoundConversationId(homeId, null, { preserveGlobalBoard: true, nextViewMode: 'global' });
+          } else {
+            render();
+          }
+          void fetchGlobalOutline(true);
+          if (thoughtBoard) {
+            requestAnimationFrame(() => thoughtBoard.fitView({ resetFocus: true }));
+          }
+          return;
+        }
         livePanel.stop();
         stopLivePoll();
         stopRefineMonitors();
@@ -1140,6 +1209,9 @@
             state.globalMarkdown = cached.markdown || '';
             state.globalPartialSync = Boolean(cached.partialSync);
             state.globalHasSynthesis = Boolean(cached.hasSynthesis);
+            state.globalCanSynthesize = cached.canSynthesize !== undefined
+              ? Boolean(cached.canSynthesize)
+              : Boolean(cached.host);
             if (cached.host) state.globalHost = cached.host;
           }
         }
@@ -1170,6 +1242,21 @@
 
       function setViewMode(nextMode, { skipRender = false, userAction = true, autoRefineOnEntry = true } = {}) {
         const mode = nextMode === 'global' ? 'global' : nextMode === 'board' ? 'board' : 'tree';
+        if (state.drilledSessionId && userAction) {
+          if (mode === 'global') {
+            exitDrilledSession();
+            return;
+          }
+          if (!IS_SIDEBAR_BOARD) {
+            const homeId = state.homeConversationId || '';
+            state.drilledSessionId = '';
+            state.homeConversationId = '';
+            if (homeId && homeId !== state.conversationId) {
+              applyBoundConversationId(homeId, null, { preserveGlobalBoard: true, nextViewMode: mode });
+              return;
+            }
+          }
+        }
         const prevMode = state.viewMode;
         if (userAction) state.userChoseViewMode = true;
         if (mode === 'global') {
@@ -1182,7 +1269,10 @@
         state.statusPickerNodeId = null;
         if (mode === 'board' || mode === 'global') {
           attentionRuler.closeZipperPopover();
+        } else {
+          state.exportPopoverOpen = false;
         }
+        state.editingTitle = false;
         if (mode === 'global') {
           void enterGlobalView({ triggerAutoRefine: Boolean(autoRefineOnEntry && (prevMode !== 'global' || skipRender)) });
         } else {
@@ -1666,6 +1756,285 @@
         el.classList.add('visible');
         clearTimeout(showToast._timer);
         showToast._timer = setTimeout(() => el.classList.remove('visible'), durationMs);
+      }
+
+      function getEffectiveBoardTitle(i18n) {
+        if (state.viewMode === 'global') {
+          return String(state.globalCustomTitle || (IS_SIDEBAR_BOARD ? i18n.boardSidebarTitle : i18n.boardGlobalRoot)).trim();
+        }
+        return String(state.title || i18n.defaultTitle).replace(/`/g, '').trim();
+      }
+
+      async function handleRenameTitle(rawTitle) {
+        const i18n = t();
+        const isGlobal = state.viewMode === 'global';
+        const clean = String(rawTitle || '').replace(/`/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        state.editingTitle = false;
+        if (isGlobal) {
+          const scopeKey = (state.globalBoard && state.globalBoard.scopeKey) || `${state.globalScope}:${state.globalTimeWindow}:*`;
+          if (clean === state.globalCustomTitle) {
+            render();
+            return;
+          }
+          state.globalCustomTitle = clean;
+          render();
+          try {
+            const res = await apiFetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'rename',
+                target: 'global_board',
+                scopeKey,
+                title: clean
+              })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+            globalBoardCache.clear();
+            showToast(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+          } catch (err) {
+            showToast((err && err.message) || i18n.failed);
+            void fetchGlobalOutline(true);
+          }
+          return;
+        }
+        if (!state.conversationId) {
+          render();
+          return;
+        }
+        if (clean && clean === state.title) {
+          render();
+          return;
+        }
+        try {
+          await apiPostAction('rename', { title: clean });
+          globalBoardCache.clear();
+          showToast(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+        } catch (err) {
+          showToast((err && err.message) || i18n.failed);
+          render();
+        }
+      }
+
+      async function handleRenameBlock(info) {
+        if (!info) return;
+        const i18n = t();
+        const clean = String(info.title || '').replace(/`/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (clean && clean === String(info.prevTitle || '').trim()) return;
+        try {
+          if (info.isGlobal && info.sourceSessionId) {
+            const res = await apiFetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'rename',
+                targetSessionId: info.sourceSessionId,
+                conversationId: info.sourceSessionId,
+                title: clean
+              })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error((json && json.error) || i18n.failed);
+            globalBoardCache.clear();
+            showToast(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+            await fetchGlobalOutline(true);
+          } else if (info.rootNodeId && state.conversationId) {
+            await apiPostAction('rename', { nodeId: info.rootNodeId, title: clean });
+            showToast(clean ? i18n.toastTitleSaved : i18n.toastTitleReset);
+          }
+        } catch (err) {
+          showToast((err && err.message) || i18n.failed);
+        }
+      }
+
+      function renderExportPopoverHtml(i18n) {
+        const busyFmt = state.exportingFormat;
+        const dis = busyFmt ? ' disabled' : '';
+        return [
+          `<div class="export-pop-head">`,
+          `  <span class="export-pop-title">${escapeHtml(i18n.exportBoardTitle)}</span>`,
+          `  <button type="button" class="update-pop-close" data-export-close="1" aria-label="${escapeHtml(i18n.close)}">×</button>`,
+          `</div>`,
+          `<div class="export-pop-row">`,
+          `  <span class="export-pop-label">${escapeHtml(i18n.exportPng)}</span>`,
+          `  <button type="button" class="export-pop-btn" data-export-fmt="png" data-export-mode="copy"${dis}>${escapeHtml(i18n.exportCopyShort)}</button>`,
+          `  <button type="button" class="export-pop-btn is-primary" data-export-fmt="png" data-export-mode="save"${dis}>${escapeHtml(i18n.exportSaveShort)}</button>`,
+          `</div>`,
+          `<div class="export-pop-row">`,
+          `  <span class="export-pop-label">${escapeHtml(i18n.exportSvg)}</span>`,
+          `  <button type="button" class="export-pop-btn is-primary" data-export-fmt="svg" data-export-mode="save"${dis}>${escapeHtml(i18n.exportSaveShort)}</button>`,
+          `</div>`,
+          `<div class="export-pop-row">`,
+          `  <span class="export-pop-label">${escapeHtml(i18n.exportMd)}</span>`,
+          `  <button type="button" class="export-pop-btn" data-export-fmt="md" data-export-mode="copy"${dis}>${escapeHtml(i18n.exportCopyShort)}</button>`,
+          `  <button type="button" class="export-pop-btn is-primary" data-export-fmt="md" data-export-mode="save"${dis}>${escapeHtml(i18n.exportSaveShort)}</button>`,
+          `</div>`,
+          `<div class="export-pop-row">`,
+          `  <span class="export-pop-label">${escapeHtml(i18n.exportMmd)}</span>`,
+          `  <button type="button" class="export-pop-btn" data-export-fmt="mmd" data-export-mode="copy"${dis}>${escapeHtml(i18n.exportCopyShort)}</button>`,
+          `  <button type="button" class="export-pop-btn" data-export-fmt="mmd" data-export-mode="save"${dis}>${escapeHtml(i18n.exportSaveShort)}</button>`,
+          `</div>`
+        ].join('');
+      }
+
+      function triggerBrowserDownload(filename, content, format) {
+        try {
+          let blob;
+          if (format === 'png') {
+            const bin = atob(content);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+            blob = new Blob([arr], { type: 'image/png' });
+          } else {
+            const mime = format === 'svg' ? 'image/svg+xml;charset=utf-8' : 'text/plain;charset=utf-8';
+            blob = new Blob([content], { type: mime });
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function saveBoardExportFile({ filename, format, content, encoding, toastMessage }) {
+        const i18n = t();
+        try {
+          const res = await apiFetch('/api/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'export_board',
+              conversationId: state.conversationId || '',
+              filename,
+              format,
+              content,
+              encoding
+            })
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.ok && json.value) {
+            showToast(toastMessage || i18n.toastExportSaved(json.value.filename || filename), {
+              actionLabel: i18n.openBtn,
+              durationMs: 4200,
+              onAction: () => openFileInHost(json.value.path)
+            });
+            return true;
+          }
+        } catch (_) {}
+        if (triggerBrowserDownload(filename, content, format)) {
+          showToast(toastMessage || i18n.toastExportSaved(filename));
+          return true;
+        }
+        return false;
+      }
+
+      function detectExportTheme() {
+        const explicit = document.documentElement && document.documentElement.getAttribute('data-theme');
+        if (explicit === 'dark' || explicit === 'light') return explicit;
+        try {
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+        } catch (_) {}
+        return 'light';
+      }
+
+      async function handleBoardExport(format, mode = 'save') {
+        const i18n = t();
+        const exporter = window.__OUTLINE_BOARD_EXPORT__;
+        const layoutEng = window.__OUTLINE_BOARD_LAYOUT__;
+        const ctx = thoughtBoard && typeof thoughtBoard.getExportContext === 'function' ? thoughtBoard.getExportContext() : null;
+        if (!exporter || !ctx || !ctx.boardVm) {
+          showToast(i18n.toastExportFailed);
+          return;
+        }
+        const boardTitle = getEffectiveBoardTitle(i18n);
+        const mermaidText = layoutEng && typeof layoutEng.boardToMermaid === 'function'
+          ? layoutEng.boardToMermaid(ctx.boardVm, state.lang)
+          : '';
+        state.exportingFormat = format;
+        render();
+        try {
+          if (format === 'mmd') {
+            if (mode === 'copy') {
+              copyFallback(mermaidText);
+              showToast(i18n.toastMermaidCopied);
+            } else {
+              const fn = exporter.buildExportFilename(boardTitle, 'mmd');
+              await saveBoardExportFile({ filename: fn, format: 'mmd', content: mermaidText, encoding: 'utf8' });
+            }
+          } else if (format === 'md') {
+            const md = exporter.boardToFullMarkdown(ctx.boardVm, {
+              title: boardTitle,
+              lang: state.lang,
+              mermaidText,
+              globalMarkdown: state.globalMarkdown || '',
+              phaseLabel: i18n.phaseLabel
+            });
+            if (mode === 'copy') {
+              copyFallback(md);
+              showToast(i18n.toastExportMdCopied);
+            } else {
+              const fn = exporter.buildExportFilename(boardTitle, 'md');
+              await saveBoardExportFile({ filename: fn, format: 'md', content: md, encoding: 'utf8' });
+            }
+          } else if ((format === 'svg' || format === 'png') && ctx.layout) {
+            const rendered = exporter.renderBoardToSvg(ctx.layout, ctx.boardVm, {
+              title: boardTitle,
+              lang: state.lang,
+              theme: detectExportTheme(),
+              formatTurn,
+              phaseLabel: i18n.phaseLabel,
+              stepLabel: i18n.stepLabel
+            });
+            if (format === 'svg') {
+              const fn = exporter.buildExportFilename(boardTitle, 'svg');
+              await saveBoardExportFile({ filename: fn, format: 'svg', content: rendered.svg, encoding: 'utf8' });
+            } else {
+              const png = await exporter.svgToPngData(rendered.svg, rendered.width, rendered.height, { scale: 2 });
+              if (mode === 'copy') {
+                let copied = false;
+                try {
+                  if (png.blob && typeof ClipboardItem === 'function' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.blob })]);
+                    copied = true;
+                  }
+                } catch (_) {
+                  copied = false;
+                }
+                if (copied) {
+                  showToast(i18n.toastExportPngCopied);
+                } else {
+                  const fn = exporter.buildExportFilename(boardTitle, 'png');
+                  await saveBoardExportFile({
+                    filename: fn,
+                    format: 'png',
+                    content: png.base64,
+                    encoding: 'base64',
+                    toastMessage: i18n.toastExportPngCopyUnsupported
+                  });
+                }
+              } else {
+                const fn = exporter.buildExportFilename(boardTitle, 'png');
+                await saveBoardExportFile({ filename: fn, format: 'png', content: png.base64, encoding: 'base64' });
+              }
+            }
+          } else {
+            showToast(i18n.toastExportFailed);
+          }
+          state.exportPopoverOpen = false;
+        } catch (err) {
+          showToast((err && err.message) || i18n.toastExportFailed);
+        } finally {
+          state.exportingFormat = '';
+          render();
+        }
       }
 
       function buildLocalMarkdown() {
@@ -2174,16 +2543,58 @@
         if (boardStageEl) boardStageEl.style.display = isBoard ? 'flex' : 'none';
         const canPickThread = isCodexHostWithPicker();
         const titleEl = document.getElementById('sessionTitle');
+        const editTitleBtn = document.getElementById('editTitleBtn');
         const livePreviewTitle =
           state.refining && state.refineProgress
             ? (state.refineProgress.previewPayload && state.refineProgress.previewPayload.title) ||
               state.refineProgress.sessionTitle ||
               ''
             : '';
-        titleEl.textContent =
-          IS_SIDEBAR_BOARD && isGlobal
-            ? i18n.boardSidebarTitle
-            : String(livePreviewTitle || state.title || i18n.defaultTitle).replace(/`/g, '');
+        const displayTitle = isGlobal
+          ? getEffectiveBoardTitle(i18n)
+          : String(livePreviewTitle || state.title || i18n.defaultTitle).replace(/`/g, '');
+        const canEditHeaderTitle = Boolean(isGlobal || isBound);
+        if (state.editingTitle && canEditHeaderTitle) {
+          const curInp = titleEl.querySelector('#sessionTitleInput');
+          if (!curInp) {
+            titleEl.innerHTML = `<input type="text" id="sessionTitleInput" class="session-title-input" maxlength="60" placeholder="${escapeHtml(i18n.renameTitlePlaceholder)}" aria-label="${escapeHtml(i18n.renameTitleTip)}" />`;
+            const inp = titleEl.querySelector('#sessionTitleInput');
+            if (inp) {
+              inp.value = isGlobal ? (state.globalCustomTitle || '') : (state.title || '');
+              let committed = false;
+              const done = (save) => {
+                if (committed) return;
+                committed = true;
+                if (save) void handleRenameTitle(inp.value);
+                else {
+                  state.editingTitle = false;
+                  render();
+                }
+              };
+              inp.addEventListener('keydown', (ev) => {
+                if (ev.isComposing) return;
+                ev.stopPropagation();
+                if (ev.key === 'Enter') {
+                  ev.preventDefault();
+                  done(true);
+                } else if (ev.key === 'Escape') {
+                  ev.preventDefault();
+                  done(false);
+                }
+              });
+              inp.addEventListener('blur', () => done(true));
+              inp.focus();
+              if (typeof inp.select === 'function') inp.select();
+            }
+          }
+        } else {
+          titleEl.textContent = displayTitle;
+        }
+        if (editTitleBtn) {
+          editTitleBtn.style.display = canEditHeaderTitle && !state.editingTitle ? 'inline-flex' : 'none';
+          editTitleBtn.title = i18n.renameTitleTip;
+          editTitleBtn.setAttribute('aria-label', i18n.renameTitleTip);
+        }
         renderRefineProgressBar();
         if (canPickThread && isBound) {
           titleEl.style.cursor = 'pointer';
@@ -2196,7 +2607,8 @@
         const refreshEl = document.getElementById('refreshBtn');
         const upBtnEl = document.getElementById('updateCheckBtn');
         if (!staticIconsInitialized) {
-          mdEl.innerHTML = ICON_MD;
+          mdEl.innerHTML = isBoard ? ICON_EXPORT : ICON_MD;
+          if (editTitleBtn) editTitleBtn.innerHTML = ICON_EDIT;
           refreshEl.innerHTML = ICON_REFRESH;
           document.getElementById('lblAll').innerHTML = ICON_LENS_ALL;
           const lblQaEl = document.getElementById('lblQa');
@@ -2208,7 +2620,10 @@
           if (refineBtnInit) refineBtnInit.innerHTML = ICON_REFINE;
           staticIconsInitialized = true;
         }
-        mdEl.title = i18n.copyMd;
+        mdEl.innerHTML = isBoard ? ICON_EXPORT : ICON_MD;
+        mdEl.title = isBoard ? i18n.exportBoard : i18n.copyMd;
+        mdEl.setAttribute('aria-label', mdEl.title);
+        mdEl.setAttribute('aria-expanded', isBoard && state.exportPopoverOpen ? 'true' : 'false');
         const foldEl = document.getElementById('foldAllBtn');
         if (lastFoldIconState !== state.foldAllChildren) {
           foldEl.innerHTML = state.foldAllChildren ? ICON_UNFOLD_ALL : ICON_FOLD_ALL;
@@ -2220,7 +2635,7 @@
         refreshEl.classList.toggle('is-busy', state.busy || (IS_SIDEBAR_BOARD && isGlobal && state.globalLoading));
         const refineEl = document.getElementById('refineBtn');
         const globalSt = (state.globalBoard && state.globalBoard.globalStats) || {};
-        const canGlobalRefine = isGlobal && state.globalHost === 'agy' && (globalSt.totalSessions || 0) >= 2;
+        const canGlobalRefine = isGlobal && Boolean(state.globalCanSynthesize) && (globalSt.totalSessions || 0) >= 2;
         if (isGlobal && canGlobalRefine) {
           refineEl.style.display = '';
           refineEl.title = state.globalSynthesizing ? i18n.globalSynthesizing : i18n.globalRefineTip;
@@ -2299,6 +2714,17 @@
           const pop = renderUpdatePopoverHtml({ state, activeUp, dismissedUp, i18n, clientBuild: CLIENT_BUILD, escapeHtml });
           upPopEl.style.display = pop.visible ? 'flex' : 'none';
           upPopEl.innerHTML = pop.html;
+        }
+
+        const expPopEl = document.getElementById('exportPopover');
+        if (expPopEl) {
+          if (isBoard && state.exportPopoverOpen) {
+            expPopEl.style.display = 'flex';
+            expPopEl.innerHTML = renderExportPopoverHtml(i18n);
+          } else {
+            expPopEl.style.display = 'none';
+            expPopEl.innerHTML = '';
+          }
         }
 
         const upBar = document.getElementById('updateBar');
@@ -2452,7 +2878,7 @@
             board: state.globalBoard,
             conversationId: state.conversationId,
             boardFilterKey: `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}`,
-            sessionTitle: IS_SIDEBAR_BOARD ? i18n.boardSidebarTitle : i18n.viewGlobalTip,
+            sessionTitle: getEffectiveBoardTitle(i18n),
             lang: state.lang,
             isBound: true,
             nodesCount: state.globalBoard && Array.isArray(state.globalBoard.cards) ? state.globalBoard.cards.length : 0,
@@ -2460,7 +2886,7 @@
             filterStateKey: '',
             matchesCard: () => true,
             isRefining: state.globalSynthesizing,
-            canGlobalRefine: state.globalHost === 'agy' && ((state.globalBoard && state.globalBoard.globalStats && state.globalBoard.globalStats.totalSessions) || 0) >= 2,
+            canGlobalRefine: Boolean(state.globalCanSynthesize) && ((state.globalBoard && state.globalBoard.globalStats && state.globalBoard.globalStats.totalSessions) || 0) >= 2,
             isStreamingPreview: false,
             drillContext: null
           });
@@ -2482,7 +2908,7 @@
             isRefining: state.refining,
             isStreamingPreview: Boolean(previewBoard),
             drillContext:
-              IS_SIDEBAR_BOARD && state.drilledSessionId
+              state.drilledSessionId
                 ? {
                     rootLabel: i18n.boardGlobalRoot,
                     sessionTitle: livePreviewTitle || state.title || state.drilledSessionId.slice(0, 12)
@@ -2505,7 +2931,12 @@
           }
           return;
         }
-        if (e.key === 'Escape' && (state.updatePopoverOpen || state.menuNodeId || state.statusPickerNodeId || state.fileFilter || ((state.viewMode === 'board' || state.viewMode === 'global') && thoughtBoard && (thoughtBoard.hasPopoverOpen() || thoughtBoard.hasInspectorOpen())))) {
+        if (e.key === 'Escape' && (state.exportPopoverOpen || state.updatePopoverOpen || state.menuNodeId || state.statusPickerNodeId || state.fileFilter || ((state.viewMode === 'board' || state.viewMode === 'global') && thoughtBoard && (thoughtBoard.hasPopoverOpen() || thoughtBoard.hasInspectorOpen())))) {
+          if (state.exportPopoverOpen) {
+            state.exportPopoverOpen = false;
+            render();
+            return;
+          }
           if (state.updatePopoverOpen) {
             state.updatePopoverOpen = false;
             render();
@@ -2530,9 +2961,9 @@
         }
         if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();
-          if (IS_SIDEBAR_BOARD) {
-            if (state.drilledSessionId && state.viewMode === 'board') exitDrilledSession();
-          } else {
+          if (state.drilledSessionId && state.viewMode === 'board') {
+            exitDrilledSession();
+          } else if (!IS_SIDEBAR_BOARD) {
             setViewMode(state.viewMode === 'board' ? 'tree' : 'board');
           }
           return;
@@ -2586,8 +3017,12 @@
       });
 
       document.addEventListener('mousedown', (e) => {
-        if (!state.menuNodeId && !state.statusPickerNodeId && !state.updatePopoverOpen) return;
+        if (!state.exportPopoverOpen && !state.menuNodeId && !state.statusPickerNodeId && !state.updatePopoverOpen) return;
         let changed = false;
+        if (state.exportPopoverOpen && !(e.target && e.target.closest && e.target.closest('.export-popover, #copyMdQuickBtn'))) {
+          state.exportPopoverOpen = false;
+          changed = true;
+        }
         if (state.updatePopoverOpen && !(e.target && e.target.closest && e.target.closest('.update-popover, #updateCheckBtn'))) {
           state.updatePopoverOpen = false;
           changed = true;
@@ -2636,6 +3071,19 @@
       }
 
       document.addEventListener('click', (e) => {
+        const expCloseEl = e.target.closest('[data-export-close]');
+        if (expCloseEl) {
+          state.exportPopoverOpen = false;
+          render();
+          return;
+        }
+        const expFmtEl = e.target.closest('[data-export-fmt]');
+        if (expFmtEl) {
+          const fmt = expFmtEl.getAttribute('data-export-fmt');
+          const mode = expFmtEl.getAttribute('data-export-mode') || 'save';
+          void handleBoardExport(fmt, mode);
+          return;
+        }
         const upCloseEl = e.target.closest('[data-update-close]');
         if (upCloseEl) {
           state.updatePopoverOpen = false;
@@ -2994,9 +3442,26 @@
       });
 
       document.getElementById('copyMdQuickBtn').addEventListener('click', () => {
+        if (state.viewMode === 'board' || state.viewMode === 'global') {
+          state.exportPopoverOpen = !state.exportPopoverOpen;
+          if (state.exportPopoverOpen) state.updatePopoverOpen = false;
+          render();
+          return;
+        }
         copyFallback(buildLocalMarkdown());
         showToast(t().toastMdCopied);
       });
+
+      const editTitleBtnEl = document.getElementById('editTitleBtn');
+      if (editTitleBtnEl) {
+        editTitleBtnEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.viewMode === 'global' || state.conversationId) {
+            state.editingTitle = true;
+            render();
+          }
+        });
+      }
 
       document.getElementById('foldAllBtn').addEventListener('click', () => {
         clearPendingTitleClick();
@@ -3015,6 +3480,7 @@
       if (updateCheckBtnEl) {
         updateCheckBtnEl.addEventListener('click', () => {
           state.updatePopoverOpen = !state.updatePopoverOpen;
+          if (state.updatePopoverOpen) state.exportPopoverOpen = false;
           render();
         });
       }
@@ -3025,10 +3491,18 @@
         else void handleRefineClick(Boolean(e && e.shiftKey));
       });
       document.getElementById('sessionTitle').addEventListener('click', () => {
+        if (state.editingTitle) return;
         if (!isCodexHostWithPicker() || !state.conversationId) return;
         state.showThreadPicker = !state.showThreadPicker;
         if (state.showThreadPicker) void loadAvailableThreads();
         else render();
+      });
+      document.getElementById('sessionTitle').addEventListener('dblclick', () => {
+        if (state.editingTitle) return;
+        if (!isCodexHostWithPicker() && (state.viewMode === 'global' || state.conversationId)) {
+          state.editingTitle = true;
+          render();
+        }
       });
 
       setInterval(() => {
@@ -3055,7 +3529,7 @@
       });
       function onVisibilityChange() {
         if (!panelVisible()) {
-          if (IS_SIDEBAR_BOARD && state.viewMode === 'global') wasHiddenInGlobalBoard = true;
+          if (state.viewMode === 'global') wasHiddenInGlobalBoard = true;
           livePanel.stop();
           stopLivePoll();
           return;
@@ -3079,9 +3553,15 @@
           }
           stopLivePoll();
         } else if (state.conversationId) {
-          if (state.viewMode === 'global' && pendingGlobalAutoRefineOnEntry && !state.globalLoading && state.globalBoard) {
-            pendingGlobalAutoRefineOnEntry = false;
-            maybeAutoRefineGlobalEntry();
+          if (state.viewMode === 'global') {
+            const isReentry = wasHiddenInGlobalBoard;
+            wasHiddenInGlobalBoard = false;
+            if (isReentry) {
+              void enterGlobalView({ triggerAutoRefine: true });
+            } else if (pendingGlobalAutoRefineOnEntry && !state.globalLoading && state.globalBoard) {
+              pendingGlobalAutoRefineOnEntry = false;
+              maybeAutoRefineGlobalEntry();
+            }
           }
           const now = Date.now();
           if (!livePanel.bound(state.conversationId) || now - lastFocusSyncAt >= FOCUS_SYNC_COOLDOWN_MS) {

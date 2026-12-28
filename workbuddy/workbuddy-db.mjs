@@ -211,7 +211,7 @@ export function probeWorkBuddySessionSync(sessionId) {
     const st = fs.statSync(filePath);
     const lite = readTranscriptMetaLite(filePath);
     const sig = `${Math.floor(st.mtimeMs)}:${st.size}`;
-    const extraSig = 'wb2';
+    const extraSig = 'wb3';
     return {
       filePath,
       sig,
@@ -290,7 +290,8 @@ export function listRecentWorkBuddySessions(limit = 20) {
       id: c.id,
       title: meta.title || c.id.slice(0, 12),
       cwd: meta.cwd || '',
-      updatedAt: Math.floor(c.mtimeMs)
+      updatedAt: Math.floor(c.mtimeMs),
+      filePath: c.full
     };
   });
 }

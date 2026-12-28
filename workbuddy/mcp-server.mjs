@@ -4,20 +4,34 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createLruCache } from '../lib/fs-utils.mjs';
 import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { readPersistedGlobalOutline } from '../lib/global-discovery.mjs';
+import { buildGlobalScopeKey } from '../lib/global-board-core.mjs';
+import {
+  buildHostGlobalOutlineResponse,
+  clearPersistedGlobalCache,
+  createWorkBuddyGlobalDiscovery,
+  resolveGitRepoRoot,
+  writeGlobalBoardTitle
+} from '../lib/global-discovery.mjs';
+import {
+  clearCachedGlobalSynthesis,
+  createGlobalSynthesisCoordinator
+} from '../lib/global-synthesis.mjs';
+import { handleBoardExportAction } from '../lib/board-export-io.mjs';
 import {
   buildCoreOutlineTools,
   dispatchCoreOutlineTool,
   startStdioRpcServer
 } from '../lib/mcp-transport.mjs';
-import { listRecentWorkBuddySessions, readWorkBuddyHostLocaleInfo } from './workbuddy-db.mjs';
+import { getWorkBuddyHomes, listRecentWorkBuddySessions, readWorkBuddyHostLocaleInfo } from './workbuddy-db.mjs';
 import {
   buildWorkBuddyInChatRefineFallback,
   controlAutoRefine,
   getWorkBuddyRefineProgress,
-  refineWorkBuddySessionWithModel
+  refineWorkBuddySessionWithModel,
+  synthesizeWorkBuddyGlobalSessions
 } from './workbuddy-refine-llm.mjs';
 import {
   backfillWorkBuddyOutline,
@@ -29,6 +43,8 @@ import {
   recordWorkBuddyTurnNode,
   refineWorkBuddyOutline,
   regroupWorkBuddyOutlineNodes,
+  renameWorkBuddyNodeTitle,
+  renameWorkBuddySessionTitle,
   requireSessionId,
   syncWorkBuddySession,
   toMarkdown,
@@ -52,6 +68,52 @@ const readPanelHtml = createPanelHtmlAssembler({
 
 const SESSION_ID_DESC =
   'Exact WorkBuddy sessionId (required to isolate per-session outlines).';
+
+let cachedWbGlobalDiscover = null;
+let cachedWbGlobalDirs = '';
+const wbGlobalPayloadCache = createLruCache(16);
+const wbGlobalSynthCoordinator = createGlobalSynthesisCoordinator();
+
+function getWbGlobalDiscover() {
+  const storeDir = getWorkBuddyStoreDir();
+  const homesSig = getWorkBuddyHomes().join(',');
+  const sig = `${storeDir}|${homesSig}`;
+  if (!cachedWbGlobalDiscover || cachedWbGlobalDirs !== sig) {
+    cachedWbGlobalDirs = sig;
+    wbGlobalPayloadCache.clear();
+    cachedWbGlobalDiscover = createWorkBuddyGlobalDiscovery({
+      storeDir,
+      listSessions: listRecentWorkBuddySessions,
+      loadSession: loadWorkBuddySessionReadOnly,
+      syncSession: syncWorkBuddySession
+    });
+  }
+  return cachedWbGlobalDiscover;
+}
+
+function resolveWbGlobalContext(args = {}, meta = null) {
+  const curSid = resolveOptionalSessionId(args, meta);
+  let ws = typeof args.workspace === 'string' ? args.workspace.trim() : '';
+  if (!ws && curSid) {
+    try {
+      ws = loadWorkBuddySessionReadOnly(curSid).workspace || '';
+    } catch {}
+  }
+  return { curSid, ws };
+}
+
+function getWbGlobalOutlinePayload(args = {}, meta = null) {
+  const { curSid, ws } = resolveWbGlobalContext(args, meta);
+  return buildHostGlobalOutlineResponse({
+    host: 'workbuddy',
+    storeDir: getWorkBuddyStoreDir(),
+    discover: getWbGlobalDiscover(),
+    currentSessionId: curSid,
+    workspace: ws,
+    query: args,
+    payloadCache: wbGlobalPayloadCache
+  });
+}
 
 export const TOOLS = [
   {
@@ -92,12 +154,21 @@ export const TOOLS = [
   {
     name: 'outline_panel_action',
     title: 'Outline Panel Action',
-    description: 'App-only: perform an outline mutation (backfill/mark/regroup/clear/refine/open_file/check_update/dismiss_update/open_release).',
+    description: 'App-only: perform an outline mutation (backfill/mark/rename/regroup/clear/refine/export_board/open_file/check_update/dismiss_update/open_release).',
     inputSchema: {
       type: 'object',
       properties: {
         action: { type: 'string' },
         sessionId: { type: 'string' },
+        targetSessionId: { type: 'string' },
+        target: { type: 'string' },
+        nodeId: { type: 'string' },
+        title: { type: 'string' },
+        scopeKey: { type: 'string' },
+        format: { type: 'string' },
+        filename: { type: 'string' },
+        content: { type: 'string' },
+        encoding: { type: 'string' },
         path: { type: 'string' },
         id: { type: 'string' },
         pinned: { type: 'boolean' },
@@ -144,10 +215,33 @@ export const TOOLS = [
         scope: { type: 'string', enum: ['workspace', 'all'] },
         timeWindow: { type: 'string', enum: ['today', '7d'] },
         filter: { type: 'string', enum: ['all', 'attention'] },
+        includeChores: { type: 'boolean' },
+        forceSync: { type: 'boolean' },
         lang: { type: 'string', enum: ['zh', 'en'] }
       }
     },
     annotations: { readOnlyHint: true },
+    _meta: { ui: { visibility: ['app'] } }
+  },
+  {
+    name: 'outline_panel_global_action',
+    title: 'Outline Panel Global Action',
+    description: 'App-only: synthesize or clear cross-session global thought chain evolution.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['synthesize', 'clear_synthesis'] },
+        sessionId: { type: 'string' },
+        workspace: { type: 'string' },
+        scope: { type: 'string', enum: ['workspace', 'all'] },
+        timeWindow: { type: 'string', enum: ['today', '7d'] },
+        filter: { type: 'string', enum: ['all', 'attention'] },
+        includeChores: { type: 'boolean' },
+        lang: { type: 'string', enum: ['zh', 'en'] },
+        auto: { type: 'boolean' }
+      },
+      required: ['action']
+    },
     _meta: { ui: { visibility: ['app'] } }
   },
   ...buildCoreOutlineTools({
@@ -389,17 +483,36 @@ export async function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_panel_global_get') {
-        const curSid = resolveOptionalSessionId(args, meta);
-        let ws = typeof args.workspace === 'string' ? args.workspace.trim() : '';
-        if (!ws && curSid) {
-          try {
-            ws = loadWorkBuddySession(curSid).workspace || '';
-          } catch {}
+        return { jsonrpc: '2.0', id, result: jsonToolResult(getWbGlobalOutlinePayload(args, meta)) };
+      }
+
+      if (toolName === 'outline_panel_global_action') {
+        const action = String(args.action || '');
+        const storeDir = getWorkBuddyStoreDir();
+        if (action === 'clear_synthesis') {
+          const { ws } = resolveWbGlobalContext(args, meta);
+          const scopeKey = buildGlobalScopeKey({
+            scope: args.scope,
+            timeWindow: args.timeWindow,
+            currentWorkspaceRoot: ws ? resolveGitRepoRoot(ws) : ''
+          });
+          clearCachedGlobalSynthesis(storeDir, scopeKey);
+          wbGlobalPayloadCache.clear();
+          return { jsonrpc: '2.0', id, result: jsonToolResult(getWbGlobalOutlinePayload(args, meta)) };
         }
-        const payload = readPersistedGlobalOutline({
-          host: 'workbuddy', storeDir: getWorkBuddyStoreDir(), currentSessionId: curSid, workspace: ws, query: args
-        });
-        return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };
+        if (action === 'synthesize') {
+          const cur = getWbGlobalOutlinePayload({ ...args, filter: 'all', forceSync: true }, meta);
+          const vm = cur && cur.value && cur.value.board;
+          const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
+          await wbGlobalSynthCoordinator.runScoped(resolvedScopeKey, () =>
+            synthesizeWorkBuddyGlobalSessions(vm, { storeDir, scopeKey: resolvedScopeKey }).then((res) => {
+              wbGlobalPayloadCache.clear();
+              return res;
+            })
+          );
+          return { jsonrpc: '2.0', id, result: jsonToolResult(getWbGlobalOutlinePayload(args, meta)) };
+        }
+        throw new Error(`Unknown global action: ${action}`);
       }
 
       if (toolName === 'outline_panel_get') {
@@ -450,7 +563,20 @@ export async function handleRpcRequest(msg) {
           }
           return { jsonrpc: '2.0', id, result: jsonToolResult(upRes.body) };
         }
-        const sid = resolveRequiredSessionId(args, meta);
+        const expRes = handleBoardExportAction(args);
+        if (expRes) {
+          if (expRes.status >= 400) {
+            throw new Error((expRes.body && expRes.body.error) || 'Export action failed');
+          }
+          return { jsonrpc: '2.0', id, result: jsonToolResult(expRes.body) };
+        }
+        if (action === 'rename' && args.target === 'global_board') {
+          const scopeKey = String(args.scopeKey || '').trim() || 'default';
+          const title = writeGlobalBoardTitle(getWorkBuddyStoreDir(), scopeKey, args.title);
+          clearPersistedGlobalCache();
+          wbGlobalPayloadCache.clear();
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { scopeKey, title } }) };
+        }
         if (action === 'open_file') {
           const fp = String(args.path || '').trim();
           if (!fp || !path.isAbsolute(fp) || !fs.existsSync(fp)) {
@@ -458,6 +584,18 @@ export async function handleRpcRequest(msg) {
           }
           execOpenSafe(fp);
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { opened: fp } }) };
+        }
+        const sid = action === 'rename' && args.targetSessionId
+          ? resolveRequiredSessionId({ ...args, sessionId: args.targetSessionId }, meta)
+          : resolveRequiredSessionId(args, meta);
+        if (action === 'rename') {
+          const nodeId = typeof args.nodeId === 'string' && args.nodeId ? args.nodeId : (typeof args.id === 'string' ? args.id : '');
+          const payload = nodeId
+            ? renameWorkBuddyNodeTitle(sid, nodeId, args.title)
+            : renameWorkBuddySessionTitle(sid, args.title);
+          clearPersistedGlobalCache();
+          wbGlobalPayloadCache.clear();
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
         }
         if (action === 'backfill') {
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: backfillWorkBuddyOutline(sid) }) };
@@ -471,7 +609,9 @@ export async function handleRpcRequest(msg) {
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: regroupWorkBuddyOutlineNodes(sid, mappings) }) };
         }
         if (action === 'clear') {
-          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: clearWorkBuddyOutlineSession(sid) }) };
+          const cleared = clearWorkBuddyOutlineSession(sid);
+          wbGlobalPayloadCache.clear();
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: cleared }) };
         }
         if (action === 'refine_apply') {
           const opts = {};
@@ -481,7 +621,9 @@ export async function handleRpcRequest(msg) {
           if (Object.prototype.hasOwnProperty.call(args, 'flow')) {
             opts.flow = args.flow;
           }
-          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: refineWorkBuddyOutline(sid, args.topics, opts) }) };
+          const applied = refineWorkBuddyOutline(sid, args.topics, opts);
+          wbGlobalPayloadCache.clear();
+          return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: applied }) };
         }
         if (action === 'auto_refine_control') {
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, active: controlAutoRefine(sid, args.auto?.id, args.cancel) }) };
@@ -489,6 +631,7 @@ export async function handleRpcRequest(msg) {
         if (action === 'refine') {
           try {
             const payload = await refineWorkBuddySessionWithModel(sid, { forceFull: Boolean(args.forceFull), auto: args.auto });
+            wbGlobalPayloadCache.clear();
             return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
           } catch (err) {
             const msg = String((err && err.message) || err || '');
@@ -568,6 +711,28 @@ if (!isNoListen && isStandalone) {
         method: 'tools/call',
         params: { name: 'outline_panel_global_get', arguments: { ...q, sessionId: q.conversationId || q.sessionId || '' } }
       }).then((rpc) => {
+        const payload = (rpc && rpc.result && rpc.result.structuredContent) || { ok: false, error: 'Failed' };
+        res.writeHead(rpc && rpc.result && rpc.result.isError ? 400 : 200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(payload));
+      });
+      return;
+    }
+    if (url.pathname === '/api/global-action' && req.method === 'POST') {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', async () => {
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          body = {};
+        }
+        const rpc = await handleRpcRequest({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'outline_panel_global_action', arguments: { ...body, sessionId: body.conversationId || body.sessionId || '' } }
+        });
         const payload = (rpc && rpc.result && rpc.result.structuredContent) || { ok: false, error: 'Failed' };
         res.writeHead(rpc && rpc.result && rpc.result.isError ? 400 : 200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(payload));

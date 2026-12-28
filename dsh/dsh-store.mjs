@@ -24,6 +24,8 @@ import {
   normalizeFlowGraph,
   normalizeRelPath,
   readJsonSafe,
+  renameNodeTitleInSession,
+  renameSessionTitleInSession,
   resetSessionOutline,
   sanitizeId,
   toMarkdown,
@@ -247,6 +249,22 @@ export function updateNodeFlags(sessionId, id, patch = {}) {
   return buildOutlinePayload(session);
 }
 
+export function renameSessionTitle(sessionId, title) {
+  const sid = resolveSessionId(sessionId);
+  const session = loadSession(sid);
+  renameSessionTitleInSession(session, title);
+  saveSession(session);
+  return buildOutlinePayload(session);
+}
+
+export function renameNodeTitle(sessionId, nodeId, title) {
+  const sid = resolveSessionId(sessionId);
+  const session = loadSession(sid);
+  if (!renameNodeTitleInSession(session, nodeId, title)) return buildOutlinePayload(session);
+  saveSession(session);
+  return buildOutlinePayload(session);
+}
+
 export function regroupOutlineNodes(sessionId, mappings = []) {
   const sid = resolveSessionId(sessionId);
   const session = loadSession(sid);
@@ -290,7 +308,7 @@ export function applyDshActivityToTail(turns, dshSession) {
 
 export function syncSessionFromDsh(
   sessionId,
-  { dshSession, cwd = '', descendants = [], sessionsService = null, agentTeam = null, force = false } = {}
+  { dshSession, cwd = '', descendants = [], sessionsService = null, agentTeam = null, force = false, preserveExistingBranches = false } = {}
 ) {
   const sid = resolveSessionId(sessionId);
   const roSession = loadSessionReadOnly(sid);
@@ -407,6 +425,16 @@ export function syncSessionFromDsh(
   }
 
   // Always refresh live branch nodes onto curated tree, preserving manual pin/importance/status
+  if (preserveExistingBranches && (!Array.isArray(descendants) || descendants.length === 0) && !agentTeam) {
+    const hasExistingBranches = (session.nodes || []).some((n) => n && (n.kind === 'subagent' || n.kind === 'swarm'));
+    clearPendingEvidence(session);
+    if (!hasExistingBranches && session.transcriptSyncSig !== sig) {
+      session.transcriptSyncSig = sig;
+      dirty = true;
+    }
+    if (dirty) saveSession(session);
+    return session;
+  }
   const prevBranchFlags = captureBranchFlags(session.nodes);
   const merged = mergeDshBranchesIntoCuratedNodes(session.nodes, builtTurns, {
     sessionId: sid,
@@ -542,6 +570,7 @@ export function buildOutlinePayload(session, lens = 'all', { includeMarkdown = t
   const payload = {
     sessionId: session.sessionId,
     title: session.title || '',
+    isTitleManual: Boolean(session.isTitleManual),
     workspace: session.workspace || '',
     updatedAt: session.updatedAt,
     refined,
