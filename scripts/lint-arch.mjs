@@ -988,16 +988,18 @@ export function checkUiTypographyDiscipline(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
-export function runArchLint(rootDir = DEFAULT_ROOT) {
+export function runArchLint(rootDir = DEFAULT_ROOT, { skipSyntaxCheck = false } = {}) {
   const files = discoverActiveJsFiles(rootDir);
   const errs = [];
-  for (const rel of files) {
-    const res = spawnSync(process.execPath, ["--check", path.join(rootDir, rel)], {
-      encoding: "utf8",
-      windowsHide: true,
-    });
-    if (res.status !== 0) {
-      errs.push(`${rel}: [syntax] ${(res.stderr || res.stdout || "node --check failed").trim()}`);
+  if (!skipSyntaxCheck) {
+    for (const rel of files) {
+      const res = spawnSync(process.execPath, ["--check", path.join(rootDir, rel)], {
+        encoding: "utf8",
+        windowsHide: true,
+      });
+      if (res.status !== 0) {
+        errs.push(`${rel}: [syntax] ${(res.stderr || res.stdout || "node --check failed").trim()}`);
+      }
     }
   }
   const pkgPath = path.join(rootDir, "package.json");

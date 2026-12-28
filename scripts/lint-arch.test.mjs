@@ -32,10 +32,32 @@ import {
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("real outline-sidebar repository passes lint-arch across all active JS/MJS files", () => {
-  const res = runArchLint(ROOT_DIR);
+  const res = runArchLint(ROOT_DIR, {
+    skipSyntaxCheck: process.env.OUTLINE_LINT_ARCH_SYNTAX_CHECKED === "1",
+  });
   assert.equal(res.ok, true, res.errors.join("\n"));
   assert.ok(res.fileCount >= 41, `Expected >=41 active JS/MJS files, got ${res.fileCount}`);
   assert.ok(discoverActiveJsFiles(ROOT_DIR).includes("lib/update-checker.mjs"));
+});
+
+test("runArchLint skipSyntaxCheck skips only node --check while keeping static rules active", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-skip-syntax-"));
+  try {
+    fs.writeFileSync(path.join(tmp, "broken.mjs"), "export const x = (\n");
+    fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ dependencies: { lodash: "^4.0.0" } }));
+
+    const fullRes = runArchLint(tmp);
+    assert.equal(fullRes.ok, false);
+    assert.ok(fullRes.errors.some((e) => e.includes("[syntax]") && e.includes("broken.mjs")));
+    assert.ok(fullRes.errors.some((e) => e.includes("[zero-runtime-deps]")));
+
+    const skippedRes = runArchLint(tmp, { skipSyntaxCheck: true });
+    assert.equal(skippedRes.ok, false);
+    assert.ok(!skippedRes.errors.some((e) => e.includes("[syntax]")));
+    assert.ok(skippedRes.errors.some((e) => e.includes("[zero-runtime-deps]")));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("checkZeroRuntimeDeps rejects non-empty dependencies", () => {

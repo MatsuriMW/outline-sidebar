@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { findChromeBin } from "./e2e-smoke.mjs";
 import {
+  buildStepEnv,
   checkLocalHostDrift,
   extractTopErrors,
   normalizeRelPath,
@@ -127,6 +129,29 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   const dirtyMainPlan = planVerification({ changedFiles: ["README.md"], mode: "fast", branch: "main", hasWorktreeChanges: true });
   assert.equal(dirtyMainPlan.flags.dirtyOnDefaultBranch, true);
 
+  const ciPlan = planVerification({ changedFiles: [".github/workflows/ci.yml", "lefthook.yml"], mode: "fast" });
+  assert.deepEqual(stepIds(ciPlan), ["lint-arch", "test-lint-arch", "test-verify-loop", "git-diff-check"]);
+
+  const assetsPlan = planVerification({ changedFiles: ["assets/logo.svg"], mode: "fast", hasAgyCli: true });
+  assert.equal(assetsPlan.flags.agySyncRecommended, true);
+  assert.equal(assetsPlan.flags.agyRestartRecommended, false);
+  assert.equal(assetsPlan.flags.codexSyncRecommended, true);
+  assert.equal(assetsPlan.flags.workbuddySyncRecommended, true);
+  assert.ok(stepIds(assetsPlan).includes("agy-plugin-validate"));
+
+  const noticePlan = planVerification({ changedFiles: ["NOTICE"], mode: "fast" });
+  assert.equal(noticePlan.flags.dshPackRecommended, true);
+
+  const sidecarRestartPlan = planVerification({ changedFiles: ["sidecars/outline_pane/main.mjs"], mode: "fast" });
+  assert.equal(sidecarRestartPlan.flags.agyRestartRecommended, true);
+
+  const readmeAgyPlan = planVerification({ changedFiles: [".antigravity-plugin/README.md"], mode: "fast" });
+  assert.equal(readmeAgyPlan.flags.agySyncRecommended, true);
+  assert.equal(readmeAgyPlan.flags.agyRestartRecommended, false);
+
+  const dirtyCodeFastPlan = planVerification({ changedFiles: ["lib/outline-core.mjs"], mode: "fast", hasWorktreeChanges: true });
+  assert.ok(stepIds(dirtyCodeFastPlan).includes("git-diff-check"));
+
   const fullPlan = planVerification({
     changedFiles: ["sidecars/outline_pane/ui/outline-pane-controller.js"],
     mode: "full",
@@ -199,6 +224,7 @@ test("checkLocalHostDrift reports outdated installed manifests and ignores missi
     const drift = checkLocalHostDrift(repo, home);
     assert.equal(drift.length, 1);
     assert.equal(drift[0].host, "codex");
+    assert.equal(drift[0].kind, "version");
     assert.equal(drift[0].installedVersion, "1.4.0");
     assert.equal(drift[0].repoVersion, "1.5.0");
     assert.match(drift[0].syncHint, /sync:codex/);
@@ -206,6 +232,147 @@ test("checkLocalHostDrift reports outdated installed manifests and ignores missi
     fs.rmSync(repo, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("buildStepEnv sets OUTLINE_LINT_ARCH_SYNTAX_CHECKED only after lint-arch passes and strips GIT_* vars", () => {
+  const baseEnv = { PATH: "/bin", GIT_INDEX_FILE: "/tmp/idx" };
+  const stripped = buildStepEnv({ id: "test-lint-arch", stripGitEnv: true }, { lintArchPassed: true, env: baseEnv });
+  assert.equal(stripped.OUTLINE_LINT_ARCH_SYNTAX_CHECKED, "1");
+  assert.equal("GIT_INDEX_FILE" in stripped, false);
+  assert.equal(stripped.PATH, "/bin");
+
+  const notYetPassed = buildStepEnv({ id: "test-lint-arch", stripGitEnv: true }, { lintArchPassed: false, env: baseEnv });
+  assert.equal("OUTLINE_LINT_ARCH_SYNTAX_CHECKED" in notYetPassed, false);
+
+  const otherStep = buildStepEnv({ id: "verify-all", stripGitEnv: true }, { lintArchPassed: true, env: baseEnv });
+  assert.equal("OUTLINE_LINT_ARCH_SYNTAX_CHECKED" in otherStep, false);
+
+  const keepGit = buildStepEnv({ id: "git-diff-check", stripGitEnv: false }, { lintArchPassed: true, env: baseEnv });
+  assert.equal(keepGit.GIT_INDEX_FILE, "/tmp/idx");
+  assert.equal("OUTLINE_LINT_ARCH_SYNTAX_CHECKED" in keepGit, false);
+});
+
+test("checkLocalHostDrift detects unsynced SYNC_MAP files when versions match and selects restart hint for runtime files", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "osb-fdrift-repo-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "osb-fdrift-home-"));
+  try {
+    fs.mkdirSync(path.join(repo, ".antigravity-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "agy"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(repo, ".antigravity-plugin/plugin.json"), JSON.stringify({ version: "1.12.0" }));
+    fs.writeFileSync(path.join(repo, ".antigravity-plugin/README.md"), "# new readme\n");
+    fs.writeFileSync(path.join(repo, "lib/core.mjs"), "export const v = 2;\n");
+    fs.writeFileSync(
+      path.join(repo, "agy/sync-agy.mjs"),
+      [
+        "const SYNC_MAP = [",
+        "  ['.antigravity-plugin/plugin.json', 'plugin.json'],",
+        "  ['.antigravity-plugin/README.md', 'README.md'],",
+        "  ['lib/core.mjs', 'lib/core.mjs']",
+        "];",
+      ].join("\n"),
+    );
+
+    const installed = path.join(home, ".gemini/config/plugins/outline-sidebar");
+    fs.mkdirSync(path.join(installed, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(installed, "plugin.json"), JSON.stringify({ version: "1.12.0" }));
+    fs.writeFileSync(path.join(installed, "README.md"), "# old readme\n");
+    fs.writeFileSync(path.join(installed, "lib/core.mjs"), "export const v = 2;\n");
+
+    const metaDrift = checkLocalHostDrift(repo, home);
+    assert.equal(metaDrift.length, 1);
+    assert.equal(metaDrift[0].host, "agy");
+    assert.equal(metaDrift[0].kind, "files");
+    assert.deepEqual(metaDrift[0].driftedFiles, ["README.md"]);
+    assert.equal(metaDrift[0].syncHint, "npm run sync:agy");
+
+    fs.rmSync(path.join(installed, "lib/core.mjs"));
+    const runtimeDrift = checkLocalHostDrift(repo, home);
+    assert.equal(runtimeDrift.length, 1);
+    assert.equal(runtimeDrift[0].kind, "files");
+    assert.deepEqual(runtimeDrift[0].driftedFiles, ["README.md", "lib/core.mjs"]);
+    assert.equal(runtimeDrift[0].syncHint, "npm run sync:agy -- --restart");
+
+    fs.writeFileSync(path.join(installed, "README.md"), "# new readme\n");
+    fs.writeFileSync(path.join(installed, "lib/core.mjs"), "export const v = 2;\n");
+    assert.deepEqual(checkLocalHostDrift(repo, home), []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("verify-loop CLI --help prints usage and exits 0", () => {
+  const res = spawnSync(process.execPath, [path.join(ROOT_DIR, "scripts/verify-loop.mjs"), "--help"], {
+    cwd: ROOT_DIR,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /Usage: node scripts\/verify-loop\.mjs/);
+  assert.match(res.stdout, /--mode <fast\|full>/);
+  assert.match(res.stdout, /--e2e/);
+});
+
+test("opt-in --e2e includes e2e-smoke after verify-all in fast and full modes", () => {
+  const fullDefault = planVerification({ mode: "full", includeE2e: false });
+  assert.ok(!stepIds(fullDefault).includes("e2e-smoke"));
+
+  const fullE2e = planVerification({ mode: "full", includeE2e: true });
+  const fullIds = stepIds(fullE2e);
+  assert.equal(fullIds.indexOf("e2e-smoke"), fullIds.indexOf("verify-all") + 1);
+
+  const fastE2e = planVerification({ changedFiles: ["sidecars/outline_pane/main.mjs"], mode: "fast", includeE2e: true });
+  const fastIds = stepIds(fastE2e);
+  assert.equal(fastIds.indexOf("e2e-smoke"), fastIds.indexOf("verify-all") + 1);
+
+  const cliRes = spawnSync(process.execPath, [path.join(ROOT_DIR, "scripts/verify-loop.mjs"), "--dry-run", "--json", "--e2e"], {
+    cwd: ROOT_DIR,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(cliRes.status, 0, cliRes.stderr);
+  const parsed = JSON.parse(cliRes.stdout);
+  assert.ok(parsed.steps.some((s) => s.id === "e2e-smoke"));
+});
+
+test("findChromeBin honors CHROME_BIN override, platform defaults, and returns null when missing", () => {
+  assert.equal(
+    findChromeBin({
+      env: { CHROME_BIN: "/custom/chrome" },
+      platform: "linux",
+      exists: (p) => p === "/custom/chrome",
+      which: () => "",
+    }),
+    "/custom/chrome",
+  );
+  assert.equal(
+    findChromeBin({
+      env: {},
+      platform: "darwin",
+      exists: (p) => p === "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      which: () => "",
+    }),
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  );
+  assert.equal(
+    findChromeBin({
+      env: { ProgramFiles: "C:\\Program Files" },
+      platform: "win32",
+      exists: (p) => p === "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      which: () => "",
+    }),
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  );
+  assert.equal(
+    findChromeBin({
+      env: {},
+      platform: "linux",
+      exists: () => false,
+      which: () => "",
+    }),
+    null,
+  );
 });
 
 test("pruneOldVerifyDirs keeps newest N matching directories", () => {

@@ -1,0 +1,745 @@
+#!/usr/bin/env node
+// Opt-in zero-dependency headless Chrome CDP smoke check for outline-sidebar (--e2e).
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { deriveBoardViewModel } from "../lib/board-core.mjs";
+import { buildGlobalBoardViewModel } from "../lib/global-board-core.mjs";
+import { createPanelHtmlAssembler } from "../lib/panel-assembler.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SLEEP = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function defaultWhich(name) {
+  const res = spawnSync("which", [name], { encoding: "utf8", windowsHide: true });
+  if (res.status !== 0) return "";
+  return String(res.stdout || "").split(/\r?\n/)[0].trim();
+}
+
+export function findChromeBin({
+  env = process.env,
+  platform = process.platform,
+  exists = fs.existsSync,
+  which = defaultWhich,
+} = {}) {
+  const override = String(env?.CHROME_BIN || "").trim();
+  if (override && exists(override)) return override;
+
+  if (platform === "darwin") {
+    const macCandidates = [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ];
+    for (const candidate of macCandidates) {
+      if (exists(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  if (platform === "win32") {
+    const roots = [env?.ProgramFiles, env?.["ProgramFiles(x86)"], env?.LocalAppData]
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+    const suffixes = [
+      ["Google", "Chrome", "Application", "chrome.exe"],
+      ["Microsoft", "Edge", "Application", "msedge.exe"],
+    ];
+    for (const root of roots) {
+      for (const parts of suffixes) {
+        const candidate = path.win32.join(root, ...parts);
+        if (exists(candidate)) return candidate;
+      }
+    }
+    return null;
+  }
+
+  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) {
+    const found = String(which(name) || "").trim();
+    if (found && exists(found)) return found;
+  }
+  return null;
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+      } catch {
+        resolve({});
+      }
+    });
+  });
+}
+
+function buildDshPage(sid) {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><style>html,body,#root{margin:0;padding:0;width:100%;height:100%;overflow:hidden;}</style></head>
+<body>
+<div id="root"></div>
+<script>
+const MiniReact = (() => {
+  let rootComp = null, rootProps = null, rootEl = null;
+  let fibers = new Map();
+  let curFiber = null;
+  let effects = [];
+  let queued = false;
+  const sameDeps = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  function getFiber(key) {
+    if (!fibers.has(key)) fibers.set(key, { states: [], memos: [], refs: [], memoEffects: [], cleanups: [], si: 0, mi: 0, ri: 0, ei: 0 });
+    return fibers.get(key);
+  }
+  function h(type, props, ...children) {
+    const flat = [];
+    const push = (c) => {
+      if (Array.isArray(c)) c.forEach(push);
+      else if (c !== null && c !== undefined && c !== false && c !== true) flat.push(c);
+    };
+    children.forEach(push);
+    return { type, props: props || {}, children: flat };
+  }
+  const EVENT_MAP = {
+    onClick: 'click', onDoubleClick: 'dblclick', onPointerDown: 'pointerdown', onPointerMove: 'pointermove',
+    onPointerUp: 'pointerup', onPointerCancel: 'pointercancel', onPointerEnter: 'pointerenter',
+    onPointerLeave: 'pointerleave', onMouseEnter: 'mouseenter', onMouseLeave: 'mouseleave',
+    onFocus: 'focusin', onBlur: 'focusout', onKeyDown: 'keydown', onChange: 'input'
+  };
+  function createDom(vnode, pathKey = '0') {
+    if (vnode === null || vnode === undefined || vnode === false || vnode === true) return document.createTextNode('');
+    if (Array.isArray(vnode)) {
+      const f = document.createDocumentFragment();
+      vnode.forEach((c, i) => f.appendChild(createDom(c, pathKey + '.' + i)));
+      return f;
+    }
+    if (typeof vnode === 'string' || typeof vnode === 'number') return document.createTextNode(String(vnode));
+    if (typeof vnode.type === 'function') {
+      const fk = pathKey + ':' + (vnode.type.name || 'anon') + ':' + (vnode.props && vnode.props.key != null ? vnode.props.key : '');
+      if (vnode.type.prototype && vnode.type.prototype.isReactComponent) {
+        const inst = new vnode.type({ ...vnode.props, children: vnode.children });
+        return createDom(inst.render(), fk);
+      }
+      const prevFiber = curFiber;
+      const fiber = getFiber(fk);
+      fiber.si = fiber.mi = fiber.ri = fiber.ei = 0;
+      curFiber = fiber;
+      const rendered = vnode.type({ ...vnode.props, children: vnode.children });
+      curFiber = prevFiber;
+      return createDom(rendered, fk);
+    }
+    if (vnode.type === 'Fragment') {
+      const f = document.createDocumentFragment();
+      vnode.children.forEach((c, i) => f.appendChild(createDom(c, pathKey + '.' + i)));
+      return f;
+    }
+    const isSvg = vnode.type === 'svg' || vnode.type === 'path' || vnode.type === 'circle' || vnode.type === 'line' || vnode.type === 'rect' || vnode.type === 'polyline' || vnode.type === 'polygon' || vnode.type === 'g' || vnode.type === 'text' || vnode.type === 'defs' || vnode.type === 'marker';
+    const el = isSvg ? document.createElementNS('http://www.w3.org/2000/svg', vnode.type) : document.createElement(vnode.type);
+    const props = vnode.props || {};
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'key' || v === undefined || v === null) continue;
+      if (k === 'ref') { if (typeof v === 'function') v(el); else if (v && typeof v === 'object') v.current = el; }
+      else if (k === 'style' && typeof v === 'object') {
+        for (const [sk, sv] of Object.entries(v)) {
+          if (sv === undefined || sv === null || sv === '') continue;
+          if (sk.startsWith('--')) el.style.setProperty(sk, String(sv));
+          else el.style[sk] = String(sv);
+        }
+      } else if (k === 'className') {
+        if (isSvg) el.setAttribute('class', String(v)); else el.className = String(v);
+      } else if (k === 'disabled') {
+        if (v) el.setAttribute('disabled', '');
+      } else if (EVENT_MAP[k] && typeof v === 'function') {
+        el.addEventListener(EVENT_MAP[k], v);
+      } else if (!k.startsWith('on')) {
+        try { el.setAttribute(k, String(v)); } catch {}
+      }
+    }
+    vnode.children.forEach((c, i) => el.appendChild(createDom(c, pathKey + '.' + i)));
+    return el;
+  }
+  function renderNow() {
+    queued = false;
+    if (!rootComp) return;
+    effects = [];
+    const dom = createDom(h(rootComp, rootProps), 'root');
+    rootEl.innerHTML = '';
+    rootEl.appendChild(dom);
+    const run = effects;
+    effects = [];
+    for (const { fiber, idx } of run) {
+      const e = fiber.memoEffects[idx];
+      if (typeof fiber.cleanups[idx] === 'function') { try { fiber.cleanups[idx](); } catch {} }
+      fiber.cleanups[idx] = e.fn();
+    }
+  }
+  function schedule() {
+    if (!queued) { queued = true; queueMicrotask(renderNow); }
+  }
+  class Component {
+    constructor(props) { this.props = props; this.state = {}; }
+    setState(p) { Object.assign(this.state, typeof p === 'function' ? p(this.state) : p); }
+  }
+  Component.prototype.isReactComponent = true;
+  const React = {
+    Fragment: 'Fragment',
+    Component,
+    createElement: h,
+    useState(init) {
+      const f = curFiber;
+      const idx = f.si++;
+      if (!(idx in f.states)) f.states[idx] = typeof init === 'function' ? init() : init;
+      const setState = (val) => {
+        const next = typeof val === 'function' ? val(f.states[idx]) : val;
+        if (!Object.is(next, f.states[idx])) { f.states[idx] = next; schedule(); }
+      };
+      return [f.states[idx], setState];
+    },
+    useRef(init) {
+      const f = curFiber;
+      const idx = f.ri++;
+      if (!(idx in f.refs)) f.refs[idx] = { current: init };
+      return f.refs[idx];
+    },
+    useMemo(fn, deps) {
+      const f = curFiber;
+      const idx = f.mi++;
+      const prev = f.memos[idx];
+      if (prev && sameDeps(prev.deps, deps)) return prev.val;
+      const val = fn();
+      f.memos[idx] = { deps, val };
+      return val;
+    },
+    useCallback(fn, deps) {
+      return React.useMemo(() => fn, deps);
+    },
+    useEffect(fn, deps) {
+      const f = curFiber;
+      const idx = f.ei++;
+      const prev = f.memoEffects[idx];
+      if (!prev || !deps || !sameDeps(prev.deps, deps)) {
+        f.memoEffects[idx] = { fn, deps };
+        effects.push({ fiber: f, idx });
+      }
+    }
+  };
+  return {
+    React,
+    mount(comp, props, el) {
+      rootComp = comp; rootProps = props; rootEl = el;
+      fibers.clear();
+      renderNow();
+    }
+  };
+})();
+window.__DSH_REQUIRE__ = (name) => (name === 'react' ? MiniReact.React : {});
+window.IntersectionObserver = class {
+  constructor(cb) { this._cb = cb; }
+  observe(el) { queueMicrotask(() => this._cb([{ target: el, isIntersecting: true }])); }
+  disconnect() {}
+};
+</script>
+<script>
+const module = { exports: {} };
+const exports = module.exports;
+const require = window.__DSH_REQUIRE__;
+</script>
+<script src="/dsh-client.js"></script>
+<script>
+try {
+  const dshFactory = module.exports.createPluginFactory(window.__DSH_REQUIRE__);
+  if (!dshFactory || !dshFactory.SafeOutlineTab) {
+    window.__DSH_ERROR__ = 'SafeOutlineTab export missing';
+  } else {
+    MiniReact.mount(dshFactory.SafeOutlineTab, { sessionId: '${sid}' }, document.getElementById('root'));
+    window.__DSH_READY__ = true;
+  }
+} catch (err) {
+  window.__DSH_ERROR__ = String((err && err.stack) || err);
+}
+</script>
+</body>
+</html>`;
+}
+
+class CdpClient {
+  constructor(url) {
+    this.ws = new WebSocket(url);
+    this.id = 0;
+    this.pending = new Map();
+    this.events = new Map();
+  }
+  async open() {
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", resolve, { once: true });
+      this.ws.addEventListener("error", reject, { once: true });
+    });
+    this.ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        for (const fn of this.events.get(msg.method) || []) fn(msg.params);
+      }
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  on(method, fn) {
+    if (!this.events.has(method)) this.events.set(method, []);
+    this.events.get(method).push(fn);
+  }
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      // ignore close errors during teardown
+    }
+  }
+}
+
+async function evalJs(cdp, expression) {
+  const out = await cdp.send("Runtime.evaluate", {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  if (out.exceptionDetails) {
+    throw new Error(out.exceptionDetails.text || JSON.stringify(out.exceptionDetails));
+  }
+  return out.result?.value;
+}
+
+async function waitFor(fn, label, timeoutMs = 6000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await fn()) return;
+    await SLEEP(60);
+  }
+  throw new Error(`Timed out waiting for: ${label}`);
+}
+
+export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
+  if (typeof WebSocket !== "function") {
+    throw new Error("Global WebSocket is required for --e2e smoke tests (Node 22+)");
+  }
+  if (!chromeBin) {
+    throw new Error("Chrome/Chromium binary not found; set CHROME_BIN to run --e2e smoke tests");
+  }
+
+  const nowMs = Date.now();
+  const makeNodes = (count, prefix) => Array.from({ length: count }, (_, i) => ({
+    id: `${prefix}-n${i + 1}`,
+    turn: i + 1,
+    parentId: null,
+    kind: "turn",
+    title: `第 ${i + 1} 轮讨论`,
+    userPreview: `请帮我处理任务 ${i + 1}`,
+    conclusion: `已完成第 ${i + 1} 轮结论`,
+    finalReply: `已完成第 ${i + 1} 轮回复`,
+    status: "DONE",
+    stepKind: i === 0 ? "goal" : "action",
+  }));
+
+  const sessions = [
+    {
+      id: "g-1",
+      conversationId: "g-1",
+      title: "会话一：全局精排测试",
+      workspace: "/workspace/demo-repo",
+      repoRoot: "/workspace/demo-repo",
+      updatedAt: nowMs - 120_000,
+      turnCount: 3,
+      nodes: makeNodes(3, "g1"),
+    },
+    {
+      id: "g-2",
+      conversationId: "g-2",
+      title: "会话二：单会话五轮测试",
+      workspace: "/workspace/demo-repo",
+      repoRoot: "/workspace/demo-repo",
+      updatedAt: nowMs - 60_000,
+      turnCount: 5,
+      nodes: makeNodes(5, "g2"),
+    },
+    {
+      id: "g-3",
+      conversationId: "g-3",
+      title: "会话三：并行分支验证",
+      workspace: "/workspace/demo-repo",
+      repoRoot: "/workspace/demo-repo",
+      updatedAt: nowMs - 30_000,
+      turnCount: 4,
+      nodes: makeNodes(4, "g3"),
+    },
+  ];
+
+  const events = { synthCalls: [], refineCalls: [], dshRefineCalls: [] };
+  const sessionTurnMap = new Map([
+    ["s-3", { count: 3, refined: false }],
+    ["s-4", { count: 4, refined: false }],
+    ["g-2", { count: 5, refined: false }],
+    ["dsh-3", { count: 3, refined: false }],
+    ["dsh-4", { count: 4, refined: false }],
+  ]);
+  let isGlobalSynthesized = false;
+
+  const buildGlobalResponse = () => {
+    const board = buildGlobalBoardViewModel(sessions, {
+      scope: "all",
+      timeWindow: "today",
+      filter: "all",
+      includeChores: true,
+      nowMs,
+      ...(isGlobalSynthesized
+        ? {
+            synthesis: {
+              sources: sessions.map((s) => [s.id, s.updatedAt]),
+              goal: "验证全局自动精排 3 分钟冷却规则与目标锚定",
+              summary: "全局精排已自动完成。",
+              sessionGoals: { "g-1": "目标一", "g-2": "目标二", "g-3": "目标三" },
+              pivots: [],
+            },
+          }
+        : {}),
+    });
+    return {
+      ok: true,
+      value: {
+        host: "agy",
+        board,
+        markdown: "# Global",
+        partialSync: false,
+        hasSynthesis: isGlobalSynthesized,
+        globalSig: `sig-${isGlobalSynthesized ? "syn" : "raw"}`,
+        updatedAt: Date.now(),
+      },
+    };
+  };
+
+  const buildOutlineResponse = (convId, isDsh = false) => {
+    const entry = sessionTurnMap.get(convId) || { count: 4, refined: false };
+    const nodes = makeNodes(entry.count, convId);
+    const flow = entry.refined
+      ? { goal: `自动精排完成 (${entry.count}轮)`, summary: "已按目标整理", edges: [], pivots: [] }
+      : null;
+    return {
+      ok: true,
+      value: {
+        [isDsh ? "sessionId" : "conversationId"]: convId,
+        title: `测试会话 ${convId}`,
+        workspace: "/workspace/demo-repo",
+        updatedAt: nowMs + (entry.refined ? 5000 : 0),
+        refined: entry.refined,
+        hasUnrefinedTurns: false,
+        completedTurn: entry.count,
+        syncedTurnCount: entry.count,
+        liveTurn: { turn: entry.count, complete: true, pending: !entry.refined },
+        nodes,
+        flow,
+        board: deriveBoardViewModel(nodes, flow, { refined: entry.refined }),
+        compactions: [],
+        contextUsage: null,
+        branchFileConflicts: {},
+        stats: {
+          totalTurns: entry.count,
+          topicsCount: entry.refined ? 1 : 0,
+          conclusionsCount: entry.count,
+          staleCount: 0,
+          openItemsCount: 0,
+          branchesCount: 0,
+        },
+      },
+    };
+  };
+
+  const agyHtmlBase = createPanelHtmlAssembler({ repoRoot: REPO_ROOT })();
+  const dshClientSrc = fs.readFileSync(path.join(REPO_ROOT, "dsh", "dsh-client.js"), "utf8");
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    if (url.pathname === "/board") {
+      const html = agyHtmlBase.replace(
+        '<script src="/preload.js"></script>',
+        () => '<script src="/preload.js"></script>\n  <script>window.__OUTLINE_SIDECAR_SURFACE__ = "sidebar-board";</script>',
+      );
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(html);
+      return;
+    }
+    if (url.pathname === "/") {
+      const convId = url.searchParams.get("conversationId") || "s-3";
+      const safeId = convId.replace(/[^a-zA-Z0-9_-]/g, "");
+      const html = agyHtmlBase.replace(
+        '<script src="/preload.js"></script>',
+        () => `<script src="/preload.js"></script>\n  <script>window.__ANTIGRAVITY_SIDECAR_SEARCH__ = "?conversationId=${safeId}";</script>`,
+      );
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(html);
+      return;
+    }
+    if (url.pathname === "/dsh") {
+      const sid = (url.searchParams.get("sessionId") || "dsh-3").replace(/[^a-zA-Z0-9_-]/g, "");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(buildDshPage(sid));
+      return;
+    }
+    if (url.pathname === "/dsh-client.js") {
+      res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+      res.end(dshClientSrc);
+      return;
+    }
+    if (url.pathname === "/preload.js") {
+      res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+      res.end("/* noop */");
+      return;
+    }
+    if (url.pathname === "/api/global-outline") {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(buildGlobalResponse()));
+      return;
+    }
+    if (url.pathname === "/api/global-action" && req.method === "POST") {
+      const body = await readJsonBody(req);
+      if (body.action === "synthesize") {
+        events.synthCalls.push({ at: Date.now(), auto: Boolean(body.auto) });
+        isGlobalSynthesized = true;
+      }
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(buildGlobalResponse()));
+      return;
+    }
+    if (url.pathname === "/api/outline" || url.pathname === "/api/dsh-outline-sidebar/outline") {
+      const isDsh = url.pathname.startsWith("/api/dsh-outline-sidebar");
+      const id = url.searchParams.get(isDsh ? "sessionId" : "conversationId") || "s-3";
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(buildOutlineResponse(id, isDsh)));
+      return;
+    }
+    if ((url.pathname === "/api/action" || url.pathname === "/api/dsh-outline-sidebar/action") && req.method === "POST") {
+      const isDsh = url.pathname.startsWith("/api/dsh-outline-sidebar");
+      const body = await readJsonBody(req);
+      const id = body[isDsh ? "sessionId" : "conversationId"] || "s-3";
+      if (body.action === "refine") {
+        const rec = { at: Date.now(), id, auto: body.auto || null };
+        if (isDsh) events.dshRefineCalls.push(rec);
+        else events.refineCalls.push(rec);
+        const entry = sessionTurnMap.get(id);
+        if (entry) entry.refined = true;
+      }
+      if (body.action === "auto_refine_control" || body.action === "seen") {
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: true, active: true }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(buildOutlineResponse(id, isDsh)));
+      return;
+    }
+    if (url.pathname === "/api/dsh-outline-sidebar/locale") {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, value: { zh: {}, en: {}, domains: {} } }));
+      return;
+    }
+    res.writeHead(404);
+    res.end("not found");
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ol-e2e-smoke-"));
+  const chrome = spawn(
+    chromeBin,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${userDataDir}`,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
+  );
+
+  let cdp = null;
+  const consoleErrors = [];
+
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Chrome DevTools WebSocket timeout")), 15_000);
+      let buf = "";
+      chrome.once("error", (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      chrome.stderr.on("data", (chunk) => {
+        buf += chunk.toString();
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[1]);
+        }
+      });
+    });
+
+    const targetRes = await fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json/new?about:blank`, { method: "PUT" });
+    const target = await targetRes.json();
+    cdp = new CdpClient(target.webSocketDebuggerUrl);
+    await cdp.open();
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+    cdp.on("Runtime.consoleAPICalled", (p) => {
+      if (p.type === "error") consoleErrors.push(JSON.stringify(p.args));
+    });
+    cdp.on("Runtime.exceptionThrown", (p) => {
+      consoleErrors.push(p.exceptionDetails?.text || "exception");
+    });
+
+    // 1. Global /board 1st entry auto-synthesize & 3-min cooldown
+    await cdp.send("Page.navigate", { url: `${baseUrl}/board` });
+    await waitFor(() => events.synthCalls.length === 1, "1st /board load auto-synthesize");
+    assert.equal(events.synthCalls[0].auto, true);
+    await cdp.send("Page.reload");
+    await SLEEP(600);
+    assert.equal(events.synthCalls.length, 1, "reload within 3 min must keep synthesize count at 1");
+    await evalJs(cdp, "localStorage.setItem('outline-board-auto-refine:global-entry-at', String(Date.now() - 181000));");
+    await cdp.send("Page.reload");
+    await waitFor(() => events.synthCalls.length === 2, "reload after >3 min auto-synthesize");
+    console.log("[PASS] 1. /board auto-synthesize & 3-min cooldown");
+
+    // 2. Unified HUD, handle blur collapse, persistent left rail & non-truncated workspace/goal rendering
+    await waitFor(
+      async () => evalJs(cdp, "Boolean(document.querySelector('.board-hud-command-bar') && document.querySelector('.board-block-ws'))"),
+      "HUD command bar and workspace labels rendered",
+    );
+    const goalRendered = await evalJs(cdp, "document.body.innerText.includes('验证全局自动精排 3 分钟冷却规则与目标锚定') || Boolean(document.querySelector('[data-board-goal-banner], .board-sw-goal-banner, .board-block-goal'))");
+    assert.equal(goalRendered, true, "Global goal banner or node should render");
+    // Dismiss overview sheet if open so top bar unlocks and persistent left rail renders
+    await evalJs(cdp, "(() => { const pop = document.querySelector('.board-switcher-pop.is-unified-sheet'); if (pop) { const btn = pop.querySelector('.board-sw-close, [data-board-sw-close]') || document.querySelector('.board-hud-command-bar button'); if (btn) btn.click(); } })()");
+    await waitFor(
+      async () => evalJs(cdp, "(() => { const r = document.querySelector('.board-left-rail'); if (!r) return false; const b = r.getBoundingClientRect(); return getComputedStyle(r).display !== 'none' && b.width > 40; })()"),
+      "persistent left rail visible after closing overview",
+    );
+    const wsRect = await evalJs(cdp, "(() => { const el = document.querySelector('.board-block-ws'); if (!el) return null; const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), w: r.width, h: r.height }; })()");
+    assert.ok(wsRect && wsRect.text.includes("demo-repo") && wsRect.w > 0 && wsRect.h > 0, `workspace label should be visible, got ${JSON.stringify(wsRect)}`);
+    await evalJs(cdp, "document.querySelector('.board-top-handle')?.focus();");
+    await waitFor(
+      async () => evalJs(cdp, "Boolean(document.querySelector('[data-board-hud-bar].is-revealed'))"),
+      "top HUD reveals on handle focus",
+    );
+    await evalJs(cdp, "document.querySelector('.board-top-handle')?.blur();");
+    await waitFor(
+      async () => evalJs(cdp, "!document.querySelector('[data-board-hud-bar].is-revealed')"),
+      "top HUD collapses on handle blur",
+      2000,
+    );
+    console.log("[PASS] 2. Unified HUD, handle blur collapse, left rail & goal/workspace rendering");
+
+    // 3. Drill-down from /board into 5-turn unrefined session (g-2)
+    await evalJs(cdp, "document.querySelector('[data-board-rail-expand]')?.click();");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-board-drill-session=\"g-2\"]'))"), "drill button for g-2");
+    await evalJs(cdp, "document.querySelector('[data-board-drill-session=\"g-2\"]').click();");
+    await waitFor(() => events.refineCalls.some((c) => c.id === "g-2"), "drill into g-2 auto-refines");
+    const g2Call = events.refineCalls.find((c) => c.id === "g-2");
+    assert.equal(g2Call.auto?.turn, 5);
+    assert.equal(g2Call.auto?.after, 0);
+    console.log("[PASS] 3. /board drill into 5-turn unrefined session auto-refines");
+
+    // 4. AGY narrow (420x800) single-session /: 3-turn=0, 4-turn tree=0 -> board=1 -> re-enter=1
+    events.refineCalls.length = 0;
+    const narrowScript = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => 420 }); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 420 });",
+    });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 800, deviceScaleFactor: 2, mobile: false, screenWidth: 1440, screenHeight: 900 });
+    await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=s-3` });
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn'))"), "#viewBoardBtn ready for s-3");
+    await evalJs(cdp, "document.querySelector('#viewBoardBtn').click();");
+    await SLEEP(900);
+    assert.equal(events.refineCalls.length, 0, "3-turn session must not auto-refine");
+
+    await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=s-4` });
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn'))"), "#viewBoardBtn ready for s-4");
+    await SLEEP(800);
+    const initMode = await evalJs(cdp, "document.querySelector('#viewTreeBtn')?.classList.contains('active') ? 'tree' : 'board'");
+    assert.equal(initMode, "tree", "420px sidebar should default to tree view");
+    assert.equal(events.refineCalls.length, 0, "4-turn session in tree view must not auto-refine");
+    await evalJs(cdp, "document.querySelector('#viewBoardBtn').click();");
+    await waitFor(() => events.refineCalls.length === 1, "4-turn session on board auto-refines");
+    assert.equal(events.refineCalls[0].auto?.turn, 4);
+    assert.equal(events.refineCalls[0].auto?.after, 0);
+    await evalJs(cdp, "document.querySelector('#viewTreeBtn').click();");
+    await SLEEP(150);
+    await evalJs(cdp, "document.querySelector('#viewBoardBtn').click();");
+    await SLEEP(800);
+    assert.equal(events.refineCalls.length, 1, "re-entering board must not duplicate auto-refine");
+    await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: narrowScript.identifier });
+    console.log("[PASS] 4. AGY narrow (420x800): 3-turn=0, 4-turn tree=0 -> board=1 -> re-enter=1");
+
+    // 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => 420 }); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 420 });",
+    });
+    await cdp.send("Page.navigate", { url: `${baseUrl}/dsh?sessionId=dsh-3` });
+    await waitFor(async () => evalJs(cdp, "Boolean(window.__DSH_READY__ || window.__DSH_ERROR__)"), "DSH dsh-3 mount");
+    const dsh3 = await evalJs(cdp, "({ ready: Boolean(window.__DSH_READY__), err: window.__DSH_ERROR__ || '' })");
+    assert.equal(dsh3.ready, true, `DSH SafeOutlineTab mount failed: ${dsh3.err}`);
+    await evalJs(cdp, "(() => { const btns = [...document.querySelectorAll('.dsh-ol-viewbtn')]; if (btns[1]) btns[1].click(); })()");
+    await SLEEP(900);
+    assert.equal(events.dshRefineCalls.length, 0, "DSH 3-turn session must not auto-refine");
+
+    await cdp.send("Page.navigate", { url: `${baseUrl}/dsh?sessionId=dsh-4` });
+    await waitFor(async () => evalJs(cdp, "Boolean(window.__DSH_READY__ || window.__DSH_ERROR__)"), "DSH dsh-4 mount");
+    const dsh4 = await evalJs(cdp, "({ ready: Boolean(window.__DSH_READY__), err: window.__DSH_ERROR__ || '' })");
+    assert.equal(dsh4.ready, true, `DSH SafeOutlineTab mount failed: ${dsh4.err}`);
+    await SLEEP(800);
+    assert.equal(events.dshRefineCalls.length, 0, "DSH 4-turn session in tree view must not auto-refine");
+    await evalJs(cdp, "(() => { const btns = [...document.querySelectorAll('.dsh-ol-viewbtn')]; if (btns[1]) btns[1].click(); })()");
+    await waitFor(() => events.dshRefineCalls.length === 1, "DSH 4-turn session on board auto-refines");
+    assert.equal(events.dshRefineCalls[0].auto?.turn, 4);
+    assert.equal(events.dshRefineCalls[0].auto?.after, 0);
+    console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1");
+
+    // 6. Zero console errors & zero uncaught exceptions
+    assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(" | ")}`);
+    console.log("[PASS] 6. Zero console errors and zero uncaught exceptions");
+    console.log("E2E_SMOKE_PASSED");
+  } finally {
+    if (cdp) cdp.close();
+    chrome.kill("SIGTERM");
+    if (typeof server.closeAllConnections === "function") server.closeAllConnections();
+    await new Promise((resolve) => server.close(() => resolve()));
+    await SLEEP(150);
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      // ignore temp cleanup lock on Windows exit
+    }
+  }
+}
+
+const normEntry = (p) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+const isCli = Boolean(process.argv[1] && normEntry(process.argv[1]) === normEntry(fileURLToPath(import.meta.url)));
+if (isCli) {
+  runE2eSmoke().catch((err) => {
+    console.error(`e2e-smoke failed: ${err?.message || err}`);
+    process.exit(1);
+  });
+}
