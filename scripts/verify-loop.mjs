@@ -142,6 +142,26 @@ function stripGitEnvVars(env = process.env) {
   return out;
 }
 
+const USAGE_TEXT = [
+  "Usage: node scripts/verify-loop.mjs [options]",
+  "",
+  "Options:",
+  "  --mode <fast|full>   Verification mode (default: fast)",
+  "  --base <ref>         Git base ref for diff routing",
+  "  --worktree-only      Inspect only unstaged/staged/untracked changes",
+  "  --dry-run            Print planned steps without running them",
+  "  --json               Emit structured JSON output",
+  "  -h, --help           Show this help message and exit",
+].join("\n");
+
+export function buildStepEnv(step, { lintArchPassed = false, env = process.env } = {}) {
+  const out = step?.stripGitEnv ? stripGitEnvVars(env) : { ...env };
+  if (step?.id === "test-lint-arch" && lintArchPassed) {
+    out.OUTLINE_LINT_ARCH_SYNTAX_CHECKED = "1";
+  }
+  return out;
+}
+
 function writeFileAtomic(targetPath, content) {
   const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
   fs.writeFileSync(tmpPath, content, "utf8");
@@ -180,6 +200,20 @@ function isToolingScriptFile(rel) {
   return rel.startsWith("scripts/");
 }
 
+function isCiOrHookConfigFile(rel) {
+  return rel === ".github/workflows/ci.yml" || rel === "lefthook.yml";
+}
+
+function isAgyRuntimeFile(rel) {
+  return (
+    rel.startsWith("lib/")
+    || rel.startsWith("sidecars/")
+    || rel.startsWith("agy/")
+    || rel === "mcp_config.json"
+    || rel === "hooks.json"
+  );
+}
+
 function isHostSurfaceFile(rel) {
   return (
     rel.startsWith("agy/")
@@ -201,30 +235,53 @@ function readJsonVersion(filePath) {
   }
 }
 
+function extractSyncMapEntries(syncScriptPath) {
+  try {
+    const src = fs.readFileSync(syncScriptPath, "utf8");
+    const m = src.match(/const\s+SYNC_MAP\s*=\s*\[([\s\S]*?)\];/);
+    if (!m) return [];
+    const entries = [];
+    for (const pair of m[1].matchAll(/\[\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*\]/g)) {
+      entries.push([pair[1], pair[2]]);
+    }
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
 export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir()) {
   const targets = [
     {
       host: "agy",
       repoManifest: path.join(rootDir, ".antigravity-plugin", "plugin.json"),
+      installedRoot: path.join(homeDir, ".gemini", "config", "plugins", "outline-sidebar"),
       installedManifest: path.join(homeDir, ".gemini", "config", "plugins", "outline-sidebar", "plugin.json"),
+      syncScript: path.join(rootDir, "agy", "sync-agy.mjs"),
       syncHint: "npm run sync:agy -- --restart",
     },
     {
       host: "codex",
       repoManifest: path.join(rootDir, "codex", ".codex-plugin", "plugin.json"),
+      installedRoot: path.join(homeDir, ".codex", "local-marketplaces", "outline-sidebar", "plugins", "outline-sidebar"),
       installedManifest: path.join(homeDir, ".codex", "local-marketplaces", "outline-sidebar", "plugins", "outline-sidebar", ".codex-plugin", "plugin.json"),
+      syncScript: path.join(rootDir, "codex", "sync-codex.mjs"),
       syncHint: "npm run sync:codex",
     },
     {
       host: "workbuddy",
       repoManifest: path.join(rootDir, "workbuddy", ".codebuddy-plugin", "plugin.json"),
+      installedRoot: path.join(homeDir, ".workbuddy", "local-marketplaces", "outline-sidebar", "plugins", "outline-sidebar"),
       installedManifest: path.join(homeDir, ".workbuddy", "local-marketplaces", "outline-sidebar", "plugins", "outline-sidebar", ".codebuddy-plugin", "plugin.json"),
+      syncScript: path.join(rootDir, "workbuddy", "sync-workbuddy.mjs"),
       syncHint: "npm run sync:workbuddy",
     },
     {
       host: "dsh",
       repoManifest: path.join(rootDir, "package.json"),
+      installedRoot: path.join(homeDir, ".dsh", "profiles", "desktop", "node_modules", "dsh-plugin-outline-sidebar"),
       installedManifest: path.join(homeDir, ".dsh", "profiles", "desktop", "node_modules", "dsh-plugin-outline-sidebar", "package.json"),
+      syncScript: null,
       syncHint: "npm pack --pack-destination ./dist (back up ~/.dsh/profiles/desktop/package.json first)",
     },
   ];
@@ -234,7 +291,31 @@ export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir
     const repoVersion = readJsonVersion(t.repoManifest);
     const installedVersion = readJsonVersion(t.installedManifest);
     if (repoVersion && installedVersion && repoVersion !== installedVersion) {
-      drift.push({ host: t.host, repoVersion, installedVersion, syncHint: t.syncHint });
+      drift.push({ host: t.host, kind: "version", repoVersion, installedVersion, driftedFiles: [], syncHint: t.syncHint });
+    } else if (t.syncScript && fs.existsSync(t.syncScript)) {
+      const driftedFiles = [];
+      let anyAgyRuntime = false;
+      for (const [srcRel, dstRel] of extractSyncMapEntries(t.syncScript)) {
+        const srcPath = path.join(rootDir, ...srcRel.split("/"));
+        if (!fs.existsSync(srcPath)) continue;
+        const dstPath = path.join(t.installedRoot, ...dstRel.split("/"));
+        let matches = false;
+        try {
+          matches = fs.existsSync(dstPath) && fs.readFileSync(srcPath).equals(fs.readFileSync(dstPath));
+        } catch {
+          matches = false;
+        }
+        if (!matches) {
+          driftedFiles.push(dstRel);
+          if (isAgyRuntimeFile(srcRel)) anyAgyRuntime = true;
+        }
+      }
+      if (driftedFiles.length > 0) {
+        const syncHint = t.host === "agy"
+          ? (anyAgyRuntime ? "npm run sync:agy -- --restart" : "npm run sync:agy")
+          : t.syncHint;
+        drift.push({ host: t.host, kind: "files", repoVersion, installedVersion, driftedFiles, syncHint });
+      }
     }
   }
   return drift;
@@ -330,6 +411,7 @@ export function planVerification({
     dirtyOnDefaultBranch: Boolean(hasWorktreeChanges && DEFAULT_BRANCHES.has(branch)),
     fallbackUsed: false,
     agySyncRecommended: false,
+    agyRestartRecommended: false,
     codexSyncRecommended: false,
     workbuddySyncRecommended: false,
     dshPackRecommended: false,
@@ -337,6 +419,15 @@ export function planVerification({
   const unmappedFiles = [];
 
   for (const rel of normalized) {
+    if (isAgyRuntimeFile(rel)) {
+      flags.agyRestartRecommended = true;
+    }
+    if (rel.startsWith("assets/") || rel === "LICENSE" || rel === "NOTICE") {
+      flags.agySyncRecommended = true;
+      flags.codexSyncRecommended = true;
+      flags.workbuddySyncRecommended = true;
+      if (rel === "NOTICE") flags.dshPackRecommended = true;
+    }
     if (rel.startsWith("lib/")) {
       flags.agySyncRecommended = true;
       flags.codexSyncRecommended = true;
@@ -397,6 +488,10 @@ export function planVerification({
       wanted.add("test-verify-loop");
       if (rel === "scripts/verify-all.mjs") wanted.add("verify-all");
       sawAnyMatched = true;
+    } else if (isCiOrHookConfigFile(rel)) {
+      wanted.add("test-verify-loop");
+      wanted.add("git-diff-check");
+      sawAnyMatched = true;
     } else if (isContractDocFile(rel)) {
       wanted.add("verify-all");
       sawAnyMatched = true;
@@ -415,7 +510,7 @@ export function planVerification({
     }
   }
 
-  if (!sawAnyMatched) {
+  if (!sawAnyMatched || hasWorktreeChanges) {
     wanted.add("git-diff-check");
   }
   if (hasAgyCli && flags.agySyncRecommended) {
@@ -504,10 +599,13 @@ function parseArgs(argv) {
   let worktreeOnly = false;
   let dryRun = false;
   let json = false;
+  let help = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--mode" && argv[i + 1]) {
+    if (arg === "--help" || arg === "-h") {
+      help = true;
+    } else if (arg === "--mode" && argv[i + 1]) {
       mode = argv[i + 1];
       i += 1;
     } else if (arg.startsWith("--mode=")) {
@@ -531,7 +629,7 @@ function parseArgs(argv) {
   if (mode !== "fast" && mode !== "full") {
     throw new Error(`Invalid --mode "${mode}" (expected "fast" or "full")`);
   }
-  return { mode, base, worktreeOnly, dryRun, json };
+  return { mode, base, worktreeOnly, dryRun, json, help };
 }
 
 function formatDuration(ms) {
@@ -549,6 +647,10 @@ function detectAgyValidateCmd() {
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(USAGE_TEXT);
+    return;
+  }
   const gitInfo = collectGitChanges(DEFAULT_ROOT, opts.base, { worktreeOnly: opts.worktreeOnly });
   const agyValidateCmd = detectAgyValidateCmd();
   const plan = planVerification({
@@ -593,6 +695,7 @@ function main() {
 
   const stepResults = [];
   let failed = false;
+  let lintArchPassed = false;
 
   for (let i = 0; i < plan.steps.length; i += 1) {
     const step = plan.steps[i];
@@ -611,7 +714,7 @@ function main() {
     }
 
     const logPath = path.join(logDir, `${String(i + 1).padStart(2, "0")}-${step.id}.log`);
-    const env = step.stripGitEnv ? stripGitEnvVars(process.env) : process.env;
+    const env = buildStepEnv(step, { lintArchPassed });
     const started = Date.now();
     const res = spawnSync(step.cmd[0], step.cmd.slice(1), {
       cwd: DEFAULT_ROOT,
@@ -626,6 +729,7 @@ function main() {
     writeFileAtomic(logPath, combined);
 
     const ok = !res.error && res.status === 0;
+    if (ok && step.id === "lint-arch") lintArchPassed = true;
     const topErrors = ok ? [] : extractTopErrors(combined, 5);
     stepResults.push({
       id: step.id,
@@ -672,12 +776,22 @@ function main() {
       }
     }
     if (plan.flags.dirtyOnDefaultBranch) console.log(`WARN: dirty working tree on default branch (${gitInfo.branch})`);
-    if (plan.flags.agySyncRecommended) console.log("HINT: Antigravity surface changed -> consider npm run sync:agy");
+    if (plan.flags.agyRestartRecommended) {
+      console.log("HINT: Antigravity runtime changed -> consider npm run sync:agy -- --restart && agy plugin validate --strict ~/.gemini/config/plugins/outline-sidebar");
+    } else if (plan.flags.agySyncRecommended) {
+      console.log("HINT: Antigravity surface changed -> consider npm run sync:agy && agy plugin validate --strict ~/.gemini/config/plugins/outline-sidebar");
+    }
     if (plan.flags.codexSyncRecommended) console.log("HINT: Codex surface changed -> consider npm run sync:codex");
     if (plan.flags.workbuddySyncRecommended) console.log("HINT: WorkBuddy surface changed -> consider npm run sync:workbuddy");
     if (plan.flags.dshPackRecommended) console.log("HINT: DSH surface changed -> consider npm pack --pack-destination ./dist");
     for (const d of hostDrift) {
-      console.log(`DRIFT: ${d.host} installed v${d.installedVersion} != repo v${d.repoVersion} -> ${d.syncHint}`);
+      if (d.kind === "files") {
+        const preview = d.driftedFiles.slice(0, 3).join(", ");
+        const extra = d.driftedFiles.length > 3 ? ` +${d.driftedFiles.length - 3} more` : "";
+        console.log(`DRIFT: ${d.host} v${d.repoVersion} has ${d.driftedFiles.length} unsynced file(s) (${preview}${extra}) -> ${d.syncHint}`);
+      } else {
+        console.log(`DRIFT: ${d.host} installed v${d.installedVersion} != repo v${d.repoVersion} -> ${d.syncHint}`);
+      }
     }
     console.log(`Metrics: totalDurationMs=${totalDurationMs}`);
     console.log(`Summary: ${summaryPath}`);

@@ -23,8 +23,9 @@ FUZZ_SEED=424242 FUZZ_ITERS=500 npm run test:fuzz
 
 Direct gate commands (preserved for CI parity with `.github/workflows/ci.yml`):
 
-- `npm run lint`: static syntax + architecture + version parity + zero-external-link + zero-deps + stdin-error-guard + directives + live-panel mirror lint.
-- `npm run verify`: full cross-host unit & integration suite (Part A-H), automatically triggered when contract docs (`rules/outline-sync.md`, `*/skills/**`) change in `fast` mode.
+- `npm run lint`: static syntax + architecture + version parity + zero-external-link + zero-deps + stdin-error-guard + directives + `dsh-client.js` verbatim mirrors (`live-panel`, `board-hud-model`, `board-auto-refine`) + typography discipline (`[ui-no-title-truncation]`).
+- `npm run verify`: full cross-host unit & integration suite (Part A-N), automatically triggered when contract docs (`rules/outline-sync.md`, `*/skills/**`) change in `fast` mode.
+- `verify-loop.mjs`: skips duplicate 73-file `node --check` sweep inside `test-lint-arch` once `lint-arch` passes (standalone `npm run lint` still runs full syntax checks), routes `.github/workflows/ci.yml` & `lefthook.yml` to `test-verify-loop` + `git-diff-check`, runs `git-diff-check` on dirty worktrees in `fast` mode, and checks both manifest version and `SYNC_MAP` file drift in `full` mode.
 - `git diff --no-ext-diff --check`: local whitespace & conflict-marker check (`staged-size` via `scripts/check-staged-files.mjs` also runs automatically when files are staged; `lefthook.yml` runs `git diff --cached --check` on pre-commit).
 - `agy plugin validate .`: runs automatically when the `agy` CLI is available (in `full` mode or when AGY-installed files change in `fast` mode).
 
