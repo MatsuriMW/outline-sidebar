@@ -6,7 +6,7 @@
 
 Outline Sidebar is a right-sidebar cognitive outline and **Heptabase-style bounded Thought-Chain Board** plugin for AI coding clients. It helps you **see what you actually did** (edited files, settled decisions, verification status, and a Session Outcome ledger) while **extracting the spine and thought chain** (exploration, hypotheses, pivots, trade-off `why` cues, and conclusions) into a 3-level tree, a single-session whiteboard, and a same-host **Global swimlane board** (opening directly in Board view when fullscreen, keeping Outline in split-screen), paired with a bottom Attention Ruler.
 
-Four active editions are maintained: **Google Antigravity (`v1.12.0`)**, **OpenAI Codex Desktop (`v1.9.0`)**, **WorkBuddy Desktop (`v1.8.0`)**, and **DeepSeek Harness (`v1.15.0`)**.
+Four active editions are maintained: **Google Antigravity (`v1.13.0`)**, **OpenAI Codex Desktop (`v1.10.0`)**, **WorkBuddy Desktop (`v1.9.0`)**, and **DeepSeek Harness (`v1.16.0`)**.
 
 ## Contents
 
@@ -31,14 +31,14 @@ Four active editions are maintained: **Google Antigravity (`v1.12.0`)**, **OpenA
 
 ## Supported Clients
 
-All four active clients share the same 3-level cognitive outline, read-only Thought-Chain Board (adaptive 2–6 column layout, 5-tier progressive semantic zoom, unified dark frosted handle-only HUD, persistent `104px` left sparkline rail, mineral teal `◎` user goal anchors, filmstrip tick scrubber, and lineage highlight), same-host Global board, streaming Refine progress bar, smart board auto-refine rules (3-min global entry cooldown / >3-turn single-session board trigger), and header update popover.
+All four active clients share the same 3-level cognitive outline, read-only Thought-Chain Board (adaptive 2–6 column layout, 5-tier progressive semantic zoom with optional zoom sound, unified dark frosted handle-only HUD, persistent `104px` left sparkline rail, mineral teal `◎` user goal anchors, filmstrip tick scrubber, lineage highlight, title/block rename, and PNG/SVG/Markdown/Mermaid multi-format export), same-host active parallel session discovery and Global Refine board (with `Chores` toggle and right-pane in-place drill-in/return), streaming Refine progress bar, smart board auto-refine rules (3-min global entry cooldown / >3-turn single-session board trigger), and header update popover.
 
 | Client | Version | Host-Specific Capabilities | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.12.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`, defaulting to Today) with drill-in/return, explicit cross-session **Refine global**, global-board double-click direct chat jump | [Install](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.9.0` | MCP Apps sidebar, manual or optional hook-based automatic session binding, subagent branch tree, double-click snippet copy for `Cmd+F` / `Ctrl+F` | [Install](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.8.0` | Native right-panel tab, automatic active-session binding, native composer quote pills, noise-free transcript filtering | [Install](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.15.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, double-click scroll & highlight in chat | [Install](#deepseek-harness) |
+| **Google Antigravity** | `v1.13.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`, defaulting to Today) with drill-in/return, Global Refine & Judgment evolution card, global-board double-click direct chat jump | [Install](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.10.0` | MCP Apps sidebar, manual or optional hook-based automatic session binding, active session discovery & Global Refine, right-pane drill-in/return, subagent branch tree & choice-decision extraction | [Install](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.9.0` | Native right-panel tab, automatic active-session binding, active session discovery & Global Refine, right-pane drill-in/return, native composer quote pills & choice-decision extraction | [Install](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.16.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, live session global discovery & Global Refine, right-pane drill-in/return, double-click scroll & highlight in chat | [Install](#deepseek-harness) |
 
 The legacy **Claude Code** edition (`v0.15.0`) is archived in a collapsed section at the bottom of this page.
 
@@ -200,19 +200,19 @@ Follow these steps:
 
 **Manual downloads:**
 
-- **Google Antigravity (`v1.12.0`)**: [`outline-sidebar-antigravity-v1.12.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.12.0.zip)
-- **OpenAI Codex Desktop (`v1.9.0`)**: [`outline-sidebar-codex-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.9.0.zip)
-- **WorkBuddy Desktop (`v1.8.0`)**: [`outline-sidebar-workbuddy-v1.8.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.8.0.zip)
-- **DeepSeek Harness (`v1.15.0`)**: [`dsh-plugin-outline-sidebar-1.15.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.15.0.tgz)
-- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.12.0)
+- **Google Antigravity (`v1.13.0`)**: [`outline-sidebar-antigravity-v1.13.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip)
+- **OpenAI Codex Desktop (`v1.10.0`)**: [`outline-sidebar-codex-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.10.0.zip)
+- **WorkBuddy Desktop (`v1.9.0`)**: [`outline-sidebar-workbuddy-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.9.0.zip)
+- **DeepSeek Harness (`v1.16.0`)**: [`dsh-plugin-outline-sidebar-1.16.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.16.0.tgz)
+- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.13.0)
 
 ### Google Antigravity
 
 Requires **Node.js 18+** and the `agy` CLI. [How to open →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.12.0.zip
-unzip -o outline-sidebar-antigravity-v1.12.0.zip
+curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip
+unzip -o outline-sidebar-antigravity-v1.13.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -240,7 +240,7 @@ Restart **Codex Desktop** once if it was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.9.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.10.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` auto-binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -270,7 +270,7 @@ Please install the WorkBuddy edition of Outline Sidebar (https://github.com/Mats
 3. Report the installed version, remind me to restart WorkBuddy Desktop once, and explain how to open the panel.
 ```
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.8.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.8.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.9.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.9.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration: `npm run sync:workbuddy -- --mcp-direct`
@@ -279,7 +279,7 @@ Please install the WorkBuddy edition of Outline Sidebar (https://github.com/Mats
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.15.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.15.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.15.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.16.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.16.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.16.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
 
 <details>
 <summary>Web edition install</summary>
@@ -352,8 +352,8 @@ dsh web
 | **Top bar** | 6 right-hand icons (`2`) | `中/EN` toggle · Refresh · **Refine** (`Shift+Click` forces full rebuild) · Copy Markdown · Fold / Expand all · **Update** popover |
 | **Outline view** | Resume banner (`3`) & filter tabs + search (`4`) | Pin active topic, latest conclusion, and blockers; switch **All / Q&A / Decisions / Open** and search live |
 | **Outline view** | Status icon & `…` / right-click (`5`) | Pick 8 statuses (`Shift+Click` cycles); inline actions for pin, importance `0–3`, one-way quote, and fold |
-| **Board view** | Handle-only HUD, left sparkline rail & filmstrip scrubber | Centered `44×13px` handles wake the dark frosted command bar (`◎ Goal / Current / Attention / Evolution / Outcome`) and filmstrip scrubber; persistent `104px` left sparkline rail (`[` / `]` stages); zoom menu bundles `Spine \| All`, vertical/spatial, fit, **Copy Mermaid** |
-| **Global view** | Filter bar, left sparkline rail, goal strips & **Open board** | Filter workspace / time / status; persistent `80×48` clickable sparkline rail (clicking beats focuses cards without exiting Global view); unified **Open board** icon button + always-visible project name + mineral teal goal strips; **Refine global** (AGY, 3-min entry cooldown auto-refine) & jump to source chat |
+| **Board view** | Handle-only HUD, left sparkline rail & filmstrip scrubber | Centered `44×13px` handles wake the dark frosted command bar (`◎ Goal / Current / Attention / Evolution / Outcome`) and filmstrip scrubber; persistent `104px` left sparkline rail (`[` / `]` stages); title/block rename, optional zoom sound, zoom menu bundling `Spine \| All`, vertical/spatial, fit, and **PNG / SVG / Markdown / Mermaid** export |
+| **Global view** | Filter bar, left sparkline rail, goal strips & **Open board** | Filter workspace / time / status / `Chores`; active parallel session discovery; persistent `80×48` clickable sparkline rail; unified **Open board** icon button + always-visible project name + mineral teal goal strips; **Refine global** (all 4 hosts, 3-min entry cooldown auto-refine), in-place drill-in/return & jump to source chat |
 | **Bottom bar** | Attention Ruler (`6`), density slider & meter (`7`) | Step-expand a single clicked item, compaction zipper quote; switch Density `1 / 2 / 3` and inspect token / `%` usage |
 
 ### Common Actions and Shortcuts
@@ -378,12 +378,12 @@ dsh web
 | **Double-click jump** | Expand details + copy snippet for find | Expand details + copy snippet for find | Expand details + copy snippet for find | Scroll chat directly to message with highlight |
 | **Quote behavior** | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft & clipboard, no auto-send |
 | **Refine backend** | Background streaming (progress bar + live preview) | Background streaming (progress bar + live preview) | Background streaming when CLI is signed in; auto-refine never falls back to chat, manual Refine offers in-chat fallback | Current session model streaming (progress bar + live preview) |
-| **Global board** | Full (explicit & 3-min entry cooldown **Refine global**, goal strips & **Judgment evolution** card, chat jump, fullscreen `/board` drill-in/return) | Layer-2 thought-chain aggregation + filters + sparkline rail + ledger copy | Layer-2 thought-chain aggregation + filters + sparkline rail + ledger copy | Layer-2 thought-chain aggregation + filters + sparkline rail + ledger copy |
+| **Global board** | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return, chat jump & fullscreen `/board`) | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) | Full (live session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) |
 
 ## Privacy and Safety
 
 - **Local per-session storage**: stores up to 100 outlines locally, one per session. Global discovery polls every 6 seconds within the same host and matches bare `PR #N` refs only within a known repository.
-- **Scoped model calls**: automatic incremental Refine processes only new turns and brief topic summaries from the bound session. In **single-session Board view**, completed unrefined sessions with more than 3 turns (`>= 4`) auto-refine (leaving Board cancels any pending debounce timer). On Antigravity, the six-input cross-session summary (initial goals & questions, hypotheses & rejected options, pivots & reasons, settled conclusions & outcomes, open items, and hard-evidence dependencies) reaches the model only when you click **Refine global** (or the header **Refine** button in Global view) or when entering Global view from the sidebar outside the persistent 3-minute fixed `localStorage` cooldown window.
+- **Scoped model calls**: automatic incremental Refine processes only new turns and brief topic summaries from the bound session. In **single-session Board view**, completed unrefined sessions with more than 3 turns (`>= 4`) auto-refine (leaving Board cancels any pending debounce timer). Across all four active clients, the six-input cross-session summary (initial goals & questions, hypotheses & rejected options, pivots & reasons, settled conclusions & outcomes, open items, and hard-evidence dependencies) reaches the model only when you click **Refine global** (or the header **Refine** button in Global view) or when entering Global view from the sidebar outside the persistent 3-minute fixed `localStorage` cooldown window.
 - **No credential access, never auto-sends**: never reads account tokens, passwords, or internal credentials. **Quote** and **Insert upgrade prompt** only populate drafts or the clipboard—you decide when to send.
 - **Optional update check**: checks public GitHub Releases metadata every 12 hours without uploading conversation or personal data. Set `OUTLINE_UPDATE_CHECK=0` to disable.
 
