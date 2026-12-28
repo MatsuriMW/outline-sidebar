@@ -239,6 +239,13 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
             })
           : { pivotsByBlockId: new Map(), unmappedPivots: pivots, groupsWithPivotsCount: 0, effectiveFilter: 'all', visibleGroups: groups };
 
+      const goalBannerText = String((boardVm && boardVm.goal) || '').trim();
+      const goalBannerHtml = goalBannerText
+        ? `<button type="button" class="board-ov-goal" data-pivot-node="${escapeHtml(boardVm.goalCardId || '')}">` +
+            `<span class="board-ov-goal-label">◎ ${escapeHtml(isGlobal ? (l.globalGoalLabel || (l.zh ? '全局目标' : 'Overarching goal')) : (l.sessionGoalLabel || (l.zh ? '本场目标' : 'Session goal')))}</span>` +
+            `<span class="board-ov-goal-text">${escapeHtml(goalBannerText)}</span>` +
+          `</button>`
+        : '';
       let upperHtml = '';
       if (hasRealContent) {
         const staleBadge = isGlobal && boardVm.synthesisStale && l.globalSynthesisStale
@@ -269,22 +276,8 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
               }).join('') +
             `</div>`
           : '';
-        const goalBannerText = String((boardVm && boardVm.goal) || '').trim();
-        const goalBannerHtml = goalBannerText
-          ? `<button type="button" class="board-ov-goal" data-pivot-node="${escapeHtml(boardVm.goalCardId || '')}">` +
-              `<span class="board-ov-goal-label">◎ ${escapeHtml(isGlobal ? (l.globalGoalLabel || (l.zh ? '全局目标' : 'Overarching goal')) : (l.sessionGoalLabel || (l.zh ? '本场目标' : 'Session goal')))}</span>` +
-              `<span class="board-ov-goal-text">${escapeHtml(goalBannerText)}</span>` +
-            `</button>`
-          : '';
         upperHtml = headHtml + goalBannerHtml + narrHtml + unmappedHtml;
       } else {
-        const goalBannerText = String((boardVm && boardVm.goal) || '').trim();
-        const goalBannerHtml = goalBannerText
-          ? `<button type="button" class="board-ov-goal" data-pivot-node="${escapeHtml(boardVm.goalCardId || '')}">` +
-              `<span class="board-ov-goal-label">◎ ${escapeHtml(isGlobal ? (l.globalGoalLabel || (l.zh ? '全局目标' : 'Overarching goal')) : (l.sessionGoalLabel || (l.zh ? '本场目标' : 'Session goal')))}</span>` +
-              `<span class="board-ov-goal-text">${escapeHtml(goalBannerText)}</span>` +
-            `</button>`
-          : '';
         upperHtml =
           `<div class="board-ov-subbar is-top">` +
             `<span class="board-ov-subbar-label">${escapeHtml(`${sectionLabel} · ${groups.length}`)}</span>` +

@@ -8180,6 +8180,21 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert.equal(blMod.getDistinctBlockGoal({ title: '统一白板 HUD 与左侧轨', goal: '统一白板 HUD 与左侧轨。' }), '');
   assert.equal(blMod.getDistinctBlockGoal({ title: '侧栏重构', goal: '把全局与单会话白板的顶底条统一成暗色磨砂' }), '把全局与单会话白板的顶底条统一成暗色磨砂');
 
+  // Regression: long Chinese goal reserves >3 wrapped lines of padTop (up to 8) to avoid overlapping Card #1
+  const shortGoalLay = blMod.computeBoardLayout({
+    boardKind: 'global',
+    blocks: [{ id: 'lgb-1', title: '侧栏重构', workspaceName: 'outline-sidebar', goal: '简短目标', stepIds: ['lgc-1'] }],
+    cards: [{ id: 'lgc-1', blockId: 'lgb-1', turn: 1, title: '卡一', effectiveStatus: 'DONE' }]
+  }, { mode: 'spatial', viewportW: 900 });
+  const longGoalLay = blMod.computeBoardLayout({
+    boardKind: 'global',
+    blocks: [{ id: 'lgb-1', title: '侧栏重构', workspaceName: 'outline-sidebar', goal: '把全局白板与单会话白板的顶底条统一为暗色磨砂手柄触发并在所有四个宿主端完整高亮展示用户提出的原始目标与中段扩充目标以确保长会话随时可回顾初衷', stepIds: ['lgc-1'] }],
+    cards: [{ id: 'lgc-1', blockId: 'lgb-1', turn: 1, title: '卡一', effectiveStatus: 'DONE' }]
+  }, { mode: 'spatial', viewportW: 900 });
+  const shortPadTop = shortGoalLay.cardMap['lgc-1'].y - shortGoalLay.blockMap['lgb-1'].y;
+  const longPadTop = longGoalLay.cardMap['lgc-1'].y - longGoalLay.blockMap['lgb-1'].y;
+  assert(longPadTop >= shortPadTop + 48, `Expected long Chinese goal padTop (${longPadTop}) to grow >= 48px beyond short goal (${shortPadTop})`);
+
   // Global discovery, view model, synthesis input & markdown
   const discSum = buildGlobalSessionSummary({ conversationId: 'gs-g1', title: '侧栏重构', flow: { goal: '让目标卡片更显眼', summary: 'summary1' }, nodes: gNodes });
   assert.equal(discSum.flowGoal, '让目标卡片更显眼', 'buildGlobalSessionSummary propagates flowGoal');
