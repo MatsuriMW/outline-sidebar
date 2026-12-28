@@ -26,7 +26,10 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
       : '';
     const nodesSvg = spark.pts.map(({ beat: b, x, y, color: col, isSelected, tip, branchX, branchY }) => {
       let g = '';
-      if (b.kind === 'question') {
+      if (b.kind === 'goal') {
+        g = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.3" fill="rgba(106,194,198,0.22)" stroke="#6ac2c6" stroke-width="1.05"/>` +
+          `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.75" fill="#d8f3f4"/>`;
+      } else if (b.kind === 'question') {
         g = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#1e1e1c" stroke="${col}" stroke-width="1.35"/>`;
       } else if (b.kind === 'pivot') {
         const d = 3.5;
@@ -171,7 +174,17 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
           ? l.overviewStageFootStats
           : (g, p) => (l.zh ? `${g} 个阶段 · ${p} 处关键转向` : `${g} stages · ${p} pivots`));
 
+    const goalIds = Array.isArray(boardVm.goalCardIds) ? boardVm.goalCardIds.filter(Boolean) : [];
     const quickBtns = [];
+    if (goalIds.length > 0) {
+      quickBtns.push(
+        `<button type="button" class="board-hud-chip is-goal" data-board-cmd="focus-goal" title="${escapeHtml(l.locateGoalTip || (l.zh ? '定位用户提出的目标卡片' : 'Jump to user-stated goal card'))}">` +
+          `<span aria-hidden="true">◎</span>` +
+          `<span>${escapeHtml(l.locateGoal || (l.zh ? '目标' : 'Goal'))}</span>` +
+          (goalIds.length > 1 ? `<span class="board-loc-cnt">${goalIds.length}</span>` : '') +
+        `</button>`
+      );
+    }
     if (blocks.length > 0) {
       quickBtns.push(
         `<button type="button" class="board-hud-chip is-current${isLive ? ' is-live' : ''}" data-board-cmd="focus-current" title="${escapeHtml(l.locateCurrentTip)}">` +
@@ -226,6 +239,13 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
             })
           : { pivotsByBlockId: new Map(), unmappedPivots: pivots, groupsWithPivotsCount: 0, effectiveFilter: 'all', visibleGroups: groups };
 
+      const goalBannerText = String((boardVm && boardVm.goal) || '').trim();
+      const goalBannerHtml = goalBannerText
+        ? `<button type="button" class="board-ov-goal" data-pivot-node="${escapeHtml(boardVm.goalCardId || '')}">` +
+            `<span class="board-ov-goal-label">◎ ${escapeHtml(isGlobal ? (l.globalGoalLabel || (l.zh ? '全局目标' : 'Overarching goal')) : (l.sessionGoalLabel || (l.zh ? '本场目标' : 'Session goal')))}</span>` +
+            `<span class="board-ov-goal-text">${escapeHtml(goalBannerText)}</span>` +
+          `</button>`
+        : '';
       let upperHtml = '';
       if (hasRealContent) {
         const staleBadge = isGlobal && boardVm.synthesisStale && l.globalSynthesisStale
@@ -256,13 +276,13 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
               }).join('') +
             `</div>`
           : '';
-        upperHtml = headHtml + narrHtml + unmappedHtml;
+        upperHtml = headHtml + goalBannerHtml + narrHtml + unmappedHtml;
       } else {
         upperHtml =
           `<div class="board-ov-subbar is-top">` +
             `<span class="board-ov-subbar-label">${escapeHtml(`${sectionLabel} · ${groups.length}`)}</span>` +
             `<button type="button" class="board-pivot-close" data-pivot-toggle="1" aria-label="${escapeHtml(l.collapse)}">×</button>` +
-          `</div>`;
+          `</div>` + goalBannerHtml;
       }
 
       const subbarHtml = hasRealContent && groups.length > 0
@@ -287,6 +307,12 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
         if (g.activeCount > 0) statParts.push(l.statusActiveCount(g.activeCount));
         if (g.openCount > 0) statParts.push(l.statusOpenCount(g.openCount));
         const isCur = g.blockId === curBlkId;
+        const distinctGoal = engine && typeof engine.getDistinctBlockGoal === 'function'
+          ? engine.getDistinctBlockGoal(g)
+          : '';
+        const inlineGoalHtml = distinctGoal
+          ? `<button type="button" class="board-sw-inline-goal" data-pivot-node="${escapeHtml(g.goalCardId || '')}" title="${escapeHtml(`${l.goalLabel || '目标'}: ${distinctGoal}`)}">◎ ${escapeHtml(distinctGoal)}</button>`
+          : '';
         const rowPivots = pivotsByBlockId.get(g.blockId) || [];
         const inlinePivotsHtml = rowPivots.map((p) => {
           const arrowText = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
@@ -313,6 +339,7 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
           `  <div class="board-switcher-meta">`,
           `    <div class="board-switcher-title">${escapeHtml(title)}</div>`,
           `    <div class="board-switcher-sub">${subHtml}</div>`,
+          inlineGoalHtml,
           inlinePivotsHtml,
           `  </div>`,
           drillBtn,
@@ -427,6 +454,9 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     if (isGlobal && card.sourceSessionTitle) {
       metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.zh ? '会话' : 'Chat')}</span><span class="board-insp-val">${escapeHtml(card.sourceSessionTitle)}</span></div>`);
     }
+    if (card.stepKind === 'goal' && card.goalPrompt && card.goalPrompt !== card.title) {
+      metaRows.push(`<div class="board-insp-line is-goal"><span class="board-insp-key">${escapeHtml(l.goalRawLabel || (l.zh ? '目标原文' : 'Original goal'))}</span><span class="board-insp-val">${escapeHtml(card.goalPrompt)}</span></div>`);
+    }
     if (card.conclusion) {
       metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.concLabel)}</span><span class="board-insp-val">${escapeHtml(card.conclusion)}</span></div>`);
     }
@@ -516,8 +546,11 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
         formatTurn,
         isZh: Boolean(l.zh)
       });
+      const distinctGoal = engine && typeof engine.getDistinctBlockGoal === 'function'
+        ? engine.getDistinctBlockGoal(g)
+        : '';
       return [
-        `<div class="board-rail-item${isCur ? ' is-current' : ''}" data-board-rail-item="${escapeHtml(g.blockId)}" data-board-focus-block="${escapeHtml(g.blockId)}" data-rail-title="${escapeHtml(title)}" data-rail-ws="${escapeHtml(wsLabel)}" data-rail-sub="${escapeHtml(subParts.join(' · '))}" role="button" tabindex="0">`,
+        `<div class="board-rail-item${isCur ? ' is-current' : ''}" data-board-rail-item="${escapeHtml(g.blockId)}" data-board-focus-block="${escapeHtml(g.blockId)}" data-rail-title="${escapeHtml(title)}" data-rail-ws="${escapeHtml(wsLabel)}" data-rail-goal="${escapeHtml(distinctGoal)}" data-rail-sub="${escapeHtml(subParts.join(' · '))}" role="button" tabindex="0">`,
         `  <div class="board-switcher-thumb"${thumbTip ? ` title="${escapeHtml(thumbTip)}"` : ''}>${thumbSvg}</div>`,
         `</div>`
       ].join('');

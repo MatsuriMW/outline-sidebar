@@ -126,6 +126,11 @@
         --dsh-ol-hud-red-bg: rgba(220, 130, 126, 0.14);
         --dsh-ol-hud-red-bg-hover: rgba(220, 130, 126, 0.22);
         --dsh-ol-hud-red-border: rgba(220, 130, 126, 0.30);
+        --dsh-ol-hud-teal: #9be0e3;
+        --dsh-ol-hud-teal-solid: #6ac2c6;
+        --dsh-ol-hud-teal-bg: rgba(106, 194, 198, 0.14);
+        --dsh-ol-hud-teal-bg-hover: rgba(106, 194, 198, 0.24);
+        --dsh-ol-hud-teal-border: rgba(106, 194, 198, 0.36);
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -561,6 +566,7 @@
         --dsh-ol-b-red: #b24c4a; --dsh-ol-b-red-tint: rgba(178, 76, 74, 0.075); --dsh-ol-b-red-border: rgba(178, 76, 74, 0.30);
         --dsh-ol-b-violet: #6c5b93; --dsh-ol-b-violet-tint: rgba(108, 91, 147, 0.075); --dsh-ol-b-violet-border: rgba(108, 91, 147, 0.28);
         --dsh-ol-b-yellow: #8c7023; --dsh-ol-b-yellow-tint: rgba(166, 134, 42, 0.085); --dsh-ol-b-yellow-border: rgba(166, 134, 42, 0.34);
+        --dsh-ol-b-teal: #1f6b70; --dsh-ol-b-teal-tint: rgba(31, 107, 112, 0.09); --dsh-ol-b-teal-border: rgba(31, 107, 112, 0.34);
       }
       @media (prefers-color-scheme: dark) {
         html:not([data-theme="light"]):not(.light) .dsh-outline-root:not([data-force-theme="light"]) {
@@ -574,6 +580,7 @@
           --dsh-ol-b-red: #dc827e; --dsh-ol-b-red-tint: rgba(220, 130, 126, 0.10); --dsh-ol-b-red-border: rgba(220, 130, 126, 0.36);
           --dsh-ol-b-violet: #a796ce; --dsh-ol-b-violet-tint: rgba(167, 150, 206, 0.09); --dsh-ol-b-violet-border: rgba(167, 150, 206, 0.32);
           --dsh-ol-b-yellow: #cfb35f; --dsh-ol-b-yellow-tint: rgba(207, 179, 95, 0.10); --dsh-ol-b-yellow-border: rgba(207, 179, 95, 0.36);
+          --dsh-ol-b-teal: #6ac2c6; --dsh-ol-b-teal-tint: rgba(106, 194, 198, 0.12); --dsh-ol-b-teal-border: rgba(106, 194, 198, 0.40);
         }
       }
       html[data-theme="dark"] .dsh-outline-root:not([data-force-theme="light"]),
@@ -590,6 +597,7 @@
         --dsh-ol-b-red: #dc827e; --dsh-ol-b-red-tint: rgba(220, 130, 126, 0.10); --dsh-ol-b-red-border: rgba(220, 130, 126, 0.36);
         --dsh-ol-b-violet: #a796ce; --dsh-ol-b-violet-tint: rgba(167, 150, 206, 0.09); --dsh-ol-b-violet-border: rgba(167, 150, 206, 0.32);
         --dsh-ol-b-yellow: #cfb35f; --dsh-ol-b-yellow-tint: rgba(207, 179, 95, 0.10); --dsh-ol-b-yellow-border: rgba(207, 179, 95, 0.36);
+        --dsh-ol-b-teal: #6ac2c6; --dsh-ol-b-teal-tint: rgba(106, 194, 198, 0.12); --dsh-ol-b-teal-border: rgba(106, 194, 198, 0.40);
       }
       .dsh-ol-viewtoggle { display: inline-flex; align-items: center; flex-shrink: 0; border: 1px solid var(--dsh-ol-border-strong); border-radius: 6px; padding: 1px; background: var(--dsh-ol-elevated); gap: 1px; }
       .dsh-ol-viewbtn { border: none; background: transparent; color: var(--dsh-ol-sec); font-family: inherit; font-size: var(--dsh-ol-fs-xs); line-height: 1; height: 20px; padding: 0 7px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease; }
@@ -676,6 +684,8 @@
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-btitle { font-size: clamp(13px, calc(11px / var(--board-zoom, 0.78)), 15px); font-weight: var(--dsh-ol-fw-bold); line-height: 1.25; white-space: normal; overflow: visible; text-wrap: balance; }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-bws { font-size: clamp(10px, calc(9px / var(--board-zoom, 0.78)), 12px); line-height: 1.28; }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card { padding: 7px 10px 6px 11px; border-left: 3px solid var(--card-st-color, var(--blk-fg, var(--dsh-ol-border-strong))); }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card.goal-card { border-left-color: var(--dsh-ol-b-teal); }
+      .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card.goal-card .dsh-ol-board-chead .dsh-ol-b-pill { display: inline-flex; }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-card.selected { border-left-color: var(--dsh-ol-warn); }
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-chead .dsh-ol-b-pill,
       .dsh-ol-board-vp.zoom-mid .dsh-ol-board-tailtag,
@@ -693,6 +703,7 @@
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:not(.collapsed) .dsh-ol-board-bhead { height: auto; min-height: 36px; align-items: center; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk.global:not(.collapsed) .dsh-ol-board-bhead { min-height: 22px; align-items: flex-start; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bws { margin-top: 2px; font-size: clamp(11px, calc(8.5px / var(--board-zoom, 0.6)), 13px); line-height: 1.25; }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bgoal,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-bidx,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-b-pill,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-brange,
@@ -703,6 +714,7 @@
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-blk:hover .dsh-ol-board-bfold { display: inline-flex; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-btitle { white-space: normal; display: block; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: clamp(14px, calc(10.5px / var(--board-zoom, 0.6)), 17px); font-weight: var(--dsh-ol-fw-bold); line-height: 1.22; letter-spacing: var(--dsh-ol-ls-heading); text-wrap: balance; }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card { padding: 6px 11px 6px 12px; justify-content: center; border-left: 4px solid var(--card-st-color, var(--blk-fg, var(--dsh-ol-border-strong))); }
+      .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.goal-card:not(.selected) { border-left: 4px solid var(--dsh-ol-b-teal); background: color-mix(in srgb, var(--dsh-ol-bg) 89%, var(--dsh-ol-b-teal-tint)); }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-card.selected { border-left-color: var(--dsh-ol-warn); }
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-chead,
       .dsh-ol-board-vp.zoom-overview .dsh-ol-board-cconc,
@@ -740,6 +752,7 @@
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card.short-card .dsh-ol-board-ctitle,
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card.compact .dsh-ol-board-ctitle,
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-card.mini-branch .dsh-ol-board-ctitle { display: block; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: clamp(14px, calc(8.5px / var(--board-zoom, 0.43)), 18px); line-height: 1.18; }
+      .dsh-ol-board-vp.zoom-macro .dsh-ol-board-bgoal,
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-cdc,
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-elabel:not(.active):not(.hover-lineage) { display: none; }
       .dsh-ol-board-vp.zoom-macro .dsh-ol-board-osec.osec-open { display: none; }
@@ -826,11 +839,18 @@
       .dsh-ol-c-red { --blk-fg: var(--dsh-ol-b-red); --blk-tint: var(--dsh-ol-b-red-tint); --blk-border: var(--dsh-ol-b-red-border); }
       .dsh-ol-c-violet { --blk-fg: var(--dsh-ol-b-violet); --blk-tint: var(--dsh-ol-b-violet-tint); --blk-border: var(--dsh-ol-b-violet-border); }
       .dsh-ol-c-yellow { --blk-fg: var(--dsh-ol-b-yellow); --blk-tint: var(--dsh-ol-b-yellow-tint); --blk-border: var(--dsh-ol-b-yellow-border); }
+      .dsh-ol-c-teal { --blk-fg: var(--dsh-ol-b-teal); --blk-tint: var(--dsh-ol-b-teal-tint); --blk-border: var(--dsh-ol-b-teal-border); }
+      .dsh-ol-b-pill.dsh-ol-c-teal { background: var(--dsh-ol-b-teal-tint); border-color: var(--dsh-ol-b-teal-border); color: var(--dsh-ol-b-teal); font-weight: var(--dsh-ol-fw-semibold); }
+      .dsh-ol-board-bgoal { pointer-events: auto; margin-top: 5px; width: 100%; border: 1px solid var(--dsh-ol-b-teal-border); border-left: 2.5px solid var(--dsh-ol-b-teal); border-radius: 6px; background: var(--dsh-ol-b-teal-tint); color: var(--dsh-ol-b-teal); padding: 3px 7px; display: flex; align-items: baseline; gap: 4px; font-family: inherit; font-size: var(--dsh-ol-fs-2xs); line-height: 1.35; text-align: left; cursor: pointer; }
+      .dsh-ol-board-bgoal:hover { background: color-mix(in srgb, var(--dsh-ol-bg) 60%, var(--dsh-ol-b-teal-tint)); }
+      .dsh-ol-board-bgoal-txt { min-width: 0; flex: 1; color: var(--dsh-ol-conc); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-board-cards { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
       .dsh-ol-board-cards > * { pointer-events: auto; }
       .dsh-ol-board-card { position: absolute; border-radius: 8px; border: 1px solid var(--dsh-ol-border-strong); background: var(--dsh-ol-bg); padding: 8px 10px 7px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.045); transition: opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
       .dsh-ol-board-card:hover { border-color: var(--blk-border, var(--dsh-ol-muted)); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
       .dsh-ol-board-card.branch { border-style: dashed; border-color: var(--dsh-ol-b-blue-border); }
+      .dsh-ol-board-card.goal-card { border-color: var(--dsh-ol-b-teal-border); border-left: 3px solid var(--dsh-ol-b-teal); background: color-mix(in srgb, var(--dsh-ol-bg) 93%, var(--dsh-ol-b-teal-tint)); }
+      .dsh-ol-board-card.goal-card:hover { border-color: var(--dsh-ol-b-teal); }
       .dsh-ol-board-card.tail, .dsh-ol-board-card.stale { border-color: var(--dsh-ol-warn-border); }
       .dsh-ol-board-card.tail { border-style: dashed; }
       .dsh-ol-board-card.selected { border-color: var(--dsh-ol-warn); box-shadow: 0 0 0 1.5px var(--dsh-ol-warn), 0 4px 14px rgba(0,0,0,0.10); z-index: 6; }
@@ -900,6 +920,8 @@
       .dsh-ol-board-hudchip.pivots.open { background: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 20%, transparent); border-color: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 48%, transparent); color: var(--dsh-ol-hud-amber-strong); }
       .dsh-ol-board-hudchip.outcome { background: var(--dsh-ol-hud-green-bg); border-color: var(--dsh-ol-hud-green-border); color: var(--dsh-ol-hud-green); }
       .dsh-ol-board-hudchip.outcome:hover { background: var(--dsh-ol-hud-green-bg-hover); }
+      .dsh-ol-board-hudchip.goal { background: var(--dsh-ol-hud-teal-bg); border-color: var(--dsh-ol-hud-teal-border); color: var(--dsh-ol-hud-teal); }
+      .dsh-ol-board-hudchip.goal:hover { background: var(--dsh-ol-hud-teal-bg-hover); }
       .dsh-ol-board-dpill { padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--dsh-ol-hud-border-strong); background: var(--dsh-ol-hud-pill-bg); color: var(--dsh-ol-hud-ink-secondary); font-size: var(--dsh-ol-fs-2xs); white-space: normal; text-align: center; max-width: 100%; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
       .dsh-ol-board-swpop { width: 100%; max-width: 680px; max-height: min(520px, 58vh); display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); overflow: hidden; }
       .dsh-ol-board-ovhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--dsh-ol-hud-border-subtle); flex-shrink: 0; }
@@ -911,6 +933,10 @@
       .dsh-ol-board-ovclose { width: 24px; height: 24px; border: none; background: transparent; color: var(--dsh-ol-hud-ink-faint); border-radius: 7px; cursor: pointer; font-size: var(--dsh-ol-fs-lg); line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
       .dsh-ol-board-ovclose:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
       .dsh-ol-board-ovnarr { padding: 10px 12px 11px; flex-shrink: 0; }
+      .dsh-ol-board-ovgoal { margin: 8px 12px 2px; padding: 7px 10px; border: 1px solid var(--dsh-ol-hud-teal-border); border-left: 2.5px solid var(--dsh-ol-hud-teal-solid); border-radius: 9px; background: var(--dsh-ol-hud-teal-bg); color: var(--dsh-ol-hud-ink); font-family: inherit; display: flex; align-items: baseline; gap: 7px; text-align: left; cursor: pointer; flex-shrink: 0; }
+      .dsh-ol-board-ovgoal:hover { background: var(--dsh-ol-hud-teal-bg-hover); }
+      .dsh-ol-board-ovgoal-lbl { flex-shrink: 0; font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-teal); letter-spacing: var(--dsh-ol-ls-label); }
+      .dsh-ol-board-ovgoal-txt { flex: 1; min-width: 0; font-size: var(--dsh-ol-fs-xs); line-height: 1.45; color: var(--dsh-ol-hud-ink-strong); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-board-ovsum { margin: 0; font-size: var(--dsh-ol-fs-sm); line-height: 1.6; color: var(--dsh-ol-hud-ink-secondary); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-board-ovunmap { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 10px; flex-shrink: 0; }
       .dsh-ol-board-ovsub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px 6px; border-top: 1px solid var(--dsh-ol-hud-border-subtle); flex-shrink: 0; }
@@ -939,6 +965,8 @@
       .dsh-ol-board-ipivot { margin-top: 3px; width: 100%; border: 1px solid var(--dsh-ol-hud-amber-border); border-left: 2px solid var(--dsh-ol-hud-amber-bar); background: var(--dsh-ol-hud-amber-bg); color: var(--dsh-ol-hud-amber); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: var(--dsh-ol-fs-xs); line-height: 1.45; text-align: left; cursor: pointer; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
       .dsh-ol-board-ipivot:hover { background: var(--dsh-ol-hud-amber-bg-hover); border-color: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 42%, transparent); }
       .dsh-ol-board-ipivot.active { background: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 24%, transparent); border-color: color-mix(in srgb, var(--dsh-ol-hud-amber-bar) 56%, transparent); color: var(--dsh-ol-hud-amber-strong); }
+      .dsh-ol-board-igoal { margin-top: 2px; width: 100%; border: 1px solid var(--dsh-ol-hud-teal-border); border-left: 2px solid var(--dsh-ol-hud-teal-solid); background: var(--dsh-ol-hud-teal-bg); color: var(--dsh-ol-hud-teal); border-radius: 7px; padding: 3px 8px; font-family: inherit; font-size: var(--dsh-ol-fs-xs); line-height: 1.4; text-align: left; cursor: pointer; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-board-igoal:hover { background: var(--dsh-ol-hud-teal-bg-hover); }
       .dsh-ol-board-swfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--dsh-ol-hud-border-subtle); background: var(--dsh-ol-hud-foot-bg); flex-shrink: 0; }
       .dsh-ol-board-swfbtn { border: 1px solid var(--dsh-ol-hud-border-chip); background: var(--dsh-ol-hud-surface-subtle); color: var(--dsh-ol-hud-ink-body); border-radius: 7px; height: 24px; padding: 0 10px; font-family: inherit; font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-medium); cursor: pointer; white-space: nowrap; }
       .dsh-ol-board-swfbtn:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
@@ -960,6 +988,7 @@
       .dsh-ol-board-rtip { position: absolute; left: calc(100% + 8px); top: 32px; z-index: 30; max-width: 240px; width: max-content; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); pointer-events: none; }
       .dsh-ol-board-rtiptitle { font-size: var(--dsh-ol-fs-xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-ink); line-height: 1.35; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-board-rtipws { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-hud-ink-secondary); line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+      .dsh-ol-board-rtipgoal { font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-hud-teal); line-height: 1.35; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
       .dsh-ol-board-rtipsub { font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-hud-ink-faint); line-height: 1.3; }
       .dsh-ol-board-dhandle { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 44px; height: 13px; border: none; padding: 0 0 5px; background: transparent; z-index: 13; display: inline-flex; align-items: flex-end; justify-content: center; cursor: pointer; transition: opacity 0.18s ease; }
       .dsh-ol-board-dhpill { width: 36px; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--dsh-ol-text) 28%, transparent); transition: background 0.14s ease, transform 0.18s ease; }
@@ -987,6 +1016,7 @@
       .dsh-ol-board-tick.attention { background: var(--dsh-ol-hud-red-solid); }
       .dsh-ol-board-tick.active { background: var(--dsh-ol-hud-blue-solid); }
       .dsh-ol-board-tick.pivot { background: var(--dsh-ol-hud-amber-bar); }
+      .dsh-ol-board-tick.goal { background: var(--dsh-ol-hud-teal-solid); height: 14px; }
       .dsh-ol-board-tick.hover { height: 17px; width: 3px; }
       .dsh-ol-board-tick.sel { height: 20px; width: 3.5px; background: var(--dsh-ol-hud-ink); box-shadow: 0 0 0 1px var(--dsh-ol-hud-border-strong); }
       .dsh-ol-board-dcount { border: none; background: transparent; color: var(--dsh-ol-hud-ink-body); font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); padding: 0 4px; height: 22px; border-radius: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
@@ -1025,6 +1055,7 @@
       .dsh-ol-board-iline { display: flex; align-items: baseline; gap: 6px; font-size: var(--dsh-ol-fs-xs); line-height: 1.45; color: var(--dsh-ol-sec); }
       .dsh-ol-board-ikey { flex-shrink: 0; font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); letter-spacing: var(--dsh-ol-ls-label); color: var(--dsh-ol-muted); min-width: 48px; }
       .dsh-ol-board-iline.why .dsh-ol-board-ikey { color: var(--dsh-ol-b-orange); }
+      .dsh-ol-board-iline.goal .dsh-ol-board-ikey { color: var(--dsh-ol-b-teal); }
       .dsh-ol-board-ival { min-width: 0; flex: 1; color: var(--dsh-ol-conc); line-height: var(--dsh-ol-lh-relaxed); overflow-wrap: break-word; text-wrap: pretty; max-width: var(--dsh-ol-measure-prose); }
       .dsh-ol-board-iacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 2px; }
       .dsh-ol-board-ibtn { height: 22px; padding: 0 8px; border: 1px solid var(--dsh-ol-border-strong); border-radius: 5px; background: var(--dsh-ol-elevated); color: var(--dsh-ol-sec); font-family: inherit; font-size: var(--dsh-ol-fs-xs); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -1069,6 +1100,9 @@
       .dsh-ol-board-oitem { border: none; background: transparent; padding: 1px 4px; border-radius: 4px; text-align: left; font-family: inherit; font-size: var(--dsh-ol-fs-xs); line-height: 1.35; color: var(--dsh-ol-conc); display: flex; align-items: baseline; gap: 5px; cursor: pointer; }
       .dsh-ol-board-oitem:hover { background: var(--dsh-ol-hover); }
       .dsh-ol-board-oitem.open { color: var(--dsh-ol-warn); }
+      .dsh-ol-board-osec.osec-goal .dsh-ol-board-osect { color: var(--dsh-ol-b-teal); font-weight: var(--dsh-ol-fw-semibold); }
+      .dsh-ol-board-oitem.goal { color: var(--dsh-ol-text); background: var(--dsh-ol-b-teal-tint); border-left: 2.5px solid var(--dsh-ol-b-teal); padding: 3px 6px; }
+      .dsh-ol-board-oitem.goal:hover { background: color-mix(in srgb, var(--dsh-ol-bg) 60%, var(--dsh-ol-b-teal-tint)); }
       .dsh-ol-board-oturn { font-family: var(--dsh-ol-font-mono); font-size: var(--dsh-ol-fs-2xs); color: var(--dsh-ol-muted); flex-shrink: 0; }
       .dsh-ol-board-otext { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; min-width: 0; }
       .dsh-ol-board-ochips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -1388,6 +1422,13 @@
         boardRailExpandTip: "展开总览",
         boardTopRevealTip: "悬停或点击唤出顶部工具条",
         boardDockRevealTip: "悬停或点击唤出底部工具条",
+        boardGoalLabel: "目标",
+        boardSessionGoalLabel: "本场目标",
+        boardGlobalGoalLabel: "全局目标",
+        boardLocateGoal: "目标",
+        boardLocateGoalTip: "定位用户提出的目标卡片",
+        boardOutcomeGoal: "原始目标",
+        boardGoalRawLabel: "目标原文",
         langBtnLabel: "中",
         langAutoTip: "界面语言：自动（当前中文）· 点击切换",
         langLockedTip: "界面语言：已锁定中文 · 点击切换",
@@ -1709,6 +1750,13 @@
         boardRailExpandTip: "Expand overview",
         boardTopRevealTip: "Hover or click to show top toolbar",
         boardDockRevealTip: "Hover or click to show toolbar",
+        boardGoalLabel: "Goal",
+        boardSessionGoalLabel: "Session goal",
+        boardGlobalGoalLabel: "Overarching goal",
+        boardLocateGoal: "Goal",
+        boardLocateGoalTip: "Jump to user-stated goal card",
+        boardOutcomeGoal: "Original goal",
+        boardGoalRawLabel: "Original goal",
         langBtnLabel: "EN",
         langAutoTip: "Language: Auto (English) · Click to switch",
         langLockedTip: "Language: English (locked) · Click to switch",
@@ -3926,6 +3974,20 @@
       return clamp(Math.ceil(units * 6.2 + 16), 44, 114);
     }
 
+    function getDistinctBlockGoal(blk) {
+      if (!blk || typeof blk !== 'object') return '';
+      const goal = String(blk.goal || '').replace(/\s+/g, ' ').trim();
+      if (!goal) return '';
+      const norm = (s) => String(s || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+      const ng = norm(goal);
+      if (!ng) return '';
+      const nt = norm(blk.title || '');
+      if (!nt) return goal;
+      if (ng === nt) return '';
+      if (nt.length >= 8 && (ng.startsWith(nt) || nt.startsWith(ng))) return '';
+      return goal;
+    }
+
     function estimateBlockPadTop(blk, isGlobal) {
       const title = String((blk && blk.title) || '').trim();
       const hasSummary = Boolean(blk && blk.summary);
@@ -3934,7 +3996,9 @@
         const detailLines = Math.max(1, estimateWrappedLines(title, 24, 6));
         const wsDetailLines = wsText ? estimateWrappedLines(wsText, 22, 3) : 0;
         const subbarDetailH = wsText ? Math.max(24, 6 + wsDetailLines * 15) : 24;
-        const detailPad = 12 + detailLines * 19 + subbarDetailH + 6;
+        const distinctGoal = getDistinctBlockGoal(blk);
+        const goalDetailH = distinctGoal ? 6 + estimateWrappedLines(`◎ ${distinctGoal}`, 24, 8) * 16 + 4 : 0;
+        const detailPad = 12 + detailLines * 19 + subbarDetailH + goalDetailH + 6;
         const macroLines = Math.max(1, estimateWrappedLines(title, 20, 6));
         const wsMacroLines = wsText ? estimateWrappedLines(wsText, 24, 3) : 0;
         const macroPad = 14 + macroLines * 25 + (wsText ? 8 + wsMacroLines * 19 : 0);
@@ -4192,6 +4256,9 @@
       const availW = Math.max(180, (Number(outW) || BLOCK_W) - 24);
       const itemUnits = Math.max(16, Math.floor((availW - 20) / 9.5));
       let h = 44; // Header + padding
+      if (outcome.goal) {
+        h += 22 + Math.max(1, estimateWrappedLines(outcome.goal, itemUnits, 4)) * 21 + 6;
+      }
       if (Array.isArray(outcome.decisions) && outcome.decisions.length > 0) {
         h += 22;
         for (const d of outcome.decisions.slice(0, 6)) {
@@ -5167,6 +5234,8 @@
       const title = String(sessionTitle || exp.outcomeTitle).trim();
       const outcome = boardVm && boardVm.outcome;
       const lines = [`# ${title}`];
+      const goalText = String((boardVm && boardVm.goal) || (outcome && outcome.goal) || '').trim();
+      if (goalText) lines.push('', `## ${zh ? '核心目标' : 'Original Goal'}`, '', goalText);
       if (boardVm && boardVm.summary) lines.push('', boardVm.summary);
 
       if (boardVm && Array.isArray(boardVm.pivots) && boardVm.pivots.length > 0) {
@@ -5325,6 +5394,7 @@
         why: String(card.why || ''),
         effectiveStatus: String(card.effectiveStatus || card.status || 'TODO').toUpperCase(),
         stepKind: String(card.stepKind || ''),
+        isGoal: card.stepKind === 'goal',
         stepColorKey: String(card.stepColorKey || 'gray'),
         isStale: Boolean(card.isStale),
         verifiedByCommand: Boolean(card.verifiedByCommand),
@@ -5418,11 +5488,12 @@
           const cid = String(c.id || '');
           const isPivot = c.stepKind === 'pivot' || pivotNodeIds.has(cid) || flowPivotIds.has(cid) || c === fallbackPivotCard;
           const isBlocker = tone === 'attention' || c.stepKind === 'blocker';
+          const isGoal = c.stepKind === 'goal';
           const isDecision =
             c.stepKind === 'decision' ||
             (Array.isArray(c.decisionChoices) && c.decisionChoices.some((dc) => dc && dc.chosen));
           const isQuestion = c.stepKind === 'question' || c.stepKind === 'hypothesis' || (Boolean(c.question) && !c.conclusion);
-          const kind = isBlocker ? 'blocker' : isPivot ? 'pivot' : isDecision ? 'decision' : isQuestion ? 'question' : 'dot';
+          const kind = isBlocker ? 'blocker' : isPivot ? 'pivot' : isGoal ? 'goal' : isDecision ? 'decision' : isQuestion ? 'question' : 'dot';
           const branch = Boolean(c.isBranch || (Array.isArray(c.subagents) && c.subagents.length > 0));
           return {
             cardId: cid,
@@ -5436,6 +5507,7 @@
         let sampledBeats = rawBeats;
         if (rawBeats.length > 7) {
           const score = (b) => {
+            if (b.kind === 'goal') return 5;
             if (b.kind === 'pivot') return 4;
             if (b.kind === 'blocker') return 3;
             if (b.kind === 'decision') return 2;
@@ -5452,9 +5524,11 @@
         let baseY = 0.56;
         let pivotSeen = 0;
         const beats = sampledBeats.length > 0
-          ? sampledBeats.map((b) => {
+          ? sampledBeats.map((b, bIdx) => {
               let y = baseY;
-              if (b.kind === 'pivot') {
+              if (b.kind === 'goal') {
+                y = bIdx === 0 ? 0.36 : 0.26;
+              } else if (b.kind === 'pivot') {
                 pivotSeen += 1;
                 y = pivotSeen % 2 === 1 ? 0.26 : 0.44;
                 baseY = pivotSeen % 2 === 1 ? 0.34 : 0.48;
@@ -5500,10 +5574,15 @@
             tone: classifyCardTone(c)
           }));
         }
+        const goalCard = stepCards.find((c) => c && c.stepKind === 'goal') || null;
+        const groupGoal = String(vmBlk.goal || (goalCard && goalCard.title) || '').trim();
+        const groupGoalCardId = String(vmBlk.goalCardId || (goalCard && goalCard.id) || '');
         return {
           blockId: String(blk.id),
           index,
           title: String(blk.title || ''),
+          goal: groupGoal,
+          goalCardId: groupGoalCardId,
           phase: String(blk.phase || ''),
           colorKey: String(blk.colorKey || 'gray'),
           isActive: Boolean(blk.isActive),
@@ -5532,7 +5611,7 @@
       return groups;
     }
 
-    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
+    return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, isPointOnBoardContent, isHostFullscreenLike, getDistinctBlockGoal, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
     })();
 
     // Zero-import pure view-model & sparkline geometry helpers for the dark frosted Board HUD.
@@ -5543,6 +5622,7 @@
       active: '#80a9d8',
       ok: '#7eb598',
       pivot: '#e2a86b',
+      goal: '#6ac2c6',
       question: '#9fb3c8',
       neutral: 'rgba(244,243,238,0.56)'
     };
@@ -5616,6 +5696,7 @@
       if (!beat) return HUD_TONE_COLORS.neutral;
       if (beat.kind === 'pivot') return HUD_TONE_COLORS.pivot;
       if (beat.kind === 'blocker' || beat.tone === 'attention') return HUD_TONE_COLORS.attention;
+      if (beat.kind === 'goal') return HUD_TONE_COLORS.goal;
       if (beat.tone === 'active') return HUD_TONE_COLORS.active;
       if (beat.tone === 'ok') return HUD_TONE_COLORS.ok;
       if (beat.kind === 'question') return HUD_TONE_COLORS.question;
@@ -5623,6 +5704,7 @@
     }
 
     function getBeatKindLabel(kind, isZh) {
+      if (kind === 'goal') return isZh ? '目标' : 'Goal';
       if (kind === 'pivot') return isZh ? '转向' : 'Pivot';
       if (kind === 'blocker') return isZh ? '阻塞' : 'Blocker';
       if (kind === 'decision') return isZh ? '定论' : 'Decision';
@@ -5684,6 +5766,9 @@
       const blockerCount = beats.filter((b) => b && b.kind === 'blocker').length;
       const hasBranch = beats.some((b) => b && b.branch);
       const parts = [];
+      if (group && group.goal) {
+        parts.push(`${isZh ? '目标' : 'Goal'}: ${String(group.goal).replace(/\s+/g, ' ').trim().slice(0, 48)}`);
+      }
       if (group && group.depthLabel) parts.push(String(group.depthLabel));
       if (pivotCount > 0) parts.push(isZh ? `${pivotCount} 转向` : `${pivotCount} pivot${pivotCount > 1 ? 's' : ''}`);
       if (blockerCount > 0) parts.push(isZh ? `${blockerCount} 阻塞` : `${blockerCount} blocked`);
@@ -6317,6 +6402,7 @@
       const lastFocusedBlockIdRef = useRef(null);
       const attentionIdxRef = useRef(0);
       const pivotIdxRef = useRef(0);
+      const goalIdxRef = useRef(0);
       const camAnimTimerRef = useRef(null);
       const pulseTimerRef = useRef(null);
       camRef.current = cam;
@@ -6498,6 +6584,7 @@
         lastFocusedBlockIdRef.current = null;
         attentionIdxRef.current = 0;
         pivotIdxRef.current = 0;
+        goalIdxRef.current = 0;
         setPulseTarget({ blockId: null, cardId: null });
       }, [sessionId, stopCamAnim]);
 
@@ -6692,7 +6779,7 @@
       const handlePointerDown = (e) => {
         if (e.button !== 0) return;
         stopCamAnim();
-        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-dhandle, .dsh-ol-board-thandle, .dsh-ol-board-lrail, .dsh-ol-board-hudbar, .dsh-ol-board-cmdbar, .dsh-ol-board-swpop, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-ocopy')) return;
+        if (e.target && e.target.closest && e.target.closest('.dsh-ol-board-ctrls, .dsh-ol-board-dockwrap, .dsh-ol-board-dhandle, .dsh-ol-board-thandle, .dsh-ol-board-lrail, .dsh-ol-board-hudbar, .dsh-ol-board-cmdbar, .dsh-ol-board-swpop, .dsh-ol-board-bcopy, .dsh-ol-board-bfold, .dsh-ol-board-bgoal, .dsh-ol-board-ocopy')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-dsh-board-card], .dsh-ol-board-fpill, .dsh-ol-board-bcluster, .dsh-ol-board-ochip, .dsh-ol-board-oitem')
         );
@@ -7035,6 +7122,16 @@
         focusCard(targetId);
       }, [focusCard]);
 
+      const focusNextGoal = useCallback(() => {
+        const curBoard = boardRef.current;
+        const ids = (curBoard && Array.isArray(curBoard.goalCardIds) && curBoard.goalCardIds) || [];
+        if (ids.length === 0) return;
+        setOverviewSheetOpen(false);
+        const targetId = ids[goalIdxRef.current % ids.length];
+        goalIdxRef.current = (goalIdxRef.current + 1) % ids.length;
+        focusCard(targetId);
+      }, [focusCard]);
+
       const focusNextPivot = useCallback(() => {
         const curBoard = boardRef.current;
         const list = (curBoard && Array.isArray(curBoard.pivots) && curBoard.pivots) || [];
@@ -7171,6 +7268,7 @@
           fitView: () => { userAdjustedCamRef.current = false; setSelectedId(null); setOverviewSheetOpen(false); setZoomPopOpen(false); fitCamera(); },
           focusCurrent,
           focusNextAttention,
+          focusNextGoal,
           focusNextPivot,
           focusOutcome,
           focusBlock,
@@ -7181,7 +7279,7 @@
           closeInspector: () => { if (!selectedId) return false; setSelectedId(null); return true; }
         };
         return () => { boardApiRef.current = null; };
-      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, isSheetOpenNow, zoomPopOpen, selectedId]);
+      }, [boardApiRef, fitCamera, focusCurrent, focusNextAttention, focusNextGoal, focusNextPivot, focusOutcome, focusBlock, focusAdjacentBlock, stepCard, closePopovers, isSheetOpenNow, zoomPopOpen, selectedId]);
 
       const toggleCluster = (cid) => {
         setExpandedClusters((cur) => {
@@ -7206,6 +7304,7 @@
       const hasRealPivot = Boolean(summary || pivots.length > 0);
       const blocksList = (board && Array.isArray(board.blocks) && board.blocks) || [];
       const attentionIds = (board && Array.isArray(board.attentionCardIds) && board.attentionCardIds) || [];
+      const goalIds = (board && Array.isArray(board.goalCardIds) && board.goalCardIds.filter(Boolean)) || [];
       const isLive = Boolean(board && board.hasRunningTask);
       const isGlobalBoard = Boolean(board && board.boardKind === 'global');
       const isSheetOpen = isSheetOpenNow;
@@ -7254,7 +7353,12 @@
         return h('svg', { width: spark.width, height: spark.height, viewBox: `0 0 ${spark.width} ${spark.height}`, role: spark.hasInteractiveBeat ? 'group' : undefined, 'aria-hidden': spark.hasInteractiveBeat ? undefined : 'true', style: { display: 'block' } },
           spark.polyPath ? h('path', { d: spark.polyPath, fill: 'none', stroke: 'rgba(244,243,238,0.24)', strokeWidth: 1.35, strokeLinejoin: 'round', strokeLinecap: 'round' }) : null,
           spark.pts.map(({ beat: b, x, y, color: col, isSelected, tip, branchX, branchY }, j) => {
-            const nodeEl = b.kind === 'question'
+            const nodeEl = b.kind === 'goal'
+              ? h('g', null,
+                  h('circle', { cx: x, cy: y, r: 4.3, fill: 'rgba(106,194,198,0.22)', stroke: '#6ac2c6', strokeWidth: 1.05 }),
+                  h('circle', { cx: x, cy: y, r: 1.75, fill: '#d8f3f4' })
+                )
+              : b.kind === 'question'
               ? h('circle', { cx: x, cy: y, r: 2.6, fill: '#1e1e1c', stroke: col, strokeWidth: 1.35 })
               : b.kind === 'pivot'
                 ? h('polygon', { points: `${x.toFixed(1)},${(y - 3.5).toFixed(1)} ${(x + 3.5).toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${(y + 3.5).toFixed(1)} ${(x - 3.5).toFixed(1)},${y.toFixed(1)}`, fill: '#e2a86b' })
@@ -7480,7 +7584,22 @@
                       ),
                       isGlobalBlk
                         ? (globalWs ? h('div', { className: 'dsh-ol-board-bws', title: globalWs }, globalWs) : null)
-                        : (blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null)
+                        : (blk.summary ? h('div', { className: 'dsh-ol-board-bsum', title: blk.summary }, blk.summary) : null),
+                      isGlobalBlk && BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk)
+                        ? h('button', {
+                            type: 'button',
+                            className: 'dsh-ol-board-bgoal',
+                            title: `${i18n.boardGoalLabel}: ${BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk)}`,
+                            onClick: (ev) => {
+                              if (Date.now() < suppressClickUntilRef.current) return;
+                              ev.stopPropagation();
+                              if (blk.goalCardId) focusCard(blk.goalCardId);
+                            }
+                          },
+                            h('span', { 'aria-hidden': 'true', style: { flexShrink: 0, fontWeight: 600 } }, '◎'),
+                            h('span', { className: 'dsh-ol-board-bgoal-txt' }, BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(blk))
+                          )
+                        : null
                     );
                   })
                 ),
@@ -7513,9 +7632,12 @@
                       : null;
                     const dcRejText = firstDc && Array.isArray(firstDc.rejected) && firstDc.rejected[0] ? String(firstDc.rejected[0]).trim() : '';
                     const cueText = !c.isCompact && !c.isMiniBranch && !(firstDc && c.whyIsAutoDecision) ? (c.why || '') : '';
+                    const isGoalCard = c.stepKind === 'goal';
+                    const stepChipText = isGoalCard && stepLbl ? `◎ ${stepLbl}` : stepLbl;
                     const cls = [
                       'dsh-ol-board-card',
                       `dsh-ol-c-${c.stepColorKey || 'gray'}`,
+                      isGoalCard ? 'goal-card' : '',
                       c.isBranch ? 'branch' : '',
                       c.isMiniBranch ? 'mini-branch' : '',
                       c.salience === 'spine' ? 'spine' : '',
@@ -7575,7 +7697,7 @@
                           : c.turn > 0
                             ? h('span', { className: 'dsh-ol-board-cturn' }, formatTurn(c.turn))
                             : null,
-                        stepLbl ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${c.stepColorKey || 'gray'}` }, stepLbl) : null,
+                        stepChipText ? h('span', { className: `dsh-ol-b-pill dsh-ol-c-${c.stepColorKey || 'gray'}` }, stepChipText) : null,
                         h('span', { style: { flex: 1 } }),
                         c.isSuperseded ? h('span', { className: 'dsh-ol-board-suptag' }, i18n.boardSupersededTag) : null,
                         c.isTailUnrefined ? h('span', { className: 'dsh-ol-board-tailtag' }, i18n.boardTailTag) : null,
@@ -7712,6 +7834,23 @@
                               }
                             }, ICON_COPY(), h('span', null, i18n.boardCopyOutcome))
                           ),
+                          out.goal
+                            ? h('div', { className: 'dsh-ol-board-osec osec-goal' },
+                                h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeGoal),
+                                h('button', {
+                                  type: 'button',
+                                  className: 'dsh-ol-board-oitem goal',
+                                  onClick: (ev) => {
+                                    if (Date.now() < suppressClickUntilRef.current) return;
+                                    ev.stopPropagation();
+                                    if (out.goalCardId) focusCard(out.goalCardId);
+                                  }
+                                },
+                                  h('span', { className: 'dsh-ol-board-oturn', 'aria-hidden': 'true' }, '◎'),
+                                  h('span', { className: 'dsh-ol-board-otext' }, out.goal)
+                                )
+                              )
+                            : null,
                           (out.decisions || []).length > 0
                             ? h('div', { className: 'dsh-ol-board-osec osec-decisions' },
                                 h('div', { className: 'dsh-ol-board-osect' }, i18n.boardOutcomeDecisions),
@@ -7824,7 +7963,7 @@
                 const overviewTitle = isGlobalBoard ? i18n.globalEvolutionTitle : i18n.boardPivotsTitle;
                 const overviewChipLabel = isGlobalBoard ? i18n.boardOverviewEvoShort : i18n.boardPivotsTitle;
                 const sectionLabel = isGlobalBoard ? i18n.boardOverviewSessions : i18n.boardOverviewStages;
-                const hasAnyChip = blocksList.length > 0 || attentionIds.length > 0 || hasRealPivot || hasOutcome;
+                const hasAnyChip = goalIds.length > 0 || blocksList.length > 0 || attentionIds.length > 0 || hasRealPivot || hasOutcome;
                 const activeBlockFallbackId = (board && board.activeBlockId) || (blocksList.length > 0 ? blocksList[blocksList.length - 1].id : '');
                 const hasExpandedOther = blocksList.some((b) => b.id !== activeBlockFallbackId && !collapsedBlockIds.has(b.id));
                 const footHint = pivots.length > 0
@@ -7874,6 +8013,13 @@
                       hasAnyChip ? h('span', { className: 'dsh-ol-board-vdiv', 'aria-hidden': 'true' }) : null,
                       hasAnyChip
                         ? h('div', { className: 'dsh-ol-board-chips' },
+                            goalIds.length > 0
+                              ? h('button', { type: 'button', className: 'dsh-ol-board-hudchip goal', title: i18n.boardLocateGoalTip, onClick: (ev) => { ev.stopPropagation(); focusNextGoal(); } },
+                                  h('span', { 'aria-hidden': 'true' }, '◎'),
+                                  h('span', null, i18n.boardLocateGoal),
+                                  goalIds.length > 1 ? h('span', { className: 'dsh-ol-board-loccnt' }, goalIds.length) : null
+                                )
+                              : null,
                             blocksList.length > 0
                               ? h('button', { type: 'button', className: `dsh-ol-board-hudchip current${isLive ? ' live' : ''}`, title: i18n.boardLocateCurrentTip, onClick: (ev) => { ev.stopPropagation(); focusCurrent(); } },
                                   isLive ? h('span', { className: 'dsh-ol-board-livedot' }) : ICON_TARGET(),
@@ -7912,6 +8058,16 @@
                                 h('span', { className: 'dsh-ol-board-ovlbl' }, `${sectionLabel} · ${switcherGroups.length}`),
                                 h('button', { type: 'button', className: 'dsh-ol-board-ovclose', 'aria-label': i18n.boardCollapse, onClick: () => setOverviewSheetOpen(false) }, '×')
                               ),
+                          board && board.goal
+                            ? h('button', {
+                                type: 'button',
+                                className: 'dsh-ol-board-ovgoal',
+                                onClick: () => { setOverviewSheetOpen(false); if (board.goalCardId) focusCard(board.goalCardId); }
+                              },
+                                h('span', { className: 'dsh-ol-board-ovgoal-lbl' }, `◎ ${isGlobalBoard ? i18n.boardGlobalGoalLabel : i18n.boardSessionGoalLabel}`),
+                                h('span', { className: 'dsh-ol-board-ovgoal-txt' }, board.goal)
+                              )
+                            : null,
                           hasRealPivot && summary && !narrativeCollapsed
                             ? h('div', { className: 'dsh-ol-board-ovnarr' }, h('p', { className: 'dsh-ol-board-ovsum' }, summary))
                             : null,
@@ -7973,6 +8129,14 @@
                                     isGlobalBoard && g.workspaceName ? h('span', { className: 'dsh-ol-board-swsep', 'aria-hidden': 'true' }, '·') : null,
                                     h('span', null, stats.join(' · '))
                                   ),
+                                  BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(g)
+                                    ? h('button', {
+                                        type: 'button',
+                                        className: 'dsh-ol-board-igoal',
+                                        title: `${i18n.boardGoalLabel}: ${BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(g)}`,
+                                        onClick: (ev) => { ev.stopPropagation(); setOverviewSheetOpen(false); if (g.goalCardId) focusCard(g.goalCardId); }
+                                      }, `◎ ${BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(g)}`)
+                                    : null,
                                   rowPivots.map((p, pidx) => {
                                     const arrow = p.from && p.to ? `${p.from} → ${p.to}` : p.to || p.from || p.reason;
                                     return h('button', {
@@ -8043,6 +8207,7 @@
                   switcherGroups.map((g) => {
                     const gTitle = g.title || i18n.boardStageFallback(g.index + 1);
                     const gWs = isGlobalBoard ? String(g.workspaceName || g.summary || '').trim() : '';
+                    const gGoal = BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(g);
                     const subParts = [i18n.boardCardCount(g.cardCount)];
                     if (g.attentionCount > 0) subParts.push(i18n.boardStatusAttentionCount(g.attentionCount));
                     else if (g.activeCount > 0) subParts.push(i18n.boardStatusActiveCount(g.activeCount));
@@ -8060,7 +8225,7 @@
                           top = Math.round(Math.max(8, Math.min(Math.max(8, rr.height - 46), cy - 20)));
                         }
                       }
-                      setHoveredRailItem({ blockId: g.blockId, title: gTitle, ws: gWs, sub: gSub, top });
+                      setHoveredRailItem({ blockId: g.blockId, title: gTitle, ws: gWs, goal: gGoal, sub: gSub, top });
                     };
                     return h('div', {
                       key: g.blockId,
@@ -8086,6 +8251,7 @@
                   ? h('div', { className: 'dsh-ol-board-rtip', role: 'tooltip', style: { top: `${hoveredRailItem.top}px` } },
                       h('div', { className: 'dsh-ol-board-rtiptitle' }, hoveredRailItem.title),
                       hoveredRailItem.ws ? h('div', { className: 'dsh-ol-board-rtipws' }, hoveredRailItem.ws) : null,
+                      hoveredRailItem.goal ? h('div', { className: 'dsh-ol-board-rtipgoal' }, `◎ ${hoveredRailItem.goal}`) : null,
                       hoveredRailItem.sub ? h('div', { className: 'dsh-ol-board-rtipsub' }, hoveredRailItem.sub) : null
                     )
                   : null
@@ -8233,7 +8399,7 @@
                           key: tk.cardId,
                           type: 'button',
                           'data-dsh-tick-idx': idx,
-                          className: `dsh-ol-board-tick ${tk.tone || 'neutral'}${idx === focusedTickIdx ? ' sel' : ''}${idx === scrubHoverIdx ? ' hover' : ''}`,
+                          className: `dsh-ol-board-tick ${tk.tone || 'neutral'}${tk.isGoal ? ' goal' : ''}${idx === focusedTickIdx ? ' sel' : ''}${idx === scrubHoverIdx ? ' hover' : ''}`,
                           title: `${tk.turn > 0 ? `${formatTurn(tk.turn)} ` : ''}${tk.title}`,
                           onClick: (ev) => { ev.stopPropagation(); if (ev.detail === 0) focusCard(tk.cardId); }
                         })
@@ -8282,8 +8448,11 @@
                 ),
                 h('button', { type: 'button', className: 'dsh-ol-board-iclose', 'aria-label': i18n.close, onClick: () => setSelectedId(null) }, '×')
               ),
-              selCard.conclusion || (Array.isArray(selCard.decisionChoices) && selCard.decisionChoices.length > 0) || selCard.why || selCard.reasoningPreview
+              (selCard.stepKind === 'goal' && selCard.goalPrompt && selCard.goalPrompt !== selCard.title) || selCard.conclusion || (Array.isArray(selCard.decisionChoices) && selCard.decisionChoices.length > 0) || selCard.why || selCard.reasoningPreview
                 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px' } },
+                    selCard.stepKind === 'goal' && selCard.goalPrompt && selCard.goalPrompt !== selCard.title
+                      ? h('div', { className: 'dsh-ol-board-iline goal' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardGoalRawLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.goalPrompt))
+                      : null,
                     selCard.conclusion ? h('div', { className: 'dsh-ol-board-iline' }, h('span', { className: 'dsh-ol-board-ikey' }, i18n.boardConcLabel), h('span', { className: 'dsh-ol-board-ival' }, selCard.conclusion)) : null,
                     ...(Array.isArray(selCard.decisionChoices)
                       ? selCard.decisionChoices.slice(0, 2).flatMap((dc, dci) => {

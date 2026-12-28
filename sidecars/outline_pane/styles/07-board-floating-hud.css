@@ -286,6 +286,14 @@
 .board-hud-chip.is-outcome:hover {
   background: var(--hud-green-bg-hover);
 }
+.board-hud-chip.is-goal {
+  background: var(--hud-teal-bg);
+  border-color: var(--hud-teal-border);
+  color: var(--hud-teal);
+}
+.board-hud-chip.is-goal:hover {
+  background: var(--hud-teal-bg-hover);
+}
 
 .board-draft-pill {
   padding: 3px 10px;
@@ -388,6 +396,44 @@
 .board-ov-narrative-wrap {
   padding: 10px 12px 11px;
   flex-shrink: 0;
+}
+.board-ov-goal {
+  margin: 8px 12px 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--hud-teal-border);
+  border-left: 2.5px solid var(--hud-teal-solid);
+  border-radius: 9px;
+  background: var(--hud-teal-bg);
+  color: var(--hud-ink);
+  font-family: var(--font-sans);
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.board-ov-goal:hover {
+  background: var(--hud-teal-bg-hover);
+}
+.board-ov-goal-label {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--hud-teal);
+  letter-spacing: var(--ls-label);
+}
+.board-ov-goal-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--hud-ink-strong);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
 }
 .board-pivot-summary {
   margin: 0;
@@ -590,6 +636,29 @@
   background: color-mix(in srgb, var(--hud-amber-bar) 24%, transparent);
   border-color: color-mix(in srgb, var(--hud-amber-bar) 56%, transparent);
   color: var(--hud-amber-strong);
+}
+.board-sw-inline-goal {
+  margin-top: 2px;
+  width: 100%;
+  border: 1px solid var(--hud-teal-border);
+  border-left: 2px solid var(--hud-teal-solid);
+  background: var(--hud-teal-bg);
+  color: var(--hud-teal);
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.board-sw-inline-goal:hover {
+  background: var(--hud-teal-bg-hover);
 }
 .board-sw-drill-btn {
   flex-shrink: 0;
@@ -796,6 +865,15 @@
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+.board-rail-tip-goal {
+  font-size: var(--fs-2xs);
+  color: var(--hud-teal);
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
 .board-rail-tip-sub {
   font-size: var(--fs-2xs);
   color: var(--hud-ink-faint);
@@ -948,6 +1026,7 @@
 .board-tick.is-tone-attention { background: var(--hud-red-solid); }
 .board-tick.is-tone-active { background: var(--hud-blue-solid); }
 .board-tick.is-tone-pivot { background: var(--hud-amber-bar); }
+.board-tick.is-goal { background: var(--hud-teal-solid); height: 14px; }
 .board-tick.is-hover {
   height: 17px;
   width: 3px;

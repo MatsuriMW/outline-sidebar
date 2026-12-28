@@ -8098,4 +8098,188 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   }
 }
 
+// === User Goal Extraction, Refine Schema, Sparkline Bullseye & 4-Host Parity ===
+{
+  const bCore = await importRel('lib/board-core.mjs');
+  const olCore = await importRel('lib/outline-core.mjs');
+  const refCore = await importRel('lib/refine-core.mjs');
+  const blMod = await importRel('lib/browser/board-layout.mjs');
+  const hudMod = await importRel('lib/browser/board-hud-model.mjs');
+  const gCore = await importRel('lib/global-board-core.mjs');
+  const i18nMod = await importRel('lib/browser/i18n-core.mjs');
+  const { buildGlobalSessionSummary } = await importRel('lib/global-discovery.mjs');
+
+  assert.equal(bCore.STEP_KIND_META.goal.colorKey, 'teal', 'STEP_KIND_META.goal uses mineral teal');
+  assert.equal(
+    bCore.isLikelyUserGoalNode({ id: 'g1', title: '界面融合', userPreview: '能把这两个界面做的更融合同一一些么？' }, { isFirstSubstantive: true, existingGoalCount: 0, totalSubstantive: 6 }),
+    true,
+    'Recognizes polite Chinese goal question on first substantive turn'
+  );
+  assert.equal(
+    bCore.isLikelyUserGoalNode({ id: 'q1', title: '为什么失败', userPreview: '为什么这个请求会返回 400 错误？' }, { isFirstSubstantive: true, existingGoalCount: 0, totalSubstantive: 6 }),
+    false,
+    'Pure explanation question stays question, not goal'
+  );
+  assert.equal(
+    bCore.isLikelyUserGoalNode({ id: 'm1', title: '识别目标', userPreview: '另外思维链的提取上，你看能不能识别一下用户提出的目标并展示更显眼一些？' }, { isFirstSubstantive: false, existingGoalCount: 1, totalSubstantive: 8 }),
+    true,
+    'Recognizes mid-session scope-expansion user goal'
+  );
+  assert.equal(
+    bCore.isLikelyUserGoalNode({ id: 'w1', title: '等待完成', userPreview: '正在等待后台 CI 结束', isWaitingStub: true }, { isFirstSubstantive: true, existingGoalCount: 0, totalSubstantive: 4 }),
+    false,
+    'Skips waiting stubs'
+  );
+  assert.equal(
+    bCore.isLikelyUserGoalNode({ id: 'f1', title: '好的', userPreview: '好' }, { isFirstSubstantive: true, existingGoalCount: 0, totalSubstantive: 4 }),
+    false,
+    'Skips short filler turns'
+  );
+  assert.equal(
+    bCore.isLikelyUserGoalNode({ id: 'c1', title: '另外增加新功能', userPreview: '另外帮我把目标高亮做到四个宿主端上' }, { isFirstSubstantive: false, existingGoalCount: 2, totalSubstantive: 4 }),
+    false,
+    'Enforces mid-session fallback goal cap'
+  );
+
+  // normalizeFlowGraph with & without goal
+  const gNodes = [
+    { id: 't1', turn: 1, title: '融合两个白板界面', userPreview: '能把这两个界面做的更融合同一一些么？', status: 'DONE', conclusion: '已统一暗色磨砂 HUD' },
+    { id: 't2', turn: 2, title: '修 CI', status: 'DONE', conclusion: 'CI 通过', verifiedByCommand: true },
+    { id: 't3', turn: 3, title: '突出显示用户目标', userPreview: '另外帮我把用户的目标提取和展示做得更显眼一些', status: 'DOING' }
+  ];
+  const normWithGoal = bCore.normalizeFlowGraph({ goal: '统一白板体验并突出用户目标', summary: '从融合到目标强化', edges: [], pivots: [] }, gNodes);
+  assert.equal(normWithGoal.goal, '统一白板体验并突出用户目标');
+  const normLegacy = bCore.normalizeFlowGraph({ summary: '旧版无 goal', edges: [], pivots: [] }, gNodes);
+  assert.equal(normLegacy.goal, '', 'Legacy persisted flow without goal stays backward-compatible');
+
+  // mergeIncrementalRefineOutput preserves/updates flow.goal
+  const incPlan = {
+    maxRefinedTurn: 1,
+    frozenTopics: [{ title: 'HUD 融合', phase: 'build', children: [{ title: '融合界面', sourceTurns: [1] }] }],
+    existingFlowTurns: { goal: '原始融合目标', summary: '起步', edges: [], pivots: [] }
+  };
+  const incMergedKeep = olCore.mergeIncrementalRefineOutput(incPlan, { topics: [{ title: '收尾', phase: 'verify', children: [{ title: '跑测试', sourceTurns: [2] }] }], flow: { summary: '补充测试', edges: [], pivots: [] } }, '会话');
+  assert.equal(incMergedKeep.flow.goal, '原始融合目标', 'Incremental merge preserves prior flow.goal when delta omits it');
+  const incMergedUpdate = olCore.mergeIncrementalRefineOutput(incPlan, { topics: [{ title: '收尾', phase: 'verify', children: [{ title: '加目标高亮', sourceTurns: [2] }] }], flow: { goal: '融合白板并突出目标', summary: '扩充范围', edges: [], pivots: [] } }, '会话');
+  assert.equal(incMergedUpdate.flow.goal, '融合白板并突出目标', 'Incremental merge updates flow.goal when delta provides a new one');
+
+  // Refine schema & prompt include goal
+  assert(refCore.REFINE_OUTPUT_JSON_SCHEMA.properties.flow.required.includes('goal'), 'FLOW_SCHEMA requires goal');
+  assert(refCore.buildRefineSystemInstructions({ compactSchema: true }).includes('USER GOAL (HIGH PRIORITY)'), 'Refine instructions highlight user goal extraction');
+
+  // Single-session board view model & outcome goal
+  const sVm = bCore.deriveBoardViewModel(gNodes, normWithGoal, { refined: false });
+  assert.equal(sVm.goal, '统一白板体验并突出用户目标');
+  assert.deepEqual(sVm.goalCardIds, ['t1', 't3']);
+  assert.equal(sVm.cards.find((c) => c.id === 't1').stepColorKey, 'teal');
+  assert.equal(sVm.outcome.goal, '统一白板体验并突出用户目标');
+  assert(blMod.sessionOutcomeToMarkdown(sVm, '测试会话', 'zh').includes('## 核心目标'), 'Outcome markdown includes goal section');
+
+  // getDistinctBlockGoal deduplication
+  assert.equal(blMod.getDistinctBlockGoal({ title: '统一白板 HUD', goal: '统一白板 HUD' }), '');
+  assert.equal(blMod.getDistinctBlockGoal({ title: '统一白板 HUD 与左侧轨', goal: '统一白板 HUD 与左侧轨。' }), '');
+  assert.equal(blMod.getDistinctBlockGoal({ title: '侧栏重构', goal: '把全局与单会话白板的顶底条统一成暗色磨砂' }), '把全局与单会话白板的顶底条统一成暗色磨砂');
+
+  // Regression: long Chinese goal reserves >3 wrapped lines of padTop (up to 8) to avoid overlapping Card #1
+  const shortGoalLay = blMod.computeBoardLayout({
+    boardKind: 'global',
+    blocks: [{ id: 'lgb-1', title: '侧栏重构', workspaceName: 'outline-sidebar', goal: '简短目标', stepIds: ['lgc-1'] }],
+    cards: [{ id: 'lgc-1', blockId: 'lgb-1', turn: 1, title: '卡一', effectiveStatus: 'DONE' }]
+  }, { mode: 'spatial', viewportW: 900 });
+  const longGoalLay = blMod.computeBoardLayout({
+    boardKind: 'global',
+    blocks: [{ id: 'lgb-1', title: '侧栏重构', workspaceName: 'outline-sidebar', goal: '把全局白板与单会话白板的顶底条统一为暗色磨砂手柄触发并在所有四个宿主端完整高亮展示用户提出的原始目标与中段扩充目标以确保长会话随时可回顾初衷', stepIds: ['lgc-1'] }],
+    cards: [{ id: 'lgc-1', blockId: 'lgb-1', turn: 1, title: '卡一', effectiveStatus: 'DONE' }]
+  }, { mode: 'spatial', viewportW: 900 });
+  const shortPadTop = shortGoalLay.cardMap['lgc-1'].y - shortGoalLay.blockMap['lgb-1'].y;
+  const longPadTop = longGoalLay.cardMap['lgc-1'].y - longGoalLay.blockMap['lgb-1'].y;
+  assert(longPadTop >= shortPadTop + 48, `Expected long Chinese goal padTop (${longPadTop}) to grow >= 48px beyond short goal (${shortPadTop})`);
+
+  // Global discovery, view model, synthesis input & markdown
+  const discSum = buildGlobalSessionSummary({ conversationId: 'gs-g1', title: '侧栏重构', flow: { goal: '让目标卡片更显眼', summary: 'summary1' }, nodes: gNodes });
+  assert.equal(discSum.flowGoal, '让目标卡片更显眼', 'buildGlobalSessionSummary propagates flowGoal');
+  const gVm = gCore.buildGlobalBoardViewModel([
+    { ...discSum, repoRoot: '/repo/goal', updatedAt: Date.now() },
+    { id: 'gs-g2', title: '另一会话', repoRoot: '/repo/goal', updatedAt: Date.now() - 1000, nodes: [{ id: 'x1', turn: 1, title: '修布局', userPreview: '请修复卡片重叠问题', status: 'DONE' }] }
+  ], { scope: 'all', currentSessionId: 'gs-g1' });
+  assert.equal(gVm.goal, '让目标卡片更显眼');
+  assert(gVm.cards.some((c) => c.stepKind === 'goal' && c.stepColorKey === 'teal'), 'Global goal cards keep mineral teal even when DONE');
+  const gSynIn = gCore.buildGlobalSynthesisInput(gVm);
+  assert(Array.isArray(gSynIn.sessions[0].userGoals) && gSynIn.sessions[0].userGoals.length >= 1, 'buildGlobalSynthesisInput includes userGoals');
+  assert(gCore.globalBoardToMarkdown(gVm, 'zh').includes('## 核心目标'), 'globalBoardToMarkdown emits goal section');
+
+  // Sparkline goal retention (>7 beats), elevated anchor & teal color even when ok
+  const longGoalVm = {
+    boardKind: 'session',
+    goal: '贯穿全程的用户目标',
+    goalCardId: 'lg-1',
+    goalCardIds: ['lg-1', 'lg-5'],
+    blocks: [{ id: 'lb-1', title: '长流程', goal: '贯穿全程的用户目标', goalCardId: 'lg-1', stepIds: Array.from({ length: 10 }, (_, i) => `lg-${i + 1}`) }],
+    cards: Array.from({ length: 10 }, (_, i) => ({
+      id: `lg-${i + 1}`, blockId: 'lb-1', turn: i + 1, title: `步 ${i + 1}`,
+      stepKind: i === 0 || i === 4 ? 'goal' : 'action',
+      stepColorKey: i === 0 || i === 4 ? 'teal' : 'gray',
+      effectiveStatus: 'DONE'
+    }))
+  };
+  const longLay = blMod.computeBoardLayout(longGoalVm, { mode: 'vertical', viewportW: 400 });
+  const longGroups = blMod.buildSwitcherGroups(longLay, longGoalVm);
+  assert(longGroups[0].beats.some((b) => b.cardId === 'lg-5' && b.kind === 'goal'), 'buildSwitcherGroups retains mid-session goal beat even with >7 beats');
+  assert.equal(hudMod.getHudBeatColor({ kind: 'goal', tone: 'ok' }), '#6ac2c6', 'getHudBeatColor keeps mineral teal for completed goal beats');
+  assert.equal(hudMod.getBeatKindLabel('goal', true), '目标');
+  assert(hudMod.formatTrajectoryThumbTitle(longGroups[0], true).includes('目标:'), 'formatTrajectoryThumbTitle prepends goal');
+
+  // Sidecar renderer & HUD markup checks
+  const uiCtx = { window: { __OUTLINE_BOARD_HUD_MODEL__: hudMod, __OUTLINE_BOARD_LAYOUT__: blMod }, console };
+  vm.createContext(uiCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-hud.js'), 'utf8'), uiCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/thought-board-renderer.js'), 'utf8'), uiCtx);
+  const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const zhD = i18nMod.createI18n('zh');
+  const goalLabels = {
+    zh: true, phaseLabel: zhD.phaseLabel, stepLabel: zhD.stepLabel, branchRoleLabel: zhD.branchRoleLabel,
+    stageFallback: zhD.boardStageFallback, locateStageTip: zhD.boardLocateStageTip, copyStage: zhD.boardCopyStage,
+    copyOutcome: zhD.boardCopyOutcome, outcomeTitle: zhD.boardOutcomeTitle, outcomeDecisions: zhD.boardOutcomeDecisions,
+    outcomeDeliverables: zhD.boardOutcomeDeliverables, outcomeOpen: zhD.boardOutcomeOpen, outcomeGoal: zhD.boardOutcomeGoal,
+    goalLabel: zhD.boardGoalLabel, sessionGoalLabel: zhD.boardSessionGoalLabel, globalGoalLabel: zhD.boardGlobalGoalLabel,
+    locateGoal: zhD.boardLocateGoal, locateGoalTip: zhD.boardLocateGoalTip, goalRawLabel: zhD.boardGoalRawLabel,
+    locateCurrent: zhD.boardLocateCurrent, locateCurrentLive: zhD.boardLocateCurrentLive, locateCurrentTip: zhD.boardLocateCurrentTip,
+    locateAttention: zhD.boardLocateAttention, locateAttentionTip: zhD.boardLocateAttentionTip, pivotsTitle: zhD.boardPivotsTitle,
+    collapse: zhD.boardCollapse, expand: zhD.boardExpand, outcomeJump: zhD.boardOutcomeJump,
+    cardCount: zhD.boardCardCount, statusDoneCount: zhD.boardStatusDoneCount, statusAttentionCount: zhD.boardStatusAttentionCount,
+    statusActiveCount: zhD.boardStatusActiveCount, statusOpenCount: zhD.boardStatusOpenCount,
+    globalRoot: zhD.boardGlobalRoot, drillSession: zhD.boardDrillSession, globalOpenSession: zhD.globalOpenSession,
+    staleBadge: zhD.stale, tailTag: zhD.boardTailTag, supersededTag: zhD.boardSupersededTag,
+    openItems: zhD.openCountLabel, subBadge: zhD.sub, swarmBadge: zhD.swarm, verifiedTip: zhD.verifiedTip,
+    foldRoutine: zhD.foldRoutine, branchClusterCollapsed: zhD.branchClusterCollapsed, branchClusterExpanded: zhD.branchClusterExpanded,
+    stageActiveBadge: zhD.boardStageActiveBadge, stageCurrentBadge: zhD.boardStageCurrentBadge,
+    collapseBlock: zhD.boardCollapseBlock, expandBlock: zhD.boardExpandBlock, collapsedSummary: zhD.boardCollapsedSummary
+  };
+  const gIcons = { ICON_DRILL_BOARD: '<svg></svg>', ICON_TARGET: '', ICON_CHEVRON_DOWN: '', ICON_CHEVRON_UP: '', ICON_CHEVRON_RIGHT: '', getStatusMeta: () => ({ color: '#6ac2c6', label: 'Done', zhLabel: '已完成' }), renderStatusSvg: () => '' };
+  const goalThumbSvg = uiCtx.window.__OUTLINE_BOARD_HUD__.renderMiniThumbSvg(longGroups[0], { escapeHtml: escHtml, selectedCardId: 'lg-1', formatTurn: (t) => `#${t}`, isZh: true });
+  assert(goalThumbSvg.includes('stroke="#6ac2c6"') && goalThumbSvg.includes('fill="#d8f3f4"'), 'Sparkline renders mineral teal ◎ bullseye for goal beats');
+  const goalTopOut = uiCtx.window.__OUTLINE_BOARD_HUD__.renderTopHudHtml({
+    boardVm: sVm, layout: blMod.computeBoardLayout(sVm, { mode: 'vertical', viewportW: 420 }), isGlobal: false,
+    sheetOpen: true, collapsedBlockIds: new Set(), lastIsBound: true, lastNodesLen: 3,
+    labels: goalLabels, icons: gIcons, engine: blMod, formatTurn: (t) => `#${t}`, escapeHtml: escHtml
+  });
+  assert(goalTopOut.topHtml.includes('data-board-cmd="focus-goal"') && goalTopOut.topHtml.includes('board-ov-goal'), 'Top HUD renders goal jump chip and Overview Sheet renders Goal Banner');
+  const gDistinctLay = blMod.computeBoardLayout({ ...gVm, blocks: gVm.blocks.map((b, i) => i === 0 ? { ...b, goal: '让用户在白板上快速回顾最初目标' } : b) }, { mode: 'spatial', viewportW: 900 });
+  const gBlkHtml = uiCtx.window.__OUTLINE_BOARD_RENDERER__.renderBoardBlocksHtml({ blocks: gDistinctLay.blocks, isGlobal: true, hasDrillCallback: true, labels: goalLabels, icons: gIcons, escapeHtml: escHtml });
+  assert(gBlkHtml.includes('class="board-block-goal"') && gBlkHtml.includes('让用户在白板上快速回顾最初目标'), 'Global block renders distinct goal strip');
+  const sCardHtml = uiCtx.window.__OUTLINE_BOARD_RENDERER__.renderBoardCardsLayerHtml({ layout: blMod.computeBoardLayout(sVm, { mode: 'vertical', viewportW: 420, includeOutcome: true }), boardVm: sVm, filterActive: false, matchSet: new Set(), labels: goalLabels, icons: gIcons, formatTurn: (t) => `#${t}`, escapeHtml: escHtml });
+  assert(sCardHtml.includes('is-goal-card') && sCardHtml.includes('◎ 目标') && sCardHtml.includes('is-out-goal'), 'Board renders teal goal card, ◎ 目标 chip, and Outcome goal section');
+
+  const dshText = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
+  assert(
+    dshText.includes('dsh-ol-board-bgoal') &&
+    dshText.includes('dsh-ol-board-ovgoal') &&
+    dshText.includes('dsh-ol-board-hudchip goal') &&
+    dshText.includes('dsh-ol-board-oitem goal') &&
+    dshText.includes('goal-card'),
+    'dsh/dsh-client.js maintains 4-host goal UI parity'
+  );
+  console.log('USER_GOAL_HIGHLIGHT_VERIFY_PASSED');
+}
+
 console.log('UNIFIED_4_PLATFORM_VERIFY_ALL_PASSED');

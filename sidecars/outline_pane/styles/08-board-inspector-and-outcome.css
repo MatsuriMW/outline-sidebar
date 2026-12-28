@@ -78,6 +78,7 @@
   min-width: 48px;
 }
 .board-insp-line.is-why .board-insp-key { color: var(--b-orange); }
+.board-insp-line.is-goal .board-insp-key { color: var(--b-teal); }
 .board-insp-val {
   min-width: 0;
   flex: 1;
@@ -197,6 +198,14 @@
 }
 .board-out-item:hover { background: var(--bg-hover); }
 .board-out-item.is-open { color: var(--tone-warn); }
+.board-out-sec.is-out-goal .board-out-sec-t { color: var(--b-teal); font-weight: var(--fw-semibold); }
+.board-out-item.is-goal {
+  color: var(--text);
+  background: var(--b-teal-tint);
+  border-left: 2.5px solid var(--b-teal);
+  padding: 3px 6px;
+}
+.board-out-item.is-goal:hover { background: color-mix(in srgb, var(--bg) 60%, var(--b-teal-tint)); }
 .board-out-turn {
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);

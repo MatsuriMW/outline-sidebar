@@ -351,6 +351,48 @@
 .is-c-red { --blk-fg: var(--b-red); --blk-tint: var(--b-red-tint); --blk-border: var(--b-red-border); }
 .is-c-violet { --blk-fg: var(--b-violet); --blk-tint: var(--b-violet-tint); --blk-border: var(--b-violet-border); }
 .is-c-yellow { --blk-fg: var(--b-yellow); --blk-tint: var(--b-yellow-tint); --blk-border: var(--b-yellow-border); }
+.is-c-teal { --blk-fg: var(--b-teal); --blk-tint: var(--b-teal-tint); --blk-border: var(--b-teal-border); }
+.board-step-chip.is-c-teal {
+  background: var(--b-teal-tint);
+  border-color: var(--b-teal-border);
+  color: var(--b-teal);
+  font-weight: var(--fw-semibold);
+}
+.board-block-goal {
+  pointer-events: auto;
+  margin-top: 5px;
+  width: 100%;
+  border: 1px solid var(--b-teal-border);
+  border-left: 2.5px solid var(--b-teal);
+  border-radius: 6px;
+  background: var(--b-teal-tint);
+  color: var(--b-teal);
+  padding: 3px 7px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.board-block-goal:hover {
+  background: color-mix(in srgb, var(--bg) 60%, var(--b-teal-tint));
+}
+.board-block-goal-glyph {
+  flex-shrink: 0;
+  font-weight: var(--fw-semibold);
+}
+.board-block-goal-text {
+  min-width: 0;
+  flex: 1;
+  color: var(--text-conclusion);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
 
 .board-cards-layer {
   position: absolute;
@@ -382,6 +424,14 @@
 .board-card:focus { outline: none; }
 .board-card:focus-visible { box-shadow: 0 0 0 2px var(--blk-border, var(--tone-warn)); }
 .board-card.is-branch { border-style: dashed; border-color: var(--b-blue-border); }
+.board-card.is-goal-card {
+  border-color: var(--b-teal-border);
+  border-left: 3px solid var(--b-teal);
+  background: color-mix(in srgb, var(--bg) 93%, var(--b-teal-tint));
+}
+.board-card.is-goal-card:hover {
+  border-color: var(--b-teal);
+}
 .board-card.is-tail { border-style: dashed; border-color: var(--tone-warn-border); }
 .board-card.is-stale { border-color: var(--tone-warn-border); }
 .board-card.is-selected {

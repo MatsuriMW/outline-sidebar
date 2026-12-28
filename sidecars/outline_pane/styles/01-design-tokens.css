@@ -47,6 +47,9 @@
   --b-yellow: #8c7023;
   --b-yellow-tint: rgba(166, 134, 42, 0.085);
   --b-yellow-border: rgba(166, 134, 42, 0.34);
+  --b-teal: #1f6b70;
+  --b-teal-tint: rgba(31, 107, 112, 0.09);
+  --b-teal-border: rgba(31, 107, 112, 0.34);
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   /* 5-step integer type scale */
@@ -116,6 +119,11 @@
   --hud-red-bg: rgba(220, 130, 126, 0.14);
   --hud-red-bg-hover: rgba(220, 130, 126, 0.22);
   --hud-red-border: rgba(220, 130, 126, 0.30);
+  --hud-teal: #9be0e3;
+  --hud-teal-solid: #6ac2c6;
+  --hud-teal-bg: rgba(106, 194, 198, 0.14);
+  --hud-teal-bg-hover: rgba(106, 194, 198, 0.24);
+  --hud-teal-border: rgba(106, 194, 198, 0.36);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -166,6 +174,9 @@
     --b-yellow: #cfb35f;
     --b-yellow-tint: rgba(207, 179, 95, 0.10);
     --b-yellow-border: rgba(207, 179, 95, 0.36);
+    --b-teal: #6ac2c6;
+    --b-teal-tint: rgba(106, 194, 198, 0.12);
+    --b-teal-border: rgba(106, 194, 198, 0.40);
   }
 }
 
@@ -216,4 +227,7 @@
   --b-yellow: #cfb35f;
   --b-yellow-tint: rgba(207, 179, 95, 0.10);
   --b-yellow-border: rgba(207, 179, 95, 0.36);
+  --b-teal: #6ac2c6;
+  --b-teal-tint: rgba(106, 194, 198, 0.12);
+  --b-teal-border: rgba(106, 194, 198, 0.40);
 }

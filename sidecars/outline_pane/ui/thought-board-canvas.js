@@ -91,6 +91,7 @@ window.__OUTLINE_BOARD__ = (function () {
     let lastFocusedBlockId = null;
     let attentionCycleIdx = 0;
     let pivotCycleIdx = 0;
+    let goalCycleIdx = 0;
     let camAnimTimer = null;
     let pulseTimer = null;
     let lastConvKey = '';
@@ -220,6 +221,13 @@ window.__OUTLINE_BOARD__ = (function () {
         locateCurrentTip: d.boardLocateCurrentTip || '',
         locateAttention: d.boardLocateAttention || (d.isZh ? '待处理' : 'Attention'),
         locateAttentionTip: d.boardLocateAttentionTip || '',
+        goalLabel: d.boardGoalLabel || (d.isZh ? '目标' : 'Goal'),
+        sessionGoalLabel: d.boardSessionGoalLabel || (d.isZh ? '本场目标' : 'Session goal'),
+        globalGoalLabel: d.boardGlobalGoalLabel || (d.isZh ? '全局目标' : 'Overarching goal'),
+        locateGoal: d.boardLocateGoal || (d.isZh ? '目标' : 'Goal'),
+        locateGoalTip: d.boardLocateGoalTip || (d.isZh ? '定位用户提出的目标卡片' : 'Jump to user-stated goal card'),
+        outcomeGoal: d.boardOutcomeGoal || (d.isZh ? '原始目标' : 'Original goal'),
+        goalRawLabel: d.boardGoalRawLabel || (d.isZh ? '目标原文' : 'Original goal'),
         locateStageTip: d.boardLocateStageTip || '',
         stageActiveBadge: d.boardStageActiveBadge || (d.isZh ? '进行中' : 'Active'),
         stageCurrentBadge: d.boardStageCurrentBadge || (d.isZh ? '当前' : 'Current'),
@@ -862,6 +870,15 @@ window.__OUTLINE_BOARD__ = (function () {
       focusCard(targetId, { animate: true, pulse: true });
     }
 
+    function focusNextGoal() {
+      const ids = (lastBoardVm && Array.isArray(lastBoardVm.goalCardIds) && lastBoardVm.goalCardIds) || [];
+      if (ids.length === 0) return;
+      overviewSheetOpen = false;
+      const targetId = ids[goalCycleIdx % ids.length];
+      goalCycleIdx = (goalCycleIdx + 1) % ids.length;
+      focusCard(targetId, { animate: true, pulse: true });
+    }
+
     function focusNextPivot() {
       const pivots = (lastBoardVm && Array.isArray(lastBoardVm.pivots) && lastBoardVm.pivots) || [];
       if (pivots.length === 0) return;
@@ -1203,6 +1220,7 @@ window.__OUTLINE_BOARD__ = (function () {
             const cls = [
               'board-tick',
               `is-tone-${tk.tone || 'neutral'}`,
+              tk.isGoal ? 'is-goal' : '',
               isAct ? 'is-active' : '',
               isHov ? 'is-hover' : ''
             ].filter(Boolean).join(' ');
@@ -1525,7 +1543,7 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         stopCamAnimation();
-        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-dock-handle, .board-top-handle, .board-left-rail, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-drill-btn, .board-block-open-btn, .board-outcome-copy-btn')) return;
+        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-dock-handle, .board-top-handle, .board-left-rail, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-drill-btn, .board-block-open-btn, .board-block-goal, .board-outcome-copy-btn')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
         );
@@ -1761,10 +1779,12 @@ window.__OUTLINE_BOARD__ = (function () {
           if (!item || !tip) return;
           const title = item.getAttribute('data-rail-title') || '';
           const ws = item.getAttribute('data-rail-ws') || '';
+          const goal = item.getAttribute('data-rail-goal') || '';
           const sub = item.getAttribute('data-rail-sub') || '';
           tip.innerHTML = [
             `<div class="board-rail-tip-title">${escapeHtml(title)}</div>`,
             ws ? `<div class="board-rail-tip-ws">${escapeHtml(ws)}</div>` : '',
+            goal ? `<div class="board-rail-tip-goal">◎ ${escapeHtml(goal)}</div>` : '',
             sub ? `<div class="board-rail-tip-sub">${escapeHtml(sub)}</div>` : ''
           ].join('');
           tip.style.display = 'flex';
@@ -2063,6 +2083,8 @@ window.__OUTLINE_BOARD__ = (function () {
             focusCurrent();
           } else if (cmd === 'focus-attention') {
             focusNextAttention();
+          } else if (cmd === 'focus-goal') {
+            focusNextGoal();
           } else if (cmd === 'collapse-others') {
             toggleCollapseOthers();
           } else if (cmd === 'focus-outcome') {
@@ -2265,6 +2287,7 @@ window.__OUTLINE_BOARD__ = (function () {
           collapsedBlockIds.clear();
           attentionCycleIdx = 0;
           pivotCycleIdx = 0;
+          goalCycleIdx = 0;
         }
         const nextDrillKey = p.drillContext
           ? `${p.drillContext.rootLabel || ''}|${p.drillContext.sessionTitle || ''}`
@@ -2339,6 +2362,7 @@ window.__OUTLINE_BOARD__ = (function () {
       focusCurrent,
       focusNextPivot,
       focusNextAttention,
+      focusNextGoal,
       focusOutcome,
       focusBlock,
       focusAdjacentBlock,

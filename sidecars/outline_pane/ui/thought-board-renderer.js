@@ -78,6 +78,15 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
                 : (l.zh ? (blk.statusLabelZh || '') : (blk.statusLabelEn || '')))
           : '';
         const globalWsText = isGlobal ? String(blk.workspaceName || blk.summary || '').trim() : '';
+        const layoutEng = window.__OUTLINE_BOARD_LAYOUT__ || null;
+        const distinctGoal = isGlobal && !isCol
+          ? (layoutEng && typeof layoutEng.getDistinctBlockGoal === 'function'
+              ? layoutEng.getDistinctBlockGoal(blk)
+              : '')
+          : '';
+        const goalStripHtml = distinctGoal
+          ? `<button type="button" class="board-block-goal" data-pivot-node="${escapeHtml(blk.goalCardId || '')}" title="${escapeHtml(`${l.goalLabel || '目标'}: ${distinctGoal}`)}"><span class="board-block-goal-glyph" aria-hidden="true">◎</span><span class="board-block-goal-text">${escapeHtml(distinctGoal)}</span></button>`
+          : '';
         const foldBtnHtml =
           `<button type="button" class="board-block-fold-btn" data-board-fold-block="${escapeHtml(blk.id)}" title="${escapeHtml(isCol ? l.expandBlock : l.collapseBlock)}" aria-label="${escapeHtml(isCol ? l.expandBlock : l.collapseBlock)}">${isCol ? chevRight : chevDown}</button>`;
         if (isGlobal) {
@@ -115,6 +124,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
             `    <span class="board-block-title" title="${escapeHtml(blkTitle)}">${escapeHtml(blkTitle)}</span>`,
             `  </div>`,
             `  ${globalSubbarHtml}`,
+            goalStripHtml ? `  ${goalStripHtml}` : '',
             `</div>`
           ].join('');
         }
@@ -166,9 +176,12 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
           : '';
         const stepLbl = c.stepKind ? l.stepLabel(c.stepKind) : roleLabel;
         const isMatch = !filterActive || matchSet.has(c.id);
+        const isGoalCard = c.stepKind === 'goal';
+        const stepChipText = isGoalCard && stepLbl ? `◎ ${stepLbl}` : stepLbl;
         const cls = [
           'board-card',
           `is-c-${c.stepColorKey || 'gray'}`,
+          isGoalCard ? 'is-goal-card' : '',
           c.isBranch ? 'is-branch' : '',
           c.isMiniBranch ? 'is-mini-branch' : '',
           c.salience === 'spine' ? 'is-spine-card' : '',
@@ -242,7 +255,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
           `  <div class="board-card-head">`,
           `    <span class="board-card-st" style="color:${stMeta.color}">${icons.renderStatusSvg(c.effectiveStatus, false, 12)}</span>`,
           `    ${turnBadge}`,
-          stepLbl ? `    <span class="board-step-chip is-c-${escapeHtml(c.stepColorKey || 'gray')}">${escapeHtml(stepLbl)}</span>` : '',
+          stepChipText ? `    <span class="board-step-chip is-c-${escapeHtml(c.stepColorKey || 'gray')}">${escapeHtml(stepChipText)}</span>` : '',
           `    <span class="board-card-head-spacer"></span>`,
           `    ${rightIcons}`,
           `  </div>`,
@@ -287,6 +300,11 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
       const badgeParts = [];
       if (out.verifiedCount > 0) badgeParts.push(`<span class="board-out-ok">${out.verifiedCount} ✓</span>`);
       if (out.staleCount > 0) badgeParts.push(`<span class="board-out-stale">${out.staleCount} ${escapeHtml(l.staleBadge)}</span>`);
+      const goalHtml = out.goal
+        ? `<div class="board-out-sec is-out-goal"><div class="board-out-sec-t">${escapeHtml(l.outcomeGoal || (l.zh ? '原始目标' : 'Original goal'))}</div>` +
+          `<button type="button" class="board-out-item is-goal" data-pivot-node="${escapeHtml(out.goalCardId || '')}"><span class="board-out-turn" aria-hidden="true">◎</span><span class="board-out-text">${escapeHtml(out.goal)}</span></button>` +
+          `</div>`
+        : '';
       const decHtml = (out.decisions || []).length > 0
         ? `<div class="board-out-sec is-out-decisions"><div class="board-out-sec-t">${escapeHtml(l.outcomeDecisions)}</div>` +
           out.decisions.map((d) => `<button type="button" class="board-out-item" data-pivot-node="${escapeHtml(d.nodeId)}"><span class="board-out-turn">${d.turn > 0 ? escapeHtml(formatTurn(d.turn)) : '•'}</span><span class="board-out-text">${escapeHtml(d.title)}</span></button>`).join('') +
@@ -308,7 +326,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
         : '';
       outcomeHtml = `<div class="board-outcome-card" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;">` +
         `<div class="board-outcome-head"><span class="board-outcome-title">${escapeHtml(l.outcomeTitle)}</span>${badgeParts.join('')}<span style="flex:1"></span><button type="button" class="board-outcome-copy-btn" data-board-copy-outcome="1">${icons.ICON_COPY || ''}<span>${escapeHtml(l.copyOutcome)}</span></button></div>` +
-        decHtml + delivHtml + openHtml +
+        goalHtml + decHtml + delivHtml + openHtml +
         `</div>`;
     }
 
