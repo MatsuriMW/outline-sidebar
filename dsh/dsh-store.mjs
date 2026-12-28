@@ -301,7 +301,8 @@ export function syncSessionFromDsh(
   if (!sig) return roSession;
 
   if (!force) {
-    if (roSession.transcriptSyncSig === sig) return roSession;
+    const hasCompletedTurn = !(roSession.syncedTurnCount > 0) || roSession.completedTurn !== undefined;
+    if (hasCompletedTurn && roSession.transcriptSyncSig === sig) return roSession;
     if (roSession.clearedTranscriptSig && roSession.clearedTranscriptSig === sig) return roSession;
   }
 

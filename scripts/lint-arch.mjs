@@ -842,6 +842,19 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
       errs.push("dsh/dsh-client.js: [dsh-live-panel-mirror] must mirror lib/browser/live-panel.mjs verbatim with 4-space indent");
     }
   }
+  const boardAutoRefineAbs = path.join(rootDir, "lib/browser/board-auto-refine.mjs");
+  if (fs.existsSync(boardAutoRefineAbs) && fs.existsSync(dshClientAbs)) {
+    const arSrc = fs.readFileSync(boardAutoRefineAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
+    const expectedArMirror = arSrc
+      .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice("export ".length))
+      .split("\n")
+      .map((l) => (l ? `    ${l}` : ""))
+      .join("\n");
+    const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
+    if (!dshSrc.includes(expectedArMirror)) {
+      errs.push("dsh/dsh-client.js: [dsh-board-auto-refine-mirror] must mirror lib/browser/board-auto-refine.mjs verbatim with 4-space indent");
+    }
+  }
   const hudModelAbs = path.join(rootDir, "lib/browser/board-hud-model.mjs");
   if (fs.existsSync(hudModelAbs) && fs.existsSync(dshClientAbs)) {
     const hudSrc = fs.readFileSync(hudModelAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
