@@ -557,6 +557,7 @@ test("checkGenericFilenameRatchet enforces two-tier naming rules, bypass normali
     "dsh/helpers.js",
     "lib/service.mjs",
     "./lib/service.mjs",
+    "/lib/service.mjs",
     "lib//service.mjs",
     "agy/manager.mjs",
     "agy\\./controller.mjs",
@@ -575,10 +576,12 @@ test("checkGenericFilenameRatchet enforces two-tier naming rules, bypass normali
 
   const bypassOnly = checkGenericFilenameRatchet([
     "./lib/service.mjs",
+    "/lib/service.mjs",
     "lib//handler.mjs",
     "codex\\./manager.mjs",
   ]);
   assert.equal(bypassOnly.length, 3, JSON.stringify(bypassOnly));
+  assert.ok(bypassOnly.some((e) => e.includes("lib/service.mjs")), JSON.stringify(bypassOnly));
 
   const staleErrs = checkGenericFilenameRatchet(
     ["sidecars/outline_pane/ui/service.js"],
