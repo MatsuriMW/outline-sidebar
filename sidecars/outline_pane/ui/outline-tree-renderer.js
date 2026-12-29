@@ -145,9 +145,9 @@ window.__OUTLINE_TREE_RENDERER__ = (function () {
     };
   }
 
-  function renderBranchTrackerHtml({ branches, counts, expanded, getEffectiveStatus, isUnreadWakeup, formatTurn, escapeHtml, i18n, icons }) {
+  function renderBranchTrackerHtml({ entries, counts, expanded, formatTurn, escapeHtml, i18n, icons }) {
     const stats = [
-      [i18n.branchTracker, branches.length, ''],
+      [i18n.branchTracker, counts.count, ''],
       [i18n.branchBlocked, counts.blocked, 'is-gate'],
       [i18n.wakeupLabel, counts.unread, 'is-new'],
       [i18n.statusLabel('DOING'), counts.running, ''],
@@ -159,13 +159,6 @@ window.__OUTLINE_TREE_RENDERER__ = (function () {
       <span class="branch-stats">${stats}</span></button>`;
     if (!expanded) return toggle;
 
-    const entries = branches.map(node => {
-      const status = getEffectiveStatus(node);
-      const unread = isUnreadWakeup(node);
-      const priority = status === 'NEEDOK' || status === 'ERRORED' ? 0 : unread ? 1 : status === 'DOING' ? 2 : 3;
-      return { node, status, unread, priority };
-    });
-    entries.sort((a, b) => a.priority - b.priority || b.node.turn - a.node.turn);
     const rows = entries.map(({ node, status, unread }) => {
       const bm = node.branchMeta || {};
       const path = bm.agentPath || (bm.addedBy && bm.addedBy !== 'coordinator' ? bm.addedBy + ' → ' + node.title : '');

@@ -4826,6 +4826,29 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(flatOrphanVm.cards.some((c) => c.id === 'ob1'), 'Flat unrefined board preserves orphan branch alongside main turns');
   assert(flatOrphanVm.blocks[flatOrphanVm.blocks.length - 1].stepIds.includes('ob1'), 'Orphan branch attaches to final flat chunk');
 
+  {
+    const workers = [
+      { id: 'sw', turn: 1, parentId: 'f1', kind: 'swarm', title: 'Review', status: 'DOING' },
+      { id: 'nested', turn: 1, parentId: 'sw', kind: 'swarm', title: 'Audit', status: 'NEEDOK' }
+    ];
+    const nestedVm = boardCore.deriveBoardViewModel([flatNodes[0], ...workers]);
+    assert(nestedVm.edges.some(e => e.fromNodeId === 'sw' && e.toNodeId === 'nested'));
+    for (const mode of ['vertical', 'spatial']) {
+      const options = { detailMode: 'spine', mode, collapsedClusters: ['br-f1'] };
+      const folded = boardLayout.computeBoardLayout(nestedVm, options);
+      assert.equal(folded.branchClusters[0].count, 2);
+      assert.equal(folded.branchClusters[0].errorCount, 1);
+      assert.equal(folded.cards.length, 1, 'Manual fold wins over an active or blocked worker');
+      const found = boardLayout.computeBoardLayout(nestedVm, { ...options, forceExpandCardIds: ['nested'] });
+      assert.equal(found.cardMap.nested.parentId, 'sw');
+      assert(found.cardMap.nested.isMiniBranch, 'Search reveals nested helper in its original launch group');
+    }
+    const large = boardCore.deriveBoardViewModel([flatNodes[0], ...Array.from({ length: 15 }, (_, i) => ({ ...workers[0], id: 'sw-' + i }))]);
+    const dock = boardLayout.computeBoardLayout(large).branchClusters[0];
+    assert.equal(dock.activeCount, 15);
+    assert.equal(dock.expanded, false, 'Large running groups start compact');
+  }
+
   const refinedNodes = outlineCore.buildNodesFromTopics([
     {
       title: 'Explore',
