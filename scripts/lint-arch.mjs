@@ -73,7 +73,7 @@ const GENERIC_DUMP_BASENAME_RE = /^(?:utils?|helpers?|common|shared|misc|temp|tm
 const GENERIC_ROLE_BASENAME_RE = /^(?:service|manager|controller|handler)\.(?:[cm]?js|tsx?)$/i;
 
 function normalizeRelPosix(rel) {
-  return path.posix.normalize(String(rel || "").replace(/\\/g, "/")).replace(/^\.\//, "");
+  return path.posix.normalize(String(rel || "").replace(/\\/g, "/")).replace(/^(?:\.\/|\/)+/, "");
 }
 
 export function checkGenericFilenameRatchet(
