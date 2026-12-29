@@ -395,7 +395,7 @@ mark.ol-match {
   padding: 0 4px;
   line-height: 1.45;
   cursor: pointer;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .mark-folded-count:hover {
   border-color: var(--border-strong);

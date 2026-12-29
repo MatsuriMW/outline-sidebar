@@ -99,6 +99,7 @@
         renderUpdatePopoverHtml,
         renderUpdateBarHtml,
         renderResumeBannerHtml,
+        renderBranchTrackerHtml,
         renderThreadPickerHtml,
         renderOutlineTreeHtml
       } = window.__OUTLINE_TREE_RENDERER__ || {};
@@ -331,9 +332,14 @@
           }
         } catch (_) {}
       }
+      function wakeupKey(item) {
+        const node = item.branchMeta ? item : computeDerivedIndexes(state.nodes).byId.get(item.id);
+        const cid = node?.branchMeta?.conversationId;
+        return cid ? `branch:${cid}` : item.id;
+      }
       function isUnreadWakeup(nodeOrItem) {
         if (!nodeOrItem || !nodeOrItem.unreadWakeup) return false;
-        const readAt = state.readWakeupMap.get(nodeOrItem.id) || 0;
+        const readAt = state.readWakeupMap.get(wakeupKey(nodeOrItem)) || 0;
         const wakeupAt = Number(nodeOrItem.wakeupAt) || 0;
         if (readAt <= 0) return true;
         return wakeupAt > 0 && wakeupAt > readAt;
@@ -342,8 +348,8 @@
         const node = state.nodes.find((n) => n.id === nodeId);
         if (!node || !node.unreadWakeup) return false;
         if (!isUnreadWakeup(node)) return false;
-        const stamp = Math.max(Date.now(), Number(node.wakeupAt) || 0);
-        state.readWakeupMap.set(nodeId, stamp);
+        const stamp = Number(node.wakeupAt) || Date.now();
+        state.readWakeupMap.set(wakeupKey(node), stamp);
         persistReadWakeupMap(state.conversationId, state.readWakeupMap);
         return true;
       }
@@ -401,6 +407,7 @@
         hasUnrefinedTurns: false,
         swarmParent: null,
         resumeBanner: null,
+        branchTrackerOpen: false,
         stats: { totalTurns: 0, topicsCount: 0, conclusionsCount: 0, staleCount: 0, openItemsCount: 0, branchesCount: 0 },
         lens: 'all',
         query: '',
@@ -727,6 +734,7 @@
           state.hasUnrefinedTurns = false;
           state.swarmParent = null;
           state.resumeBanner = null;
+          state.branchTrackerOpen = false;
           state.detail = 1;
           state.fileFilter = '';
           state.hoveredFile = '';
@@ -1363,9 +1371,23 @@
 
       function getBranchSummary(kids) {
         const brs = (kids || []).filter(isBranchNode);
-        if (brs.length === 0 || brs.length !== (kids || []).length) return '';
-        const running = brs.filter((b) => getEffectiveStatus(b) === 'DOING').length;
-        return running > 0 ? `↳ ${brs.length} (${running}▶)` : `↳ ${brs.length}`;
+        if (!brs.length) return '';
+        const counts = branchCounts(brs);
+        const other = kids.length - brs.length;
+        return [other ? `+${other}` : '', `↳ ${brs.length}`, counts.blocked && `${counts.blocked}!`,
+          counts.running && `${counts.running}▶`, counts.unread && `${counts.unread}●`].filter(Boolean).join(' ');
+      }
+
+      function branchCounts(branches) {
+        const counts = { running: 0, blocked: 0, done: 0, unread: 0 };
+        for (const b of branches) {
+          const status = getEffectiveStatus(b);
+          if (status === 'DOING') counts.running++;
+          if (status === 'NEEDOK' || status === 'ERRORED') counts.blocked++;
+          if (status === 'DONE') counts.done++;
+          if (isUnreadWakeup(b)) counts.unread++;
+        }
+        return counts;
       }
 
       function escapeHtml(str) {
@@ -2778,9 +2800,17 @@
               formatTurn,
               escapeHtml
             });
-            bannerEl.style.display = rbOut.visible ? 'flex' : 'none';
+            const branches = state.showThreadPicker ? [] : state.nodes.filter(isBranchNode);
+            const tracker = branches.length ? renderBranchTrackerHtml({
+              branches, counts: branchCounts(branches), expanded: state.branchTrackerOpen,
+              getEffectiveStatus, isUnreadWakeup, formatTurn, escapeHtml, i18n, icons: treeIcons
+            }) : '';
+            const scrollTop = bannerEl.querySelector('.branch-list')?.scrollTop || 0;
+            bannerEl.style.display = rbOut.visible || tracker ? 'flex' : 'none';
             bannerEl.className = rbOut.className;
-            if (rbOut.visible) bannerEl.innerHTML = rbOut.html;
+            bannerEl.innerHTML = rbOut.html + tracker;
+            const list = bannerEl.querySelector('.branch-list');
+            if (list) list.scrollTop = scrollTop;
           }
 
           const treeOpenCtx = computeActiveOpenCtx(state.nodes);
@@ -3258,9 +3288,18 @@
           render();
           return;
         }
+        if (e.target.closest('[data-toggle-branches]')) {
+          state.branchTrackerOpen = !state.branchTrackerOpen;
+          render();
+          document.querySelector('[data-toggle-branches]')?.focus({ preventScroll: true });
+          return;
+        }
         const openConvEl = e.target.closest('[data-open-conv]');
         if (openConvEl) {
-          openConversationInHost(openConvEl.getAttribute('data-open-conv'));
+          const cid = openConvEl.getAttribute('data-open-conv');
+          const child = state.nodes.find(n => n.branchMeta?.conversationId === cid);
+          if (child && markWakeupRead(child.id)) render();
+          openConversationInHost(cid);
           return;
         }
         const openFileEl = e.target.closest('[data-open-file]');
@@ -3270,6 +3309,7 @@
         }
         const jumpEl = e.target.closest('[data-jump]');
         if (jumpEl && !e.target.closest('[data-ev-toggle]') && !e.target.closest('[data-more-menu]') && !e.target.closest('[data-open-conv]')) {
+          state.branchTrackerOpen = false;
           jumpToNode(jumpEl.getAttribute('data-jump'));
           return;
         }

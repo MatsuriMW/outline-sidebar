@@ -182,6 +182,8 @@
   "compactedTag": "compacted",
   "compactedBadgeTip": "Prior to last context compaction",
   "compactedNote": "Compacted · Before last compaction; click Quote to re-reference",
+  "branchTracker": "Agents",
+  "branchBlocked": "Needs attention",
   "wakeupLabel": "New reply",
   "wakeupTip": "Background branch reported back; click to mark read",
   "planLabel": "Plan",

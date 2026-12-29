@@ -2215,6 +2215,8 @@ for (const token of [
   });
   await Promise.resolve();
   assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.10.0'), 'Codex shim sends ui/initialize with v1.10.0');
+  mockWin.sidecar.ui.toggleConversation('child-01');
+  assert(posted.some(m => m.method === 'ui/open-link' && m.params?.url === 'codex://threads/child-01'));
   mockWin.sidecar.ui.addArtifactComment({ comment: 'Quote text' });
   assert(posted.some((m) => m.method === 'ui/message' && m.params?._meta?.['openai/message']?.send === false), 'Codex shim sends non-auto-sending ui/message quote');
   const chk = await mockWin.sidecar.fetch('/api/action', { method: 'POST', body: JSON.stringify({ action: 'check_update', force: true }) });
@@ -2840,6 +2842,33 @@ assert.deepEqual(advSubBranches[0].touchedFiles, ['src/audit.mjs'], 'Child subag
 assert.equal(advSubBranches[0].verifiedByCommand, true, 'Child subagent carries verifiedByCommand');
 assert.equal(advSubBranches[0].branchMeta.agentPath, '/root/auditor');
 
+{
+  const history = new DatabaseSync(path.join(tmpCodexAdvHome, 'thread_history_1.sqlite'));
+  const before = codexDbMod.probeCodexThreadSync('adv-parent').branchSig;
+  history.exec("INSERT INTO thread_turns VALUES ('adv-sub-spawn','st2',4,'inProgress',NULL)");
+  const resumed = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert.equal(resumed.branchMeta.status, 'running', 'Live follow-up overrides stale completed spawn state');
+  assert.equal(resumed.conclusion, '', 'Earlier final answer must not leak into a new assignment');
+  assert.notEqual(codexDbMod.probeCodexThreadSync('adv-parent').branchSig, before, 'Child-only history updates invalidate parent');
+  history.exec("UPDATE thread_turns SET status='failed' WHERE turn_id='st2'");
+  assert.equal(codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent').branchMeta.status, 'error');
+  history.exec("UPDATE thread_turns SET status='completed' WHERE turn_id='st2'");
+  const pendingReport = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert.equal(pendingReport.conclusion, '', 'Wait for the latest turn result even after status completes');
+  history.prepare('INSERT INTO thread_items (thread_id, turn_id, item_id, rollout_ordinal, created_at_ms, item_json, item_type) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run('adv-sub-spawn', 'st2', 's4', 5, 160000, JSON.stringify({type: 'agentMessage', phase: 'final_answer', text: 'Second result'}), 'agentMessage');
+  history.close();
+  const done = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert.equal(done.conclusion, 'Second result');
+  assert.equal(done.wakeupAt, 160000, 'Read state follows the report time, not unrelated thread metadata');
+  const receipts = new DatabaseSync(path.join(tmpCodexAdvHome, 'state_5.sqlite'));
+  receipts.exec("CREATE TABLE thread_read_receipts (thread_id TEXT PRIMARY KEY, first_unread_turn TEXT, last_published_turn TEXT)");
+  receipts.exec("INSERT INTO thread_read_receipts VALUES ('adv-sub-spawn', NULL, 'st2')");
+  receipts.close();
+  const read = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert(!read.unreadWakeup, 'Native Codex read receipt clears the report without changing the parent');
+}
+
 // Verify refined session updates tail node in-place when same turn count transitions inProgress -> completed
 codexStore.backfillCodexOutline('adv-live');
 codexStore.updateCodexNodeFlags('adv-live', 't1', { pinned: true });
@@ -3162,6 +3191,16 @@ for (const rel of [
     assert.equal(alphaNode.branchMeta.workspace, 'branch');
     assert.equal(alphaNode.unreadWakeup, true);
     assert.deepEqual(alphaNode.touchedFiles, ['src/shared.js']);
+    const busy = Array.from({ length: 12 }, (_, i) => ({ branchMeta: { conversationId: 'busy-' + i, status: 'running' } }));
+    busy.push({ branchMeta: { conversationId: w2, status: 'running' } });
+    const before = branchesMod.computeBranchSig(coord, tmpAgySig, busy);
+    fs.appendFileSync(path.join(tmpAgySig, w2, '.system_generated/logs/transcript.jsonl'), '{"type":"ERROR_MESSAGE"}\n');
+    assert.notEqual(branchesMod.computeBranchSig(coord, tmpAgySig, busy), before, 'Worker 13 can independently invalidate the parent');
+    fs.appendFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl'),
+      JSON.stringify({ agent: 'alpha', text: 'Reviewing second patch', time: '2026-12-01T00:06:00Z' }) + '\n');
+    const next = branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'alpha');
+    assert.equal(next.conclusion, 'Reviewing second patch', 'Follow-up report supersedes earlier [done]');
+    assert.equal(next.unreadWakeup, false, 'Earlier [done] does not label new progress as a completed report');
     const agyConflicts = hsMod.computeBranchFileConflicts(attached);
     assert.equal(agyConflicts['src/shared.js'].length, 2, 'AGY parallel worker file conflict detected');
   } finally {

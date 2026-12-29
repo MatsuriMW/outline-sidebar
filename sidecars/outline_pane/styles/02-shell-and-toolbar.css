@@ -693,6 +693,49 @@ button.resume-row {
   font-weight: var(--fw-semibold);
 }
 
+.branch-stats, .branch-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+}
+.branch-stats {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.branch-stats > :first-child, .branch-heading { color: var(--text); }
+.branch-stats .is-gate { color: var(--tone-err); }
+.branch-stats .is-new, .branch-heading .is-new { color: var(--tone-ok); }
+.branch-list {
+  max-height: min(32vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.branch-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 1px solid var(--border);
+  padding: 3px 0;
+}
+.branch-entry .open-conv-btn { opacity: 1; width: 26px; height: 26px; }
+.branch-locate {
+  display: grid;
+  gap: 3px;
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  padding: 4px;
+  cursor: pointer;
+}
+.branch-locate:hover { background: var(--bg-hover); }
+.branch-context { color: var(--text-muted); font-size: var(--fs-xs); }
+
 .controls-row {
   display: flex;
   align-items: center;

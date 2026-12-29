@@ -49,6 +49,7 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 >
 > 这样才能回答一个更有价值的问题——我在多个会话中是如何逐步形成现在这套判断的？
 - **顶栏版本更新按钮与浮层**：常驻顶栏最右侧，点击查看版本差与更新要点，支持重新检查（10 秒冷却）、发布说明、忽略此版本或单向填入升级指令（不自动发送）。
+- 展开目录顶部的 **子任务** 可查看分支状态、最新回报和 Swarm 派发关系。点一行定位分支，点 ↗ 打开子会话。
 - **子代理分支与底部注意力刻度尺**：子代理与并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动与悬停预览，点击单个色块仅逐层展开对应那一条。
 
 ### 下载与安装
@@ -111,6 +112,7 @@ While moving fast with AI agents, you rarely stop to read every implementation d
 >
 > That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
 - **Header Update Button & Popover**: Persistent far-right update icon displaying version diff and release highlights, with 10 s cooldown recheck, release notes, dismiss, and one-way upgrade prompt insert (never auto-sends).
+- Expand **Agents** at the top of the outline to see branch status, the latest reports, and Swarm delegation. Select a row to locate its branch or use ↗ to open the child conversation.
 - **Subagent Branches & Bottom Attention Ruler**: Subagents fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
 ### Download and Install

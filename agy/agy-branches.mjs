@@ -327,10 +327,8 @@ function parseBoardStats(boardPath) {
         if (!m.firstPostTime || ts < m.firstPostTime) m.firstPostTime = ts;
         if (ts > m.lastPostTime) m.lastPostTime = ts;
       }
-      if (/\[done\]/i.test(postText)) {
-        m.hasDonePost = true;
-        m.lastReport = cleanSnippet(postText, 220);
-      } else if (!m.hasDonePost && postText) {
+      if (postText) {
+        m.hasDonePost = /\[done\]/i.test(postText);
         m.lastReport = cleanSnippet(postText, 220);
       }
     }
@@ -518,15 +516,14 @@ export function computeBranchSig(conversationId, brainDir, existingNodes = []) {
   if (mSig) parts.push(`sm:${mSig}`);
   if (bSig) parts.push(`sb:${bSig}`);
 
-  // Track subagent/worker transcript sigs for currently known branches (active ones first, max 12)
   const seen = new Set();
   for (const n of existingNodes || []) {
     const cid = n && n.branchMeta && n.branchMeta.conversationId;
-    if (!cid || seen.has(cid) || seen.size >= 12) continue;
+    if (!cid || seen.has(cid)) continue;
     if (n.branchMeta.status === 'done' || n.branchMeta.status === 'killed') continue;
     seen.add(cid);
     const tSig = statSig(path.join(brainDir, cid, '.system_generated', 'logs', 'transcript.jsonl'));
-    if (tSig) parts.push(`b:${cid.slice(0, 8)}:${tSig}`);
+    if (tSig) parts.push(`b:${cid}:${tSig}`);
   }
   return parts.join('|');
 }

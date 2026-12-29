@@ -145,6 +145,48 @@ window.__OUTLINE_TREE_RENDERER__ = (function () {
     };
   }
 
+  function renderBranchTrackerHtml({ branches, counts, expanded, getEffectiveStatus, isUnreadWakeup, formatTurn, escapeHtml, i18n, icons }) {
+    const stats = [
+      [i18n.branchTracker, branches.length, ''],
+      [i18n.branchBlocked, counts.blocked, 'is-gate'],
+      [i18n.wakeupLabel, counts.unread, 'is-new'],
+      [i18n.statusLabel('DOING'), counts.running, ''],
+      [i18n.statusLabel('DONE'), counts.done, '']
+    ].filter(([, count]) => count).map(([label, count, cls]) =>
+      `<span class="${cls}">${escapeHtml(label)} ${count}</span>`).join('');
+    const toggle = `<button type="button" class="resume-row branch-toggle" data-toggle-branches aria-expanded="${expanded}">
+      <span class="resume-tag">${expanded ? icons.CHEVRON_DOWN : icons.CHEVRON_RIGHT}</span>
+      <span class="branch-stats">${stats}</span></button>`;
+    if (!expanded) return toggle;
+
+    const entries = branches.map(node => {
+      const status = getEffectiveStatus(node);
+      const unread = isUnreadWakeup(node);
+      const priority = status === 'NEEDOK' || status === 'ERRORED' ? 0 : unread ? 1 : status === 'DOING' ? 2 : 3;
+      return { node, status, unread, priority };
+    });
+    entries.sort((a, b) => a.priority - b.priority || b.node.turn - a.node.turn);
+    const rows = entries.map(({ node, status, unread }) => {
+      const bm = node.branchMeta || {};
+      const path = bm.agentPath || (bm.addedBy && bm.addedBy !== 'coordinator' ? bm.addedBy + ' → ' + node.title : '');
+      const name = [formatTurn(node.turn), node.kind === 'swarm' ? 'Swarm' : '', node.title].filter(Boolean).join(' · ');
+      const meta = [path, bm.model, bm.workspace && '⎇ ' + bm.workspace, i18n.formatRelTime(node.wakeupAt)].filter(Boolean).join(' · ');
+      const report = node.gateReason || node.conclusion || node.userPreview;
+      const open = bm.conversationId
+        ? `<button type="button" class="open-conv-btn" data-open-conv="${escapeHtml(bm.conversationId)}" aria-label="${escapeHtml(i18n.openConvFull + ' ' + node.title)}" title="${escapeHtml(i18n.openConvFull)}">${icons.ICON_EXTERNAL}</button>`
+        : '';
+      return `<div class="branch-entry">
+        <button type="button" class="branch-locate" data-jump="${escapeHtml(node.id)}">
+          <span class="branch-heading">${icons.renderStatusSvg(status, false, 12)} ${escapeHtml(i18n.statusLabel(status))}
+            ${unread ? `<span class="is-new">● ${escapeHtml(i18n.wakeupLabel)}</span>` : ''}
+            <strong>${escapeHtml(name)}</strong></span>
+          ${meta ? `<span class="branch-context">${escapeHtml(meta)}</span>` : ''}
+          ${report ? `<span>${escapeHtml(report)}</span>` : ''}
+        </button>${open}</div>`;
+    });
+    return toggle + `<div class="branch-list">${rows.join('')}</div>`;
+  }
+
   function renderThreadPickerHtml({ state, i18n, icons, formatRelTime, escapeHtml }) {
     const itemsHtml = state.loadingThreads
       ? `<div class="thread-picker-empty">${escapeHtml(i18n.loadingThreads)}</div>`
@@ -600,6 +642,7 @@ window.__OUTLINE_TREE_RENDERER__ = (function () {
     renderUpdatePopoverHtml,
     renderUpdateBarHtml,
     renderResumeBannerHtml,
+    renderBranchTrackerHtml,
     renderThreadPickerHtml,
     renderOutlineTreeHtml
   };

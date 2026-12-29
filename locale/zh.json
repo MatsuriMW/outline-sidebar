@@ -182,6 +182,8 @@
   "compactedTag": "已压缩",
   "compactedBadgeTip": "位于上次上下文压缩前",
   "compactedNote": "已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」",
+  "branchTracker": "子任务",
+  "branchBlocked": "需处理",
   "wakeupLabel": "新回报",
   "wakeupTip": "后台分支刚异步回报，点击查看后清除",
   "planLabel": "方案",

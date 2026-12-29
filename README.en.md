@@ -159,6 +159,7 @@ A persistent **version / update** icon button sits at the far right of the heade
 
 ### Subagent Branches and Bottom Attention Ruler
 
+- **Agent tracking (Antigravity and Codex)** — Expand **Agents** at the top of the outline to see requests for approval, errors, and new replies first. Select a row to locate the branch under its launching turn, or use ↗ to open the child conversation in the host. Codex shows the agent path, model, and workspace when available and tracks the latest turn on follow-up assignments. Antigravity shows which Swarm worker delegated a task.
 - **Subagents & parallel branches**: fold beneath their launching turn (child panes link back to the coordinator) with isolated worktree marker `⎇`, model short name, elapsed time, `● New reply` dot, and shared-edit conflict links.
 - **Bottom Attention Ruler**: plots turns horizontally with scroll and hover previews; clicking one block expands only that item step by step without collapsing others. Compaction dividers let you quote pre-compaction pinned items, and the right meter shows exact `k` tokens (pre-compaction) or estimated `%` (post-compaction). Light/dark themes follow the host automatically.
 

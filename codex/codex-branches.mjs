@@ -4,7 +4,7 @@ import {
   insertNodeAfterSubtree,
   renumberWithInheritedBranchTurns
 } from '../lib/branch-utils.mjs';
-import { probeCodexThreadSync, readCodexChildThreads } from './codex-db.mjs';
+import { normalizeCodexAgentStatus, probeCodexThreadSync, readCodexChildThreads } from './codex-db.mjs';
 
 export function formatCodexShortModel(raw) {
   const s = String(raw || '').trim();
@@ -42,29 +42,23 @@ function collectCollabCallsFromTurns(turnNodes) {
           brief: sc.brief || '',
           agentPath: sc.agentPath || '',
           agentStatus: sc.agentStatus || '',
-          agentSummary: sc.agentSummary || ''
+          agentSummary: sc.agentSummary || '',
+          reportAt: sc.reportAt || 0,
+          createdAt: tn.createdAt || 0
         });
       } else {
         if (!prev.brief && sc.brief) prev.brief = sc.brief;
         if (!prev.agentPath && sc.agentPath) prev.agentPath = sc.agentPath;
         if (!prev.tool && sc.tool) prev.tool = sc.tool;
         if (sc.agentStatus) prev.agentStatus = sc.agentStatus;
-        if (sc.agentSummary) prev.agentSummary = sc.agentSummary;
+        if (sc.agentSummary) {
+          prev.agentSummary = sc.agentSummary;
+          prev.reportAt = sc.reportAt || 0;
+        }
       }
     }
   }
   return callsByChildId;
-}
-
-function normalizeCollabStatus(rawStatus, hasSummary) {
-  const s = String(rawStatus || '').trim().toLowerCase();
-  if (!s) return hasSummary ? 'done' : 'running';
-  if (/error|fail/.test(s)) return 'error';
-  if (/kill|cancel|abort|closed/.test(s)) return 'killed';
-  if (/wait|idle|pause/.test(s)) return 'waiting';
-  if (/complete|done|finish|resolved/.test(s)) return 'done';
-  if (/run|active|work|open|pending|start/.test(s)) return 'running';
-  return hasSummary ? 'done' : 'running';
 }
 
 function mergeChildrenWithCollabCalls(threadId, turnNodes, parentCwd = '') {
@@ -82,14 +76,15 @@ function mergeChildrenWithCollabCalls(threadId, turnNodes, parentCwd = '') {
       merged.push({
         ...ch,
         brief: ch.brief || call.brief || '',
-        conclusion: ch.conclusion || call.agentSummary || '',
+        conclusion: ch.conclusion || (!ch.latestTurnStatus && call.agentSummary) || '',
         role: ch.role && ch.role !== 'subagent' ? ch.role : pathRole || ch.role || 'subagent',
         agentPath: ch.agentPath || call.agentPath || '',
         title:
           ch.title && ch.title !== ch.id
             ? ch.title
             : pathRole || (call.brief ? call.brief.slice(0, 48) : ch.title),
-        status: call.agentStatus && !ch.edgeStatus ? normalizeCollabStatus(call.agentStatus, Boolean(ch.conclusion || call.agentSummary)) : ch.status,
+        status: call.agentStatus && !ch.edgeStatus && !ch.latestTurnStatus ? normalizeCodexAgentStatus(call.agentStatus, Boolean(ch.conclusion || call.agentSummary)) : ch.status,
+        reportAt: ch.reportAt || call.reportAt,
         _launchTurn: call.turn
       });
     } else {
@@ -112,9 +107,9 @@ function mergeChildrenWithCollabCalls(threadId, turnNodes, parentCwd = '') {
       model: '',
       touchedFiles: [],
       verifiedByCommand: false,
-      status: normalizeCollabStatus(call.agentStatus, Boolean(call.agentSummary)),
-      createdAtMs: 0,
-      updatedAtMs: 0,
+      status: normalizeCodexAgentStatus(call.agentStatus, Boolean(call.agentSummary)),
+      createdAtMs: call.createdAt,
+      reportAt: call.reportAt,
       _launchTurn: call.turn
     });
   }
@@ -156,10 +151,10 @@ function makeBranchNode(seq, parentId, child) {
     },
     createdAt
   };
-  if (conclusion && (child.hasUnreadReceipt || child.status === 'done')) {
+  if (conclusion && child.hasUnreadReceipt !== false && (child.status === 'done' || child.hasUnreadReceipt)) {
     node.unreadWakeup = true;
     node.wakeupSummary = conclusion;
-    node.wakeupAt = Number(child.updatedAtMs) > 0 ? Number(child.updatedAtMs) : createdAt;
+    node.wakeupAt = child.reportAt || child.updatedAtMs || createdAt;
   }
   return node;
 }

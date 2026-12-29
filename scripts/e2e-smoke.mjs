@@ -435,6 +435,17 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
   const buildOutlineResponse = (convId, isDsh = false) => {
     const entry = sessionTurnMap.get(convId) || { count: 4, refined: false };
     const nodes = makeNodes(entry.count, convId);
+    if (convId === "agents") {
+      nodes.push(
+        { id: "agent-a", title: "代码审查", kind: "subagent", parentId: nodes[0].id, turn: 1, status: "DONE",
+          branchMeta: { conversationId: "review", agentPath: "/root/reviewer", model: "GPT", status: "done" },
+          unreadWakeup: true, wakeupAt: nowMs, conclusion: "已核对两个入口。" },
+        { id: "agent-b", title: "回归测试", kind: "swarm", parentId: nodes[1].id, turn: 2, status: "DOING",
+          branchMeta: { conversationId: "test", workspace: "feature/worktree", status: "running" } },
+        { id: "agent-c", title: "核对测试数据", kind: "swarm", parentId: "agent-b", turn: 2, status: "NEEDOK",
+          branchMeta: { addedBy: "回归测试", status: "needok" }, gateReason: "等待确认数据范围" }
+      );
+    }
     const flow = entry.refined
       ? { goal: `自动精排完成 (${entry.count}轮)`, summary: "已按目标整理", edges: [], pivots: [] }
       : null;
@@ -669,6 +680,30 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       source: "Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => 420 }); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 420 });",
     });
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 800, deviceScaleFactor: 2, mobile: false, screenWidth: 1440, screenHeight: 900 });
+    await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=agents` });
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-toggle-branches]'))"), "branch tracker");
+    assert.equal(await evalJs(cdp, "document.querySelector('.branch-list') === null"), true);
+    await evalJs(cdp, "document.querySelector('[data-toggle-branches]').click()");
+    const tracker = await evalJs(cdp, `(() => {
+      const list = document.querySelector('.branch-list');
+      return {
+        order: [...list.querySelectorAll('[data-jump]')].map(el => el.dataset.jump),
+        targets: [...list.querySelectorAll('[data-open-conv]')].map(el => el.dataset.openConv),
+        overflow: list.scrollWidth > list.clientWidth,
+        text: list.innerText
+      };
+    })()`);
+    assert.deepEqual(tracker.order, ["agent-c", "agent-a", "agent-b"]);
+    assert.deepEqual(tracker.targets, ["review", "test"]);
+    assert.equal(tracker.overflow, false);
+    assert.match(tracker.text, /回归测试 → 核对测试数据/);
+    assert.match(tracker.text, /root\/reviewer/);
+    await evalJs(cdp, "document.querySelector('.branch-list [data-jump=agent-a]').click()");
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('[data-card-node=agent-a].highlighted'))"), true);
+    assert.equal(await evalJs(cdp, "JSON.parse(localStorage.getItem('outline-wakeup-read:agents'))['branch:review']"), nowMs);
+    assert.equal(await evalJs(cdp, "document.querySelector('.branch-toggle .is-new') === null"), true);
+    console.log("[PASS] Branch tracking, nested Swarm, native thread targets and stable read marker");
+
     await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=s-3` });
     await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn'))"), "#viewBoardBtn ready for s-3");
     await evalJs(cdp, "document.querySelector('#viewBoardBtn').click();");
