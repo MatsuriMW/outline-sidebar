@@ -18,6 +18,16 @@ Thanks for contributing! This guide summarizes the repository layout, public arc
 4. **Cross-platform path safety**: Respect `.gitattributes` (`eol=lf` for source/JSON/Markdown), use explicit `path.win32` / `path.posix` in platform-parameterized helpers, and wrap dynamic local ESM imports with `pathToFileURL(...).href`.
 5. **No personal paths or secrets**: Public tracked files must not contain personal usernames, absolute home paths, or tokens.
 
+## Design Trade-offs & North Star Metrics
+
+1. **Shared zero-dependency `lib/` core > per-host reimplementation** (Revisit if a host diverges structurally enough that forcing shared code leaks host branches into `lib/`)
+2. **Fail-closed session isolation > convenient `latest` fallback** (Revisit if an explicit host protocol guarantees unambiguous single-session binding)
+3. **Non-truncated cognitive readability > dense chrome** (Revisit if narrow viewports overflow horizontally despite wrapping)
+4. **Read-only board & one-way insertion > intrusive automation** (Revisit if users explicitly opt into a gated multi-step workflow)
+5. **Progressive zoom/collapse > first-screen sprawl** (Revisit if core goals or active decisions require more than one click to locate)
+
+- **North Star Metrics**: 4-host parity (`agy` / `codex` / `workbuddy` / `dsh`) with 0 build steps and 0 runtime deps; `verify:full` + `test:fuzz` + `agy plugin validate` 100% green; new board/HUD iterations require zero follow-up density/truncation rollback PRs.
+
 ## Local Verification
 
 Run the full verification loop before marking a PR ready (or run `npm run lint` + `npm run verify` directly):

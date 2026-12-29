@@ -30,6 +30,10 @@ Direct gate commands (preserved for CI parity with `.github/workflows/ci.yml`):
 - `git diff --no-ext-diff --check`: local whitespace & conflict-marker check (`staged-size` via `scripts/check-staged-files.mjs` also runs automatically when files are staged; `lefthook.yml` runs `git diff --cached --check` on pre-commit).
 - `agy plugin validate .`: runs automatically when the `agy` CLI is available (in `full` mode or when AGY-installed files change in `fast` mode).
 
+## Pre-PR Re-anchor (Long Sessions)
+
+Before `gh pr ready` on multi-file (`>= 5` files) or UI/HUD changes, re-read `CONTRIBUTING.md` (`Hard Invariants`, `Design Trade-offs & North Star Metrics`, `Review Focus`) and local `AGENTS.md` (if present) to verify zero scope creep or host drift.
+
 ## Conditional Host Sync & Validation
 
 Only run host sync commands when modifying files installed into a local host runtime:
