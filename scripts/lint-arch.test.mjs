@@ -6,9 +6,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { normalizeRelPath } from "../lib/fs-utils.mjs";
 import {
+  ACTIVE_DIR_HINTS,
+  LEGACY_GENERIC_FILES,
   checkCoreLayerIsolation,
   checkDirectiveComments,
   checkDocsConsistency,
+  checkGenericFilenameRatchet,
   checkI18nArchitecture,
   checkNoPersonalPaths,
   checkPanelAssemblerManifest,
@@ -541,4 +544,46 @@ test("checkPanelAssemblerManifest and checkUiTypographyDiscipline enforce layer 
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("checkGenericFilenameRatchet enforces two-tier naming rules, bypass normalization, stale ratchets, and valid ACTIVE_DIR_HINTS", () => {
+  for (const dir of ACTIVE_DIR_HINTS) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, dir)), true, `ACTIVE_DIR_HINTS entry missing on disk: ${dir}`);
+  }
+  assert.equal(LEGACY_GENERIC_FILES.size, 0, "active files start clean with zero legacy generic filenames");
+
+  const errs = checkGenericFilenameRatchet([
+    "lib/utils.mjs",
+    "dsh/helpers.js",
+    "lib/service.mjs",
+    "./lib/service.mjs",
+    "lib//service.mjs",
+    "agy/manager.mjs",
+    "agy\\./controller.mjs",
+    "sidecars/outline_pane/ui/service.js",
+    "lib/browser/board-layout.mjs",
+  ]);
+  assert.ok(errs.some((e) => e.includes("lib/utils.mjs")), JSON.stringify(errs));
+  assert.ok(errs.some((e) => e.includes("dsh/helpers.js")), JSON.stringify(errs));
+  assert.ok(errs.some((e) => e.includes("lib/service.mjs")), JSON.stringify(errs));
+  assert.equal(errs.filter((e) => e.includes("lib/service.mjs")).length, 1, "bypass variants normalize to one canonical entry");
+  assert.ok(errs.some((e) => e.includes("agy/manager.mjs")), JSON.stringify(errs));
+  assert.ok(errs.some((e) => e.includes("agy/controller.mjs")), JSON.stringify(errs));
+  assert.equal(errs.some((e) => e.includes("sidecars/outline_pane/ui/service.js")), false);
+  assert.equal(errs.some((e) => e.includes("lib/browser/board-layout.mjs")), false);
+  assert.ok(errs.every((e) => ACTIVE_DIR_HINTS.every((dir) => e.includes(dir))));
+
+  const bypassOnly = checkGenericFilenameRatchet([
+    "./lib/service.mjs",
+    "lib//handler.mjs",
+    "codex\\./manager.mjs",
+  ]);
+  assert.equal(bypassOnly.length, 3, JSON.stringify(bypassOnly));
+
+  const staleErrs = checkGenericFilenameRatchet(
+    ["sidecars/outline_pane/ui/service.js"],
+    new Set(["lib/ghost-utils.mjs", "sidecars/outline_pane/ui/service.js"]),
+  );
+  assert.equal(staleErrs.length, 2, JSON.stringify(staleErrs));
+  assert.ok(staleErrs.every((e) => e.includes("stale LEGACY_GENERIC_FILES")));
 });

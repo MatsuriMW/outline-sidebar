@@ -56,6 +56,74 @@ const AGY_PLUGIN_ALLOWLIST = new Set([
 ]);
 const SECRET_VALUE_RE = /\b(?:sk-[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{20,}|ghp_[A-Za-z0-9]{20,})\b/;
 
+export const ACTIVE_DIR_HINTS = Object.freeze([
+  "lib/",
+  "lib/browser/",
+  "lib/parsers/",
+  "sidecars/outline_pane/ui/",
+  "agy/",
+  "codex/",
+  "workbuddy/",
+  "dsh/",
+]);
+
+export const LEGACY_GENERIC_FILES = new Set();
+
+const GENERIC_DUMP_BASENAME_RE = /^(?:utils?|helpers?|common|shared|misc|temp|tmp|tools?|lib|base)\.(?:[cm]?js|tsx?)$/i;
+const GENERIC_ROLE_BASENAME_RE = /^(?:service|manager|controller|handler)\.(?:[cm]?js|tsx?)$/i;
+
+function normalizeRelPosix(rel) {
+  return path.posix.normalize(String(rel || "").replace(/\\/g, "/")).replace(/^\.\//, "");
+}
+
+export function checkGenericFilenameRatchet(
+  files = [],
+  legacySet = LEGACY_GENERIC_FILES,
+  hints = ACTIVE_DIR_HINTS,
+) {
+  const errs = [];
+  const hintText = hints.join(", ");
+  const normalizedFiles = new Set();
+  for (const rawRel of files || []) {
+    const rel = normalizeRelPosix(rawRel);
+    if (rel && rel !== ".") normalizedFiles.add(rel);
+  }
+  const normalizedLegacy = new Set();
+  for (const rawLegacy of legacySet || []) {
+    const rel = normalizeRelPosix(rawLegacy);
+    if (rel && rel !== ".") normalizedLegacy.add(rel);
+  }
+
+  for (const rel of [...normalizedFiles].sort()) {
+    const base = path.posix.basename(rel);
+    const depth = rel.split("/").length - 1;
+    const isTier1 = GENERIC_DUMP_BASENAME_RE.test(base);
+    const isTier2 = !isTier1 && depth <= 1 && GENERIC_ROLE_BASENAME_RE.test(base);
+    if (!isTier1 && !isTier2) continue;
+    if (normalizedLegacy.has(rel)) continue;
+    if (isTier1) {
+      errs.push(`${rel}: [generic-filename-ratchet] catch-all generic basename is forbidden; use a domain-prefixed name under (${hintText})`);
+    } else {
+      errs.push(`${rel}: [generic-filename-ratchet] bare role name at depth ${depth} (<= 1) is forbidden; move under a domain subdir (depth >= 2) or add a domain prefix (${hintText})`);
+    }
+  }
+
+  for (const rel of [...normalizedLegacy].sort()) {
+    if (!normalizedFiles.has(rel)) {
+      errs.push(`${rel}: [generic-filename-ratchet] stale LEGACY_GENERIC_FILES entry no longer exists; remove it to tighten the ratchet`);
+      continue;
+    }
+    const base = path.posix.basename(rel);
+    const depth = rel.split("/").length - 1;
+    const stillFlagged = GENERIC_DUMP_BASENAME_RE.test(base)
+      || (depth <= 1 && GENERIC_ROLE_BASENAME_RE.test(base));
+    if (!stillFlagged) {
+      errs.push(`${rel}: [generic-filename-ratchet] stale LEGACY_GENERIC_FILES entry no longer violates the ratchet; remove it to tighten the ratchet`);
+    }
+  }
+  return errs;
+}
+
 export function discoverActiveJsFiles(rootDir = DEFAULT_ROOT) {
   const results = [];
   function walk(dir) {
@@ -1038,6 +1106,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT, { skipSyntaxCheck = false } 
   errs.push(...checkWindowsPathSafety(rootDir, files));
   errs.push(...checkI18nArchitecture(rootDir));
   errs.push(...checkUiTypographyDiscipline(rootDir));
+  errs.push(...checkGenericFilenameRatchet(files));
   return { ok: errs.length === 0, fileCount: files.length, errors: errs };
 }
 
@@ -1049,5 +1118,5 @@ if (isMain) {
     console.error(`FAIL lint-arch: ${res.errors.length} violation(s)`);
     process.exit(1);
   }
-  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/assembler/sync-maps/docs/sidecar/version-sync/paths/subprocess/directives/manifests/win-paths/i18n/typography OK`);
+  console.log(`PASS lint-arch: ${res.fileCount} active JS/MJS files · deps/core/zero-import/assembler/sync-maps/docs/sidecar/version-sync/paths/subprocess/directives/manifests/win-paths/i18n/typography/generic-filenames OK`);
 }
