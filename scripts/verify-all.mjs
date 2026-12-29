@@ -302,7 +302,8 @@ function runAgyHook(payload) {
     cwd: ROOT,
     env: agyEnv,
     input: JSON.stringify(payload),
-    encoding: 'utf8'
+    encoding: 'utf8',
+    windowsHide: true
   });
   assert.equal(res.status, 0, `Antigravity hook failed: ${res.stderr}`);
   assert.deepEqual(JSON.parse(res.stdout.trim()), {});
@@ -443,7 +444,7 @@ assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'conv-agy-b' }).body.
 
 // MCP Server checks (strict conversationId required, zero duplicate aux_pane UI)
 const mcpReplies = await new Promise((resolve, reject) => {
-  const proc = spawn('node', ['./agy/mcp-server.mjs'], { cwd: ROOT, env: agyEnv });
+  const proc = spawn('node', ['./agy/mcp-server.mjs'], { cwd: ROOT, env: agyEnv, windowsHide: true });
   const out = [];
   let buf = '';
   proc.stdout.on('data', (chunk) => {
@@ -2594,7 +2595,8 @@ const hookStartRes = spawnSync('node', ['--no-warnings', './codex/codex-hook-han
   cwd: ROOT,
   env: codexEnv,
   input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'thread-codex-a', cwd: '/workspace/codex-a' }),
-  encoding: 'utf8'
+  encoding: 'utf8',
+  windowsHide: true
 });
 assert.equal(hookStartRes.status, 0);
 const hookStartJson = JSON.parse(hookStartRes.stdout.trim());
@@ -2615,7 +2617,8 @@ const hookPostRes = spawnSync('node', ['--no-warnings', './codex/codex-hook-hand
     tool_input: { command: 'npm test' },
     tool_response: 'ok'
   }),
-  encoding: 'utf8'
+  encoding: 'utf8',
+  windowsHide: true
 });
 assert.equal(hookPostRes.status, 0);
 assert.deepEqual(JSON.parse(hookPostRes.stdout.trim()), {});
@@ -2624,7 +2627,8 @@ assert.deepEqual(JSON.parse(hookPostRes.stdout.trim()), {});
 const codexMcpRes = await new Promise((resolve, reject) => {
   const proc = spawn('node', ['--no-warnings', './codex/mcp-server.mjs'], {
     cwd: ROOT,
-    env: { ...codexEnv, OUTLINE_CODEX_NO_LISTEN: '' }
+    env: { ...codexEnv, OUTLINE_CODEX_NO_LISTEN: '' },
+    windowsHide: true
   });
   const out = [];
   let buf = '';
@@ -3878,7 +3882,8 @@ for (const rel of [
         input: `${r1}\n${r2}\n`,
         encoding: 'utf8',
         timeout: 8000,
-        maxBuffer: 4 * 1024 * 1024
+        maxBuffer: 4 * 1024 * 1024,
+        windowsHide: true
       });
       assert.equal(cxRes.status, 0, 'Codex stdio MCP exits cleanly on EOF');
       const cxLines = cxRes.stdout.trim().split('\n').map((l) => JSON.parse(l));
@@ -4296,7 +4301,8 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const hookProc = spawnSync(process.execPath, [path.join(ROOT, 'workbuddy/workbuddy-hook-handler.mjs')], {
       input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'wb-hook-cli', cwd: '/repo' }),
       encoding: 'utf8',
-      env: { ...process.env }
+      env: { ...process.env },
+      windowsHide: true
     });
     assert.equal(hookProc.status, 0);
     const hookOut = JSON.parse(hookProc.stdout.trim());
@@ -4388,7 +4394,8 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const hookBad = spawnSync(process.execPath, [path.join(ROOT, 'workbuddy/workbuddy-hook-handler.mjs')], {
       input: '{bad json',
       encoding: 'utf8',
-      env: { ...process.env }
+      env: { ...process.env },
+      windowsHide: true
     });
     assert.equal(hookBad.status, 0);
     assert.equal(hookBad.stdout.trim(), '{}', 'Hook handler fails open on invalid JSON');
@@ -4580,7 +4587,8 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     // 7. sync-workbuddy.mjs --files-only into isolated temp home
     const syncProc = spawnSync(process.execPath, [path.join(ROOT, 'workbuddy/sync-workbuddy.mjs'), '--files-only'], {
       encoding: 'utf8',
-      env: { ...process.env, OUTLINE_WORKBUDDY_HOME: tmpWbSync }
+      env: { ...process.env, OUTLINE_WORKBUDDY_HOME: tmpWbSync },
+      windowsHide: true
     });
     assert.equal(syncProc.status, 0, syncProc.stderr || syncProc.stdout);
     assert(fs.existsSync(path.join(tmpWbSync, 'local-marketplaces/outline-sidebar/.codebuddy-plugin/marketplace.json')));
@@ -4592,7 +4600,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
       const res = spawnSync(
         process.execPath,
         ['--no-warnings', '--input-type=module', '-e', `import { pathToFileURL } from 'node:url'; await import(pathToFileURL(process.argv[1]).href);`, entryAbs],
-        { encoding: 'utf8', env: { ...process.env, ...extraEnv } }
+        { encoding: 'utf8', env: { ...process.env, ...extraEnv }, windowsHide: true }
       );
       assert.equal(res.status, 0, `Synced bundle import failed for ${entryAbs}: ${res.stderr || res.stdout}`);
     };
@@ -4601,14 +4609,16 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     try {
       const agySyncProc = spawnSync(process.execPath, [path.join(ROOT, 'agy/sync-agy.mjs')], {
         encoding: 'utf8',
-        env: { ...process.env, OUTLINE_AGY_DEST: tmpAgySync }
+        env: { ...process.env, OUTLINE_AGY_DEST: tmpAgySync },
+        windowsHide: true
       });
       assert.equal(agySyncProc.status, 0, agySyncProc.stderr || agySyncProc.stdout);
       smokeImport(path.join(tmpAgySync, 'sidecars/outline_pane/main.mjs'), { OUTLINE_SIDECAR_NO_LISTEN: '1' });
 
       const codexSyncProc = spawnSync(process.execPath, [path.join(ROOT, 'codex/sync-codex.mjs'), '--files-only'], {
         encoding: 'utf8',
-        env: { ...process.env, OUTLINE_CODEX_MARKETPLACE_DIR: tmpCodexSync }
+        env: { ...process.env, OUTLINE_CODEX_MARKETPLACE_DIR: tmpCodexSync },
+        windowsHide: true
       });
       assert.equal(codexSyncProc.status, 0, codexSyncProc.stderr || codexSyncProc.stdout);
       smokeImport(path.join(tmpCodexSync, 'plugins/outline-sidebar/codex/mcp-server.mjs'), { OUTLINE_CODEX_NO_LISTEN: '1' });
