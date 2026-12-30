@@ -1,5 +1,5 @@
 {
-  "description": "Outline Sidebar passive lifecycle hooks for WorkBuddy (fail-open, zero LLM cost).",
+  "description": "Whiteboard passive lifecycle hooks for WorkBuddy (fail-open, zero LLM cost).",
   "hooks": {
     "SessionStart": [
       {

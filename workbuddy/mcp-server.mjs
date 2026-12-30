@@ -118,9 +118,9 @@ function getWbGlobalOutlinePayload(args = {}, meta = null) {
 export const TOOLS = [
   {
     name: 'outline_open',
-    title: 'Outline',
+    title: 'Whiteboard',
     description:
-      'Open the Outline Sidebar right-hand panel for the active WorkBuddy session. Pass sessionId if known from SessionStart, otherwise omit.',
+      'Open the Whiteboard right-hand panel for the active WorkBuddy session. Pass sessionId if known from SessionStart, otherwise omit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -136,7 +136,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_get',
-    title: 'Outline Panel Get',
+    title: 'Whiteboard Panel Get',
     description: 'App-only: fetch the outline payload for a bound WorkBuddy session.',
     inputSchema: {
       type: 'object',
@@ -153,7 +153,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_action',
-    title: 'Outline Panel Action',
+    title: 'Whiteboard Panel Action',
     description: 'App-only: perform an outline mutation (backfill/mark/rename/regroup/clear/refine/export_board/open_file/check_update/dismiss_update/open_release).',
     inputSchema: {
       type: 'object',
@@ -191,7 +191,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_list_sessions',
-    title: 'Outline Panel List Sessions',
+    title: 'Whiteboard Panel List Sessions',
     description: 'App-only: list recent WorkBuddy sessions for explicit single-session binding.',
     inputSchema: {
       type: 'object',
@@ -204,7 +204,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_global_get',
-    title: 'Outline Panel Global Get',
+    title: 'Whiteboard Panel Global Get',
     description: 'App-only: fetch the read-only global thought chain for WorkBuddy parallel sessions.',
     inputSchema: {
       type: 'object',
@@ -225,7 +225,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_global_action',
-    title: 'Outline Panel Global Action',
+    title: 'Whiteboard Panel Global Action',
     description: 'App-only: synthesize or clear cross-session global thought chain evolution.',
     inputSchema: {
       type: 'object',
@@ -364,7 +364,7 @@ export async function handleRpcRequest(msg) {
           {
             uri: PANEL_RESOURCE_URI,
             name: 'outline-panel',
-            title: 'Outline Sidebar',
+            title: 'Whiteboard',
             mimeType: 'text/html;profile=mcp-app'
           }
         ]
@@ -423,7 +423,7 @@ export async function handleRpcRequest(msg) {
         const artifactMeta = {
           'workbuddy.ai/artifact': {
             stableId: sid ? `outline-${sid}` : 'outline-panel',
-            title: 'Outline'
+            title: 'Whiteboard'
           }
         };
         if (sid) {
@@ -449,7 +449,7 @@ export async function handleRpcRequest(msg) {
                 updateInfo,
                 ...(dismissedUpdate ? { dismissedUpdate } : {})
               },
-              `Outline panel ready for session ${sid} (${outline.stats.totalTurns} turns).`,
+              `Whiteboard panel ready for session ${sid} (${outline.stats.totalTurns} turns).`,
               artifactMeta
             )
           };
@@ -471,7 +471,7 @@ export async function handleRpcRequest(msg) {
               updateInfo,
               ...(dismissedUpdate ? { dismissedUpdate } : {})
             },
-            'Outline panel opened.',
+            'Whiteboard panel opened.',
             artifactMeta
           )
         };

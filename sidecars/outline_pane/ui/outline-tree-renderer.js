@@ -1,4 +1,4 @@
-// Pure HTML renderer for Outline Sidebar update popover/bar, resume banner, thread picker, and 3-level tree.
+// Pure HTML renderer for Whiteboard update popover/bar, resume banner, thread picker, and 3-level tree.
 window.__OUTLINE_TREE_RENDERER__ = (function () {
   function renderUpdatePopoverHtml({ state, activeUp, dismissedUp, i18n, clientBuild, escapeHtml }) {
     if (!state.updatePopoverOpen) {

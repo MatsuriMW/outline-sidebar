@@ -1174,12 +1174,12 @@
     // Sync boot fallback mirroring locale/{zh,en}.json; refreshed live from GET /api/dsh-outline-sidebar/locale.
     const COPY_STRINGS = {
       zh: {
-        title: "会话认知目录",
-        description: "把线性对话自动归拢为最多 3 层的话题认知地图，带顶部 3 秒回魂卡、文件变更过期提醒与单向锚点引用。",
-        tabTitle: "目录",
-        guideTitle: "会话目录",
+        title: "Whiteboard",
+        description: "通过三层会话目录和只读白板查看任务、关键决定、文件改动与验证状态。",
+        tabTitle: "Whiteboard",
+        guideTitle: "Whiteboard",
         guideDescription: "查看当前会话的三层话题结构、敲定结论与待复验项",
-        toggleShortcut: "打开/收起会话目录",
+        toggleShortcut: "打开/收起 Whiteboard",
         noActiveSession: "当前无打开会话",
         sparkClickTip: "点击展开此条",
         blockedTag: "阻塞",
@@ -1443,7 +1443,7 @@
         globalDraftBadge: "点击「全局精排」提炼跨会话判断演进",
         globalRefineProgress: "全局精排 · 正在提炼跨会话判断演进与依赖…",
         globalRefineTip: "全局精排：提炼跨会话判断演进、关键转向与依赖关系",
-        boardSidebarTitle: "思维白板",
+        boardSidebarTitle: "Whiteboard",
         boardGlobalRoot: "全局白板",
         boardBackToGlobal: "返回全局",
         boardDrillSession: "进入白板",
@@ -1526,12 +1526,12 @@
         close: "关闭"
       },
       en: {
-        title: "Outline Sidebar",
-        description: "Zero-maintenance 3-level topic cognitive map with 3-second context resume, passive file-staleness radar, and one-way composer quoting.",
-        tabTitle: "Outline",
-        guideTitle: "Outline",
+        title: "Whiteboard",
+        description: "Review tasks, decisions, file changes and verification status in a three-level outline and a read-only whiteboard.",
+        tabTitle: "Whiteboard",
+        guideTitle: "Whiteboard",
         guideDescription: "Inspect the 3-level topic directory, settled decisions, and stale verifications",
-        toggleShortcut: "Toggle Outline",
+        toggleShortcut: "Toggle Whiteboard",
         noActiveSession: "No active session",
         sparkClickTip: "Click to expand",
         blockedTag: "Blocked",
@@ -1679,8 +1679,8 @@
         detail1: "Density 1 · Active only",
         detail2: "Density 2 · Summary",
         detail3: "Density 3 · Full detail",
-        unbound: "No conversation bound to this pane. Open Outline inside a specific conversation.",
-        empty: "Outline syncs automatically once this session has turns, or click Refresh.",
+        unbound: "No conversation bound to this pane. Open Whiteboard inside a specific conversation.",
+        empty: "Whiteboard syncs automatically once this session has turns, or click Refresh.",
         noMatch: "No matching outline entries",
         more: "··· Show {n} earlier sibling turns",
         less: "− Hide earlier turns",
@@ -1795,7 +1795,7 @@
         globalDraftBadge: "Click Refine global to synthesize cross-session judgment",
         globalRefineProgress: "Refining global thought chain…",
         globalRefineTip: "Refine global: synthesize cross-session judgment evolution, pivots, and dependencies",
-        boardSidebarTitle: "Outline Board",
+        boardSidebarTitle: "Whiteboard",
         boardGlobalRoot: "Global Board",
         boardBackToGlobal: "All sessions",
         boardDrillSession: "Inspect board",
@@ -1933,7 +1933,7 @@
     })();
 
     const LANG_STORAGE_KEY = 'outline-sidebar:lang-pref';
-    const PLACEHOLDER_TITLES = new Set(['会话认知目录', '会话目录', 'Session Outline', 'Outline']);
+    const PLACEHOLDER_TITLES = new Set(['会话认知目录', '会话目录', 'Session Outline', 'Outline', 'Whiteboard']);
 
     function normalizeLocale(raw) {
       if (typeof raw !== 'string') return '';

@@ -35,7 +35,7 @@ const SYNC_SCRIPTS = [
   "codex/sync-codex.mjs",
   "workbuddy/sync-workbuddy.mjs",
 ];
-const ALLOWED_ZH_LATIN_TOKENS = new Set(["Markdown", "Mermaid", "ID", "PR", "v", "B", "F", "PNG", "SVG"]);
+const ALLOWED_ZH_LATIN_TOKENS = new Set(["Whiteboard", "Markdown", "Mermaid", "ID", "PR", "v", "B", "F", "PNG", "SVG"]);
 const PERSONAL_PATH_RE = /\/Users\/([A-Za-z0-9._-]+)\//g;
 const ALLOWED_USERS = new Set(["example", "<user>"]);
 const IMPORT_FROM_RE = /\b(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g;

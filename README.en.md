@@ -1,14 +1,16 @@
-![Outline Sidebar showing a workspace plan and a handoff between two agents](docs/outline-sidebar.en.webp)
+![Whiteboard Sidebar showing a workspace plan and a handoff between two agents](docs/whiteboard-sidebar.en.webp)
 
-# Outline Sidebar
+# Whiteboard Sidebar
 
 [简体中文](README.md) | English
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-Outline Sidebar turns long AI coding conversations into a **three-level outline** and a **read-only board**. Find the decision behind a change, see which files changed, and check what still needs attention. Use the **Global** board to follow several sessions in the same coding client.
+Whiteboard Sidebar turns long AI coding conversations into a **three-level outline** and a **read-only board**. Find the decision behind a change, see which files changed, and check what still needs attention. Use the **Global** board to follow several sessions in the same coding client.
 
 In **Codex** and **Antigravity**, expand **Agents** to see who is working, who needs input, and which tasks have new replies. Select a subagent or Swarm worker to trace the assignment back to the turn that launched it.
+
+Look for **Whiteboard** in your client. The plugin ID `outline-sidebar`, saved sessions, and `/outline` commands stay the same. Some screenshots show the previous name.
 
 Available for **Google Antigravity (`v1.14.0`)**, **OpenAI Codex Desktop (`v1.11.0`)**, **WorkBuddy Desktop (`v1.10.0`)**, and **DeepSeek Harness (`v1.17.0`)**.
 
@@ -50,7 +52,7 @@ The legacy **Claude Code** edition (`v0.15.0`) is archived in a collapsed sectio
 
 While moving fast with AI coding agents, you rarely stop to inspect every implementation detail in real time. Afterward, scrolling through a long linear chat history to reconstruct what changed, which decisions stuck, why the plan pivoted from A to B, and what remains unresolved takes significant effort.
 
-Outline Sidebar maintains a live structured outline and read-only Thought-Chain Board in the right sidebar:
+Whiteboard Sidebar maintains a live structured outline and read-only Thought-Chain Board in the right sidebar:
 
 - **Know what you did (outcome ledger)**: groups conversations into a tree capped at 3 levels while preserving substantive user questions. Use the **Q&A** tab to read questions alongside their answers, adjust **3 density levels** to inspect edited files, command logs, and raw text, and check the **Session Outcome** card for final decisions, deduplicated files, artifacts, `PR #N` refs, verification counts, and open items.
 - **Resume a long conversation.** The board helps you retrace a decision by extracting the spine and thought chain of the conversation. Choose **Spine** to fold routine steps and see goals, turning points, decisions, and blockers. Choose **All** to bring the details back. Subagent tasks sit alongside the main thread. You can copy a stage handoff or export the flow as Mermaid.
@@ -61,7 +63,7 @@ Outline Sidebar maintains a live structured outline and read-only Thought-Chain 
 
 ### Read-Only Thought-Chain Board (`Outline | Board`)
 
-Click **Board** in the header (or press **`B`** when the panel is focused) to open the read-only Thought-Chain Board. Fullscreen windows open sessions directly in Board view (**DeepSeek Harness** also auto-expands the right sidebar), while split-screen keeps **Outline** as the default:
+Click **Board** in the header (or press **`B`** when the panel is focused) to open the read-only Thought-Chain Board. Fullscreen windows open sessions directly in Board view (**DeepSeek Harness** also auto-expands the right sidebar), while split-screen keeps **Whiteboard** as the default:
 
 <p align="center">
   <img src="docs/components/board-live-spine-outcome.webp" alt="Live screenshot: multi-column spatial Thought-Chain Board with Spine/All folding, subagent cluster, Revised pivot node, Session Outcome ledger, and bottom inspector" width="560" />
@@ -81,7 +83,7 @@ Click **Board** in the header (or press **`B`** when the panel is focused) to op
 - **Intuitive canvas navigation**: scroll over blocks/cards to zoom at pointer (`⌘/Ctrl + wheel` zooms anywhere); scroll over blank dot-grid space to pan; drag from anywhere to pan (`< 4px` still registers click / double-click). Wide panes (`>= 560px`) solve an adaptive **2–6 column** spatial grid placing the Session Outcome card across 3 zero-overlap candidate slots; narrow panes (`< 560px`) switch to vertical flow with right-gutter detour lanes. Search and filter tabs spotlight matching nodes without breaking edges; click opens the bottom read-only inspector, double-click reveals in Outline at Density 3 (or scrolls directly to chat in DeepSeek Harness).
 
 <p align="center">
-  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar wide multi-column spatial grid Thought-Chain Board showing semantic phase blocks, pivot strip, and labeled Bezier edges" width="760" />
+  <img src="docs/components/thought-chain-board.webp" alt="Whiteboard Sidebar wide multi-column spatial grid Thought-Chain Board showing semantic phase blocks, pivot strip, and labeled Bezier edges" width="760" />
 </p>
 
 ### Global Thought Chain (`Outline | Board | Global`)
@@ -107,7 +109,7 @@ Switch to **Global** (or run `/outline global`) to reuse the same bounded sectio
 >
 > That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
 - **Edge legend**: The canvas stays pure thought-chain (no red file-conflict lines or blue file-handoff lines; same-repo shared files feed input #6 in the background). **Gold solid (`depends_on`)** = judgment dependency across sessions · **Gray dashed (`parallel_explore`)** = distinct explorations toward the same goal · **Amber dashed (`ref_handoff`)** = shared `PR #N` or session-ID reference handoff (bare `PR #N` matches only within a known repository) · **Violet solid (`lineage`)** = parent-child lineage.
-- **Filters, rail & fullscreen entry**: filter by `This workspace / All workspaces` (auto-expanding to all workspaces when fewer than 3 sessions match today), `Today / Last 7d`, `All / Needs me`, `Chores N` (folding settled lightweight timer/email/QA chores by default), click **Focus current**, or **Copy global thought-chain Markdown**. Global session blocks use a two-row header (full-width unwrapped title on top; full visible project name and single status on the left, unified **Open board** icon button / open / fold actions on the right) plus a deduplicated mineral teal goal strip beneath the header (reserving up to 8 wrapped lines). Opening via `/outline global` displays a persistent session rail on the left inside the panel (numbered tooltips on narrow panes, kept when switching back to Outline, collapsible via `‹`). **Antigravity** also provides a fullscreen left-sidebar **Outline Board** (`/board`, defaulting to Today) with drill-in/return to single-session boards.
+- **Filters, rail & fullscreen entry**: filter by `This workspace / All workspaces` (auto-expanding to all workspaces when fewer than 3 sessions match today), `Today / Last 7d`, `All / Needs me`, `Chores N` (folding settled lightweight timer/email/QA chores by default), click **Focus current**, or **Copy global thought-chain Markdown**. Global session blocks use a two-row header (full-width unwrapped title on top; full visible project name and single status on the left, unified **Open board** icon button / open / fold actions on the right) plus a deduplicated mineral teal goal strip beneath the header (reserving up to 8 wrapped lines). Opening via `/outline global` displays a persistent session rail on the left inside the panel (numbered tooltips on narrow panes, kept when switching back to Outline, collapsible via `‹`). **Antigravity** also provides a fullscreen left-sidebar **Whiteboard** (`/board`, defaulting to Today) with drill-in/return to single-session boards.
 
 ### Reorganizing Long Threads (Refine)
 
@@ -115,7 +117,7 @@ Switch to **Global** (or run `/outline global`) to reuse the same bounded sectio
 - **Manual Refine**: click **Refine** in the top bar to reorganize topic hierarchy and statuses (up to 3 levels) and refresh the session title without posting to chat. Already-refined threads default to **incremental mode** (freezing prior curated stages; **Shift+Click** forces full rebuild). A streaming progress bar tracks live stage, elapsed time, and incoming topic chips (with live Board previews) while preserving pins, importance, files, commands, and subagent branches.
 
 <p align="center">
-  <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar top-right Refine button for reorganizing topic hierarchy and task statuses in long conversations" width="380" />
+  <img src="docs/components/refine-semantic-topology.webp" alt="Whiteboard Sidebar top-right Refine button for reorganizing topic hierarchy and task statuses in long conversations" width="380" />
 </p>
 
 ### Header Update Button & Popover
@@ -133,7 +135,7 @@ A persistent **version / update** icon button sits at the far right of the heade
 - **Bounded 3-level tree & working-memory folding**: toggle nodes with `▸` / `▾` / `•`; sibling lists past 5 turns fold older routine items while keeping pinned and starred nodes visible in chronological order; pre-compaction topics collapse with `+N · ★`.
 
 <p align="center">
-  <img src="docs/components/qa-knowledge-debt-view.webp" alt="Outline Sidebar Q&A tab showing user questions and expanded answers" width="420" />
+  <img src="docs/components/qa-knowledge-debt-view.webp" alt="Whiteboard Sidebar Q&A tab showing user questions and expanded answers" width="420" />
 </p>
 
 <p align="center">
@@ -178,7 +180,7 @@ A persistent **version / update** icon button sits at the far right of the heade
 
 ### WorkBuddy Desktop Showcase and Entry Points
 
-In **WorkBuddy Desktop**, Outline runs as a native right-panel tab that auto-binds the active session. Clicking **Quote** inserts a native inline pill (such as `[目录 TCP RST / #2 RST 是什么]`) directly into the composer without auto-sending.
+In **WorkBuddy Desktop**, Whiteboard runs as a native right-panel tab that auto-binds the active session. Clicking **Quote** inserts a native inline pill (such as `[目录 TCP RST / #2 RST 是什么]`) directly into the composer without auto-sending.
 
 <p align="center">
   <img src="docs/components/workbuddy-panel-overview.webp" alt="WorkBuddy Desktop live screenshot showing the native right-panel Outline tab and a native composer quote pill" width="820" />
@@ -191,7 +193,7 @@ In **WorkBuddy Desktop**, Outline runs as a native right-panel tab that auto-bin
 Paste this prompt directly into Antigravity, Codex Desktop, WorkBuddy Desktop, or DeepSeek Harness:
 
 ```text
-Please install the Outline Sidebar plugin for me (repo: https://github.com/MatsuriMW/outline-sidebar , latest release: https://github.com/MatsuriMW/outline-sidebar/releases/latest ).
+Please install the Whiteboard Sidebar plugin for me (repo: https://github.com/MatsuriMW/whiteboard-sidebar , latest release: https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest ).
 
 Follow these steps:
 1. Detect which client you are running in (Google Antigravity / OpenAI Codex Desktop / WorkBuddy Desktop / DeepSeek Harness); ask once if unsure or if installing multiple clients.
@@ -200,24 +202,24 @@ Follow these steps:
    - Google Antigravity: download outline-sidebar-antigravity-*.zip from the latest release, unzip, run `agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar`, and confirm via `agy plugin list`.
    - OpenAI Codex Desktop: clone the repo locally and run `npm run sync:codex` (backs up config and registers local plugin). Ask whether to enable the optional auto-binding hook (`npm run sync:codex -- --install-hooks`), and remind me to restart Codex Desktop once.
    - WorkBuddy Desktop: clone the repo locally and run `npm run sync:workbuddy` (add `-- --target workbuddy-ai` for international edition). Remind me to restart WorkBuddy Desktop once and tell me how to open the panel.
-   - DeepSeek Harness: for Desktop, download dsh-plugin-outline-sidebar-*.tgz and guide me to add `file:/<absolute-path>/dsh-plugin-outline-sidebar-*.tgz` under Plugins -> Add plugin (back up existing config first) and restart; for Web, clone the repo and run `dsh plugin --profile web add link:./outline-sidebar`.
-4. Confirm the installed version and how to open the Outline panel.
+   - DeepSeek Harness: for Desktop, download dsh-plugin-outline-sidebar-*.tgz and guide me to add `file:/<absolute-path>/dsh-plugin-outline-sidebar-*.tgz` under Plugins -> Add plugin (back up existing config first) and restart; for Web, clone the repo and run `dsh plugin --profile web add link:./whiteboard-sidebar`.
+4. Confirm the installed version and how to open the Whiteboard panel.
 ```
 
 **Manual downloads:**
 
-- **Google Antigravity (`v1.14.0`)**: [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)
-- **OpenAI Codex Desktop (`v1.11.0`)**: [`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)
-- **WorkBuddy Desktop (`v1.10.0`)**: [`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)
-- **DeepSeek Harness (`v1.17.0`)**: [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)
-- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.14.0)
+- **Google Antigravity (`v1.14.0`)**: [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)
+- **OpenAI Codex Desktop (`v1.11.0`)**: [`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)
+- **WorkBuddy Desktop (`v1.10.0`)**: [`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)
+- **DeepSeek Harness (`v1.17.0`)**: [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)
+- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0)
 
 ### Google Antigravity
 
 Requires **Node.js 18+** and the `agy` CLI. [How to open →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
 unzip -o outline-sidebar-antigravity-v1.14.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
@@ -226,8 +228,8 @@ agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-s
 <summary>Install from Git source</summary>
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+agy plugin validate ./whiteboard-sidebar && agy plugin install ./whiteboard-sidebar
 ```
 
 </details>
@@ -237,8 +239,8 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 Requires **Node.js 22+** and the `codex` CLI. The install script backs up your existing Codex config first. [How to open →](#open-codex)
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-cd outline-sidebar && npm run sync:codex
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+cd whiteboard-sidebar && npm run sync:codex
 ```
 
 Restart **Codex Desktop** once if it was already open.
@@ -246,7 +248,7 @@ Restart **Codex Desktop** once if it was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` auto-binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -260,8 +262,8 @@ npm run sync:codex -- --install-hooks
 Requires **Node.js 18+**. [How to open →](#open-workbuddy)
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-cd outline-sidebar && npm run sync:workbuddy
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+cd whiteboard-sidebar && npm run sync:workbuddy
 ```
 
 Restart **WorkBuddy Desktop** once after installation.
@@ -270,13 +272,13 @@ Restart **WorkBuddy Desktop** once after installation.
 <summary>Optional: AI install prompt, standalone ZIP, international edition, and direct mode</summary>
 
 ```text
-Please install the WorkBuddy edition of Outline Sidebar (https://github.com/MatsuriMW/outline-sidebar):
+Please install the WorkBuddy edition of Whiteboard Sidebar (https://github.com/MatsuriMW/whiteboard-sidebar):
 1. Check Node.js (18+) and clone the repo locally (or run `git pull` if present).
 2. Run `npm run sync:workbuddy` from the repo root (backs up existing config and registers the local marketplace).
 3. Report the installed version, remind me to restart WorkBuddy Desktop once, and explain how to open the panel.
 ```
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration: `npm run sync:workbuddy -- --mcp-direct`
@@ -285,7 +287,7 @@ Please install the WorkBuddy edition of Outline Sidebar (https://github.com/Mats
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.17.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.17.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
 
 <details>
 <summary>Web edition install</summary>
@@ -293,8 +295,8 @@ Please install the WorkBuddy edition of Outline Sidebar (https://github.com/Mats
 Requires **Node.js 20+** (22.19+ recommended):
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-dsh plugin --profile web add link:./outline-sidebar
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+dsh plugin --profile web add link:./whiteboard-sidebar
 dsh web
 ```
 
@@ -308,8 +310,8 @@ dsh web
 #### Google Antigravity
 
 - The first reply in a new conversation includes a link to open the right panel. Run `/outline` anytime to open it, or `/outline global` to open the Global board straight inside the panel.
-- Also available under **Extensions → Outline** in the right panel (right-click the tab → **Pin Tab** to keep it visible).
-- For a fullscreen cross-session canvas, open **Outline Board** (`/board`) from Antigravity's left sidebar with drill-in/return to single-session boards.
+- Also available under **Extensions → Whiteboard** in the right panel (right-click the tab → **Pin Tab** to keep it visible).
+- For a fullscreen cross-session canvas, open **Whiteboard** (`/board`) from Antigravity's left sidebar with drill-in/return to single-session boards.
 
 <p align="center">
   <img src="docs/components/entry-antigravity.webp" alt="Google Antigravity entry points: Outline under Extensions in the right pane, and Pin Tab in the tab context menu" width="520" />
@@ -318,7 +320,7 @@ dsh web
 <a id="open-codex"></a>
 #### OpenAI Codex Desktop
 
-- Click `+` in the right panel to open a new tab and choose **Outline** under **Open**, or run `/outline` in chat.
+- Click `+` in the right panel to open a new tab and choose **Whiteboard** under **Open**, or run `/outline` in chat.
 - If unbound, click the header title to pick a session (or install with `--install-hooks` for automatic binding).
 
 <p align="center">
@@ -328,7 +330,7 @@ dsh web
 <a id="open-workbuddy"></a>
 #### WorkBuddy Desktop
 
-- Say `"Open the Outline panel on the right"` (or `/outline`), click the in-chat **Outline** card, or check **Outline** under **Artifacts** in the right-panel New Tab page.
+- Say `"Open the Whiteboard panel on the right"` (or `/outline`), click the in-chat **Whiteboard** card, or check **Whiteboard** under **Artifacts** in the right-panel New Tab page.
 - Automatically binds the active session; click the top title to switch manually.
 
 <p align="center">
@@ -338,7 +340,7 @@ dsh web
 <a id="open-dsh"></a>
 #### DeepSeek Harness
 
-- Click the Outline toggle button in the chat header, switch to the **Outline** tab in the right sidebar, or run `/outline` (also prints Markdown).
+- Click the Whiteboard toggle button in the chat header, switch to the **Whiteboard** tab in the right sidebar, or run `/outline` (also prints Markdown).
 - Fullscreen sessions auto-expand the right sidebar directly into Board view.
 
 <p align="center">
@@ -348,7 +350,7 @@ dsh web
 ### Panel Controls Map
 
 <p align="center">
-  <img src="docs/components/panel-controls-map.webp" alt="Numbered control map of Outline Sidebar showing view switcher, 6 header icon buttons, 3-second resume banner, filter tabs and search, inline row actions, attention ruler, and 3-level density slider" width="760" />
+  <img src="docs/components/panel-controls-map.webp" alt="Numbered control map of Whiteboard Sidebar showing view switcher, 6 header icon buttons, 3-second resume banner, filter tabs and search, inline row actions, attention ruler, and 3-level density slider" width="760" />
 </p>
 
 | Area | Control | What It Does |
@@ -369,7 +371,7 @@ dsh web
 
 ### Slash Commands
 
-- `/outline`: open the right-hand Outline panel (also prints Markdown on DeepSeek Harness).
+- `/outline`: open the right-hand Whiteboard panel (also prints Markdown on DeepSeek Harness).
 - `/outline global`: open the Global board with the persistent left session navigation rail inside the panel (select a session to focus its block; numbered tooltips on narrow panes; stays available after switching back to Outline; collapse with `‹`).
 - `/outline export [filepath]`: export the current filtered view as Markdown.
 - `/outline regroup`: reorganize parent-child topic grouping (up to 3 levels).
@@ -379,7 +381,7 @@ dsh web
 
 | Feature | Google Antigravity | OpenAI Codex Desktop | WorkBuddy Desktop | DeepSeek Harness |
 |---|---|---|---|---|
-| **How to open** | First-reply link / `/outline` / left-sidebar `Outline Board` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
+| **How to open** | First-reply link / `/outline` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
 | **Session binding** | Automatic | Manual picker or optional hook | Automatic (click title to switch) | Automatic |
 | **Double-click jump** | Expand details + copy snippet for find | Expand details + copy snippet for find | Expand details + copy snippet for find | Scroll chat directly to message with highlight |
 | **Quote behavior** | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft & clipboard, no auto-send |
@@ -401,7 +403,7 @@ dsh web
 The **Claude Code** edition (`v0.15.0`) is no longer maintained and receives no new features. Historical install command:
 
 ```text
-/plugin install outline-sidebar --marketplace MatsuriMW/outline-sidebar
+/plugin install outline-sidebar --marketplace MatsuriMW/whiteboard-sidebar
 ```
 
 ![Five representative views from Claude Code desktop: What I need to do, Questions and conclusions, What I asked, What it has done, and Technical info](docs/views-showcase.png)

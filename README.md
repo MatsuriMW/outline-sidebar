@@ -1,12 +1,14 @@
-![Outline Sidebar · 会话目录与思维链白板](docs/outline-sidebar.webp)
+![白板侧边栏 · 会话目录与思维链白板](docs/whiteboard-sidebar.webp)
 
-# Outline Sidebar
+# 白板侧边栏 · Whiteboard Sidebar
 
 简体中文 | [English](README.en.md)
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6.svg)](LICENSE)
 
-Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的认知目录与 **Heptabase 式有界思维链白板** 插件：一方面汇总改动文件、敲定方案、验证状态与成果总账，帮你**看清自己做了什么**；另一方面把长对话里的探索、假设、关键转折、取舍理由与最终定论抽离成最多 3 层的结构目录、单会话思维链白板和同宿主并行会话的**全局泳道白板**（全屏打开会话时默认进入白板，分屏保持目录），配合底部刻度尺随时接回思路。
+白板侧边栏是一个运行在 AI 编程客户端右侧栏的认知目录与 **Heptabase 式有界思维链白板** 插件：一方面汇总改动文件、敲定方案、验证状态与成果总账，帮你**看清自己做了什么**；另一方面把长对话里的探索、假设、关键转折、取舍理由与最终定论抽离成最多 3 层的结构目录、单会话思维链白板和同宿主并行会话的**全局泳道白板**（全屏打开会话时默认进入白板，分屏保持目录），配合底部刻度尺随时接回思路。
+
+在客户端中查找 **Whiteboard**。安装标识仍为 `outline-sidebar`，已有配置、会话数据和 `/outline` 命令继续有效。下方部分截图保留了旧版名称。
 
 现役维护四个客户端版本：**Google Antigravity（`v1.14.0`）**、**OpenAI Codex Desktop（`v1.11.0`）**、**WorkBuddy Desktop（`v1.10.0`）** 与 **DeepSeek Harness（`v1.17.0`）**。
 
@@ -48,7 +50,7 @@ Outline Sidebar 是一个运行在 AI 编程客户端右侧栏的认知目录与
 
 日常与 AI 协作写代码时，推进阶段通常顾不上逐条细看实现细节；任务结束后想回溯改了什么、定了哪些方案、为什么从方案 A 转向方案 B、还有哪些风险未收口，在线性聊天记录里往上翻非常耗精力。
 
-Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与只读思维链白板：
+白板侧边栏在右侧栏维护一份随对话同步演进的结构目录与只读思维链白板：
 
 - **看清自己做了什么（成果总账）**：将对话整理为最多 3 层的结构目录，保留实质性提问轮次；切到 **问答** 分类可集中回看问题与答案，通过右下角 **三档信息密度** 展开改动文件、命令记录和原始对话；白板底部的 **本场成果总账** 汇总最终定论、去重文件、产物、`PR #N` 引用、验证计数与未尽事项。
 - **提取对话的骨干与思维链（快速回魂）**：切到 **白板** 后，**骨干 | 全部** 视图折叠连续常规执行步，突出目标、提问、假设、转向、定论与阻塞节点，用同语言 `why` 理由标注关键转向并弱化旧节点（**已转向**）；子代理侧挂收纳而不打断主干因果流，支持一键复制阶段交接卡与 Mermaid 流程图。
@@ -79,7 +81,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 - **直觉式画布交互**：悬停在阶段块或卡片上滚轮缩放（任意位置 `⌘/Ctrl + 滚轮` 亦可缩放）；悬停在点阵空白处滚轮平移；在任意位置拖拽平移（移动 `< 4px` 仍判定为点击/双击卡片）。宽栏（`>= 560px`）自动求解 **2–6 列** 空间网格并在三个候选位零重叠放置成果总账，窄栏（`< 560px`）走纵向流与右侧绕行轨道。搜索与四分类筛选以聚光灯高亮保留完整拓扑；单击弹出底部只读检验条，双击切回目录密度 3（DeepSeek Harness 直接跳回原消息）。
 
 <p align="center">
-  <img src="docs/components/thought-chain-board.webp" alt="Outline Sidebar 宽栏多列空间网格白板视图：阶段块、关键转向条、语义连线与缩放控制" width="760" />
+  <img src="docs/components/thought-chain-board.webp" alt="Whiteboard Sidebar 宽栏多列空间网格白板视图：阶段块、关键转向条、语义连线与缩放控制" width="760" />
 </p>
 
 ### 全局思维链（`目录 | 白板 | 全局`）
@@ -105,7 +107,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 >
 > 这样才能回答一个更有价值的问题——我在多个会话中是如何逐步形成现在这套判断的？
 - **连线图例**：画布专注思维演化，不画文件冲突红线或文件交接蓝线（同仓库共享文件仅作为后台证据喂给全局精排第 6 要素）。**金色实线（`depends_on`）** = 跨会话判断依赖 · **灰色虚线（`parallel_explore`）** = 围绕同一目标的并行探索 · **琥珀虚线（`ref_handoff`）** = 同仓库共同引用 `PR #N` 或会话 ID 的交接关联（严格按仓库作用域隔离裸 `PR #N`） · **紫色实线（`lineage`）** = 父子派生血缘。
-- **筛选、导航与全屏入口**：支持 `当前工作区 / 全部工作区`（当前工作区今日会话少于 3 条时自动展开至全部）、`今日 / 近 7 天`、`全部 / 待我介入`、`含事务 N`（默认折叠已收口的轻量定时/邮箱/验收跑腿会话）、**聚焦当前会话** 与 **复制全局思维链 Markdown**。全局会话块采用双行头部（首行完整标题独占全宽，次行左侧常驻显示完整项目名与单一状态、右侧放统一图标按钮 `进入白板` / 打开 / 折叠），并在标题下方展示去重后的矿石青目标条（长目标按最多 8 行预留高度防遮挡）。通过 `/outline global` 打开时，面板左侧常驻会话导航栏（窄屏折为带悬停提示的编号按钮，切回目录后仍可用，点 `‹` 收起）。**Antigravity** 亦可从左侧导航栏直接打开独立全屏 **Outline Board**（`/board`，默认进入今日视图），钻入单会话白板并一键返回。
+- **筛选、导航与全屏入口**：支持 `当前工作区 / 全部工作区`（当前工作区今日会话少于 3 条时自动展开至全部）、`今日 / 近 7 天`、`全部 / 待我介入`、`含事务 N`（默认折叠已收口的轻量定时/邮箱/验收跑腿会话）、**聚焦当前会话** 与 **复制全局思维链 Markdown**。全局会话块采用双行头部（首行完整标题独占全宽，次行左侧常驻显示完整项目名与单一状态、右侧放统一图标按钮 `进入白板` / 打开 / 折叠），并在标题下方展示去重后的矿石青目标条（长目标按最多 8 行预留高度防遮挡）。通过 `/outline global` 打开时，面板左侧常驻会话导航栏（窄屏折为带悬停提示的编号按钮，切回目录后仍可用，点 `‹` 收起）。**Antigravity** 亦可从左侧导航栏直接打开独立全屏 **Whiteboard**（`/board`，默认进入今日视图），钻入单会话白板并一键返回。
 
 ### 整理长对话结构（Refine）
 
@@ -113,7 +115,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 - **手动 Refine**：点击顶栏 **Refine** 图标在后台重新归纳话题层级与任务状态（最多 3 层）并刷新会话标题，不往主对话发消息。已精排会话默认走**增量模式**（保留既有阶段骨架，**⇧点击强制全量重排**）。整理期间顶栏显示流式进度条（阶段、耗时与已解析主题胶囊，白板同步预览阶段块）；完成后保留原有置顶、重要度、改动文件、命令记录与子代理分支。
 
 <p align="center">
-  <img src="docs/components/refine-semantic-topology.webp" alt="Outline Sidebar 右上角 Refine 按钮，用于在后台重新梳理长对话的话题层级和任务状态" width="380" />
+  <img src="docs/components/refine-semantic-topology.webp" alt="Whiteboard Sidebar 右上角 Refine 按钮，用于在后台重新梳理长对话的话题层级和任务状态" width="380" />
 </p>
 
 ### 顶栏版本更新按钮与浮层
@@ -131,7 +133,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 - **3 层树与工作记忆折叠**：用 `▸` / `▾` / `•` 折展子项；同层超过 5 轮自动折叠较早普通轮次，置顶和标了重要度的节点保持按时间显示；上下文压缩前的旧话题折叠为 `+N · ★`。
 
 <p align="center">
-  <img src="docs/components/qa-knowledge-debt-view.webp" alt="Outline Sidebar 问答分类：集中展示当前会话中的提问与展开的回答" width="420" />
+  <img src="docs/components/qa-knowledge-debt-view.webp" alt="Whiteboard Sidebar 问答分类：集中展示当前会话中的提问与展开的回答" width="420" />
 </p>
 
 <p align="center">
@@ -176,7 +178,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 
 ### WorkBuddy Desktop 实拍与入口
 
-在 **WorkBuddy Desktop** 中，Outline 以原生右侧面板标签页运行并自动绑定当前会话；点击「引用」直接往输入框插入原生引用标签（如 `[目录 TCP RST / #2 RST 是什么]`），不自动发送。
+在 **WorkBuddy Desktop** 中，Whiteboard 以原生右侧面板标签页运行并自动绑定当前会话；点击「引用」直接往输入框插入原生引用标签（如 `[目录 TCP RST / #2 RST 是什么]`），不自动发送。
 
 <p align="center">
   <img src="docs/components/workbuddy-panel-overview.webp" alt="WorkBuddy Desktop 实拍：右侧原生 Outline 标签页与左下角输入框引用标签" width="820" />
@@ -189,7 +191,7 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
 复制下面这段话粘贴到正在使用的 Antigravity、Codex Desktop、WorkBuddy Desktop 或 DeepSeek Harness 对话框即可：
 
 ```text
-请帮我安装 Outline Sidebar 插件（仓库：https://github.com/MatsuriMW/outline-sidebar ，最新发布：https://github.com/MatsuriMW/outline-sidebar/releases/latest ）。
+请帮我安装 Whiteboard Sidebar 插件（仓库：https://github.com/MatsuriMW/whiteboard-sidebar ，最新发布：https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest ）。
 
 请按以下步骤操作：
 1. 先识别你当前运行的客户端（Google Antigravity / OpenAI Codex Desktop / WorkBuddy Desktop / DeepSeek Harness）；无法确定或想确认是否同时装多端时，先问我一次。
@@ -198,24 +200,24 @@ Outline Sidebar 在右侧栏维护一份随对话同步演进的结构目录与�
    - Google Antigravity：从 latest Release 下载 outline-sidebar-antigravity-*.zip，解压后运行 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar，并用 agy plugin list 确认已启用。
    - OpenAI Codex Desktop：clone 仓库到本地后运行 npm run sync:codex（自动备份配置并注册本地插件）。装完后问我是否开启可选的自动绑定辅助钩子（npm run sync:codex -- --install-hooks），并提醒重启一次 Codex Desktop。
    - WorkBuddy Desktop：clone 仓库到本地后运行 npm run sync:workbuddy（国际版加 -- --target workbuddy-ai）。完成后提醒重启一次 WorkBuddy Desktop，并告知打开入口。
-   - DeepSeek Harness：桌面端下载 latest Release 的 dsh-plugin-outline-sidebar-*.tgz，引导在「插件 → 添加插件」中填入 file:/<绝对路径>/dsh-plugin-outline-sidebar-*.tgz（更新既有配置前先备份）并重启；Web 端 clone 仓库后运行 dsh plugin --profile web add link:./outline-sidebar。
+   - DeepSeek Harness：桌面端下载 latest Release 的 dsh-plugin-outline-sidebar-*.tgz，引导在「插件 → 添加插件」中填入 file:/<绝对路径>/dsh-plugin-outline-sidebar-*.tgz（更新既有配置前先备份）并重启；Web 端 clone 仓库后运行 dsh plugin --profile web add link:./whiteboard-sidebar。
 4. 完成后报告安装结果、版本号和打开方式。
 ```
 
 **手动下载安装包：**
 
-- **Google Antigravity（`v1.14.0`）**：[`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)
-- **OpenAI Codex Desktop（`v1.11.0`）**：[`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)
-- **WorkBuddy Desktop（`v1.10.0`）**：[`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)
-- **DeepSeek Harness（`v1.17.0`）**：[`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)
-- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.14.0)
+- **Google Antigravity（`v1.14.0`）**：[`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)
+- **OpenAI Codex Desktop（`v1.11.0`）**：[`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)
+- **WorkBuddy Desktop（`v1.10.0`）**：[`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)
+- **DeepSeek Harness（`v1.17.0`）**：[`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)
+- [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0)
 
 ### Google Antigravity
 
 要求：**Node.js 18+** 与 `agy` CLI。[如何打开 →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
 unzip -o outline-sidebar-antigravity-v1.14.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
@@ -224,8 +226,8 @@ agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-s
 <summary>从 Git 源码安装</summary>
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+agy plugin validate ./whiteboard-sidebar && agy plugin install ./whiteboard-sidebar
 ```
 
 </details>
@@ -235,8 +237,8 @@ agy plugin validate ./outline-sidebar && agy plugin install ./outline-sidebar
 要求：**Node.js 22+** 与 `codex` CLI。安装脚本自动备份现有 Codex 配置。[如何打开 →](#open-codex)
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-cd outline-sidebar && npm run sync:codex
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+cd whiteboard-sidebar && npm run sync:codex
 ```
 
 如此前已打开 Codex Desktop，安装后重启一次。
@@ -244,7 +246,7 @@ cd outline-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与自动绑定当前会话</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 开启 `/outline` 自动绑定当前会话的辅助钩子（首次安装后在 Codex 设置的 Hooks 页面批准一次）：
 
 ```bash
@@ -258,8 +260,8 @@ npm run sync:codex -- --install-hooks
 要求：**Node.js 18+**。[如何打开 →](#open-workbuddy)
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-cd outline-sidebar && npm run sync:workbuddy
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+cd whiteboard-sidebar && npm run sync:workbuddy
 ```
 
 安装完成后重启一次 **WorkBuddy Desktop**。
@@ -268,13 +270,13 @@ cd outline-sidebar && npm run sync:workbuddy
 <summary>可选：让 AI 帮忙装、独立压缩包、国际版与直连模式</summary>
 
 ```text
-请帮我安装 Outline Sidebar 插件的 WorkBuddy 版（仓库：https://github.com/MatsuriMW/outline-sidebar ）：
+请帮我安装 Whiteboard Sidebar 插件的 WorkBuddy 版（仓库：https://github.com/MatsuriMW/whiteboard-sidebar ）：
 1. 检查 Node.js（18+），在本地目录 clone 仓库（如已有则 git pull）。
 2. 在仓库根目录运行 npm run sync:workbuddy（自动备份配置并注册本地市场）。
 3. 完成后告诉我版本号、提醒重启 WorkBuddy Desktop 并说明打开入口。
 ```
 
-- 独立压缩包：[`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
 - 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
 - 直连模式：`npm run sync:workbuddy -- --mcp-direct`
@@ -283,7 +285,7 @@ cd outline-sidebar && npm run sync:workbuddy
 
 ### DeepSeek Harness
 
-- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.17.0.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
+- **桌面端**：下载 [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)，在「插件 → 添加插件」中填入 `file:/绝对路径/dsh-plugin-outline-sidebar-1.17.0.tgz`，启用后重启桌面端。[如何打开 →](#open-dsh)
 
 <details>
 <summary>Web 端安装</summary>
@@ -291,8 +293,8 @@ cd outline-sidebar && npm run sync:workbuddy
 要求 **Node.js 20+**（推荐 22.19+）：
 
 ```bash
-git clone https://github.com/MatsuriMW/outline-sidebar.git
-dsh plugin --profile web add link:./outline-sidebar
+git clone https://github.com/MatsuriMW/whiteboard-sidebar.git
+dsh plugin --profile web add link:./whiteboard-sidebar
 dsh web
 ```
 
@@ -306,8 +308,8 @@ dsh web
 #### Google Antigravity
 
 - 新对话首次回复末尾自动附带打开链接；随时输入 `/outline` 打开右侧栏，或输入 `/outline global` 直接在右侧栏打开全局白板。
-- 也可在右侧栏 **扩展插件 → Outline** 中进入（建议右键标签页 **Pin Tab** 常驻）。
-- 需要全屏跨会话视角时，从左侧导航栏打开 **Outline Board**（`/board`），点击会话钻入单会话白板并一键返回。
+- 也可在右侧栏 **扩展插件 → Whiteboard** 中进入（建议右键标签页 **Pin Tab** 常驻）。
+- 需要全屏跨会话视角时，从左侧导航栏打开 **Whiteboard**（`/board`），点击会话钻入单会话白板并一键返回。
 
 <p align="center">
   <img src="docs/components/entry-antigravity.webp" alt="Google Antigravity 中打开 Outline 的入口：右侧栏扩展插件菜单中的 Outline，以及标签页右键固定标签页" width="520" />
@@ -316,7 +318,7 @@ dsh web
 <a id="open-codex"></a>
 #### OpenAI Codex Desktop
 
-- 在右侧面板点 `+` 打开新标签页，在「打开」列表中选择 **Outline**，或在对话中输入 `/outline`。
+- 在右侧面板点 `+` 打开新标签页，在「打开」列表中选择 **Whiteboard**，或在对话中输入 `/outline`。
 - 未自动关联会话时，点击顶部会话标题手动绑定（安装时加 `--install-hooks` 可开启自动绑定）。
 
 <p align="center">
@@ -326,7 +328,7 @@ dsh web
 <a id="open-workbuddy"></a>
 #### WorkBuddy Desktop
 
-- 在对话中输入「打开右侧 Outline 面板」（或 `/outline`），点击对话内的 **Outline** 卡片；或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 **Outline**。
+- 在对话中输入「打开右侧 Whiteboard 面板」（或 `/outline`），点击对话内的 **Whiteboard** 卡片；或在右上角「打开右侧面板 → 新标签页 → 产物」里勾选 **Whiteboard**。
 - 打开后自动绑定当前会话，点击顶部标题可手动切换。
 
 <p align="center">
@@ -336,7 +338,7 @@ dsh web
 <a id="open-dsh"></a>
 #### DeepSeek Harness
 
-- 点击对话顶栏的「打开/收起会话目录」图标，或在右侧栏切换到 **目录** 标签页，也可输入 `/outline`（同时输出 Markdown 大纲）。
+- 点击对话顶栏的「打开/收起 Whiteboard」图标，或在右侧栏切换到 **Whiteboard** 标签页，也可输入 `/outline`（同时输出 Markdown 大纲）。
 - 窗口全屏或近满屏打开会话时自动展开右侧栏并进入白板视图。
 
 <p align="center">
@@ -346,7 +348,7 @@ dsh web
 ### 面板功能入口速查
 
 <p align="center">
-  <img src="docs/components/panel-controls-map.webp" alt="Outline Sidebar 面板功能入口编号标注图：三视图切换、顶栏 6 枚图标按钮、3 秒回魂卡、四分类筛选与搜索、轮次卡片行内操作、注意力刻度尺与三档密度滑块" width="760" />
+  <img src="docs/components/panel-controls-map.webp" alt="Whiteboard Sidebar 面板功能入口编号标注图：三视图切换、顶栏 6 枚图标按钮、3 秒回魂卡、四分类筛选与搜索、轮次卡片行内操作、注意力刻度尺与三档密度滑块" width="760" />
 </p>
 
 | 区域 | 入口位置 | 作用 |
@@ -377,7 +379,7 @@ dsh web
 
 | 对比项 | Google Antigravity | OpenAI Codex Desktop | WorkBuddy Desktop | DeepSeek Harness |
 |---|---|---|---|---|
-| **打开入口** | 首次回复链接 / `/outline` / 左侧栏 `Outline Board`（`/board`） | 右侧新标签页 / `/outline` | 对话内卡片 / 新标签页 / `/outline` | 顶栏开关 / 右侧栏 / `/outline` |
+| **打开入口** | 首次回复链接 / `/outline` / 左侧栏 `Whiteboard`（`/board`） | 右侧新标签页 / `/outline` | 对话内卡片 / 新标签页 / `/outline` | 顶栏开关 / 右侧栏 / `/outline` |
 | **会话绑定** | 自动绑定 | 手动选择或可选钩子自动绑定 | 自动绑定（点标题可切换） | 自动绑定 |
 | **双击定位原文** | 展开详情并复制片段配合查找 | 展开详情并复制片段配合查找 | 展开详情并复制片段配合查找 | 直接滚动聊天区到原消息并高亮 |
 | **引用通道** | 剪贴板或上下文，不自动发送 | 剪贴板或上下文，不自动发送 | 原生输入框引用标签，不自动发送 | 输入框草稿和剪贴板，不自动发送 |
@@ -399,7 +401,7 @@ dsh web
 **Claude Code** 版本（`v0.15.0`）已停止维护，不再开发新功能。历史安装命令保留如下：
 
 ```text
-/plugin install outline-sidebar --marketplace MatsuriMW/outline-sidebar
+/plugin install outline-sidebar --marketplace MatsuriMW/whiteboard-sidebar
 ```
 
 ![Claude Code 桌面版五个代表视图一览：需要我做的、问题与结论、我让它做的、它已做的、技术信息](docs/views-showcase.png)

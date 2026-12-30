@@ -84,6 +84,10 @@ assert(
 const sidecarJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/sidecar.json'), 'utf8')
 );
+assert.equal(agyManifest.displayName, 'Whiteboard');
+assert.equal(sidecarJson.display_name, 'Whiteboard');
+assert.equal(sidecarJson.ui_config.display_name, 'Whiteboard');
+assert(sidecarJson.ui_config.views.every(view => view.title === 'Whiteboard'));
 assert.equal(sidecarJson.has_web_ui, true);
 assert.equal(sidecarJson.ui_config.views[0].entrypoint, 'SIDECAR_UI_ENTRYPOINT_AUX_PANE');
 
@@ -107,7 +111,7 @@ const sidecarBoardCanvas = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pan
 const sidecarBoard = `${boardHudModelGlobalJs}\n${sidecarBoardHud}\n${sidecarBoardRenderer}\n${sidecarBoardCanvas}`;
 const sidecarAppCtrl = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
 for (const instructions of [skillMd, outlineRuleMd]) {
-  assert(instructions.includes('[Outline](sidecar://outline-sidebar/outline_pane/?view=global)'));
+  assert(instructions.includes('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=global)'));
   assert(!instructions.includes('sidecar://outline-sidebar/outline_pane/board'));
 }
 assert(sidecarAppCtrl.includes("searchParams.get('view') === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
@@ -2048,7 +2052,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');
-assert.equal(tabType.guide[0].title(), '会话目录');
+assert.equal(tabType.guide[0].title(), 'Whiteboard');
 assert.equal(typeof tabType.guide[0].description(), 'string');
 assert.equal(typeof tabType.guide[0].order, 'number');
 assert(['extension', undefined].includes(tabType.priority));
@@ -2156,6 +2160,7 @@ const codexManifest = JSON.parse(
 );
 assert.equal(codexManifest.name, 'outline-sidebar');
 assert.equal(codexManifest.version, '1.11.0');
+assert.equal(codexManifest.interface.displayName, 'Whiteboard');
 assert.equal(codexManifest.skills, './skills/');
 assert.equal(codexManifest.mcpServers, './.mcp.json');
 assert.equal(codexManifest.extensions['com.openai'].requires_local_executor, true);
@@ -3213,12 +3218,12 @@ for (const rel of [
       title: 'T',
       members: {
         coordinator: { role: 'coordinator', conversation_id: coord },
-        alpha: { role: 'worker', conversation_id: w1, workspace_mode: 'branch', added_by: 'coordinator' },
+        Alpha: { role: 'worker', conversation_id: w1, workspace_mode: 'branch', added_by: 'coordinator' },
         beta: { role: 'worker', conversation_id: w2, workspace_mode: 'share', added_by: 'coordinator' }
       }
     }));
     fs.writeFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl'),
-      JSON.stringify({ agent: 'alpha', text: '[done] edited shared', time: '2026-12-01T00:05:00Z' }) + '\n'
+      JSON.stringify({ agent: 'Alpha', text: '[done] edited shared', time: '2026-12-01T00:05:00Z' }) + '\n'
     );
     fs.writeFileSync(path.join(tmpAgySig, w1, '.system_generated/logs/transcript.jsonl'),
       JSON.stringify({ type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'edit_file', args: { Path: '"/repo/src/shared.js"' } }] }) + '\n'
@@ -3230,7 +3235,7 @@ for (const rel of [
       [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Go', touchedFiles: [], commands: [], subagents: [], openItems: [] }],
       { conversationId: coord, brainDir: tmpAgySig, workspaceRoots: ['/repo'] }
     );
-    const alphaNode = attached.find((n) => n.title === 'alpha');
+    const alphaNode = attached.find((n) => n.title === 'Alpha');
     assert.equal(alphaNode.branchMeta.workspace, 'branch');
     assert.equal(alphaNode.unreadWakeup, true);
     assert.deepEqual(alphaNode.touchedFiles, ['src/shared.js']);
@@ -3240,17 +3245,17 @@ for (const rel of [
     fs.appendFileSync(path.join(tmpAgySig, w2, '.system_generated/logs/transcript.jsonl'), '{"type":"ERROR_MESSAGE"}\n');
     assert.notEqual(branchesMod.computeBranchSig(coord, tmpAgySig, busy), before, 'Worker 13 can independently invalidate the parent');
     fs.appendFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl'),
-      JSON.stringify({ agent: 'alpha', text: 'Reviewing second patch', time: '2026-12-01T00:06:00Z' }) + '\n');
-    const next = branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'alpha');
+      JSON.stringify({ agent: 'Alpha', text: 'Reviewing second patch', time: '2026-12-01T00:06:00Z' }) + '\n');
+    const next = branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'Alpha');
     assert.equal(next.conclusion, 'Reviewing second patch', 'Follow-up report supersedes earlier [done]');
     assert.equal(next.unreadWakeup, false, 'Earlier [done] does not label new progress as a completed report');
     const boardPath = path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl');
-    const readAlpha = () => branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'alpha');
+    const readAlpha = () => branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'Alpha');
     fs.appendFileSync(path.join(tmpAgySig, w1, '.system_generated/logs/transcript.jsonl'),
       JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Prior reply' }) + '\n');
-    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'alpha', text: '@coordinator [done] All clear' }) + '\n');
+    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'Alpha', text: '@coordinator [done] All clear' }) + '\n');
     assert.equal(readAlpha().status, 'done', 'A parked worker has already finished the reported task');
-    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'coordinator', kind: 'brief', text: '@alpha Review again' }) + '\n');
+    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'coordinator', kind: 'brief', text: '@aLpHa Review again' }) + '\n');
     const reassigned = readAlpha();
     assert.equal(reassigned.status, 'running');
     assert.equal(reassigned.conclusion, '');
@@ -3523,10 +3528,33 @@ for (const rel of [
   assert.equal(uc.isNewerVersion('1.4.1', '1.4.1'), false);
   assert.equal(uc.isNewerVersion('invalid', '1.4.1'), false);
 
+  for (const lang of ['zh', 'en']) {
+    const labels = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale', lang + '.json'), 'utf8'));
+    assert.equal(labels.title, 'Whiteboard');
+    assert.equal(labels.tabTitle, 'Whiteboard');
+    const banner = lang === 'zh' ? 'docs/whiteboard-sidebar.webp' : 'docs/whiteboard-sidebar.en.webp';
+    const readme = fs.readFileSync(path.join(ROOT, lang === 'zh' ? 'README.md' : 'README.en.md'), 'utf8');
+    assert(readme.split(/\r?\n/)[0].includes('](' + banner + ')'));
+    assert(pkg.files.includes(banner) && fs.existsSync(path.join(ROOT, banner)));
+  }
+  for (const [platform, name] of Object.entries({
+    agy: 'outline-sidebar-antigravity-v2.0.0.zip',
+    codex: 'outline-sidebar-codex-v2.0.0.zip',
+    workbuddy: 'outline-sidebar-workbuddy-v2.0.0.zip',
+    dsh: 'dsh-plugin-outline-sidebar-2.0.0.tgz'
+  })) {
+    const release = uc.parseReleaseVersions({ name: 'Whiteboard Sidebar', assets: [{ name }] });
+    assert.equal(release.versions[platform], '2.0.0');
+    const prompts = uc.buildUpgradePrompts(platform, { currentVersion: '1.0.0', latestVersion: release.versions[platform] });
+    for (const text of [prompts.upgradePromptZh, prompts.upgradePromptEn]) {
+      assert(text.includes('Whiteboard') && text.includes(name), platform + ' keeps its upgrade artifact after renaming');
+    }
+  }
+
   // Per-platform asset parsing & single-platform hotfix isolation
   const multiParsed = uc.parseReleaseVersions({
     tag_name: 'v1.4.2',
-    html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
+    html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.2',
     published_at: '2026-12-22T06:00:00Z',
     body: [
       '## Highlights',
@@ -3565,7 +3593,7 @@ for (const rel of [
   assert.throws(() => uc.openValidatedReleaseUrl('https://evil.example/releases/tag/v1.4.2'), /Blocked unsafe/);
   assert.throws(() => uc.openValidatedReleaseUrl('javascript:alert(1)'), /Blocked unsafe/);
   assert.equal(
-    uc.openValidatedReleaseUrl('https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2').simulated,
+    uc.openValidatedReleaseUrl('https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.2').simulated,
     true
   );
 
@@ -3594,7 +3622,7 @@ for (const rel of [
     headers: { get: (k) => (k.toLowerCase() === 'etag' ? '"etag-1"' : null) },
     json: async () => ({
       tag_name: 'v1.4.2',
-      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
+      html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.2',
       published_at: '2026-12-22T06:00:00Z',
       assets: [
         { name: 'outline-sidebar-antigravity-v1.4.2.zip' },
@@ -3656,7 +3684,7 @@ for (const rel of [
     headers: { get: () => '"etag-2"' },
     json: async () => ({
       tag_name: 'v1.4.3',
-      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3',
+      html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.3',
       assets: [{ name: 'outline-sidebar-codex-v1.1.3.zip' }]
     })
   });
@@ -3675,7 +3703,7 @@ for (const rel of [
     lastErrorAt: 0,
     etag: '"legacy-etag"',
     releaseTag: 'v1.4.3',
-    releaseUrl: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3',
+    releaseUrl: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.3',
     versions: { codex: '1.1.3' }
   };
   fs.writeFileSync(cacheFile, JSON.stringify(legacyCache));
@@ -4251,6 +4279,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const wbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/outline/SKILL.md'), 'utf8');
     assert.equal(wbManifest.name, 'outline-sidebar');
     assert.equal(wbManifest.version, '1.10.0');
+    assert.equal(wbManifest.displayName, 'Whiteboard');
     assert(wbMcpCfg.mcpServers['outline-sidebar'].args.some((a) => a.includes('${CODEBUDDY_PLUGIN_ROOT}')), 'WorkBuddy .mcp.json uses CODEBUDDY_PLUGIN_ROOT');
     assert(Array.isArray(wbHooksCfg.hooks.SessionStart) && Array.isArray(wbHooksCfg.hooks.PostToolUse), 'WorkBuddy hooks.json defines SessionStart and PostToolUse');
     assert(wbSkill.includes('outline_open') && wbSkill.includes('host/getWBCurrentSessionId'), 'WorkBuddy SKILL.md documents outline_open auto-bind');
@@ -4629,7 +4658,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const openRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'outline_open', arguments: { sessionId: wbSid } } });
     assert.equal(openRes.result.isError, false);
     assert.equal(openRes.result._meta['workbuddy.ai/artifact'].stableId, `outline-${wbSid}`);
-    assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Outline');
+    assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Whiteboard');
 
     const listRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'outline_panel_list_sessions', arguments: { limit: 5 } } });
     assert.equal(listRes.result.structuredContent.sessions.length, 1);
@@ -4671,7 +4700,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const ucMod = await importRel('lib/update-checker.mjs');
     const parsedRel = ucMod.parseReleaseVersions({
       tag_name: 'v1.4.5',
-      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5',
+      html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.5',
       assets: [{ name: 'outline-sidebar-workbuddy-1.2.0.zip' }]
     });
     assert.equal(parsedRel.versions.workbuddy, '1.2.0', 'update-checker extracts WorkBuddy asset version');
@@ -5775,6 +5804,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const i18nCore = await importRel('lib/browser/i18n-core.mjs');
     assert.equal(i18nCore.detectContentLocale([{ title: '修复白板滚轮缩放', question: '为什么会抖动？' }], '会话认知目录'), 'zh', 'detectContentLocale detects Chinese even with placeholder title');
     assert.equal(i18nCore.detectContentLocale([{ title: 'Refactor cache invalidation', userPreview: 'Please update the worker pool timeout and add unit tests' }], 'Session Outline'), 'en', 'detectContentLocale detects English');
+    assert.equal(i18nCore.detectContentLocale([], 'Whiteboard'), '', 'The plugin label must not switch the content language to English');
     assert.equal(i18nCore.detectContentLocale([{ title: 'src/lib/browser/i18n-core.mjs' }], 'Outline'), '', 'detectContentLocale ignores bare file path');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'en', hostLocale: 'zh', hostExplicit: true, contentLocale: 'zh', systemLocale: 'zh' }), 'en', 'Manual pref beats explicit host & content');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'zh', hostExplicit: true, contentLocale: 'en', systemLocale: 'en' }), 'zh', 'Explicit Chinese host beats English content');

@@ -294,8 +294,9 @@ function parseBoardStats(boardPath) {
     return byMember;
   }
   const ensure = (name) => {
-    if (!byMember.has(name)) {
-      byMember.set(name, {
+    const key = name.toLowerCase();
+    if (!byMember.has(key)) {
+      byMember.set(key, {
         brief: '',
         lastReport: '',
         hasDonePost: false,
@@ -304,7 +305,7 @@ function parseBoardStats(boardPath) {
         postCount: 0
       });
     }
-    return byMember.get(name);
+    return byMember.get(key);
   };
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
@@ -320,7 +321,7 @@ function parseBoardStats(boardPath) {
     const postText = String(obj.text || '').trim();
     const ts = obj.time ? Date.parse(obj.time) : 0;
 
-    if (agent && agent !== 'coordinator') {
+    if (agent && agent.toLowerCase() !== 'coordinator') {
       const m = ensure(agent);
       m.postCount += 1;
       m.awaitingReport = false;
@@ -336,11 +337,11 @@ function parseBoardStats(boardPath) {
 
     // Only an explicit brief starts a new assignment. Ordinary mentions can refer to other workers.
     const mentions = postText.match(/@([a-z0-9_-]+)/gi) || [];
-    for (const rawM of mentions) {
+    for (const [index, rawM] of mentions.entries()) {
       const target = rawM.slice(1).toLowerCase();
       if (!target || target === 'all' || target === 'coordinator' || target === agent.toLowerCase()) continue;
       const m = ensure(target);
-      if (obj.kind === 'brief' && postText.startsWith(rawM)) {
+      if (obj.kind === 'brief' && index === 0 && postText.startsWith(rawM)) {
         m.brief = cleanSnippet(postText, 260);
         m.hasDonePost = false;
         m.lastReport = '';
@@ -448,7 +449,7 @@ export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
     if (!info || typeof info !== 'object') continue;
     if (info.role === 'coordinator' || name === 'coordinator') continue;
     const wConvId = String(info.conversation_id || '');
-    const bStat = boardStats.get(name) || boardStats.get(name.toLowerCase()) || {
+    const bStat = boardStats.get(name.toLowerCase()) || {
       brief: '',
       lastReport: '',
       hasDonePost: false,

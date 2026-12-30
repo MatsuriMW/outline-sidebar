@@ -1,12 +1,12 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "outline-sidebar",
-  "displayName": "Outline Sidebar",
+  "displayName": "Whiteboard",
   "version": "1.14.0",
-  "description": "Cognitive map sidebar turning linear agent chats into a 3-level topic directory with passive file-staleness tracking and quick context resume.",
+  "description": "Trace decisions, subagents and Swarm tasks in a three-level outline and a read-only whiteboard.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Open the outline sidebar for this conversation",
+    "Open Whiteboard for this conversation",
     "Export our current conversation outline and settled conclusions to Markdown",
     "Regroup the current conversation outline by topic"
   ],
@@ -14,10 +14,11 @@
     "name": "MatsuriMW",
     "url": "https://github.com/MatsuriMW"
   },
-  "homepage": "https://github.com/MatsuriMW/outline-sidebar",
-  "repository": "https://github.com/MatsuriMW/outline-sidebar",
+  "homepage": "https://github.com/MatsuriMW/whiteboard-sidebar",
+  "repository": "https://github.com/MatsuriMW/whiteboard-sidebar",
   "license": "AGPL-3.0-only",
   "keywords": [
+    "whiteboard",
     "outline",
     "sidebar",
     "directory",

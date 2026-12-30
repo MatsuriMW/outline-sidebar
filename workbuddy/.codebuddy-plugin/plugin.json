@@ -1,17 +1,18 @@
 {
   "name": "outline-sidebar",
-  "displayName": "Outline Sidebar",
+  "displayName": "Whiteboard",
   "version": "1.10.0",
-  "description": "Lightweight 3-level topic cognitive map right-hand panel for WorkBuddy with automatic JSONL sync, pin/importance marks, staleness radar, and Attention Ruler.",
+  "description": "Review session decisions, file changes and verification status in a three-level outline and a read-only whiteboard.",
   "author": {
     "name": "MatsuriMW",
     "url": "https://github.com/MatsuriMW"
   },
-  "homepage": "https://github.com/MatsuriMW/outline-sidebar",
-  "repository": "https://github.com/MatsuriMW/outline-sidebar",
+  "homepage": "https://github.com/MatsuriMW/whiteboard-sidebar",
+  "repository": "https://github.com/MatsuriMW/whiteboard-sidebar",
   "license": "AGPL-3.0-only",
   "category": "Productivity",
   "keywords": [
+    "whiteboard",
     "workbuddy",
     "codebuddy",
     "outline",

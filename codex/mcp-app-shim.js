@@ -73,8 +73,8 @@
                   type: 'text',
                   text: String(opts.comment),
                   _meta: {
-                    'openai/group': { title: 'Outline' },
-                    'openai/title': String(opts.selection || opts.pageTitle || 'Outline')
+                    'openai/group': { title: 'Whiteboard' },
+                    'openai/title': String(opts.selection || opts.pageTitle || 'Whiteboard')
                   }
                 }
               ]

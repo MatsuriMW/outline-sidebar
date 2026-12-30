@@ -118,8 +118,8 @@ function getCodexGlobalOutlinePayload(args = {}, meta = null) {
 export const TOOLS = [
   {
     name: 'outline_panel',
-    title: 'Outline',
-    description: 'Open the per-thread Outline Sidebar panel beside the active conversation.',
+    title: 'Whiteboard',
+    description: 'Open the per-thread Whiteboard panel beside the active conversation.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -134,9 +134,9 @@ export const TOOLS = [
   },
   {
     name: 'outline_open',
-    title: 'Outline',
+    title: 'Whiteboard',
     description:
-      'Open the Outline Sidebar panel bound to the exact Codex threadId. Use on /outline or once on the first substantive reply when threadId is provided by SessionStart.',
+      'Open the Whiteboard panel bound to the exact Codex threadId. Use on /outline or once on the first substantive reply when threadId is provided by SessionStart.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -153,7 +153,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_get',
-    title: 'Outline Panel Get',
+    title: 'Whiteboard Panel Get',
     description: 'App-only: fetch the outline payload for a bound Codex thread.',
     inputSchema: {
       type: 'object',
@@ -170,7 +170,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_action',
-    title: 'Outline Panel Action',
+    title: 'Whiteboard Panel Action',
     description: 'App-only: perform an outline mutation (backfill/mark/rename/regroup/clear/refine/export_board/open_file/open_thread/check_update/dismiss_update/open_release).',
     inputSchema: {
       type: 'object',
@@ -209,7 +209,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_list_threads',
-    title: 'Outline Panel List Threads',
+    title: 'Whiteboard Panel List Threads',
     description: 'App-only: list recent non-archived Codex threads for explicit single-thread binding.',
     inputSchema: {
       type: 'object',
@@ -222,7 +222,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_global_get',
-    title: 'Outline Panel Global Get',
+    title: 'Whiteboard Panel Global Get',
     description: 'App-only: fetch the read-only global thought chain for Codex parallel threads.',
     inputSchema: {
       type: 'object',
@@ -243,7 +243,7 @@ export const TOOLS = [
   },
   {
     name: 'outline_panel_global_action',
-    title: 'Outline Panel Global Action',
+    title: 'Whiteboard Panel Global Action',
     description: 'App-only: synthesize or clear cross-thread global thought chain evolution.',
     inputSchema: {
       type: 'object',
@@ -393,7 +393,7 @@ export async function handleRpcRequest(msg) {
           {
             uri: PANEL_RESOURCE_URI,
             name: 'outline-panel',
-            title: 'Outline Sidebar',
+            title: 'Whiteboard',
             mimeType: 'text/html;profile=mcp-app'
           }
         ]
@@ -482,7 +482,7 @@ export async function handleRpcRequest(msg) {
                 updateInfo,
                 ...(dismissedUpdate ? { dismissedUpdate } : {})
               },
-              `Outline panel ready for thread ${tid} (${outline.stats.totalTurns} turns).`
+              `Whiteboard panel ready for thread ${tid} (${outline.stats.totalTurns} turns).`
             )
           };
         }
@@ -502,7 +502,7 @@ export async function handleRpcRequest(msg) {
               updateInfo,
               ...(dismissedUpdate ? { dismissedUpdate } : {})
             },
-            'Outline panel opened. Select a Codex thread inside the panel to bind it.'
+            'Whiteboard panel opened. Select a Codex thread inside the panel to bind it.'
           )
         };
       }
