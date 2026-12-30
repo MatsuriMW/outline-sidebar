@@ -1,4 +1,4 @@
-// Pure HTML renderer for Outline Sidebar update popover/bar, resume banner, thread picker, and 3-level tree.
+// Pure HTML renderer for Whiteboard update popover/bar, resume banner, thread picker, and 3-level tree.
 window.__OUTLINE_TREE_RENDERER__ = (function () {
   function renderUpdatePopoverHtml({ state, activeUp, dismissedUp, i18n, clientBuild, escapeHtml }) {
     if (!state.updatePopoverOpen) {
@@ -143,6 +143,41 @@ window.__OUTLINE_TREE_RENDERER__ = (function () {
       className: `resume-card is-d${detail}`,
       html: rows.join('')
     };
+  }
+
+  function renderBranchTrackerHtml({ entries, counts, expanded, formatTurn, escapeHtml, i18n, icons }) {
+    const stats = [
+      [i18n.branchTracker, counts.count, ''],
+      [i18n.branchBlocked, counts.blocked, 'is-gate'],
+      [i18n.wakeupLabel, counts.unread, 'is-new'],
+      [i18n.statusLabel('DOING'), counts.running, ''],
+      [i18n.statusLabel('DONE'), counts.done, '']
+    ].filter(([, count]) => count).map(([label, count, cls]) =>
+      `<span class="${cls}">${escapeHtml(label)} ${count}</span>`).join('');
+    const toggle = `<button type="button" class="resume-row branch-toggle" data-toggle-branches aria-expanded="${expanded}">
+      <span class="resume-tag">${expanded ? icons.CHEVRON_DOWN : icons.CHEVRON_RIGHT}</span>
+      <span class="branch-stats">${stats}</span></button>`;
+    if (!expanded) return toggle;
+
+    const rows = entries.map(({ node, status, unread }) => {
+      const bm = node.branchMeta || {};
+      const path = bm.agentPath || (bm.addedBy && bm.addedBy !== 'coordinator' ? bm.addedBy + ' → ' + node.title : '');
+      const name = [formatTurn(node.turn), node.kind === 'swarm' ? 'Swarm' : '', node.title].filter(Boolean).join(' · ');
+      const meta = [path, bm.model, bm.workspace && '⎇ ' + bm.workspace, i18n.formatRelTime(node.wakeupAt)].filter(Boolean).join(' · ');
+      const report = node.gateReason || node.conclusion || node.userPreview;
+      const open = bm.conversationId
+        ? `<button type="button" class="open-conv-btn" data-open-conv="${escapeHtml(bm.conversationId)}" aria-label="${escapeHtml(i18n.openConvFull + ' ' + node.title)}" title="${escapeHtml(i18n.openConvFull)}">${icons.ICON_EXTERNAL}</button>`
+        : '';
+      return `<div class="branch-entry">
+        <button type="button" class="branch-locate" data-jump="${escapeHtml(node.id)}">
+          <span class="branch-heading">${icons.renderStatusSvg(status, false, 12)} ${escapeHtml(i18n.statusLabel(status))}
+            ${unread ? `<span class="is-new">● ${escapeHtml(i18n.wakeupLabel)}</span>` : ''}
+            <strong>${escapeHtml(name)}</strong></span>
+          ${meta ? `<span class="branch-context">${escapeHtml(meta)}</span>` : ''}
+          ${report ? `<span>${escapeHtml(report)}</span>` : ''}
+        </button>${open}</div>`;
+    });
+    return toggle + `<div class="branch-list">${rows.join('')}</div>`;
   }
 
   function renderThreadPickerHtml({ state, i18n, icons, formatRelTime, escapeHtml }) {
@@ -600,6 +635,7 @@ window.__OUTLINE_TREE_RENDERER__ = (function () {
     renderUpdatePopoverHtml,
     renderUpdateBarHtml,
     renderResumeBannerHtml,
+    renderBranchTrackerHtml,
     renderThreadPickerHtml,
     renderOutlineTreeHtml
   };

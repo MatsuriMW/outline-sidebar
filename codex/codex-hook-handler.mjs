@@ -27,7 +27,7 @@ try {
         hookSpecificOutput: {
           hookEventName: 'SessionStart',
           additionalContext:
-            `[Outline Sidebar] Active Codex threadId is "${tid}". ` +
+            `[Whiteboard] Active Codex threadId is "${tid}". ` +
             'Do NOT call outline_record_turn on routine turns (the sidebar auto-syncs SQLite/rollout). ' +
             `Only when the user invokes /outline or asks to open/show the outline, call outline_open with threadId="${tid}".`
         }

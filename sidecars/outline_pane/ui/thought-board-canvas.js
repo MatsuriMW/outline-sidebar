@@ -41,6 +41,9 @@ window.__OUTLINE_BOARD__ = (function () {
       ICON_EXPORT,
       ICON_SOUND_ON,
       ICON_SOUND_OFF,
+      getBranchNode,
+      isUnreadWakeup,
+      markWakeupRead,
       onQuoteNode,
       onRevealInTree,
       onDoubleClickNode,
@@ -74,7 +77,8 @@ window.__OUTLINE_BOARD__ = (function () {
     let resizeRafId = 0;
     let layoutModeOverride = ''; // '' | 'vertical' | 'spatial'
     let detailModeOverride = ''; // '' | 'spine' | 'full'
-    let expandedClusters = new Set();
+    const expandedClusters = new Set();
+    const collapsedClusters = new Set();
     let collapsedBlockIds = new Set();
     let selectedCardId = null;
     let hoveredCardId = null;
@@ -713,32 +717,26 @@ window.__OUTLINE_BOARD__ = (function () {
       focusedTickIdx = idx;
     }
 
+    function revealFocusTarget(blockId, cardId) {
+      // A folded block has no pills or branch clusters in the layout.
+      if (blockId && collapsedBlockIds.delete(blockId)) renderCanvas({ forceFit: false });
+      if (!cardId || !lastLayout || lastLayout.cardMap[cardId]) return;
+      const hit = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(cardId))
+        || (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === cardId));
+      if (hit?.id) {
+        collapsedClusters.delete(hit.id);
+        expandedClusters.add(hit.id);
+        renderCanvas({ forceFit: false });
+      }
+    }
+
     function focusCard(nodeId, optsFocus = {}) {
       if (!lastLayout || !lastLayout.cardMap) return;
-      let rect = lastLayout.cardMap[nodeId];
-      if (!rect) {
-        const ownerBlk = (lastBoardVm && Array.isArray(lastBoardVm.blocks) ? lastBoardVm.blocks : []).find((b) =>
-          (b.stepIds || []).includes(nodeId)
-        );
-        let changed = false;
-        if (ownerBlk && collapsedBlockIds.has(ownerBlk.id)) {
-          collapsedBlockIds.delete(ownerBlk.id);
-          changed = true;
-        }
-        const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(nodeId));
-        const hitCluster = !hitPill
-          ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === nodeId))
-          : null;
-        const hit = hitPill || hitCluster;
-        if (hit && hit.id) {
-          expandedClusters.add(hit.id);
-          changed = true;
-        }
-        if (changed) {
-          renderCanvas({ forceFit: false });
-          rect = lastLayout && lastLayout.cardMap && lastLayout.cardMap[nodeId];
-        }
+      if (!lastLayout.cardMap[nodeId]) {
+        const ownerBlk = lastBoardVm?.blocks?.find((b) => (b.stepIds || []).includes(nodeId));
+        revealFocusTarget(ownerBlk?.id, nodeId);
       }
+      const rect = lastLayout?.cardMap[nodeId];
       if (!rect) return;
       const { w, h } = getViewportSize();
       if (w < 40 || h < 40) return;
@@ -847,21 +845,7 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!lastBoardVm) return;
       const targetBlkId = lastBoardVm.activeBlockId || (lastLayout && lastLayout.activeBlockId);
       const targetCardId = lastBoardVm.activeCardId || (lastLayout && lastLayout.activeCardId);
-      if (targetBlkId && collapsedBlockIds.has(targetBlkId)) {
-        collapsedBlockIds.delete(targetBlkId);
-        renderCanvas({ forceFit: false });
-      }
-      if (targetCardId && lastLayout && !lastLayout.cardMap[targetCardId]) {
-        const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(targetCardId));
-        const hitCluster = !hitPill
-          ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === targetCardId))
-          : null;
-        const hit = hitPill || hitCluster;
-        if (hit && hit.id) {
-          expandedClusters.add(hit.id);
-          renderCanvas({ forceFit: false });
-        }
-      }
+      revealFocusTarget(targetBlkId, targetCardId);
       const blkRect = targetBlkId && lastLayout && lastLayout.blockMap ? lastLayout.blockMap[targetBlkId] : null;
       const cardRect = targetCardId && lastLayout && lastLayout.cardMap ? lastLayout.cardMap[targetCardId] : null;
       const engine = getLayoutEngine();
@@ -976,11 +960,11 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!targetId || !lastLayout) return empty;
       const engine = getLayoutEngine();
       if (engine && typeof engine.computeLineageGraph === 'function') {
-        return engine.computeLineageGraph(lastLayout.edges || [], targetId);
+        return engine.computeLineageGraph(lastLayout.lineageEdges, targetId);
       }
       const neighbors = new Set([targetId]);
       const activeEdgeIds = new Set();
-      for (const e of lastLayout.edges || []) {
+      for (const e of lastLayout.lineageEdges || []) {
         if (e.fromNodeId === targetId || e.toNodeId === targetId) {
           activeEdgeIds.add(e.id);
           neighbors.add(e.fromNodeId);
@@ -1340,6 +1324,36 @@ window.__OUTLINE_BOARD__ = (function () {
       renderScrubCard();
     }
 
+    function refreshBranchReports() {
+      if (!getBranchNode || !isUnreadWakeup || isGlobalBoard()) return;
+      if (!lastLayout.branchClusters.length && !lastLayout.cards.some(c => c.isBranch)) return;
+      const byId = new Map(lastLayout.branchClusters.map(c => [c.id, c]));
+      const label = labels().raw.wakeupLabel;
+      for (const el of dom.cardsLayer.querySelectorAll('[data-cluster-report]')) {
+        const cluster = byId.get(el.dataset.clusterReport);
+        const fresh = cluster.branches.filter(card => isUnreadWakeup(getBranchNode(card)));
+        el.textContent = fresh.length ? `● ${fresh.length}` : '';
+        el.title = label;
+      }
+      for (const el of dom.cardsLayer.querySelectorAll('[data-board-report]')) {
+        el.textContent = isUnreadWakeup(getBranchNode(lastLayout.cardMap[el.dataset.boardReport])) ? `● ${label}` : '';
+      }
+    }
+
+    function selectCard(id) {
+      const card = lastLayout?.cardMap[id];
+      if (card?.blockId) lastFocusedBlockId = card.blockId;
+      selectedCardId = selectedCardId === id ? null : id;
+      if (selectedCardId && getBranchNode?.(card) && markWakeupRead?.(id)) refreshBranchReports();
+      hoveredCardId = null;
+      syncFocusedTickFromCard(selectedCardId);
+      renderSelectionState();
+      renderInspector();
+      renderPivotStrip();
+      renderLeftRail();
+      renderDock();
+    }
+
     function renderInspector() {
       if (!dom) return;
       if (!selectedCardId || !lastLayout || !lastLayout.cardMap[selectedCardId]) {
@@ -1354,6 +1368,7 @@ window.__OUTLINE_BOARD__ = (function () {
       stageEl.classList.add('has-inspector');
       dom.inspector.innerHTML = hud.renderInspectorHtml({
         card: lastLayout.cardMap[selectedCardId],
+        branchNode: getBranchNode?.(lastLayout.cardMap[selectedCardId]),
         isGlobal: isGlobalBoard(),
         lastRealConvId,
         hasDrillCallback: typeof onDrillSession === 'function',
@@ -1429,6 +1444,7 @@ window.__OUTLINE_BOARD__ = (function () {
             viewportH: effectiveViewportH,
             detailMode: activeDetailMode,
             expandedClusters,
+            collapsedClusters,
             collapsedBlockIds,
             forceExpandCardIds: lastFilterActive ? matchSet : null,
             includeOutcome: true
@@ -1490,6 +1506,7 @@ window.__OUTLINE_BOARD__ = (function () {
           formatTurn,
           escapeHtml
         });
+        refreshBranchReports();
       }
 
       renderPivotStrip();
@@ -1591,7 +1608,7 @@ window.__OUTLINE_BOARD__ = (function () {
       dom.viewport.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         stopCamAnimation();
-        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-dock-handle, .board-top-handle, .board-left-rail, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-edit-btn, .board-block-title-input, .board-block-drill-btn, .board-block-open-btn, .board-block-goal, .board-outcome-copy-btn')) return;
+        if (e.target && e.target.closest && e.target.closest('.board-controls, .board-dock-wrap, .board-dock-handle, .board-top-handle, .board-left-rail, .board-top-hud, .board-quick-hud, .board-block-copy-btn, .board-block-fold-btn, .board-block-edit-btn, .board-block-title-input, .board-block-drill-btn, .board-session-branches, .board-block-open-btn, .board-block-goal, .board-outcome-copy-btn')) return;
         const startedOnCard = Boolean(
           e.target && e.target.closest && e.target.closest('[data-board-card], .board-fold-pill, .board-branch-cluster, .board-out-chip, .board-out-item')
         );
@@ -1959,7 +1976,7 @@ window.__OUTLINE_BOARD__ = (function () {
           syncTopHudVisibility();
           renderLeftRail();
           if (typeof onDrillSession === 'function') {
-            onDrillSession(drillBtn.getAttribute('data-board-drill-session'));
+            onDrillSession(drillBtn.getAttribute('data-board-drill-session'), drillBtn.classList.contains('board-session-branches'));
           }
           return;
         }
@@ -2106,8 +2123,13 @@ window.__OUTLINE_BOARD__ = (function () {
         const clusterBtn = e.target.closest('[data-toggle-cluster]');
         if (clusterBtn) {
           const cid = clusterBtn.getAttribute('data-toggle-cluster');
-          if (expandedClusters.has(cid)) expandedClusters.delete(cid);
-          else expandedClusters.add(cid);
+          if (clusterBtn.getAttribute('aria-expanded') === 'true') {
+            expandedClusters.delete(cid);
+            collapsedClusters.add(cid);
+          } else {
+            collapsedClusters.delete(cid);
+            expandedClusters.add(cid);
+          }
           renderCanvas({ forceFit: false });
           return;
         }
@@ -2203,16 +2225,7 @@ window.__OUTLINE_BOARD__ = (function () {
         const cardEl = e.target.closest('[data-board-card]');
         if (cardEl) {
           const id = cardEl.getAttribute('data-board-card');
-          const ownerBlkId = lastLayout && lastLayout.cardMap && lastLayout.cardMap[id] ? lastLayout.cardMap[id].blockId : '';
-          if (ownerBlkId) lastFocusedBlockId = ownerBlkId;
-          selectedCardId = selectedCardId === id ? null : id;
-          hoveredCardId = null;
-          syncFocusedTickFromCard(selectedCardId);
-          renderSelectionState();
-          renderInspector();
-          renderPivotStrip();
-          renderLeftRail();
-          renderDock();
+          selectCard(id);
           return;
         }
         const blockEl = e.target.closest('[data-board-block]');
@@ -2324,16 +2337,7 @@ window.__OUTLINE_BOARD__ = (function () {
         if (!cardEl) return;
         e.preventDefault();
         const id = cardEl.getAttribute('data-board-card');
-        const ownerBlkId = lastLayout && lastLayout.cardMap && lastLayout.cardMap[id] ? lastLayout.cardMap[id].blockId : '';
-        if (ownerBlkId) lastFocusedBlockId = ownerBlkId;
-        selectedCardId = selectedCardId === id ? null : id;
-        hoveredCardId = null;
-        syncFocusedTickFromCard(selectedCardId);
-        renderSelectionState();
-        renderInspector();
-        renderPivotStrip();
-        renderLeftRail();
-        renderDock();
+        selectCard(id);
       });
 
       if (typeof ResizeObserver === 'function') {
@@ -2403,6 +2407,7 @@ window.__OUTLINE_BOARD__ = (function () {
           layoutModeOverride = '';
           detailModeOverride = '';
           expandedClusters.clear();
+          collapsedClusters.clear();
           collapsedBlockIds.clear();
           attentionCycleIdx = 0;
           pivotCycleIdx = 0;

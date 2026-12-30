@@ -10,6 +10,7 @@ import {
   unwrapShellCommand
 } from '../lib/outline-core.mjs';
 import {
+  normalizeCodexAgentStatus,
   parseCodexRolloutJsonlWithSignals,
   parseCodexThreadItemsWithSignals
 } from '../lib/parsers/codex-transcript.mjs';
@@ -701,6 +702,20 @@ function collectChildMetaFromStateDb(stateDb, parentId, { extraChildIds = [], in
   return childMap;
 }
 
+function readChildReceipts(db, ids) {
+  if (!ids.length) return [];
+  try {
+    const placeholders = ids.map(() => '?').join(',');
+    return db.prepare(
+      `SELECT thread_id, first_unread_turn, last_published_turn FROM thread_read_receipts
+        WHERE thread_id IN (${placeholders}) ORDER BY thread_id`
+    ).all(...ids);
+  } catch {
+    // Older clients do not expose read receipts.
+    return [];
+  }
+}
+
 /**
  * Single-probe lightweight sync check: opens `state_5.sqlite` once and `thread_history_1.sqlite` once.
  * Performs zero rollout reads and zero child message reads.
@@ -728,6 +743,7 @@ export function probeCodexThreadSync(threadId) {
 
   let meta = null;
   let branchSig = '';
+  let childIds = [];
   const stateDb = openReadOnlyDb(stateDbPath);
   if (stateDb) {
     try {
@@ -735,9 +751,11 @@ export function probeCodexThreadSync(threadId) {
       const childMap = collectChildMetaFromStateDb(stateDb, tid, { includeText: false });
       if (childMap.size > 0) {
         const list = Array.from(childMap.values()).sort((a, b) => a.id.localeCompare(b.id));
+        childIds = list.map(c => c.id);
         branchSig = list
-          .map((c) => `${c.id.slice(0, 8)}:${c.edgeStatus}:${c.updatedAtMs || 0}`)
+          .map((c) => `${c.id}:${c.edgeStatus}:${c.updatedAtMs || 0}`)
           .join('|');
+        branchSig += JSON.stringify(readChildReceipts(stateDb, childIds));
       }
     } catch {
       // Non-fatal
@@ -754,6 +772,23 @@ export function probeCodexThreadSync(threadId) {
   const histDb = openReadOnlyDb(histDbPath);
   if (histDb) {
     try {
+      if (childIds.length) {
+        try {
+          const ids = childIds.map(() => '?').join(',');
+          const rows = histDb.prepare(
+            `SELECT t.thread_id, t.turn_id, t.status, t.rollout_ordinal,
+                    (SELECT max(i.rollout_ordinal) FROM thread_items i
+                      WHERE i.thread_id = t.thread_id AND i.turn_id = t.turn_id) AS latest_item
+               FROM (SELECT thread_id, turn_id, status, rollout_ordinal,
+                           row_number() OVER (PARTITION BY thread_id ORDER BY rollout_ordinal DESC) AS rn
+                     FROM thread_turns WHERE thread_id IN (${ids})) t
+              WHERE rn = 1 ORDER BY t.thread_id`
+          ).all(...childIds);
+          branchSig += JSON.stringify(rows);
+        } catch {
+          // Older histories omit thread_turns.
+        }
+      }
       try {
         const proj = histDb
           .prepare(
@@ -971,49 +1006,35 @@ function readChildDetailsFromHistDb(histDb, child) {
   let conclusion = '';
   let mtimeMs = 0;
   let latestTurnStatus = '';
-  let hasCompletedTurn = false;
+  let latestTurnId = '';
   const touchedFiles = [];
   let verifiedByCommand = false;
 
   if (histDb) {
     try {
-      const row = histDb
-        .prepare(
-          `SELECT item_json, created_at_ms
-             FROM thread_items
-            WHERE thread_id = ?
-              AND item_type = 'agentMessage'
-            ORDER BY CASE WHEN json_extract(item_json, '$.phase') = 'final_answer' THEN 0 ELSE 1 END ASC,
-                     rollout_ordinal DESC
-            LIMIT 1`
-        )
-        .get(child.id);
-      if (row && row.item_json) {
+      const turn = histDb.prepare(
+        'SELECT turn_id, status FROM thread_turns WHERE thread_id = ? ORDER BY rollout_ordinal DESC LIMIT 1'
+      ).get(child.id);
+      latestTurnId = String(turn?.turn_id || '');
+      latestTurnStatus = String(turn?.status || '').toLowerCase();
+    } catch {
+      // Older histories omit thread_turns.
+    }
+
+    try {
+      const row = histDb.prepare(
+        `SELECT item_json, created_at_ms FROM thread_items
+          WHERE thread_id = ? AND item_type = 'agentMessage'
+            AND (? = '' OR turn_id = ?)
+          ORDER BY rollout_ordinal DESC LIMIT 1`
+      ).get(child.id, latestTurnId, latestTurnId);
+      if (row?.item_json) {
         const obj = JSON.parse(row.item_json);
         conclusion = cleanSnippet(obj.text || '', 220);
         mtimeMs = Number(row.created_at_ms) || 0;
       }
     } catch {
-      // Non-fatal
-    }
-
-    try {
-      const turnRow = histDb
-        .prepare(
-          `SELECT status FROM thread_turns WHERE thread_id = ? ORDER BY rollout_ordinal DESC LIMIT 1`
-        )
-        .get(child.id);
-      if (turnRow && turnRow.status) {
-        latestTurnStatus = String(turnRow.status).toLowerCase();
-      }
-      const doneRow = histDb
-        .prepare(
-          `SELECT 1 AS ok FROM thread_turns WHERE thread_id = ? AND status = 'completed' LIMIT 1`
-        )
-        .get(child.id);
-      if (doneRow) hasCompletedTurn = true;
-    } catch {
-      // thread_turns may be absent in minimal DBs
+      // Older histories may only have a rollout.
     }
 
     const childRoots = child.cwd ? [child.cwd] : [];
@@ -1076,7 +1097,7 @@ function readChildDetailsFromHistDb(histDb, child) {
     }
   }
 
-  if (!conclusion && child.rolloutPath && fs.existsSync(child.rolloutPath)) {
+  if (!latestTurnId && !conclusion && child.rolloutPath && fs.existsSync(child.rolloutPath)) {
     try {
       const msgs = parseCodexRolloutJsonlWithSignals(fs.readFileSync(child.rolloutPath, 'utf8')).messages;
       for (let i = msgs.length - 1; i >= 0; i -= 1) {
@@ -1091,24 +1112,7 @@ function readChildDetailsFromHistDb(histDb, child) {
     }
   }
 
-  return { conclusion, mtimeMs, latestTurnStatus, hasCompletedTurn, touchedFiles, verifiedByCommand };
-}
-
-function normalizeEdgeStatus(rawStatus, { hasConclusion = false, latestTurnStatus = '', hasCompletedTurn = false, updatedAtMs = 0 } = {}) {
-  const s = String(rawStatus || '').trim().toLowerCase();
-  if (s) {
-    if (/error|fail/.test(s)) return 'error';
-    if (/kill|cancel|abort/.test(s)) return 'killed';
-    if (/wait|idle|pause/.test(s)) return 'waiting';
-    if (/complete|done|finish|closed|resolved/.test(s)) return 'done';
-    if (/run|active|work|open|pending|start/.test(s)) return 'running';
-  }
-  if (latestTurnStatus === 'inprogress' || latestTurnStatus === 'in_progress') return 'running';
-  if (latestTurnStatus === 'failed' || latestTurnStatus === 'error') return 'error';
-  if (latestTurnStatus === 'interrupted' || latestTurnStatus === 'aborted') return 'waiting';
-  if (hasConclusion || hasCompletedTurn) return 'done';
-  if (updatedAtMs > 0 && Date.now() - updatedAtMs > 120000) return 'done';
-  return 'running';
+  return { conclusion, mtimeMs, latestTurnStatus, touchedFiles, verifiedByCommand };
 }
 
 export function readCodexChildThreads(threadId, opts = {}) {
@@ -1120,7 +1124,7 @@ export function readCodexChildThreads(threadId, opts = {}) {
 
   let childMap;
   const childWorktrees = new Map();
-  const unreadReceiptIds = new Set();
+  const unreadById = new Map();
   try {
     childMap = collectChildMetaFromStateDb(stateDb, tid, {
       extraChildIds: (opts && opts.extraChildIds) || [],
@@ -1132,22 +1136,8 @@ export function readCodexChildThreads(threadId, opts = {}) {
         const wts = readWorktreeRoots(stateDb, cid);
         if (wts.length > 0) childWorktrees.set(cid, path.basename(wts[0]));
       }
-      try {
-        const placeholders = ids.map(() => '?').join(', ');
-        const rrRows = stateDb
-          .prepare(
-            `SELECT thread_id, first_unread_turn, last_published_turn
-               FROM thread_read_receipts
-              WHERE thread_id IN (${placeholders})`
-          )
-          .all(...ids);
-        for (const r of rrRows || []) {
-          if (r && r.thread_id && r.first_unread_turn && String(r.first_unread_turn).trim()) {
-            unreadReceiptIds.add(String(r.thread_id));
-          }
-        }
-      } catch {
-        // thread_read_receipts may be absent in minimal DBs
+      for (const row of readChildReceipts(stateDb, ids)) {
+        unreadById.set(row.thread_id, Boolean(String(row.first_unread_turn || '').trim()));
       }
     }
   } finally {
@@ -1171,13 +1161,10 @@ export function readCodexChildThreads(threadId, opts = {}) {
           ? path.basename(child.cwd)
           : '';
       child.workspace = childWorktrees.get(child.id) || isolatedCwd || child.gitBranch || '';
-      child.hasUnreadReceipt = unreadReceiptIds.has(child.id);
-      child.status = normalizeEdgeStatus(child.edgeStatus, {
-        hasConclusion: Boolean(det.conclusion),
-        latestTurnStatus: det.latestTurnStatus,
-        hasCompletedTurn: det.hasCompletedTurn,
-        updatedAtMs: child.updatedAtMs
-      });
+      child.hasUnreadReceipt = unreadById.get(child.id);
+      child.latestTurnStatus = det.latestTurnStatus;
+      child.reportAt = det.mtimeMs;
+      child.status = normalizeCodexAgentStatus(det.latestTurnStatus || child.edgeStatus, Boolean(det.conclusion));
     }
   } finally {
     if (histDb) histDb.close();

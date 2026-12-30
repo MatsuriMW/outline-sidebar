@@ -375,7 +375,10 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       repoRoot: "/workspace/demo-repo",
       updatedAt: nowMs - 60_000,
       turnCount: 5,
-      nodes: makeNodes(5, "g2"),
+      nodes: [...makeNodes(5, "g2"),
+        { id: "worker", parentId: "g2-n2", kind: "swarm", status: "NEEDOK", title: "核对数据" },
+        { id: "review", parentId: "g2-n2", kind: "subagent", status: "DONE", title: "代码审查" }
+      ],
     },
     {
       id: "g-3",
@@ -392,6 +395,7 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
   const events = { synthCalls: [], refineCalls: [], dshRefineCalls: [] };
   const sessionTurnMap = new Map([
     ["s-3", { count: 3, refined: false }],
+    ["agents-board", { count: 3, refined: false }],
     ["s-4", { count: 4, refined: false }],
     ["g-2", { count: 5, refined: false }],
     ["dsh-3", { count: 3, refined: false }],
@@ -435,6 +439,18 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
   const buildOutlineResponse = (convId, isDsh = false) => {
     const entry = sessionTurnMap.get(convId) || { count: 4, refined: false };
     const nodes = makeNodes(entry.count, convId);
+    if (convId === "g-2") nodes.push(...sessions[1].nodes.filter(n => n.kind !== "turn"));
+    if (convId === "agents" || convId === "agents-board") {
+      nodes.push(
+        { id: "agent-a", title: "代码审查", kind: "subagent", parentId: nodes[0].id, turn: 1, status: "DONE",
+          branchMeta: { conversationId: "review", agentPath: "/root/reviewer", model: "GPT", status: "done" },
+          unreadWakeup: true, wakeupAt: nowMs, userPreview: "检查两个入口的权限", conclusion: "已核对两个入口。" },
+        { id: "agent-b", title: "回归测试", kind: "swarm", parentId: nodes[1].id, turn: 2, status: "DOING",
+          branchMeta: { conversationId: "test", workspace: "feature/worktree", status: "running" } },
+        { id: "agent-c", title: "核对测试数据", kind: "swarm", parentId: "agent-b", turn: 2, status: "NEEDOK",
+          branchMeta: { addedBy: "回归测试", status: "needok" }, gateReason: "等待确认数据范围" }
+      );
+    }
     const flow = entry.refined
       ? { goal: `自动精排完成 (${entry.count}轮)`, summary: "已按目标整理", edges: [], pivots: [] }
       : null;
@@ -653,11 +669,18 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     );
     console.log("[PASS] 2. Unified HUD, handle blur collapse, left rail & goal/workspace rendering");
 
+    const globalBranches = await evalJs(cdp, `(() => {
+      const strip = document.querySelector('.board-session-branches[data-board-drill-session="g-2"]');
+      return strip && [strip.innerText, strip.classList.contains('is-warn'), strip.scrollWidth <= strip.clientWidth];
+    })()`);
+    assert.ok(globalBranches && globalBranches[1] && globalBranches[2]);
+    assert.match(globalBranches[0], /1!/);
+    assert.match(globalBranches[0], /1✓/);
+
     // 3. Drill-down from /board into 5-turn unrefined session (g-2)
-    await evalJs(cdp, "document.querySelector('[data-board-rail-expand]')?.click();");
-    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-board-drill-session=\"g-2\"]'))"), "drill button for g-2");
-    await evalJs(cdp, "document.querySelector('[data-board-drill-session=\"g-2\"]').click();");
+    await evalJs(cdp, "document.querySelector('.board-session-branches[data-board-drill-session=g-2]').click();");
     await waitFor(() => events.refineCalls.some((c) => c.id === "g-2"), "drill into g-2 auto-refines");
+    await waitFor(async () => evalJs(cdp, "document.querySelector('.board-inspector')?.innerText.includes('核对数据')"), "drill focuses affected worker");
     const g2Call = events.refineCalls.find((c) => c.id === "g-2");
     assert.equal(g2Call.auto?.turn, 5);
     assert.equal(g2Call.auto?.after, 0);
@@ -669,6 +692,59 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       source: "Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => 420 }); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 420 });",
     });
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 800, deviceScaleFactor: 2, mobile: false, screenWidth: 1440, screenHeight: 900 });
+    await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=agents` });
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-toggle-branches]'))"), "branch tracker");
+    assert.equal(await evalJs(cdp, "document.querySelector('.branch-list') === null"), true);
+    await evalJs(cdp, "document.querySelector('[data-toggle-branches]').click()");
+    const tracker = await evalJs(cdp, `(() => {
+      const list = document.querySelector('.branch-list');
+      return {
+        order: [...list.querySelectorAll('[data-jump]')].map(el => el.dataset.jump),
+        targets: [...list.querySelectorAll('[data-open-conv]')].map(el => el.dataset.openConv),
+        overflow: list.scrollWidth > list.clientWidth,
+        text: list.innerText
+      };
+    })()`);
+    assert.deepEqual(tracker.order, ["agent-c", "agent-a", "agent-b"]);
+    assert.deepEqual(tracker.targets, ["review", "test"]);
+    assert.equal(tracker.overflow, false);
+    assert.match(tracker.text, /回归测试 → 核对测试数据/);
+    assert.match(tracker.text, /root\/reviewer/);
+    await evalJs(cdp, "document.querySelector('.branch-list [data-jump=agent-a]').click()");
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('[data-card-node=agent-a].highlighted'))"), true);
+    assert.equal(await evalJs(cdp, "JSON.parse(localStorage.getItem('outline-wakeup-read:agents'))['branch:review']"), nowMs);
+    assert.equal(await evalJs(cdp, "document.querySelector('.branch-toggle .is-new') === null"), true);
+    console.log("[PASS] Branch tracking, nested Swarm, native thread targets and stable read marker");
+
+    await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=agents-board` });
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-toggle-branches]'))"), "branch board data");
+    await evalJs(cdp, "document.querySelector('#viewBoardBtn').click()");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-board-card=agent-c]'))"), "nested worker card");
+    const workerGroup = ".board-branch-cluster.is-warn";
+    const reportGroup = ".board-branch-cluster:not(.is-warn)";
+    assert.equal(await evalJs(cdp, `document.querySelector('${reportGroup} .board-report').textContent`), "● 1");
+    await evalJs(cdp, `document.querySelector('${workerGroup}').click()`);
+    assert.equal(await evalJs(cdp, "document.querySelector('[data-board-card=agent-c]') === null"), true);
+    await evalJs(cdp, "document.querySelector('[data-board-fold-block]').click()");
+    assert.equal(await evalJs(cdp, `document.querySelector('${workerGroup}') === null`), true);
+    await evalJs(cdp, "document.querySelector('[data-board-cmd=focus-attention]').click()");
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('[data-board-card=agent-c].is-selected'))"), true,
+      "one attention click should reveal and select a worker behind both a folded block and a folded branch");
+    await evalJs(cdp, `document.querySelector('${workerGroup}').click()`);
+    await evalJs(cdp, `document.querySelector('${workerGroup}').click(); document.querySelector('[data-board-card=agent-c]').click()`);
+    assert.match(await evalJs(cdp, "document.querySelector('.board-inspector').innerText"), /等待确认数据范围/);
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('[data-board-card=agent-b].is-lineage-up'))"), true,
+      "selecting a docked helper highlights its delegating worker");
+    await evalJs(cdp, `document.querySelector('${reportGroup}').click(); document.querySelector('[data-board-card=agent-a]').click()`);
+    const details = await evalJs(cdp, "document.querySelector('.board-inspector').innerText");
+    assert.match(details, /检查两个入口的权限/);
+    assert.match(details, /已核对两个入口/);
+    assert.match(details, /root\/reviewer/);
+    assert.equal(await evalJs(cdp, "document.querySelector('[data-insp-conv]').dataset.inspConv"), "review");
+    assert.equal(await evalJs(cdp, `document.querySelector('${reportGroup} .board-report').textContent`), "");
+    assert.equal(await evalJs(cdp, "JSON.parse(localStorage.getItem('outline-wakeup-read:agents-board'))['branch:review']"), nowMs);
+    console.log("[PASS] Board branch progress, collapse, inspector, read state and global drill");
+
     await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=s-3` });
     await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn'))"), "#viewBoardBtn ready for s-3");
     await evalJs(cdp, "document.querySelector('#viewBoardBtn').click();");

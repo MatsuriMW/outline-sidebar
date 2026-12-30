@@ -1,4 +1,4 @@
-# Outline Sidebar
+# 白板侧边栏 · Whiteboard Sidebar
 
 在 Google Antigravity 右侧栏显示当前会话的结构大纲与只读思维链白板（最多 3 层）：一方面汇总改动文件、敲定方案、验证状态与成果总账，帮你**看清自己做了什么**；另一方面抽离对话中的探索、假设、关键转折、取舍理由与最终定论，让你随时接回思路。
 
@@ -25,7 +25,7 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 
 ### 为什么做这个插件
 
-推进开发时通常顾不上逐条细看实现细节；任务完成后想回顾改动、方案取舍和未决问题，靠翻长聊天记录非常耗精力。Outline Sidebar 在右侧栏把长对话整理成最多 3 层的结构目录与只读思维链白板：
+推进开发时通常顾不上逐条细看实现细节；任务完成后想回顾改动、方案取舍和未决问题，靠翻长聊天记录非常耗精力。白板侧边栏在右侧栏把长对话整理成最多 3 层的结构目录与只读思维链白板：
 
 - **看清自己做了什么（成果总账）**：通过 **问答** 分类集中回看问题与答案，用右下角 **三档信息密度** 展开改动文件、命令记录与原始对话，在白板底部的 **本场成果总账** 查看最终定论、去重文件、`PR #N` 引用与未尽事项。
 - **提取骨干与思维链（快速回魂）**：切到 **白板** 后，**骨干 | 全部** 折叠连续常规执行步，突出假设、转向、定论与阻塞节点，标出同语言 `why` 理由并弱化 **已转向** 旧节点；子代理侧挂收纳，支持一键复制阶段交接卡与 Mermaid 流程图。
@@ -37,7 +37,7 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 - **被动文件过期提示**：零模型成本记录每轮改动文件与验证命令；后续轮次改动旧结论依赖的文件时标出 `待复验`，验证测试通过后自动清除。
 - **三档信息密度与行内操作栏**：密度 1（默认，仅展开进行中）/ 2（摘要）/ 3（完整细节）。行首图标切换 8 种任务状态（支持恢复「自动」，`Shift+Click` 快切）；点 `…` 或右键在卡片下方展开操作栏（状态 / 置顶 / 重要度 `0–3` / 单向引用 / 折叠），「引用」绝不自动发送。
 - **只读思维链白板（`目录 | 白板` / `B`）**：全屏打开会话默认进入白板，分屏保持目录。支持自适应 **2–6 列** 排版与 HUD 安全留白首屏适应、**五档渐进语义缩放**（`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail < 1.32` / `closeup >= 1.32`：远景隐藏次要正文并放大标题，拉近逐级释放状态、结论、改动文件与命令，特写展开 `why` 理由、未决事项与文件筹码）、统一深炭黑磨砂顶部命令条与底部胶片刻度尺（默认静息为居中 `44×13px` 细小把手触发区，仅悬停/聚焦/点击把手才唤醒，零边缘误触）、常驻左侧 `104px` 缩略轨（`80×48` 可点击轨迹小图，实时同步选中板块）、矿石青 `◎` 用户目标锚点（跨精排/小图/白板卡/总览横幅突出展示），以及静息蓝紫血缘高亮。Refine 前自动按压缩点 / 30 分钟 / 6 轮分块；Refine 时顶栏显示流式进度条并实时预览阶段块（已精排新增轮次默认**增量模式**，`⇧点击`强制全量重排）；**单会话处于白板视图且已完成未精排对话超过 3 轮（`>= 4`）时自动触发精排**。悬停阶段块/卡片滚动缩放，悬停空白处滚动平移，任意处拖拽平移；支持 `0` / `F` 适应画布、复制 Mermaid 与单击只读检验条（双击切回目录密度 3）。
-- **全局思维链、全局精排与左侧栏全屏白板（`Outline Board` / `/board`）**：按 git 主仓库归一化工作树，汇总同宿主并行顶层会话（自动过滤子代理与内部 Refine 临时会话），按时间先后（最早 → 最新）排列为纯思维链白板。画布仅绘制思维链连线：`depends_on`（金实线）、`parallel_explore`（灰虚线）、同仓库 `PR #N` 与会话 ID `ref_handoff`（琥珀虚线）及父子派生 `lineage`（紫实线），同仓库共享文件仅作为后台证据传入全局精排。默认折叠已收口的轻量跑腿事务（顶栏提供 `含事务 N` 一键切换），当前工作区今日会话少于 3 条时自动展开至全部，全局块采用完整标题独占首行的双行头排布并展示去重后的矿石青目标条。在右侧栏 **全局** 与全屏 `/board`（默认进入今日视图）中均可直接点击顶栏 **Refine** 或筛选栏 **全局精排**（按 `workspace/all` × `today/7d` 作用域隔离缓存，有新进展标 `有新进展 · 可重排`）；**从侧边栏首次进入或距上次精排满 3 分钟后重新进入全局视图时自动触发全局精排（3 分钟内二次进入保持原样）**；自动展开 **判断演进** 卡片并清洗噪声原始标题；支持双击直跳原对话及跨会话单向引用。
+- **全局思维链、全局精排与左侧栏全屏白板（`Whiteboard` / `/board`）**：按 git 主仓库归一化工作树，汇总同宿主并行顶层会话（自动过滤子代理与内部 Refine 临时会话），按时间先后（最早 → 最新）排列为纯思维链白板。画布仅绘制思维链连线：`depends_on`（金实线）、`parallel_explore`（灰虚线）、同仓库 `PR #N` 与会话 ID `ref_handoff`（琥珀虚线）及父子派生 `lineage`（紫实线），同仓库共享文件仅作为后台证据传入全局精排。默认折叠已收口的轻量跑腿事务（顶栏提供 `含事务 N` 一键切换），当前工作区今日会话少于 3 条时自动展开至全部，全局块采用完整标题独占首行的双行头排布并展示去重后的矿石青目标条。在右侧栏 **全局** 与全屏 `/board`（默认进入今日视图）中均可直接点击顶栏 **Refine** 或筛选栏 **全局精排**（按 `workspace/all` × `today/7d` 作用域隔离缓存，有新进展标 `有新进展 · 可重排`）；**从侧边栏首次进入或距上次精排满 3 分钟后重新进入全局视图时自动触发全局精排（3 分钟内二次进入保持原样）**；自动展开 **判断演进** 卡片并清洗噪声原始标题；支持双击直跳原对话及跨会话单向引用。
 
 > 全局提取的输入为：
 > - 初始目标与核心问题
@@ -49,15 +49,16 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 >
 > 这样才能回答一个更有价值的问题——我在多个会话中是如何逐步形成现在这套判断的？
 - **顶栏版本更新按钮与浮层**：常驻顶栏最右侧，点击查看版本差与更新要点，支持重新检查（10 秒冷却）、发布说明、忽略此版本或单向填入升级指令（不自动发送）。
+- 展开目录顶部的 **子任务** 可查看分支状态、最新回报和 Swarm 派发关系。点一行定位分支，点 ↗ 打开子会话。
 - **子代理分支与底部注意力刻度尺**：子代理与并行分支折叠挂在发起轮次下，点击可打开子会话；底部注意力刻度尺支持横向滚动与悬停预览，点击单个色块仅逐层展开对应那一条。
 
 ### 下载与安装
 
-要求：**Node.js 18+** 与 `agy` CLI。下载独立安装包 [`outline-sidebar-antigravity-v1.13.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.13.0)）：
+要求：**Node.js 18+** 与 `agy` CLI。下载独立安装包 [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip
-unzip -o outline-sidebar-antigravity-v1.13.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
+unzip -o outline-sidebar-antigravity-v1.14.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -66,7 +67,7 @@ agy plugin list
 ### 怎么使用
 
 - **打开右侧栏**：新对话首次回复末尾自动附带打开链接；随时输入 `/outline` 打开（建议右键标签页选择 **Pin Tab** 常驻）。
-- **打开全局白板**：输入 `/outline global` 直接在右侧栏打开全局白板并显示左侧常驻会话导航栏（点击定位区块，窄屏折为带提示编号按钮，点 `‹` 收起）；或从左侧导航栏打开全屏 **Outline Board**（`/board`）。
+- **打开全局白板**：输入 `/outline global` 直接在右侧栏打开全局白板并显示左侧常驻会话导航栏（点击定位区块，窄屏折为带提示编号按钮，点 `‹` 收起）；或从左侧导航栏打开全屏 **Whiteboard**（`/board`）。
 - **双击定位原文**：双击普通条目或话题标题展开详情并复制定位片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴定位；双击分支直接打开子会话。
 - **斜杠命令**：
   - `/outline`：打开或刷新当前会话右侧栏。
@@ -87,7 +88,7 @@ agy plugin list
 
 ### Why This Plugin Exists
 
-While moving fast with AI agents, you rarely stop to read every implementation detail in real time; reviewing changes, trade-offs, and open items inside a linear chat stream afterward takes effort. Outline Sidebar maintains a live 3-level outline and read-only Thought-Chain Board in the right sidebar:
+While moving fast with AI agents, you rarely stop to read every implementation detail in real time; reviewing changes, trade-offs, and open items inside a linear chat stream afterward takes effort. Whiteboard Sidebar maintains a live 3-level outline and read-only Thought-Chain Board in the right sidebar:
 
 - **Know what you did (outcome ledger)**: use **Q&A** to read questions with their answers, expand files, command logs, and raw text via **3 density levels**, and check the **Session Outcome** card for final decisions, deduplicated files, `PR #N` refs, and open items.
 - **Extract the spine & thought chain (fast resume)**: in **Board** view, **`Spine | All`** folds routine steps to highlight hypotheses, pivots, decisions, and blockers with same-language `why` cues and **Revised** dimming; subagents dock on the side, with one-click stage handoff cards and Mermaid export.
@@ -99,7 +100,7 @@ While moving fast with AI agents, you rarely stop to read every implementation d
 - **Zero-LLM Staleness Radar**: Tracks edited files and verification commands automatically; later edits to files behind an earlier verified conclusion raise a stale notice until passing tests clear it.
 - **3 Density Levels & Inline Action Bar**: Density 1 (default, active only) / 2 (summary) / 3 (full details). Click row icons to pick 8 statuses (with **Auto** reset, `Shift+Click` to cycle); click `…` or right-click for inline actions (status / pin / importance `0–3` / one-way quote / fold). **Quote** never auto-sends.
 - **Read-Only Thought-Chain Board (`Outline | Board` / `B`)**: Opens directly in Board view when fullscreen (keeps Outline in split-screen). Features adaptive **2–6 column** layout with HUD-aware initial auto-fit, **5-tier progressive semantic zoom** (`macro < 0.48` / `overview < 0.68` / `mid < 0.88` / `detail < 1.32` / `closeup >= 1.32`: hiding secondary text and enlarging titles at low zoom, progressively revealing status, conclusions, files, and commands closer up, and expanding `why` cues, open items, and file chips in closeup), unified dark frosted top command bar and bottom filmstrip scrubber (auto-hidden to centered **`44×13px` handle-only triggers**, zero viewport-edge accidental reveal, clean `blur` collapse), a persistent `104px` left frosted rail (`80×48` clickable sparklines synced live to the active section), mineral teal `◎` user goal anchors (across refine, sparklines, board cards, Overview Goal Banner, header quick-jump, and Session Outcome), and resting blue/purple lineage highlight. Auto-chunks flat sessions before Refine; shows a streaming progress bar & live block preview during Refine (defaults to **incremental mode** for new tail turns; `Shift+Click` forces full rebuild); **single-session Board view auto-refines completed unrefined sessions with more than 3 turns (`>= 4`)**. Scroll on blocks/cards to zoom, scroll blank space to pan, drag anywhere to pan, `0` / `F` fit view, Copy Mermaid, and click inspector (double-click reveals in Outline at Density 3).
-- **Global Thought Chain, Global Refine & Fullscreen Board (`Outline Board` / `/board`)**: Normalizes git worktrees back to their main repo root and maps up to 16 parallel top-level sessions inside the same host (filtering subagents and internal Refine helpers) **chronologically (earliest → latest)** as a pure thought-chain board. Canvas edges show only thought-chain links: `depends_on` (gold solid), `parallel_explore` (gray dashed), repo-scoped `PR #N` & session-ID `ref_handoff` (amber dashed), and parent-child `lineage` (violet solid); same-repo shared files stay strictly as background evidence for Global Refine. Settles chores under `Chores N`, auto-expands to all workspaces when fewer than 3 sessions match today, and renders two-row headers (full unwrapped title on top, always-visible project name + unified **Open board** icon button below) plus deduplicated mineral teal goal strips. Click the header **Refine** button or filter-bar **Refine global** (in both right-pane **Global** and fullscreen `/board`, defaulting to Today)—and **entering Global view from the sidebar auto-triggers Global Refine unless re-entered within the 3-minute fixed cooldown**—to synthesize scope-isolated results (`workspace/all` × `today/7d`, marked **Updates available** as sessions progress), auto-expanding the **Judgment evolution** card and cleaning noisy raw titles. Supports double-click chat jump and one-way cross-session quote.
+- **Global Thought Chain, Global Refine & Fullscreen Board (`Whiteboard` / `/board`)**: Normalizes git worktrees back to their main repo root and maps up to 16 parallel top-level sessions inside the same host (filtering subagents and internal Refine helpers) **chronologically (earliest → latest)** as a pure thought-chain board. Canvas edges show only thought-chain links: `depends_on` (gold solid), `parallel_explore` (gray dashed), repo-scoped `PR #N` & session-ID `ref_handoff` (amber dashed), and parent-child `lineage` (violet solid); same-repo shared files stay strictly as background evidence for Global Refine. Settles chores under `Chores N`, auto-expands to all workspaces when fewer than 3 sessions match today, and renders two-row headers (full unwrapped title on top, always-visible project name + unified **Open board** icon button below) plus deduplicated mineral teal goal strips. Click the header **Refine** button or filter-bar **Refine global** (in both right-pane **Global** and fullscreen `/board`, defaulting to Today)—and **entering Global view from the sidebar auto-triggers Global Refine unless re-entered within the 3-minute fixed cooldown**—to synthesize scope-isolated results (`workspace/all` × `today/7d`, marked **Updates available** as sessions progress), auto-expanding the **Judgment evolution** card and cleaning noisy raw titles. Supports double-click chat jump and one-way cross-session quote.
 
 > Global extraction takes these six inputs:
 > - Initial goal and core question
@@ -111,15 +112,16 @@ While moving fast with AI agents, you rarely stop to read every implementation d
 >
 > That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
 - **Header Update Button & Popover**: Persistent far-right update icon displaying version diff and release highlights, with 10 s cooldown recheck, release notes, dismiss, and one-way upgrade prompt insert (never auto-sends).
+- Expand **Agents** at the top of the outline to see branch status, the latest reports, and Swarm delegation. Select a row to locate its branch or use ↗ to open the child conversation.
 - **Subagent Branches & Bottom Attention Ruler**: Subagents fold beneath their launching turn with direct links to child sessions; the bottom Attention Ruler supports horizontal scrolling and hover previews, expanding only the clicked item.
 
 ### Download and Install
 
-Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.13.0.zip`](https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.13.0):
+Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0):
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/outline-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.13.0.zip
-unzip -o outline-sidebar-antigravity-v1.13.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
+unzip -o outline-sidebar-antigravity-v1.14.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -128,10 +130,10 @@ agy plugin list
 ### How to Use
 
 - **Open the right panel**: new conversations include a link in the first reply; run `/outline` anytime (right-click the tab → **Pin Tab** to keep it visible).
-- **Open the Global board**: run `/outline global` to open the Global board inside the panel with its persistent left session rail (numbered tooltips on narrow panes, collapsible via `‹`), or open the fullscreen **Outline Board** (`/board`) from Antigravity's left sidebar.
+- **Open the Global board**: run `/outline global` to open the Global board inside the panel with its persistent left session rail (numbered tooltips on narrow panes, collapsible via `‹`), or open the fullscreen **Whiteboard** (`/board`) from Antigravity's left sidebar.
 - **Double-click lookup**: double-clicking a regular row or topic expands details and copies a snippet for `Ctrl+F` (`Cmd+F` on macOS) in chat; double-clicking a branch opens the child session directly.
 - **Slash commands**:
-  - `/outline`: open or refresh the Outline panel for the current conversation.
+  - `/outline`: open or refresh the Whiteboard panel for the current conversation.
   - `/outline global`: open the Global board with the persistent left session rail inside the panel.
   - `/outline export [filepath]`: export the current filtered view as Markdown.
   - `/outline regroup`: reorganize parent-child topic grouping (up to 3 levels).

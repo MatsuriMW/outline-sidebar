@@ -333,7 +333,7 @@ export function apply(ctx) {
     buildToolSpec({
       name: 'outline_record_turn',
       description:
-        'Record a turn node in the persistent 3-level Outline Sidebar cognitive map. Each root block is ONE task: start a new root (parentId: null) whenever this turn belongs to a different task than the root\'s, and never attach an unrelated task under an existing root. Use the topic root ID only for later turns continuing that same task. Max 3 levels.',
+        'Record a turn node in the persistent 3-level Whiteboard cognitive map. Each root block is ONE task: start a new root (parentId: null) whenever this turn belongs to a different task than the root\'s, and never attach an unrelated task under an existing root. Use the topic root ID only for later turns continuing that same task. Max 3 levels.',
       parameters: {
         title: {
           type: 'string',

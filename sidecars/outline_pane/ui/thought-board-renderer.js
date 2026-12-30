@@ -38,6 +38,12 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
     return { svgHtml, edgeLabelsHtml };
   }
 
+  function branchProgress(stats, labels, escapeHtml) {
+    const { count, doneCount, errorCount, activeCount } = stats;
+    const text = labels.branchClusterCollapsed(count, doneCount, errorCount, activeCount);
+    return `<span class="board-branch-progress" style="--done:${Math.round(100 * doneCount / count)}%">${escapeHtml(text)}</span>`;
+  }
+
   function renderBoardBlocksHtml({ blocks, isGlobal, hasDrillCallback, editingBlockId = '', canRenameBlock = false, labels: l, icons, escapeHtml }) {
     const drillBoardIcon = (icons && icons.ICON_DRILL_BOARD) || (window.__OUTLINE_ICONS__ && window.__OUTLINE_ICONS__.ICON_DRILL_BOARD) || '';
     const extIcon = (icons && icons.ICON_EXTERNAL) || '↗';
@@ -105,16 +111,20 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
           const globalWsHtml = globalWsText
             ? `<span class="board-block-ws" title="${escapeHtml(globalWsText)}">${escapeHtml(globalWsText)}</span>`
             : '';
+          const branchStrip = blk.branchStats?.count && hasDrillCallback && blk.sourceSessionId
+            ? `<button type="button" class="board-session-branches${blk.branchStats.errorCount ? ' is-warn' : ''}" data-board-drill-session="${escapeHtml(blk.sourceSessionId)}" title="${escapeHtml(l.drillSession)}">${icons.ICON_SUBAGENT || ''}${branchProgress(blk.branchStats, l, escapeHtml)}${drillBoardIcon}</button>`
+            : '';
           const globalSubbarHtml = [
             `<div class="board-block-subbar">`,
             `  ${globalWsHtml}`,
             `  ${globalStatusHtml}`,
             `  <span class="board-block-sub-spacer"></span>`,
             `  ${editBtnHtml}`,
-            `  ${drillBtnHtml}`,
+            `  ${branchStrip ? '' : drillBtnHtml}`,
             `  ${openConvBtnHtml}`,
             `  ${foldBtnHtml}`,
-            `</div>`
+            `</div>`,
+            branchStrip
           ].join('');
           if (isCol) {
             const metaText = l.collapsedSummary(blk.cardCount || 0, blk.decisionCount || 0, blk.pivotCount || 0);
@@ -210,6 +220,7 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
             ? `<span class="board-card-turn">${escapeHtml(formatTurn(c.turn))}</span>`
             : '';
         const rightIcons = [
+          c.isBranch ? `<span class="board-report" data-board-report="${escapeHtml(c.id)}"></span>` : '',
           c.isSuperseded ? `<span class="board-superseded-tag">${escapeHtml(l.supersededTag)}</span>` : '',
           c.isTailUnrefined ? `<span class="board-tail-tag">${escapeHtml(l.tailTag)}</span>` : '',
           c.pinned ? `<span class="board-mini-pin">${icons.ICON_PIN_FILLED || ''}</span>` : '',
@@ -295,13 +306,12 @@ window.__OUTLINE_BOARD_RENDERER__ = (function () {
     const clustersHtml = (layout.branchClusters || [])
       .map((cl) => {
         const cls = `board-branch-cluster${cl.expanded ? ' is-expanded' : ''}${cl.errorCount > 0 ? ' is-warn' : ''}`;
-        const text = cl.expanded
-          ? l.branchClusterExpanded(cl.count)
-          : l.branchClusterCollapsed(cl.count, cl.doneCount, cl.errorCount, cl.activeCount);
-        return `<button type="button" class="${cls}" data-toggle-cluster="${escapeHtml(cl.id)}" style="left:${cl.x}px;top:${cl.y}px;width:${cl.w}px;height:${cl.h}px;">` +
+        const tip = cl.expanded ? l.branchClusterExpanded(cl.count) : l.branchClusterCollapsed(cl.count, cl.doneCount, cl.errorCount, cl.activeCount);
+        return `<button type="button" class="${cls}" aria-expanded="${cl.expanded}" title="${escapeHtml(tip)}" data-toggle-cluster="${escapeHtml(cl.id)}" style="left:${cl.x}px;top:${cl.y}px;width:${cl.w}px;height:${cl.h}px;">` +
           `<span class="board-branch-cluster-ico">${icons.ICON_SUBAGENT || ''}</span>` +
-          `<span>${escapeHtml(text)}</span>` +
-          `</button>`;
+          branchProgress(cl, l, escapeHtml) +
+          `<span class="board-report" data-cluster-report="${escapeHtml(cl.id)}"></span>` +
+          `<span aria-hidden="true">${cl.expanded ? '▾' : '▸'}</span></button>`;
       })
       .join('');
 

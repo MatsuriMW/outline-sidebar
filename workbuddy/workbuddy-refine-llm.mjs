@@ -330,7 +330,7 @@ export function buildWorkBuddyInChatRefineFallback(sessionId, errorMessage = '')
     '- Every root block = one distinct task/subject (noun phrase title <= 20 chars; set `phase` to one of explore/hypothesize/pivot/build/verify/decide and `blockSummary` <= 60 chars; leave question/conclusion/openItems empty and sourceTurns [] if it has children).',
     '- Map every input `turn` number via `sourceTurns: [N]` so pins, files, and command verification stay attached. Tag the opening user goal turn and any substantive mid-session scope-expansion goal turn with `stepKind: "goal"`. Optionally set `stepKind` (goal/question/hypothesis/finding/pivot/decision/action/blocker) and `why` (<= 80 chars only for key decisions/pivots/blockers).',
     '- Optionally pass `flow: { goal, summary, edges: [{ fromTurn, toTurn, type, label }], pivots: [{ turn, from, to, reason }] }` with `goal` (<= 60 chars, concrete outcome the user wants) and only non-trivial semantic edges (`pivots_to`, `revises`, `blocks`, `raises`, `resolves`, `merges_into`).',
-    '- Ignore meta-instructions like opening the Outline panel; group only substantive user tasks/questions.',
+    '- Ignore meta-instructions like opening the Whiteboard panel; group only substantive user tasks/questions.',
     '- Keep every substantive user question as its own node with a concise `question` (<= 120 chars) and concrete answer in `conclusion` (1–2 sentences).',
     '- Only keep genuinely unresolved items in `openItems`; otherwise use [].',
     '- Do NOT edit files or run shell commands. After outline_refine_apply succeeds, reply with one short confirmation sentence.',

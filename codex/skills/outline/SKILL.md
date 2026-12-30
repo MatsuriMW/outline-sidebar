@@ -1,10 +1,10 @@
 ---
 name: outline
 description: >-
-  Open the Outline Sidebar right-hand panel for the current Codex thread (/outline),
+  Open the Whiteboard right-hand panel for the current Codex thread (/outline),
   or export, regroup, refine, and clear the 3-level conversation cognitive map.
 ---
-# Outline Sidebar Skill (`/outline`)
+# Whiteboard Skill (`/outline`)
 
 Keep each Codex thread's cognitive map clean, strictly isolated per `threadId`, and bounded to 3 levels (`MAX_DEPTH = 2`).
 
@@ -12,7 +12,7 @@ For `/outline global`, call `outline_open` with `view: "global"` and the current
 
 1. **Opening the Panel (`/outline`, `/outline open`, or explicit request)**:
    - If the `SessionStart` hook injected an active `threadId` in context, call `outline_open` with `{ "threadId": "<threadId>" }` when the user invokes `/outline` or asks to open/show the outline (the right-hand `Outline` tab shortcut already auto-binds without extra tool calls).
-   - Do NOT call `outline_record_turn` on routine turns — the Outline panel automatically syncs Codex's SQLite/rollout history, file changes, command verification, and subagent branches in the background.
+   - Do NOT call `outline_record_turn` on routine turns — the Whiteboard panel automatically syncs Codex's SQLite/rollout history, file changes, command verification, and subagent branches in the background.
    - If the user explicitly asks to print the outline as text inside the chat (e.g., `/outline text`), call `outline_get` with `{ "threadId": "<threadId>" }`.
 2. **Export (`/outline export`)**:
    - Call `outline_export` with `{ "threadId": "<threadId>", "lens": "all" | "qa" | "conclusions" | "open" }`.

@@ -1,15 +1,16 @@
 {
   "name": "outline-sidebar",
-  "version": "1.10.0",
-  "description": "Per-thread 3-level topic cognitive map sidebar for Codex Desktop with zero-cost SQLite/rollout sync, Attention Ruler, 8-status icons, and silent background refinement.",
+  "version": "1.11.0",
+  "description": "Follow decisions and subagent progress in a three-level outline and a read-only whiteboard beside each Codex thread.",
   "author": {
     "name": "MatsuriMW",
     "url": "https://github.com/MatsuriMW"
   },
-  "homepage": "https://github.com/MatsuriMW/outline-sidebar",
-  "repository": "https://github.com/MatsuriMW/outline-sidebar",
+  "homepage": "https://github.com/MatsuriMW/whiteboard-sidebar",
+  "repository": "https://github.com/MatsuriMW/whiteboard-sidebar",
   "license": "AGPL-3.0-only",
   "keywords": [
+    "whiteboard",
     "outline",
     "sidebar",
     "cognitive-map",
@@ -24,9 +25,9 @@
     }
   },
   "interface": {
-    "displayName": "Outline Sidebar",
-    "shortDescription": "3-level topic outline beside each chat",
-    "longDescription": "Per-thread 3-level topic cognitive map with automatic SQLite/rollout sync, 3-second resume banner, three lenses, 8-status task icons, inline action bar, clickable file links, subagent branches, enlarged Attention Ruler, and silent background refinement.",
+    "displayName": "Whiteboard",
+    "shortDescription": "Conversation outline and whiteboard",
+    "longDescription": "Whiteboard Sidebar combines a three-level outline and a read-only board with automatic SQLite/rollout sync, 3-second resume banner, three lenses, 8-status task icons, inline action bar, clickable file links, subagent branches, enlarged Attention Ruler, and silent background refinement.",
     "developerName": "MatsuriMW",
     "category": "Productivity",
     "capabilities": [

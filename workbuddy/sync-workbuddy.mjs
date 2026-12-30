@@ -102,7 +102,7 @@ function writeMarketplaceManifest(marketplaceRoot) {
   fs.mkdirSync(path.dirname(mpPath), { recursive: true });
   const manifest = {
     name: MARKETPLACE_NAME,
-    description: 'Outline Sidebar local marketplace for WorkBuddy.',
+    description: 'Whiteboard local marketplace for WorkBuddy.',
     owner: {
       name: 'MatsuriMW',
       url: 'https://github.com/MatsuriMW'

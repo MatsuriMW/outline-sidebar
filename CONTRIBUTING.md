@@ -1,4 +1,4 @@
-# Contributing to Outline Sidebar
+# Contributing to Whiteboard Sidebar
 
 Thanks for contributing! This guide summarizes the repository layout, public architecture invariants, and pull request workflow for both human and AI contributors.
 

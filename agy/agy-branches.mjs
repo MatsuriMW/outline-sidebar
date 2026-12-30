@@ -294,8 +294,9 @@ function parseBoardStats(boardPath) {
     return byMember;
   }
   const ensure = (name) => {
-    if (!byMember.has(name)) {
-      byMember.set(name, {
+    const key = name.toLowerCase();
+    if (!byMember.has(key)) {
+      byMember.set(key, {
         brief: '',
         lastReport: '',
         hasDonePost: false,
@@ -304,7 +305,7 @@ function parseBoardStats(boardPath) {
         postCount: 0
       });
     }
-    return byMember.get(name);
+    return byMember.get(key);
   };
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
@@ -320,28 +321,33 @@ function parseBoardStats(boardPath) {
     const postText = String(obj.text || '').trim();
     const ts = obj.time ? Date.parse(obj.time) : 0;
 
-    if (agent && agent !== 'coordinator') {
+    if (agent && agent.toLowerCase() !== 'coordinator') {
       const m = ensure(agent);
       m.postCount += 1;
+      m.awaitingReport = false;
       if (Number.isFinite(ts) && ts > 0) {
         if (!m.firstPostTime || ts < m.firstPostTime) m.firstPostTime = ts;
         if (ts > m.lastPostTime) m.lastPostTime = ts;
       }
-      if (/\[done\]/i.test(postText)) {
-        m.hasDonePost = true;
-        m.lastReport = cleanSnippet(postText, 220);
-      } else if (!m.hasDonePost && postText) {
+      if (postText) {
+        m.hasDonePost = /\[done\]/i.test(postText);
         m.lastReport = cleanSnippet(postText, 220);
       }
     }
 
-    // Capture first @mention brief for targeted worker
+    // Only an explicit brief starts a new assignment. Ordinary mentions can refer to other workers.
     const mentions = postText.match(/@([a-z0-9_-]+)/gi) || [];
-    for (const rawM of mentions) {
+    for (const [index, rawM] of mentions.entries()) {
       const target = rawM.slice(1).toLowerCase();
       if (!target || target === 'all' || target === 'coordinator' || target === agent.toLowerCase()) continue;
       const m = ensure(target);
-      if (!m.brief && postText) {
+      if (obj.kind === 'brief' && index === 0 && postText.startsWith(rawM)) {
+        m.brief = cleanSnippet(postText, 260);
+        m.hasDonePost = false;
+        m.lastReport = '';
+        m.lastPostTime = 0;
+        m.awaitingReport = true;
+      } else if (!m.brief && postText) {
         m.brief = cleanSnippet(postText, 260);
       }
       if (!m.firstPostTime && Number.isFinite(ts) && ts > 0) {
@@ -443,7 +449,7 @@ export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
     if (!info || typeof info !== 'object') continue;
     if (info.role === 'coordinator' || name === 'coordinator') continue;
     const wConvId = String(info.conversation_id || '');
-    const bStat = boardStats.get(name) || boardStats.get(name.toLowerCase()) || {
+    const bStat = boardStats.get(name.toLowerCase()) || {
       brief: '',
       lastReport: '',
       hasDonePost: false,
@@ -469,6 +475,10 @@ export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
       status = 'needok';
     } else if (childSignals.gateStatus === 'error') {
       status = 'error';
+    } else if (bStat.hasDonePost && (!tail.exists || tail.status === 'waiting' || tail.status === 'done')) {
+      status = 'done';
+    } else if (bStat.awaitingReport && tail.status !== 'error') {
+      status = 'running';
     } else if (tail.exists) {
       status = tail.status === 'done' ? 'waiting' : tail.status;
     } else {
@@ -477,7 +487,7 @@ export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
 
     const wm = typeof info.workspace_mode === 'string' ? info.workspace_mode.trim() : '';
     const workspace = wm && wm !== 'inherit' ? wm : '';
-    const conclusion = bStat.lastReport || tail.lastReply || '';
+    const conclusion = bStat.awaitingReport ? '' : bStat.lastReport || tail.lastReply || '';
     const wakeupAt = bStat.lastPostTime || tail.mtimeMs || 0;
     const unreadWakeup = Boolean(conclusion && (bStat.hasDonePost || status === 'done' || status === 'waiting'));
 
@@ -518,15 +528,14 @@ export function computeBranchSig(conversationId, brainDir, existingNodes = []) {
   if (mSig) parts.push(`sm:${mSig}`);
   if (bSig) parts.push(`sb:${bSig}`);
 
-  // Track subagent/worker transcript sigs for currently known branches (active ones first, max 12)
   const seen = new Set();
   for (const n of existingNodes || []) {
     const cid = n && n.branchMeta && n.branchMeta.conversationId;
-    if (!cid || seen.has(cid) || seen.size >= 12) continue;
+    if (!cid || seen.has(cid)) continue;
     if (n.branchMeta.status === 'done' || n.branchMeta.status === 'killed') continue;
     seen.add(cid);
     const tSig = statSig(path.join(brainDir, cid, '.system_generated', 'logs', 'transcript.jsonl'));
-    if (tSig) parts.push(`b:${cid.slice(0, 8)}:${tSig}`);
+    if (tSig) parts.push(`b:${cid}:${tSig}`);
   }
   return parts.join('|');
 }

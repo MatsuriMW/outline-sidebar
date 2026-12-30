@@ -3,7 +3,7 @@
   if (!bridge || typeof bridge.initMcpAppShim !== 'function') return;
 
   bridge.initMcpAppShim({
-    appInfo: { name: 'outline-sidebar', version: '1.10.0' },
+    appInfo: { name: 'outline-sidebar', version: '1.11.0' },
     hostErrorLabel: 'MCP Apps host',
     sidecarFlags: { isCodexHost: true },
     idField: 'threadId',
@@ -73,8 +73,8 @@
                   type: 'text',
                   text: String(opts.comment),
                   _meta: {
-                    'openai/group': { title: 'Outline' },
-                    'openai/title': String(opts.selection || opts.pageTitle || 'Outline')
+                    'openai/group': { title: 'Whiteboard' },
+                    'openai/title': String(opts.selection || opts.pageTitle || 'Whiteboard')
                   }
                 }
               ]

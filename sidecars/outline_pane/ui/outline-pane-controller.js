@@ -1,5 +1,5 @@
     (function () {
-      const CLIENT_BUILD = '1.13.0';
+      const CLIENT_BUILD = '1.14.0';
       const MAX_SHOWN = 5;
       const TIME_GAP_MS = 30 * 60 * 1000;
       const {
@@ -99,6 +99,7 @@
         renderUpdatePopoverHtml,
         renderUpdateBarHtml,
         renderResumeBannerHtml,
+        renderBranchTrackerHtml,
         renderThreadPickerHtml,
         renderOutlineTreeHtml
       } = window.__OUTLINE_TREE_RENDERER__ || {};
@@ -331,9 +332,14 @@
           }
         } catch (_) {}
       }
+      function wakeupKey(item) {
+        const node = item.branchMeta ? item : computeDerivedIndexes(state.nodes).byId.get(item.id);
+        const cid = node?.branchMeta?.conversationId;
+        return cid ? `branch:${cid}` : item.id;
+      }
       function isUnreadWakeup(nodeOrItem) {
         if (!nodeOrItem || !nodeOrItem.unreadWakeup) return false;
-        const readAt = state.readWakeupMap.get(nodeOrItem.id) || 0;
+        const readAt = state.readWakeupMap.get(wakeupKey(nodeOrItem)) || 0;
         const wakeupAt = Number(nodeOrItem.wakeupAt) || 0;
         if (readAt <= 0) return true;
         return wakeupAt > 0 && wakeupAt > readAt;
@@ -342,8 +348,8 @@
         const node = state.nodes.find((n) => n.id === nodeId);
         if (!node || !node.unreadWakeup) return false;
         if (!isUnreadWakeup(node)) return false;
-        const stamp = Math.max(Date.now(), Number(node.wakeupAt) || 0);
-        state.readWakeupMap.set(nodeId, stamp);
+        const stamp = Number(node.wakeupAt) || Date.now();
+        state.readWakeupMap.set(wakeupKey(node), stamp);
         persistReadWakeupMap(state.conversationId, state.readWakeupMap);
         return true;
       }
@@ -393,6 +399,7 @@
         viewMode: IS_SIDEBAR_BOARD ? 'global' : detectDefaultViewMode(),
         userChoseViewMode: IS_SIDEBAR_BOARD,
         drilledSessionId: '',
+        pendingBranchSession: '',
         homeConversationId: '',
         compactions: [],
         contextUsage: null,
@@ -401,6 +408,7 @@
         hasUnrefinedTurns: false,
         swarmParent: null,
         resumeBanner: null,
+        branchTrackerOpen: false,
         stats: { totalTurns: 0, topicsCount: 0, conclusionsCount: 0, staleCount: 0, openItemsCount: 0, branchesCount: 0 },
         lens: 'all',
         query: '',
@@ -727,6 +735,7 @@
           state.hasUnrefinedTurns = false;
           state.swarmParent = null;
           state.resumeBanner = null;
+          state.branchTrackerOpen = false;
           state.detail = 1;
           state.fileFilter = '';
           state.hoveredFile = '';
@@ -872,7 +881,7 @@
             ICON_EXPORT,
             ICON_SOUND_ON,
             ICON_SOUND_OFF,
-            onDrillSession: (sid) => enterDrilledSession(sid),
+            onDrillSession: enterDrilledSession,
             onExitDrill: () => exitDrilledSession(),
             onRenameBlock: (info) => { void handleRenameBlock(info); },
             onOpenExport: () => {
@@ -880,6 +889,13 @@
               state.updatePopoverOpen = false;
               render();
             },
+            getBranchNode: (card) => {
+              if (!card?.isBranch || state.viewMode !== 'board') return null;
+              const node = computeDerivedIndexes(state.nodes).byId.get(card.id);
+              return isBranchNode(node) && node.branchMeta?.conversationId === card.branchMeta?.conversationId ? node : null;
+            },
+            isUnreadWakeup,
+            markWakeupRead,
             onQuoteNode: (nodeId) => {
               const i18n = t();
               if (state.viewMode === 'global' && state.globalBoard && Array.isArray(state.globalBoard.cards)) {
@@ -1150,13 +1166,14 @@
         }
       }
 
-      function enterDrilledSession(sessionId) {
+      function enterDrilledSession(sessionId, focusBranch = false) {
         const cleanId = String(sessionId || '').trim();
         if (!cleanId) return;
         if (!IS_SIDEBAR_BOARD && !state.drilledSessionId) {
           state.homeConversationId = state.conversationId || '';
         }
         state.drilledSessionId = cleanId;
+        state.pendingBranchSession = focusBranch ? cleanId : '';
         state.viewMode = 'board';
         state.userChoseViewMode = true;
         if (cleanId !== state.conversationId) {
@@ -1164,12 +1181,13 @@
         } else {
           render();
         }
-        if (thoughtBoard) {
+        if (thoughtBoard && !focusBranch) {
           requestAnimationFrame(() => thoughtBoard.fitView({ resetFocus: true }));
         }
       }
 
       function exitDrilledSession() {
+        state.pendingBranchSession = '';
         if (!IS_SIDEBAR_BOARD) {
           const homeId = state.homeConversationId || '';
           state.drilledSessionId = '';
@@ -1363,9 +1381,27 @@
 
       function getBranchSummary(kids) {
         const brs = (kids || []).filter(isBranchNode);
-        if (brs.length === 0 || brs.length !== (kids || []).length) return '';
-        const running = brs.filter((b) => getEffectiveStatus(b) === 'DOING').length;
-        return running > 0 ? `↳ ${brs.length} (${running}▶)` : `↳ ${brs.length}`;
+        if (!brs.length) return '';
+        const counts = branchCounts(brs);
+        const other = kids.length - brs.length;
+        return [other ? `+${other}` : '', `↳ ${brs.length}`, counts.blocked && `${counts.blocked}!`,
+          counts.running && `${counts.running}▶`, counts.unread && `${counts.unread}●`].filter(Boolean).join(' ');
+      }
+
+      function rankBranches(branches) {
+        const entries = branches.map(node => {
+          const status = getEffectiveStatus(node);
+          const unread = isUnreadWakeup(node);
+          const priority = status === 'NEEDOK' || status === 'ERRORED' ? 0 : unread ? 1 : status === 'DOING' ? 2 : 3;
+          return { node, status, unread, priority };
+        });
+        entries.sort((a, b) => a.priority - b.priority || b.node.turn - a.node.turn);
+        return entries;
+      }
+
+      function branchCounts(branches) {
+        const stats = window.__OUTLINE_BOARD_LAYOUT__.summarizeBranches(branches, getEffectiveStatus);
+        return { count: stats.count, running: stats.activeCount, blocked: stats.errorCount, done: stats.doneCount, unread: branches.filter(isUnreadWakeup).length };
       }
 
       function escapeHtml(str) {
@@ -2778,9 +2814,18 @@
               formatTurn,
               escapeHtml
             });
-            bannerEl.style.display = rbOut.visible ? 'flex' : 'none';
+            const branches = state.showThreadPicker ? [] : state.nodes.filter(isBranchNode);
+            const tracker = branches.length ? renderBranchTrackerHtml({
+              entries: state.branchTrackerOpen ? rankBranches(branches) : [],
+              counts: branchCounts(branches), expanded: state.branchTrackerOpen,
+              formatTurn, escapeHtml, i18n, icons: treeIcons
+            }) : '';
+            const scrollTop = bannerEl.querySelector('.branch-list')?.scrollTop || 0;
+            bannerEl.style.display = rbOut.visible || tracker ? 'flex' : 'none';
             bannerEl.className = rbOut.className;
-            if (rbOut.visible) bannerEl.innerHTML = rbOut.html;
+            bannerEl.innerHTML = rbOut.html + tracker;
+            const list = bannerEl.querySelector('.branch-list');
+            if (list) list.scrollTop = scrollTop;
           }
 
           const treeOpenCtx = computeActiveOpenCtx(state.nodes);
@@ -2874,6 +2919,7 @@
 
         const filterStateKey = `${state.lens}|${state.query}|${state.fileFilter}`;
         if (isGlobal && thoughtBoard) {
+          state.pendingBranchSession = '';
           thoughtBoard.render({
             board: state.globalBoard,
             conversationId: state.conversationId,
@@ -2915,6 +2961,14 @@
                   }
                 : null
           });
+          if (!previewBoard && state.board && state.pendingBranchSession &&
+              state.pendingBranchSession === state.drilledSessionId && state.pendingBranchSession === state.conversationId) {
+            const first = rankBranches(state.nodes.filter(isBranchNode))[0];
+            if (first) {
+              state.pendingBranchSession = '';
+              thoughtBoard.focusNode(first.node.id);
+            }
+          }
         }
       }
 
@@ -3258,9 +3312,18 @@
           render();
           return;
         }
+        if (e.target.closest('[data-toggle-branches]')) {
+          state.branchTrackerOpen = !state.branchTrackerOpen;
+          render();
+          document.querySelector('[data-toggle-branches]')?.focus({ preventScroll: true });
+          return;
+        }
         const openConvEl = e.target.closest('[data-open-conv]');
         if (openConvEl) {
-          openConversationInHost(openConvEl.getAttribute('data-open-conv'));
+          const cid = openConvEl.getAttribute('data-open-conv');
+          const child = state.nodes.find(n => n.branchMeta?.conversationId === cid);
+          if (child && markWakeupRead(child.id)) render();
+          openConversationInHost(cid);
           return;
         }
         const openFileEl = e.target.closest('[data-open-file]');
@@ -3270,6 +3333,7 @@
         }
         const jumpEl = e.target.closest('[data-jump]');
         if (jumpEl && !e.target.closest('[data-ev-toggle]') && !e.target.closest('[data-more-menu]') && !e.target.closest('[data-open-conv]')) {
+          state.branchTrackerOpen = false;
           jumpToNode(jumpEl.getAttribute('data-jump'));
           return;
         }

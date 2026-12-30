@@ -46,7 +46,7 @@ assert(fs.existsSync(path.join(ROOT, 'fonts/OutlineSidebarLucide.ttf')), 'Claude
 assert(fs.existsSync(path.join(ROOT, 'tests/outline.test.tsx')), 'Claude tests intact');
 
 // ============================================================================
-// PART B: Verify Google Antigravity Edition (v1.13.0 Sidecar + Scoped MCP)
+// PART B: Verify Google Antigravity Edition (v1.14.0 Sidecar + Scoped MCP)
 // ============================================================================
 const agyManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, '.antigravity-plugin/plugin.json'), 'utf8')
@@ -59,7 +59,7 @@ const allowedAgyKeys = new Set([
 for (const k of Object.keys(agyManifest)) {
   assert(allowedAgyKeys.has(k), `Disallowed key in .antigravity-plugin/plugin.json: ${k}`);
 }
-assert.equal(agyManifest.version, '1.13.0');
+assert.equal(agyManifest.version, '1.14.0');
 assert(fs.existsSync(path.join(ROOT, agyManifest.logo)), 'Antigravity logo exists');
 
 const mcpConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'mcp_config.json'), 'utf8'));
@@ -84,6 +84,10 @@ assert(
 const sidecarJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/sidecar.json'), 'utf8')
 );
+assert.equal(agyManifest.displayName, 'Whiteboard');
+assert.equal(sidecarJson.display_name, 'Whiteboard');
+assert.equal(sidecarJson.ui_config.display_name, 'Whiteboard');
+assert(sidecarJson.ui_config.views.every(view => view.title === 'Whiteboard'));
 assert.equal(sidecarJson.has_web_ui, true);
 assert.equal(sidecarJson.ui_config.views[0].entrypoint, 'SIDECAR_UI_ENTRYPOINT_AUX_PANE');
 
@@ -107,7 +111,7 @@ const sidecarBoardCanvas = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pan
 const sidecarBoard = `${boardHudModelGlobalJs}\n${sidecarBoardHud}\n${sidecarBoardRenderer}\n${sidecarBoardCanvas}`;
 const sidecarAppCtrl = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/ui/outline-pane-controller.js'), 'utf8');
 for (const instructions of [skillMd, outlineRuleMd]) {
-  assert(instructions.includes('[Outline](sidecar://outline-sidebar/outline_pane/?view=global)'));
+  assert(instructions.includes('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=global)'));
   assert(!instructions.includes('sidecar://outline-sidebar/outline_pane/board'));
 }
 assert(sidecarAppCtrl.includes("searchParams.get('view') === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
@@ -157,7 +161,7 @@ assert(
   'sidecar icons.js defines inline SVG icons including zipper, plan, and status groups'
 );
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
-assert(sidecarApp.includes("'1.13.0'"), 'sidecar app.js version constant present');
+assert(sidecarApp.includes("'1.14.0'"), 'sidecar app.js version constant present');
 assert(!sidecarApp.includes('v${CLIENT_BUILD}'), 'sidecar app.js must not display version number in UI');
 assert(sidecarApp.includes('createDensityState(1)'), 'sidecar app.js defaults to detail: 1 via density-model');
 assert(!sidecarHtml.includes('densityBtn') && sidecarHtml.includes('rulerDensitySeg'), 'sidecar removes header densityBtn and keeps bottom-right rulerDensitySeg');
@@ -353,7 +357,7 @@ process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpAgyBrain;
 process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
 const sidecarMod = await importRel('sidecars/outline_pane/main.mjs');
-assert.equal(sidecarMod.handleHealth().version, '1.13.0');
+assert.equal(sidecarMod.handleHealth().version, '1.14.0');
 assert.equal(sidecarMod.handleOutlineGet({}).status, 400, 'Sidecar GET requires conversationId');
 assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'auto' }).status, 400);
 assert.equal(sidecarMod.handleOutlineAction({ action: 'backfill' }).status, 400, 'Sidecar POST requires conversationId');
@@ -492,7 +496,7 @@ const mcpReplies = await new Promise((resolve, reject) => {
   for (const r of reqs) proc.stdin.write(JSON.stringify(r) + '\n');
 });
 
-assert.equal(mcpReplies[0].result.serverInfo.version, '1.13.0');
+assert.equal(mcpReplies[0].result.serverInfo.version, '1.14.0');
 const listedTools = mcpReplies[1].result.tools;
 assert.deepEqual(
   listedTools.filter((tool) => tool._meta?.['com.google.antigravity/ui']),
@@ -1126,11 +1130,11 @@ fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
 // ============================================================================
-// PART C: Verify DeepSeek Harness (dsh) Edition (v1.16.0)
+// PART C: Verify DeepSeek Harness (dsh) Edition (v1.17.0)
 // ============================================================================
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'dsh-plugin-outline-sidebar');
-assert.equal(pkg.version, '1.16.0');
+assert.equal(pkg.version, '1.17.0');
 assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
@@ -1866,7 +1870,7 @@ assert.equal(teamBranches2[0].status, 'DONE', 'Completed Agent Team task transit
 const clientCode = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
 const clientNoSvgNs = clientCode.replaceAll('xmlns="http://www.w3.org/2000/svg"', '');
 assert(!clientNoSvgNs.includes('http://') && !clientNoSvgNs.includes('https://'), 'Zero external URLs in client.js');
-assert(clientCode.includes("CLIENT_BUILD = '1.16.0'"), 'client.js version updated to 1.16.0');
+assert(clientCode.includes("CLIENT_BUILD = '1.17.0'"), 'client.js version updated to 1.17.0');
 assert(!clientCode.includes('v${CLIENT_BUILD}'), 'client.js must not display version number in UI');
 assert(!clientCode.includes("padStart(2, '0')"), 'client.js does not zero-pad turn numbers');
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
@@ -2048,7 +2052,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');
-assert.equal(tabType.guide[0].title(), '会话目录');
+assert.equal(tabType.guide[0].title(), 'Whiteboard');
 assert.equal(typeof tabType.guide[0].description(), 'string');
 assert.equal(typeof tabType.guide[0].order, 'number');
 assert(['extension', undefined].includes(tabType.priority));
@@ -2149,13 +2153,14 @@ fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
 
 // ============================================================================
-// PART D: Verify OpenAI Codex Desktop Edition (v1.10.0 MCP Apps + SQLite)
+// PART D: Verify OpenAI Codex Desktop Edition (v1.11.0 MCP Apps + SQLite)
 // ============================================================================
 const codexManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'codex/.codex-plugin/plugin.json'), 'utf8')
 );
 assert.equal(codexManifest.name, 'outline-sidebar');
-assert.equal(codexManifest.version, '1.10.0');
+assert.equal(codexManifest.version, '1.11.0');
+assert.equal(codexManifest.interface.displayName, 'Whiteboard');
 assert.equal(codexManifest.skills, './skills/');
 assert.equal(codexManifest.mcpServers, './.mcp.json');
 assert.equal(codexManifest.extensions['com.openai'].requires_local_executor, true);
@@ -2214,7 +2219,9 @@ for (const token of [
     Map, Promise, setTimeout: () => 0, clearTimeout() {}
   });
   await Promise.resolve();
-  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.10.0'), 'Codex shim sends ui/initialize with v1.10.0');
+  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.11.0'), 'Codex shim sends ui/initialize with v1.11.0');
+  mockWin.sidecar.ui.toggleConversation('child-01');
+  assert(posted.some(m => m.method === 'ui/open-link' && m.params?.url === 'codex://threads/child-01'));
   mockWin.sidecar.ui.addArtifactComment({ comment: 'Quote text' });
   assert(posted.some((m) => m.method === 'ui/message' && m.params?._meta?.['openai/message']?.send === false), 'Codex shim sends non-auto-sending ui/message quote');
   const chk = await mockWin.sidecar.fetch('/api/action', { method: 'POST', body: JSON.stringify({ action: 'check_update', force: true }) });
@@ -2361,6 +2368,49 @@ const rolloutNodes = buildNodesFromMessages(parseCodexRolloutJsonl(codexRolloutS
 assert.equal(rolloutNodes.length, 1);
 assert.equal(rolloutNodes[0].title, 'Check rollout parser');
 assert.equal(rolloutNodes[0].conclusion, 'Rollout parsed cleanly.');
+
+// Parallel spawn outputs can arrive out of order, after the next user message.
+for (const structured of [false, true]) {
+  const response = payload => ({ type: 'response_item', payload });
+  const completed = item => ({ type: 'event_msg', payload: { type: 'item_completed', item } });
+  const user = content => structured ? completed({ type: 'userMessage', content }) : response({ type: 'message', role: 'user', content });
+  const spawn = call_id => response({ type: 'function_call', name: 'spawn_agent', call_id, arguments: JSON.stringify({ message: 'Audit ' + call_id }) });
+  const result = (call_id, output) => response({ type: 'function_call_output', call_id, output });
+  const lines = [
+    user('Run the audits'), spawn('a'), spawn('b'), spawn('missing'), spawn('failed'),
+    response({ type: 'function_call', name: 'spawn_agent', call_id: 'opaque', encrypted_content: true,
+      arguments: JSON.stringify({ task_name: 'audit', message: 'opaque-content' }) }),
+    result('opaque', '{"agent_id":"child-c"}'),
+    ...(structured ? [completed({ type: 'collabAgentToolCall', tool: 'spawn_agent', receiverThreadIds: ['child-a'] })] : []),
+    user('Check the results'), result('b', '{"agent_id":"child-b"}'), result('a', '{"agent_id":"child-a"}'),
+    result('failed', 'spawn failed'), result('unrelated', '{"agent_id":"wrong-thread"}')
+  ];
+  const turns = buildNodesFromMessages(parseCodexRolloutJsonl(lines.map(x => JSON.stringify(x)).join('\n')));
+  assert.deepEqual(turns[0]._subagentCalls?.map(c => [c.conversationId, c.brief]), [['child-a', 'Audit a'], ['child-b', 'Audit b'], ['child-c', 'audit']]);
+  assert.equal(turns[1]._subagentCalls?.length || 0, 0);
+}
+
+{
+  const { attachCodexBranchNodes } = await importRel('codex/codex-branches.mjs');
+  const user = content => ({ type: 'userMessage', content });
+  const report = { type: 'collabAgentToolCall', agentsStates: { worker: { status: 'completed', message: 'Old result' } } };
+  const run = { type: 'collabAgentToolCall', agentsStates: { worker: 'in_progress' } };
+  const activity = kind => ({ type: 'subAgentActivity', kind, agentThreadId: 'worker', agentPath: '/root/audit' });
+  for (const restart of [run, activity('interacted')]) {
+    for (const followup of [[], [user('Check again')]]) {
+      const finished = followup.length && restart.kind === 'interacted';
+      const items = [user('Audit'), report, ...followup, restart, ...(finished ? [activity('completed')] : [])];
+      const rows = items.map((item, i) => ({ item_type: item.type, item_json: JSON.stringify(item), created_at_ms: i + 100 }));
+      const turns = buildNodesFromMessages(parseCodexThreadItems(rows));
+      const worker = attachCodexBranchNodes(turns, 'unpersisted-parent').find(n => n.kind === 'subagent');
+      assert.equal(worker.turn, 1);
+      assert.equal(worker.branchMeta.status, finished ? 'done' : 'running');
+      assert.equal(worker.conclusion, '', 'A restarted agent must not repeat the previous report');
+      assert(!worker.unreadWakeup && !worker.wakeupAt);
+      assert(!turns.at(-1)._subagentCalls[0].reportAt);
+    }
+  }
+}
 
 // Regression: multiple userMessages inside one turn_id split into distinct turns,
 // and XML question-reply + file-mention wrappers clean up to human-readable text.
@@ -2665,7 +2715,7 @@ const codexMcpRes = await new Promise((resolve, reject) => {
 
 assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected stderr: ${codexMcpRes.stderr}`);
 const cReplies = codexMcpRes.out;
-assert.equal(cReplies[0].result.serverInfo.version, '1.10.0');
+assert.equal(cReplies[0].result.serverInfo.version, '1.11.0');
 const codexTools = cReplies[1].result.tools;
 assert.equal(codexTools.length, 13, 'Codex MCP server exposes 13 tools');
 assert(codexTools.some((t) => t.name === 'outline_panel_global_get'), 'Codex MCP server exposes outline_panel_global_get');
@@ -2839,6 +2889,33 @@ assert.equal(advSubBranches[0].parentId, advTurns[0].id, 'collabAgentToolCall at
 assert.deepEqual(advSubBranches[0].touchedFiles, ['src/audit.mjs'], 'Child subagent carries touchedFiles');
 assert.equal(advSubBranches[0].verifiedByCommand, true, 'Child subagent carries verifiedByCommand');
 assert.equal(advSubBranches[0].branchMeta.agentPath, '/root/auditor');
+
+{
+  const history = new DatabaseSync(path.join(tmpCodexAdvHome, 'thread_history_1.sqlite'));
+  const before = codexDbMod.probeCodexThreadSync('adv-parent').branchSig;
+  history.exec("INSERT INTO thread_turns VALUES ('adv-sub-spawn','st2',4,'inProgress',NULL)");
+  const resumed = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert.equal(resumed.branchMeta.status, 'running', 'Live follow-up overrides stale completed spawn state');
+  assert.equal(resumed.conclusion, '', 'Earlier final answer must not leak into a new assignment');
+  assert.notEqual(codexDbMod.probeCodexThreadSync('adv-parent').branchSig, before, 'Child-only history updates invalidate parent');
+  history.exec("UPDATE thread_turns SET status='failed' WHERE turn_id='st2'");
+  assert.equal(codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent').branchMeta.status, 'error');
+  history.exec("UPDATE thread_turns SET status='completed' WHERE turn_id='st2'");
+  const pendingReport = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert.equal(pendingReport.conclusion, '', 'Wait for the latest turn result even after status completes');
+  history.prepare('INSERT INTO thread_items (thread_id, turn_id, item_id, rollout_ordinal, created_at_ms, item_json, item_type) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run('adv-sub-spawn', 'st2', 's4', 5, 160000, JSON.stringify({type: 'agentMessage', phase: 'final_answer', text: 'Second result'}), 'agentMessage');
+  history.close();
+  const done = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert.equal(done.conclusion, 'Second result');
+  assert.equal(done.wakeupAt, 160000, 'Read state follows the report time, not unrelated thread metadata');
+  const receipts = new DatabaseSync(path.join(tmpCodexAdvHome, 'state_5.sqlite'));
+  receipts.exec("CREATE TABLE thread_read_receipts (thread_id TEXT PRIMARY KEY, first_unread_turn TEXT, last_published_turn TEXT)");
+  receipts.exec("INSERT INTO thread_read_receipts VALUES ('adv-sub-spawn', NULL, 'st2')");
+  receipts.close();
+  const read = codexStore.syncCodexSession('adv-parent').nodes.find(n => n.kind === 'subagent');
+  assert(!read.unreadWakeup, 'Native Codex read receipt clears the report without changing the parent');
+}
 
 // Verify refined session updates tail node in-place when same turn count transitions inProgress -> completed
 codexStore.backfillCodexOutline('adv-live');
@@ -3141,12 +3218,12 @@ for (const rel of [
       title: 'T',
       members: {
         coordinator: { role: 'coordinator', conversation_id: coord },
-        alpha: { role: 'worker', conversation_id: w1, workspace_mode: 'branch', added_by: 'coordinator' },
+        Alpha: { role: 'worker', conversation_id: w1, workspace_mode: 'branch', added_by: 'coordinator' },
         beta: { role: 'worker', conversation_id: w2, workspace_mode: 'share', added_by: 'coordinator' }
       }
     }));
     fs.writeFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl'),
-      JSON.stringify({ agent: 'alpha', text: '[done] edited shared', time: '2026-12-01T00:05:00Z' }) + '\n'
+      JSON.stringify({ agent: 'Alpha', text: '[done] edited shared', time: '2026-12-01T00:05:00Z' }) + '\n'
     );
     fs.writeFileSync(path.join(tmpAgySig, w1, '.system_generated/logs/transcript.jsonl'),
       JSON.stringify({ type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'edit_file', args: { Path: '"/repo/src/shared.js"' } }] }) + '\n'
@@ -3158,10 +3235,32 @@ for (const rel of [
       [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Go', touchedFiles: [], commands: [], subagents: [], openItems: [] }],
       { conversationId: coord, brainDir: tmpAgySig, workspaceRoots: ['/repo'] }
     );
-    const alphaNode = attached.find((n) => n.title === 'alpha');
+    const alphaNode = attached.find((n) => n.title === 'Alpha');
     assert.equal(alphaNode.branchMeta.workspace, 'branch');
     assert.equal(alphaNode.unreadWakeup, true);
     assert.deepEqual(alphaNode.touchedFiles, ['src/shared.js']);
+    const busy = Array.from({ length: 12 }, (_, i) => ({ branchMeta: { conversationId: 'busy-' + i, status: 'running' } }));
+    busy.push({ branchMeta: { conversationId: w2, status: 'running' } });
+    const before = branchesMod.computeBranchSig(coord, tmpAgySig, busy);
+    fs.appendFileSync(path.join(tmpAgySig, w2, '.system_generated/logs/transcript.jsonl'), '{"type":"ERROR_MESSAGE"}\n');
+    assert.notEqual(branchesMod.computeBranchSig(coord, tmpAgySig, busy), before, 'Worker 13 can independently invalidate the parent');
+    fs.appendFileSync(path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl'),
+      JSON.stringify({ agent: 'Alpha', text: 'Reviewing second patch', time: '2026-12-01T00:06:00Z' }) + '\n');
+    const next = branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'Alpha');
+    assert.equal(next.conclusion, 'Reviewing second patch', 'Follow-up report supersedes earlier [done]');
+    assert.equal(next.unreadWakeup, false, 'Earlier [done] does not label new progress as a completed report');
+    const boardPath = path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl');
+    const readAlpha = () => branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'Alpha');
+    fs.appendFileSync(path.join(tmpAgySig, w1, '.system_generated/logs/transcript.jsonl'),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Prior reply' }) + '\n');
+    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'Alpha', text: '@coordinator [done] All clear' }) + '\n');
+    assert.equal(readAlpha().status, 'done', 'A parked worker has already finished the reported task');
+    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'coordinator', kind: 'brief', text: '@aLpHa Review again' }) + '\n');
+    const reassigned = readAlpha();
+    assert.equal(reassigned.status, 'running');
+    assert.equal(reassigned.conclusion, '');
+    assert.equal(reassigned.unreadWakeup, false);
+    assert.match(reassigned.brief, /Review again/);
     const agyConflicts = hsMod.computeBranchFileConflicts(attached);
     assert.equal(agyConflicts['src/shared.js'].length, 2, 'AGY parallel worker file conflict detected');
   } finally {
@@ -3429,10 +3528,33 @@ for (const rel of [
   assert.equal(uc.isNewerVersion('1.4.1', '1.4.1'), false);
   assert.equal(uc.isNewerVersion('invalid', '1.4.1'), false);
 
+  for (const lang of ['zh', 'en']) {
+    const labels = JSON.parse(fs.readFileSync(path.join(ROOT, 'locale', lang + '.json'), 'utf8'));
+    assert.equal(labels.title, 'Whiteboard');
+    assert.equal(labels.tabTitle, 'Whiteboard');
+    const banner = lang === 'zh' ? 'docs/whiteboard-sidebar.webp' : 'docs/whiteboard-sidebar.en.webp';
+    const readme = fs.readFileSync(path.join(ROOT, lang === 'zh' ? 'README.md' : 'README.en.md'), 'utf8');
+    assert(readme.split(/\r?\n/)[0].includes('](' + banner + ')'));
+    assert(pkg.files.includes(banner) && fs.existsSync(path.join(ROOT, banner)));
+  }
+  for (const [platform, name] of Object.entries({
+    agy: 'outline-sidebar-antigravity-v2.0.0.zip',
+    codex: 'outline-sidebar-codex-v2.0.0.zip',
+    workbuddy: 'outline-sidebar-workbuddy-v2.0.0.zip',
+    dsh: 'dsh-plugin-outline-sidebar-2.0.0.tgz'
+  })) {
+    const release = uc.parseReleaseVersions({ name: 'Whiteboard Sidebar', assets: [{ name }] });
+    assert.equal(release.versions[platform], '2.0.0');
+    const prompts = uc.buildUpgradePrompts(platform, { currentVersion: '1.0.0', latestVersion: release.versions[platform] });
+    for (const text of [prompts.upgradePromptZh, prompts.upgradePromptEn]) {
+      assert(text.includes('Whiteboard') && text.includes(name), platform + ' keeps its upgrade artifact after renaming');
+    }
+  }
+
   // Per-platform asset parsing & single-platform hotfix isolation
   const multiParsed = uc.parseReleaseVersions({
     tag_name: 'v1.4.2',
-    html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
+    html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.2',
     published_at: '2026-12-22T06:00:00Z',
     body: [
       '## Highlights',
@@ -3471,7 +3593,7 @@ for (const rel of [
   assert.throws(() => uc.openValidatedReleaseUrl('https://evil.example/releases/tag/v1.4.2'), /Blocked unsafe/);
   assert.throws(() => uc.openValidatedReleaseUrl('javascript:alert(1)'), /Blocked unsafe/);
   assert.equal(
-    uc.openValidatedReleaseUrl('https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2').simulated,
+    uc.openValidatedReleaseUrl('https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.2').simulated,
     true
   );
 
@@ -3500,7 +3622,7 @@ for (const rel of [
     headers: { get: (k) => (k.toLowerCase() === 'etag' ? '"etag-1"' : null) },
     json: async () => ({
       tag_name: 'v1.4.2',
-      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.2',
+      html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.2',
       published_at: '2026-12-22T06:00:00Z',
       assets: [
         { name: 'outline-sidebar-antigravity-v1.4.2.zip' },
@@ -3562,7 +3684,7 @@ for (const rel of [
     headers: { get: () => '"etag-2"' },
     json: async () => ({
       tag_name: 'v1.4.3',
-      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3',
+      html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.3',
       assets: [{ name: 'outline-sidebar-codex-v1.1.3.zip' }]
     })
   });
@@ -3581,7 +3703,7 @@ for (const rel of [
     lastErrorAt: 0,
     etag: '"legacy-etag"',
     releaseTag: 'v1.4.3',
-    releaseUrl: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.3',
+    releaseUrl: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.3',
     versions: { codex: '1.1.3' }
   };
   fs.writeFileSync(cacheFile, JSON.stringify(legacyCache));
@@ -4134,7 +4256,7 @@ for (const rel of [
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
 
 // ============================================================================
-// PART H: WorkBuddy Desktop (`workbuddy` v1.9.0) Adapter & MCP App Verification
+// PART H: WorkBuddy Desktop (`workbuddy` v1.10.0) Adapter & MCP App Verification
 // ============================================================================
 {
   const tmpWbHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-home-'));
@@ -4156,7 +4278,8 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const wbHooksCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/hooks/hooks.json'), 'utf8'));
     const wbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/outline/SKILL.md'), 'utf8');
     assert.equal(wbManifest.name, 'outline-sidebar');
-    assert.equal(wbManifest.version, '1.9.0');
+    assert.equal(wbManifest.version, '1.10.0');
+    assert.equal(wbManifest.displayName, 'Whiteboard');
     assert(wbMcpCfg.mcpServers['outline-sidebar'].args.some((a) => a.includes('${CODEBUDDY_PLUGIN_ROOT}')), 'WorkBuddy .mcp.json uses CODEBUDDY_PLUGIN_ROOT');
     assert(Array.isArray(wbHooksCfg.hooks.SessionStart) && Array.isArray(wbHooksCfg.hooks.PostToolUse), 'WorkBuddy hooks.json defines SessionStart and PostToolUse');
     assert(wbSkill.includes('outline_open') && wbSkill.includes('host/getWBCurrentSessionId'), 'WorkBuddy SKILL.md documents outline_open auto-bind');
@@ -4428,7 +4551,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     // 5. MCP server contract & assembled HTML
     const wbServer = await importRel('workbuddy/mcp-server.mjs');
     const wbInit = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-01-26' } });
-    assert.equal(wbInit.result.serverInfo.version, '1.9.0');
+    assert.equal(wbInit.result.serverInfo.version, '1.10.0');
     const wbResList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
     assert.equal(wbResList.result.resources[0].mimeType, 'text/html;profile=mcp-app');
     const wbResRead = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: wbServer.PANEL_RESOURCE_URI } });
@@ -4535,7 +4658,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const openRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'outline_open', arguments: { sessionId: wbSid } } });
     assert.equal(openRes.result.isError, false);
     assert.equal(openRes.result._meta['workbuddy.ai/artifact'].stableId, `outline-${wbSid}`);
-    assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Outline');
+    assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Whiteboard');
 
     const listRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'outline_panel_list_sessions', arguments: { limit: 5 } } });
     assert.equal(listRes.result.structuredContent.sessions.length, 1);
@@ -4577,7 +4700,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const ucMod = await importRel('lib/update-checker.mjs');
     const parsedRel = ucMod.parseReleaseVersions({
       tag_name: 'v1.4.5',
-      html_url: 'https://github.com/MatsuriMW/outline-sidebar/releases/tag/v1.4.5',
+      html_url: 'https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.4.5',
       assets: [{ name: 'outline-sidebar-workbuddy-1.2.0.zip' }]
     });
     assert.equal(parsedRel.versions.workbuddy, '1.2.0', 'update-checker extracts WorkBuddy asset version');
@@ -4786,6 +4909,29 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   ], null, { refined: false });
   assert(flatOrphanVm.cards.some((c) => c.id === 'ob1'), 'Flat unrefined board preserves orphan branch alongside main turns');
   assert(flatOrphanVm.blocks[flatOrphanVm.blocks.length - 1].stepIds.includes('ob1'), 'Orphan branch attaches to final flat chunk');
+
+  {
+    const workers = [
+      { id: 'sw', turn: 1, parentId: 'f1', kind: 'swarm', title: 'Review', status: 'DOING' },
+      { id: 'nested', turn: 1, parentId: 'sw', kind: 'swarm', title: 'Audit', status: 'NEEDOK' }
+    ];
+    const nestedVm = boardCore.deriveBoardViewModel([flatNodes[0], ...workers]);
+    assert(nestedVm.edges.some(e => e.fromNodeId === 'sw' && e.toNodeId === 'nested'));
+    for (const mode of ['vertical', 'spatial']) {
+      const options = { detailMode: 'spine', mode, collapsedClusters: ['br-f1'] };
+      const folded = boardLayout.computeBoardLayout(nestedVm, options);
+      assert.equal(folded.branchClusters[0].count, 2);
+      assert.equal(folded.branchClusters[0].errorCount, 1);
+      assert.equal(folded.cards.length, 1, 'Manual fold wins over an active or blocked worker');
+      const found = boardLayout.computeBoardLayout(nestedVm, { ...options, forceExpandCardIds: ['nested'] });
+      assert.equal(found.cardMap.nested.parentId, 'sw');
+      assert(found.cardMap.nested.isMiniBranch, 'Search reveals nested helper in its original launch group');
+    }
+    const large = boardCore.deriveBoardViewModel([flatNodes[0], ...Array.from({ length: 15 }, (_, i) => ({ ...workers[0], id: 'sw-' + i }))]);
+    const dock = boardLayout.computeBoardLayout(large).branchClusters[0];
+    assert.equal(dock.activeCount, 15);
+    assert.equal(dock.expanded, false, 'Large running groups start compact');
+  }
 
   const refinedNodes = outlineCore.buildNodesFromTopics([
     {
@@ -5658,6 +5804,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const i18nCore = await importRel('lib/browser/i18n-core.mjs');
     assert.equal(i18nCore.detectContentLocale([{ title: '修复白板滚轮缩放', question: '为什么会抖动？' }], '会话认知目录'), 'zh', 'detectContentLocale detects Chinese even with placeholder title');
     assert.equal(i18nCore.detectContentLocale([{ title: 'Refactor cache invalidation', userPreview: 'Please update the worker pool timeout and add unit tests' }], 'Session Outline'), 'en', 'detectContentLocale detects English');
+    assert.equal(i18nCore.detectContentLocale([], 'Whiteboard'), '', 'The plugin label must not switch the content language to English');
     assert.equal(i18nCore.detectContentLocale([{ title: 'src/lib/browser/i18n-core.mjs' }], 'Outline'), '', 'detectContentLocale ignores bare file path');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'en', hostLocale: 'zh', hostExplicit: true, contentLocale: 'zh', systemLocale: 'zh' }), 'en', 'Manual pref beats explicit host & content');
     assert.equal(i18nCore.resolveUiLocale({ pref: 'auto', hostLocale: 'zh', hostExplicit: true, contentLocale: 'en', systemLocale: 'en' }), 'zh', 'Explicit Chinese host beats English content');
@@ -6663,7 +6810,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const tb = await importRel('lib/turn-builder.mjs');
     const blMod = await importRel('lib/browser/board-layout.mjs');
     const hsMod = await importRel('lib/harness-signals.mjs');
-    assert.equal(ssMod.PARSER_SCHEMA_VERSION, 'v3', 'Exports PARSER_SCHEMA_VERSION=v3');
+    assert.equal(ssMod.PARSER_SCHEMA_VERSION, 'v4', 'Exports PARSER_SCHEMA_VERSION=v4');
 
     // Backfill decisionChoices onto curated session without overwriting curated title/conclusion/pin
     const curatedSess = {
@@ -7226,6 +7373,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const lg = blMod.computeLineageGraph(linEdges, 'b');
     assert(lg.lineageNodes.has('a') && lg.lineageNodes.has('b') && lg.lineageNodes.has('c') && lg.lineageNodes.has('d'), 'computeLineageGraph traverses cycle safely');
     assert(lg.upstreamEdgeIds.has('e1') && lg.downstreamEdgeIds.has('e2') && lg.downstreamEdgeIds.has('e3'), 'computeLineageGraph splits upstream & downstream edges');
+    assert.deepEqual([...blMod.computeLineageGraph([], 'solo').lineageNodes], ['solo'], 'An isolated card stays highlighted');
     const lgEmpty = blMod.computeLineageGraph(linEdges, '');
     assert.equal(lgEmpty.lineageNodes.size, 0, 'computeLineageGraph returns empty sets for blank targetId');
 

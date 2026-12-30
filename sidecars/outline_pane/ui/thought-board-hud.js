@@ -442,10 +442,10 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     ].join('');
   }
 
-  function renderInspectorHtml({ card, isGlobal, lastRealConvId, hasDrillCallback, labels: l, icons, formatTurn, escapeHtml }) {
+  function renderInspectorHtml({ card, branchNode, isGlobal, lastRealConvId, hasDrillCallback, labels: l, icons, formatTurn, escapeHtml }) {
     const stMeta = icons.getStatusMeta(card.effectiveStatus);
     const stepLabel = card.stepKind ? l.stepLabel(card.stepKind) : '';
-    const turnText = card.isBranch ? '↳' : card.turn > 0 ? formatTurn(card.turn) : '';
+    const turnText = card.turn > 0 ? formatTurn(card.turn) : '';
     const files = Array.isArray(card.touchedFiles) ? card.touchedFiles : [];
     const firstFile = files[0] || '';
     const branchConvId = card.isBranch && card.branchMeta && card.branchMeta.conversationId
@@ -462,7 +462,21 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     if (card.stepKind === 'goal' && card.goalPrompt && card.goalPrompt !== card.title) {
       metaRows.push(`<div class="board-insp-line is-goal"><span class="board-insp-key">${escapeHtml(l.goalRawLabel || (l.zh ? '目标原文' : 'Original goal'))}</span><span class="board-insp-val">${escapeHtml(card.goalPrompt)}</span></div>`);
     }
-    if (card.conclusion) {
+    if (card.isBranch) {
+      const bm = card.branchMeta || {};
+      const source = bm.addedBy && bm.addedBy !== 'coordinator' ? bm.addedBy + ' → ' + card.title : bm.agentPath;
+      const context = [l.raw.statusLabel(card.effectiveStatus), source, bm.model, bm.workspace && '⎇ ' + bm.workspace,
+        l.raw.formatRelTime(branchNode?.wakeupAt)].filter(Boolean).join(' · ');
+      const rows = [
+        [card.kind === 'swarm' ? 'Swarm' : l.raw.sub, context],
+        [l.raw.branchBlocked, branchNode?.gateReason],
+        [l.zh ? '回报' : 'Report', card.conclusion],
+        [l.zh ? '任务' : 'Task', branchNode?.userPreview]
+      ];
+      for (const [key, value] of rows) {
+        if (value) metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(key)}</span><span class="board-insp-val">${escapeHtml(value)}</span></div>`);
+      }
+    } else if (card.conclusion) {
       metaRows.push(`<div class="board-insp-line"><span class="board-insp-key">${escapeHtml(l.concLabel)}</span><span class="board-insp-val">${escapeHtml(card.conclusion)}</span></div>`);
     }
     const hasDecisionChoices = Array.isArray(card.decisionChoices) && card.decisionChoices.some((dc) => dc && dc.chosen);

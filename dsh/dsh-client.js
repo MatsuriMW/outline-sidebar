@@ -4,7 +4,7 @@
 
 (function () {
   const PLUGIN_ID = 'dsh-plugin-outline-sidebar';
-  const CLIENT_BUILD = '1.16.0';
+  const CLIENT_BUILD = '1.17.0';
   const API_PATH = 'api/dsh-outline-sidebar';
   const MAX_SHOWN = 5;
 
@@ -1174,12 +1174,12 @@
     // Sync boot fallback mirroring locale/{zh,en}.json; refreshed live from GET /api/dsh-outline-sidebar/locale.
     const COPY_STRINGS = {
       zh: {
-        title: "会话认知目录",
-        description: "把线性对话自动归拢为最多 3 层的话题认知地图，带顶部 3 秒回魂卡、文件变更过期提醒与单向锚点引用。",
-        tabTitle: "目录",
-        guideTitle: "会话目录",
+        title: "Whiteboard",
+        description: "通过三层会话目录和只读白板查看任务、关键决定、文件改动与验证状态。",
+        tabTitle: "Whiteboard",
+        guideTitle: "Whiteboard",
         guideDescription: "查看当前会话的三层话题结构、敲定结论与待复验项",
-        toggleShortcut: "打开/收起会话目录",
+        toggleShortcut: "打开/收起 Whiteboard",
         noActiveSession: "当前无打开会话",
         sparkClickTip: "点击展开此条",
         blockedTag: "阻塞",
@@ -1357,6 +1357,8 @@
         compactedTag: "已压缩",
         compactedBadgeTip: "位于上次上下文压缩前",
         compactedNote: "已压缩 · 位于上次上下文压缩前，如需模型参考请点「引用」",
+        branchTracker: "子任务",
+        branchBlocked: "需处理",
         wakeupLabel: "新回报",
         wakeupTip: "后台分支刚异步回报，点击查看后清除",
         planLabel: "方案",
@@ -1441,7 +1443,7 @@
         globalDraftBadge: "点击「全局精排」提炼跨会话判断演进",
         globalRefineProgress: "全局精排 · 正在提炼跨会话判断演进与依赖…",
         globalRefineTip: "全局精排：提炼跨会话判断演进、关键转向与依赖关系",
-        boardSidebarTitle: "思维白板",
+        boardSidebarTitle: "Whiteboard",
         boardGlobalRoot: "全局白板",
         boardBackToGlobal: "返回全局",
         boardDrillSession: "进入白板",
@@ -1524,12 +1526,12 @@
         close: "关闭"
       },
       en: {
-        title: "Outline Sidebar",
-        description: "Zero-maintenance 3-level topic cognitive map with 3-second context resume, passive file-staleness radar, and one-way composer quoting.",
-        tabTitle: "Outline",
-        guideTitle: "Outline",
+        title: "Whiteboard",
+        description: "Review tasks, decisions, file changes and verification status in a three-level outline and a read-only whiteboard.",
+        tabTitle: "Whiteboard",
+        guideTitle: "Whiteboard",
         guideDescription: "Inspect the 3-level topic directory, settled decisions, and stale verifications",
-        toggleShortcut: "Toggle Outline",
+        toggleShortcut: "Toggle Whiteboard",
         noActiveSession: "No active session",
         sparkClickTip: "Click to expand",
         blockedTag: "Blocked",
@@ -1677,8 +1679,8 @@
         detail1: "Density 1 · Active only",
         detail2: "Density 2 · Summary",
         detail3: "Density 3 · Full detail",
-        unbound: "No conversation bound to this pane. Open Outline inside a specific conversation.",
-        empty: "Outline syncs automatically once this session has turns, or click Refresh.",
+        unbound: "No conversation bound to this pane. Open Whiteboard inside a specific conversation.",
+        empty: "Whiteboard syncs automatically once this session has turns, or click Refresh.",
         noMatch: "No matching outline entries",
         more: "··· Show {n} earlier sibling turns",
         less: "− Hide earlier turns",
@@ -1707,6 +1709,8 @@
         compactedTag: "compacted",
         compactedBadgeTip: "Prior to last context compaction",
         compactedNote: "Compacted · Before last compaction; click Quote to re-reference",
+        branchTracker: "Agents",
+        branchBlocked: "Needs attention",
         wakeupLabel: "New reply",
         wakeupTip: "Background branch reported back; click to mark read",
         planLabel: "Plan",
@@ -1791,7 +1795,7 @@
         globalDraftBadge: "Click Refine global to synthesize cross-session judgment",
         globalRefineProgress: "Refining global thought chain…",
         globalRefineTip: "Refine global: synthesize cross-session judgment evolution, pivots, and dependencies",
-        boardSidebarTitle: "Outline Board",
+        boardSidebarTitle: "Whiteboard",
         boardGlobalRoot: "Global Board",
         boardBackToGlobal: "All sessions",
         boardDrillSession: "Inspect board",
@@ -1929,7 +1933,7 @@
     })();
 
     const LANG_STORAGE_KEY = 'outline-sidebar:lang-pref';
-    const PLACEHOLDER_TITLES = new Set(['会话认知目录', '会话目录', 'Session Outline', 'Outline']);
+    const PLACEHOLDER_TITLES = new Set(['会话认知目录', '会话目录', 'Session Outline', 'Outline', 'Whiteboard']);
 
     function normalizeLocale(raw) {
       if (typeof raw !== 'string') return '';
@@ -4774,6 +4778,7 @@
           cards: [],
           cardMap: {},
           edges: [],
+          lineageEdges: [],
           foldPills: [],
           branchClusters: [],
           outcomeRect: null,
@@ -5304,6 +5309,8 @@
         cards: layoutCards,
         cardMap,
         edges: layoutEdges,
+        // Dock connectors replace drawn edges, but selection still needs the delegation chain.
+        lineageEdges: layoutEdges.concat(vmEdges.filter(e => e.type === 'branches_to' && dockedBranchIds.has(e.toNodeId) && cardMap[e.toNodeId])),
         foldPills,
         branchClusters,
         outcomeRect,
@@ -5558,7 +5565,7 @@
       const tid = targetId ? String(targetId) : '';
       const upstreamNodes = new Set();
       const downstreamNodes = new Set();
-      const lineageNodes = new Set();
+      const lineageNodes = new Set(tid ? [tid] : []);
       const upstreamEdgeIds = new Set();
       const downstreamEdgeIds = new Set();
       const activeEdgeIds = new Set();
@@ -5575,7 +5582,6 @@
         if (!incoming.has(e.toNodeId)) incoming.set(e.toNodeId, []);
         incoming.get(e.toNodeId).push(e);
       }
-      lineageNodes.add(tid);
       const upVisited = new Set([tid]);
       const upQueue = [tid];
       while (upQueue.length > 0) {
@@ -8258,7 +8264,7 @@
 
       const lineage = useMemo(() => {
         const target = hasSel ? selectedId : hasHover ? hoveredId : '';
-        return BOARD_LAYOUT_HELPERS.computeLineageGraph(layout ? layout.edges : [], target);
+        return BOARD_LAYOUT_HELPERS.computeLineageGraph(layout ? layout.lineageEdges : [], target);
       }, [hasSel, hasHover, selectedId, hoveredId, layout]);
 
       const ticks = useMemo(() => {

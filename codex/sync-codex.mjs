@@ -105,7 +105,7 @@ function writeMarketplaceManifest() {
   const manifest = {
     name: MARKETPLACE_NAME,
     interface: {
-      displayName: 'Outline Sidebar Local'
+      displayName: 'Whiteboard Local'
     },
     plugins: [
       {
@@ -207,7 +207,7 @@ function installSessionStartHook() {
         type: 'command',
         command,
         timeout: 5,
-        statusMessage: 'Outline Sidebar thread context'
+        statusMessage: 'Whiteboard thread context'
       }
     ]
   });
