@@ -1162,10 +1162,11 @@ assert.equal(agyTailAfter.pinned, true, 'AGY live tail update preserves pinned f
     id, workspace: '/' + id, updatedAt: 1,
     nodes: [{ id: 't1', turn: 1, title: 'Investigate the pane', status: 'DONE' }]
   })), {
-    scope: 'split', sessionIds: [b, a], currentWorkspaceRoot: '/' + a,
+    scope: 'split', sessionIds: [b, a, b], currentWorkspaceRoot: '/' + a,
     synthesis: { sources: [[b, 1], [a, 1]], summary: 'other scope' }
   });
   assert.deepEqual(sources({ board: splitVm }), [b, a]);
+  assert.equal(splitVm.scopeKey, first.board.scopeKey, 'Duplicate pane IDs must not change the split scope key');
   assert.equal(splitVm.summary, '');
   assert.deepEqual(core.buildGlobalSynthesisInput(splitVm).sessions.map(s => s.sessionId).sort(), [a, b]);
   assert.equal(fs.existsSync(path.join(tmpAgyStore, 'sessions', outside + '.json')), false);
