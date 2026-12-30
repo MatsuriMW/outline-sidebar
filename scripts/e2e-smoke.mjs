@@ -489,6 +489,12 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://127.0.0.1");
+    if (url.pathname === "/codex" || url.pathname === "/workbuddy") {
+      const shimPath = path.join(REPO_ROOT, url.pathname.slice(1), "mcp-app-shim.js");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(createPanelHtmlAssembler({ repoRoot: REPO_ROOT, shimPath })());
+      return;
+    }
     if (url.pathname === "/board") {
       const html = agyHtmlBase.replace(
         '<script src="/preload.js"></script>',
@@ -792,6 +798,21 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     assert.equal(events.dshRefineCalls[0].auto?.turn, 4);
     assert.equal(events.dshRefineCalls[0].auto?.after, 0);
     console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1");
+
+    for (const [route, manifest] of [
+      ["/", ".antigravity-plugin/plugin.json"],
+      ["/codex", "codex/.codex-plugin/plugin.json"],
+      ["/workbuddy", "workbuddy/.codebuddy-plugin/plugin.json"],
+    ]) {
+      const { version } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, manifest), "utf8"));
+      await cdp.send("Page.navigate", { url: `${baseUrl}${route}?conversationId=s-3` });
+      await waitFor(() => evalJs(cdp, `location.pathname === "${route}" && !!document.querySelector('#updateCheckBtn')?.title`), manifest);
+      const title = await evalJs(cdp, "document.querySelector('#updateCheckBtn').title");
+      assert.ok(title.includes(`v${version}`), `${manifest} expected v${version} in tooltip, got ${title}`);
+      await evalJs(cdp, "document.querySelector('#updateCheckBtn').click()");
+      await waitFor(() => evalJs(cdp, `document.querySelector('#updatePopover .update-pop-title')?.innerText.includes("v${version}")`), `${manifest} update popover`);
+    }
+    console.log("[PASS] Shared update buttons and popovers show each host's manifest version");
 
     // 6. Zero console errors & zero uncaught exceptions
     assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(" | ")}`);

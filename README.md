@@ -10,7 +10,7 @@
 
 在客户端中查找 **Whiteboard**。安装标识仍为 `outline-sidebar`，已有配置、会话数据和 `/outline` 命令继续有效。下方部分截图保留了旧版名称。
 
-现役维护四个客户端版本：**Google Antigravity（`v1.14.0`）**、**OpenAI Codex Desktop（`v1.11.0`）**、**WorkBuddy Desktop（`v1.10.0`）** 与 **DeepSeek Harness（`v1.17.0`）**。
+现役维护四个客户端版本：**Google Antigravity（`v1.14.0`）**、**OpenAI Codex Desktop（`v1.11.1`）**、**WorkBuddy Desktop（`v1.10.1`）** 与 **DeepSeek Harness（`v1.17.0`）**。
 
 ## 目录
 
@@ -40,8 +40,8 @@
 | 客户端 | 当前版本 | 宿主特色能力 | 跳转 |
 |---|---|---|---|
 | **Google Antigravity** | `v1.14.0` | Per-conversation 官方 Sidecar、左侧栏全屏白板（`/board`，默认今日视图）与跨会话钻入返回、全局精排与判断演进卡、全局白板双击直跳原对话 | [安装](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.11.0` | MCP Apps 侧栏、手动绑定或可选辅助钩子自动绑定、活跃会话发现与全局精排、右栏原位钻取/返回、子代理分支树与选项决策提取 | [安装](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.10.0` | 原生右侧面板标签页、自动绑定当前会话、活跃会话发现与全局精排、右栏原位钻取/返回、原生输入框引用标签与选项决策提取 | [安装](#workbuddy-desktop) |
+| **OpenAI Codex Desktop** | `v1.11.1` | MCP Apps 侧栏、手动绑定或可选辅助钩子自动绑定、活跃会话发现与全局精排、右栏原位钻取/返回、子代理分支树与选项决策提取 | [安装](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.10.1` | 原生右侧面板标签页、自动绑定当前会话、活跃会话发现与全局精排、右栏原位钻取/返回、原生输入框引用标签与选项决策提取 | [安装](#workbuddy-desktop) |
 | **DeepSeek Harness** | `v1.17.0` | 原生右侧栏标签页、全屏打开会话时自动展开右侧栏并进入白板、实时会话全局发现与全局精排、右栏原位钻取/返回、双击直滚原消息高亮 | [安装](#deepseek-harness) |
 
 原 **Claude Code** 版本（`v0.15.0`）已冻结归档，折叠在文末。
@@ -207,8 +207,8 @@
 **手动下载安装包：**
 
 - **Google Antigravity（`v1.14.0`）**：[`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)
-- **OpenAI Codex Desktop（`v1.11.0`）**：[`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)
-- **WorkBuddy Desktop（`v1.10.0`）**：[`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)
+- **OpenAI Codex Desktop（`v1.11.1`）**：[`outline-sidebar-codex-v1.11.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.1.zip)
+- **WorkBuddy Desktop（`v1.10.1`）**：[`outline-sidebar-workbuddy-v1.10.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.1.zip)
 - **DeepSeek Harness（`v1.17.0`）**：[`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)
 - [全部版本与校验文件（SHA-256）](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0)
 
@@ -246,7 +246,7 @@ cd whiteboard-sidebar && npm run sync:codex
 <details>
 <summary>可选：独立压缩包与自动绑定当前会话</summary>
 
-- 独立压缩包：[`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-codex-v1.11.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.1.zip)（解压至 `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 开启 `/outline` 自动绑定当前会话的辅助钩子（首次安装后在 Codex 设置的 Hooks 页面批准一次）：
 
 ```bash
@@ -276,7 +276,7 @@ cd whiteboard-sidebar && npm run sync:workbuddy
 3. 完成后告诉我版本号、提醒重启 WorkBuddy Desktop 并说明打开入口。
 ```
 
-- 独立压缩包：[`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
+- 独立压缩包：[`outline-sidebar-workbuddy-v1.10.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.1.zip)（解压至 `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`）。
 - 国际版 WorkBuddy AI：`npm run sync:workbuddy -- --target workbuddy-ai`
 - 同时安装国内版与国际版：`npm run sync:workbuddy -- --target all`
 - 直连模式：`npm run sync:workbuddy -- --mcp-direct`

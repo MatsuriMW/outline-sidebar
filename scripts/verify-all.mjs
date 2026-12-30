@@ -2153,13 +2153,13 @@ fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
 
 // ============================================================================
-// PART D: Verify OpenAI Codex Desktop Edition (v1.11.0 MCP Apps + SQLite)
+// PART D: Verify OpenAI Codex Desktop Edition (v1.11.1 MCP Apps + SQLite)
 // ============================================================================
 const codexManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'codex/.codex-plugin/plugin.json'), 'utf8')
 );
 assert.equal(codexManifest.name, 'outline-sidebar');
-assert.equal(codexManifest.version, '1.11.0');
+assert.equal(codexManifest.version, '1.11.1');
 assert.equal(codexManifest.interface.displayName, 'Whiteboard');
 assert.equal(codexManifest.skills, './skills/');
 assert.equal(codexManifest.mcpServers, './.mcp.json');
@@ -2219,7 +2219,8 @@ for (const token of [
     Map, Promise, setTimeout: () => 0, clearTimeout() {}
   });
   await Promise.resolve();
-  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.11.0'), 'Codex shim sends ui/initialize with v1.11.0');
+  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.11.1'), 'Codex shim sends ui/initialize with v1.11.1');
+  assert.equal(mockWin.sidecar.outlinePluginVersion, codexManifest.version);
   mockWin.sidecar.ui.toggleConversation('child-01');
   assert(posted.some(m => m.method === 'ui/open-link' && m.params?.url === 'codex://threads/child-01'));
   mockWin.sidecar.ui.addArtifactComment({ comment: 'Quote text' });
@@ -2715,7 +2716,7 @@ const codexMcpRes = await new Promise((resolve, reject) => {
 
 assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected stderr: ${codexMcpRes.stderr}`);
 const cReplies = codexMcpRes.out;
-assert.equal(cReplies[0].result.serverInfo.version, '1.11.0');
+assert.equal(cReplies[0].result.serverInfo.version, '1.11.1');
 const codexTools = cReplies[1].result.tools;
 assert.equal(codexTools.length, 13, 'Codex MCP server exposes 13 tools');
 assert(codexTools.some((t) => t.name === 'outline_panel_global_get'), 'Codex MCP server exposes outline_panel_global_get');
@@ -4256,7 +4257,7 @@ for (const rel of [
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
 
 // ============================================================================
-// PART H: WorkBuddy Desktop (`workbuddy` v1.10.0) Adapter & MCP App Verification
+// PART H: WorkBuddy Desktop (`workbuddy` v1.10.1) Adapter & MCP App Verification
 // ============================================================================
 {
   const tmpWbHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-home-'));
@@ -4278,7 +4279,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const wbHooksCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/hooks/hooks.json'), 'utf8'));
     const wbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/outline/SKILL.md'), 'utf8');
     assert.equal(wbManifest.name, 'outline-sidebar');
-    assert.equal(wbManifest.version, '1.10.0');
+    assert.equal(wbManifest.version, '1.10.1');
     assert.equal(wbManifest.displayName, 'Whiteboard');
     assert(wbMcpCfg.mcpServers['outline-sidebar'].args.some((a) => a.includes('${CODEBUDDY_PLUGIN_ROOT}')), 'WorkBuddy .mcp.json uses CODEBUDDY_PLUGIN_ROOT');
     assert(Array.isArray(wbHooksCfg.hooks.SessionStart) && Array.isArray(wbHooksCfg.hooks.PostToolUse), 'WorkBuddy hooks.json defines SessionStart and PostToolUse');
@@ -4551,7 +4552,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     // 5. MCP server contract & assembled HTML
     const wbServer = await importRel('workbuddy/mcp-server.mjs');
     const wbInit = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-01-26' } });
-    assert.equal(wbInit.result.serverInfo.version, '1.10.0');
+    assert.equal(wbInit.result.serverInfo.version, '1.10.1');
     const wbResList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
     assert.equal(wbResList.result.resources[0].mimeType, 'text/html;profile=mcp-app');
     const wbResRead = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: wbServer.PANEL_RESOURCE_URI } });
@@ -4616,6 +4617,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
         setTimeout: () => 0,
         clearTimeout() {}
       });
+      assert.equal(mockWindow.sidecar.outlinePluginVersion, wbManifest.version);
       const emptyRes = await mockWindow.sidecar.fetch('/api/action', {
         method: 'POST',
         body: JSON.stringify({ action: 'refine', sessionId: 'wb-bound-1' })
