@@ -693,6 +693,54 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     );
     console.log("[PASS] 2. Unified HUD, handle blur collapse, left rail & goal/workspace rendering");
 
+    const railSnapshot = () => evalJs(cdp, `(() => {
+      const rail = document.querySelector('[data-board-left-rail]');
+      const bounds = rail.getBoundingClientRect();
+      const vp = rail.parentElement.getBoundingClientRect();
+      return {
+        left: rail.offsetLeft, top: rail.offsetTop, width: rail.offsetWidth,
+        inside: bounds.left >= vp.left && bounds.right <= vp.right && bounds.top >= vp.top && bounds.bottom <= vp.bottom,
+        thumbs: Array.from(rail.querySelectorAll('.board-switcher-thumb'), el => el.offsetHeight > 0),
+        camera: document.querySelector('[data-board-world]').style.transform
+      };
+    })()`);
+    const dragRail = async (selector, dx, dy) => {
+      const [x, y] = await evalJs(cdp, `(() => {
+        const r = document.querySelector('${selector}').getBoundingClientRect();
+        return [r.left + 12, r.top + 9];
+      })()`);
+      await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", x: x + dx, y: y + dy, buttons: 1 });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x + dx, y: y + dy, button: "left", clickCount: 1 });
+    };
+    const initialRail = await railSnapshot();
+    await dragRail("[data-board-rail-handle]", 170, 80);
+    const movedRail = await railSnapshot();
+    assert.equal(movedRail.left, initialRail.left + 170);
+    assert.equal(movedRail.top, initialRail.top + 80);
+    assert.equal(movedRail.camera, initialRail.camera);
+    await SLEEP(220);
+    const clickRail = selector => evalJs(cdp, `document.querySelector('${selector}').click()`);
+    await clickRail("[data-board-rail-fold]");
+    assert.deepEqual((await railSnapshot()).thumbs, [false, true, true]);
+    await clickRail("[data-board-rail-toggle]");
+    assert.ok((await railSnapshot()).width <= 40);
+    await dragRail(".board-rail-launcher", 1200, 800);
+    const compactRail = await railSnapshot();
+    assert.ok(compactRail.inside && compactRail.left > movedRail.left && compactRail.width <= 40);
+    await SLEEP(220);
+    await clickRail("[data-board-rail-toggle]");
+    const reopened = await railSnapshot();
+    assert.ok(reopened.inside);
+    assert.deepEqual(reopened.thumbs, [false, true, true]);
+    await clickRail("[data-board-rail-fold]");
+    assert.deepEqual((await railSnapshot()).thumbs, [true, true, true]);
+    assert.equal((await railSnapshot()).camera, initialRail.camera);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 760, height: 540, deviceScaleFactor: 2, mobile: false });
+    await waitFor(async () => (await railSnapshot()).inside, "floating rail stays reachable after viewport shrinks");
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+    console.log("[PASS] AGY rail drag, compact launcher, independent folds and viewport bounds");
+
     const globalBranches = await evalJs(cdp, `(() => {
       const strip = document.querySelector('.board-session-branches[data-board-drill-session="g-2"]');
       return strip && [strip.innerText, strip.classList.contains('is-warn'), strip.scrollWidth <= strip.clientWidth];
@@ -748,6 +796,7 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     };
     await openWhiteboard("auto");
     await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active'))"), "narrow single board");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-board-rail-fold]'))"), "single board has collapsible stage previews");
     await openWhiteboard("split");
     await waitFor(async () => evalJs(cdp, "/暂未识别|No split detected/.test(document.body.innerText)"), "missing split stays empty");
     splitIds = ["g-3", "g-1"];

@@ -80,6 +80,7 @@ window.__OUTLINE_BOARD__ = (function () {
     const expandedClusters = new Set();
     const collapsedClusters = new Set();
     let collapsedBlockIds = new Set();
+    const railState = opts.movableRail ? { compact: false, position: null, folded: new Set() } : null;
     let selectedCardId = null;
     let hoveredCardId = null;
     let focusedTickIdx = -1;
@@ -528,7 +529,7 @@ window.__OUTLINE_BOARD__ = (function () {
         if (!dom || !dom.hudBar) return;
         if (dom.hudBar.classList) dom.hudBar.classList.toggle('is-revealed', show);
         if (dom.topHandle && dom.topHandle.classList) dom.topHandle.classList.toggle('is-faded', show);
-        updateRailTopOffset();
+        updateRailPosition();
       };
       if (shouldShow) {
         apply(true);
@@ -579,7 +580,7 @@ window.__OUTLINE_BOARD__ = (function () {
       const fallbackBot = 22;
       const sidePad = vw > 420 ? 16 : 12;
       const model = getHudModel();
-      const railVisible = isLeftRailVisible();
+      const railVisible = isLeftRailVisible() && !railState?.position;
       const computeLeft = (measuredRight) =>
         model && typeof model.computeLeftRailClearance === 'function'
           ? model.computeLeftRailClearance(vw, measuredRight)
@@ -1073,9 +1074,16 @@ window.__OUTLINE_BOARD__ = (function () {
       };
     }
 
-    function updateRailTopOffset() {
+    function updateRailPosition() {
       if (!dom || !dom.leftRail || !dom.viewport || dom.leftRail.style.display === 'none') return;
-      const { w: vw } = getViewportSize();
+      const { w: vw, h: vh } = getViewportSize();
+      if (railState?.position) {
+        const rail = dom.leftRail;
+        const { x, y } = railState.position;
+        rail.style.left = Math.max(0, Math.min(vw - rail.offsetWidth, x)) + 'px';
+        rail.style.top = Math.max(0, Math.min(vh - rail.offsetHeight, y)) + 'px';
+        return;
+      }
       const topRevealed = Boolean(dom.hudBar && dom.hudBar.classList && dom.hudBar.classList.contains('is-revealed'));
       const cmdEl = dom.topHud && dom.topHud.querySelector ? dom.topHud.querySelector('.board-hud-command-bar') : null;
       const cmdWidth = cmdEl && cmdEl.offsetWidth > 0 ? cmdEl.offsetWidth : 0;
@@ -1103,6 +1111,7 @@ window.__OUTLINE_BOARD__ = (function () {
         return;
       }
       const html = hud.renderLeftRailHtml({
+        railState,
         boardVm: lastBoardVm,
         layout: lastLayout,
         isGlobal: isGlobalBoard(),
@@ -1120,8 +1129,9 @@ window.__OUTLINE_BOARD__ = (function () {
         return;
       }
       dom.leftRail.style.display = 'flex';
+      if (railState) dom.leftRail.classList.toggle('is-compact', railState.compact);
       dom.leftRail.innerHTML = html;
-      updateRailTopOffset();
+      updateRailPosition();
       const listEl = dom.leftRail.querySelector('.board-left-rail-list');
       const curEl = dom.leftRail.querySelector('.board-rail-item.is-current');
       if (listEl && curEl && typeof curEl.offsetTop === 'number') {
@@ -1175,7 +1185,7 @@ window.__OUTLINE_BOARD__ = (function () {
       }
       dom.topHud.style.display = 'flex';
       dom.topHud.innerHTML = out.topHtml;
-      updateRailTopOffset();
+      updateRailPosition();
       if (dom.quickHud) {
         if (out.hasQuick) {
           dom.quickHud.style.display = 'flex';
@@ -1859,15 +1869,74 @@ window.__OUTLINE_BOARD__ = (function () {
           const railRect = dom.leftRail.getBoundingClientRect ? dom.leftRail.getBoundingClientRect() : null;
           const itemRect = item.getBoundingClientRect ? item.getBoundingClientRect() : null;
           if (railRect && itemRect && railRect.height > 0) {
-            const centerY = itemRect.top + itemRect.height / 2 - railRect.top;
-            const maxTop = Math.max(8, railRect.height - 46);
-            tip.style.top = `${Math.round(Math.max(8, Math.min(maxTop, centerY - 20)))}px`;
+            if (!railState?.position) {
+              const centerY = itemRect.top + itemRect.height / 2 - railRect.top;
+              const maxTop = Math.max(8, railRect.height - 46);
+              tip.style.top = `${Math.round(Math.max(8, Math.min(maxTop, centerY - 20)))}px`;
+              return;
+            }
+            const vp = dom.viewport.getBoundingClientRect();
+            const leftSpace = railRect.left - vp.left;
+            const rightSpace = vp.right - railRect.right;
+            const flip = leftSpace > rightSpace;
+            tip.style.left = flip ? 'auto' : 'calc(100% + 8px)';
+            tip.style.right = flip ? 'calc(100% + 8px)' : 'auto';
+            tip.style.maxWidth = Math.min(240, Math.max(0, Math.max(leftSpace, rightSpace) - 12)) + 'px';
+            const y = Math.min(vp.bottom - tip.offsetHeight, itemRect.top + itemRect.height / 2 - tip.offsetHeight / 2);
+            tip.style.top = Math.round(Math.max(vp.top, y) - railRect.top) + 'px';
           }
         };
         const hideRailTooltip = () => {
           const tip = dom.leftRail && dom.leftRail.querySelector('[data-board-rail-tooltip]');
           if (tip) tip.style.display = 'none';
         };
+        if (railState) {
+          const rail = dom.leftRail;
+          let drag = null;
+          rail.addEventListener('pointerdown', (e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            if (!railState.compact && (!e.target.closest('[data-board-rail-handle]') || e.target.closest('button'))) return;
+            hideRailTooltip();
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: rail.offsetLeft, top: rail.offsetTop };
+            (e.target.closest('button') || rail).setPointerCapture(e.pointerId);
+          });
+          rail.addEventListener('pointermove', (e) => {
+            if (drag?.id !== e.pointerId) return;
+            const dx = e.clientX - drag.x;
+            const dy = e.clientY - drag.y;
+            if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+            drag.moved = true;
+            rail.classList.add('is-floating');
+            railState.position = { x: drag.left + dx, y: drag.top + dy };
+            updateRailPosition();
+          });
+          rail.addEventListener('lostpointercapture', (e) => {
+            if (drag?.id !== e.pointerId) return;
+            if (drag.moved) suppressClickUntil = Date.now() + 180;
+            drag = null;
+          });
+          rail.addEventListener('click', (e) => {
+            if (Date.now() < suppressClickUntil) return;
+            if (e.target.closest('[data-board-rail-toggle]')) {
+              e.stopPropagation();
+              railState.compact = !railState.compact;
+              renderLeftRail();
+              rail.querySelector('[data-board-rail-toggle]')?.focus({ preventScroll: true });
+              return;
+            }
+            const bar = e.target.closest('[data-board-rail-fold]');
+            if (!bar) return;
+            e.stopPropagation();
+            hideRailTooltip();
+            const id = bar.dataset.boardRailFold;
+            const folded = !railState.folded.has(id);
+            if (folded) railState.folded.add(id);
+            else railState.folded.delete(id);
+            bar.setAttribute('aria-expanded', String(!folded));
+            bar.nextElementSibling.hidden = folded;
+            updateRailPosition();
+          });
+        }
         dom.leftRail.addEventListener('mouseover', (e) => showRailTooltip(e.target));
         dom.leftRail.addEventListener('focusin', (e) => showRailTooltip(e.target));
         dom.leftRail.addEventListener('mouseleave', hideRailTooltip);
@@ -2328,7 +2397,7 @@ window.__OUTLINE_BOARD__ = (function () {
           syncTopHudVisibility();
           return;
         }
-        const rowEl = e.target && e.target.closest && e.target.closest('.board-switcher-row[data-board-focus-block], .board-rail-item[data-board-focus-block]');
+        const rowEl = e.target && e.target.closest && e.target.closest('.board-switcher-row[data-board-focus-block], .board-rail-item[data-board-focus-block], .board-switcher-thumb[data-board-focus-block]');
         if (rowEl) {
           if (e.target && e.target.closest && e.target.closest('button')) return;
           e.preventDefault();
@@ -2362,7 +2431,7 @@ window.__OUTLINE_BOARD__ = (function () {
             if (crossedMode || (!userAdjustedCamera && sizeChanged)) {
               renderCanvas({ forceFit: true });
             } else if (lastLayout) {
-              updateRailTopOffset();
+              updateRailPosition();
               applyTransform();
             }
           });
@@ -2380,6 +2449,7 @@ window.__OUTLINE_BOARD__ = (function () {
         const scopeChanged = convKey !== lastConvKey;
         if (scopeChanged) {
           lastConvKey = convKey;
+          railState?.folded.clear();
           lastRenderSig = '';
           hasFittedOnce = false;
           userAdjustedCamera = false;
