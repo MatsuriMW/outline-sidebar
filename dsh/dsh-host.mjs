@@ -683,7 +683,7 @@ export function apply(ctx) {
     return out;
   };
 
-  const resolveDshSessionForLlm = (sessionsSvc, preferredSid, liveSessions = []) => {
+  const resolveDshSessionForLlm = (sessionsSvc, preferredSid) => {
     const hasRoute = (ds) => {
       if (!ds || typeof ds.requestContext !== 'function') return false;
       try {
@@ -698,8 +698,7 @@ export function apply(ctx) {
       const pref = sessionsSvc.get(preferredSid);
       if (hasRoute(pref)) return pref;
     }
-    const candidates = liveSessions.length > 0 ? liveSessions : listLiveDshSessions(sessionsSvc);
-    for (const item of candidates) {
+    for (const item of listLiveDshSessions(sessionsSvc)) {
       if (item && hasRoute(item.dshSession)) return item.dshSession;
     }
     return null;
@@ -859,20 +858,21 @@ export function apply(ctx) {
             sendJson(res, payload.ok ? 200 : 400, payload);
             return;
           }
-          const synthesize = (board, opts) => {
-            const llmSvc = llm || getOptionalSvc(ctx, 'llm');
-            if (typeof llmSvc?.prepareCall !== 'function') throw new Error('global synthesize: LLM service unavailable');
-            const routeSession = resolveDshSessionForLlm(sessionsSvc, curSid, listLiveDshSessions(sessionsSvc));
-            if (!routeSession) throw new Error('global synthesize: no live session with model route');
-            return synthesizeGlobalSessions(board, {
-              ...opts,
-              arrayMaps: true,
-              runModel: ({ systemPrompt, userBody }) =>
-                refineWithLlm(llmSvc, routeSession, { systemPrompt, userBody }, {}, { purpose: 'outline-global-refine' })
-            });
-          };
           try {
-            const payload = await globalBoard.act({ query, storeDir: getStoreDir(), read, synthesize });
+            let synthesize;
+            if (query.action === 'synthesize') {
+              const llmSvc = llm || getOptionalSvc(ctx, 'llm');
+              if (typeof llmSvc?.prepareCall !== 'function') throw new Error('global synthesize: LLM service unavailable');
+              const routeSession = resolveDshSessionForLlm(sessionsSvc, curSid);
+              if (!routeSession) throw new Error('global synthesize: no live session with model route');
+              synthesize = (board, opts) => synthesizeGlobalSessions(board, {
+                ...opts,
+                arrayMaps: true,
+                runModel: ({ systemPrompt, userBody }) =>
+                  refineWithLlm(llmSvc, routeSession, { systemPrompt, userBody }, {}, { purpose: 'outline-global-refine' })
+              });
+            }
+            const payload = await globalBoard.act({ query, storeDir: getStoreDir(), workspace: curWs, read, synthesize });
             sendJson(res, payload.ok ? 200 : 400, payload);
           } catch (err) {
             sendJson(res, 400, { ok: false, error: String(err?.message || err) });
