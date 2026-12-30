@@ -6525,9 +6525,10 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       'Auto-expanded global overview sheet closes on first click via single-source isOverviewSheetOpen()'
     );
     const mainSrc = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');
-    assert(mainSrc.includes("q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'"), 'forceSync parses query-string truthy values strictly');
+    const serviceSrc = fs.readFileSync(path.join(ROOT, 'lib/global-board-service.mjs'), 'utf8');
+    assert(serviceSrc.includes("q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'"), 'forceSync parses query-string truthy values strictly');
     const gsSrc = fs.readFileSync(path.join(ROOT, 'lib/global-synthesis.mjs'), 'utf8');
-    assert(mainSrc.includes("const rawConvId = data.conversationId || fallbackConvId || '';") && mainSrc.includes('clearCachedGlobalSynthesis(storeDir, scopeKey)') && gsSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically via global-synthesis.mjs');
+    assert(mainSrc.includes("const rawConvId = data.conversationId || fallbackConvId || '';") && serviceSrc.includes('clearCachedGlobalSynthesis(storeDir, scopeKey)') && gsSrc.includes('writeJsonAtomic(synPath, raw)'), 'clear_synthesis resolves conversationId consistently and writes atomically via global-synthesis.mjs');
   }
   assert.equal(gVm.globalStats.conflictCount, undefined, 'Global stats drops conflictCount');
   const gMd = gCore.globalBoardToMarkdown(gVm, 'zh');
@@ -8030,31 +8031,54 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       synDisc();
       assert.equal(synCalls, 2, 'Synthetic session re-evaluates after sig changes');
 
-      // 5. discoverPersistedHostSessions excludeSubagentOrigin caching & invalidation
+      // 5. DSH persisted candidates use the same discovery path as live requests.
       const pStore = path.join(perfTmp, 'p-store');
       fs.mkdirSync(path.join(pStore, 'sessions'), { recursive: true });
       const sMain = path.join(pStore, 'sessions', 'main.json');
       const sSub = path.join(pStore, 'sessions', 'sub.json');
       fs.writeFileSync(sMain, JSON.stringify({ sessionId: 'main', title: 'Main v1', workspace: '/repo', updatedAt: baseTime, nodes: [{ id: 'n1', turn: 1, title: 'A' }] }));
       fs.writeFileSync(sSub, JSON.stringify({ sessionId: 'sub', origin: 'subagent', title: 'Sub', workspace: '/repo', updatedAt: baseTime, nodes: [{ id: 'n1', turn: 1, title: 'B' }] }));
-      const pr1 = gDiscMod.discoverPersistedHostSessions({ storeDir: pStore, idField: 'sessionId', excludeSubagentOrigin: true });
+      const discover = gDiscMod.createDshGlobalDiscovery({
+        storeDir: pStore,
+        loadSession: id => JSON.parse(fs.readFileSync(path.join(pStore, 'sessions', id + '.json'), 'utf8'))
+      });
+      const pr1 = discover();
       assert.equal(pr1.sessions.length, 1);
       assert.equal(pr1.sessions[0].title, 'Main v1');
       assert(pr1.discoverSig.length > 0);
       fs.writeFileSync(sMain, JSON.stringify({ sessionId: 'main', title: 'Main v2 changed', workspace: '/repo', updatedAt: baseTime + 500, nodes: [{ id: 'n1', turn: 1, title: 'A' }] }));
       const futureP = new Date(Date.now() + 3000);
       fs.utimesSync(sMain, futureP, futureP);
-      const pr2 = gDiscMod.discoverPersistedHostSessions({ storeDir: pStore, idField: 'sessionId', excludeSubagentOrigin: true });
+      const pr2 = discover();
       assert.equal(pr2.sessions[0].title, 'Main v2 changed', 'Persisted discovery invalidates cache on file change');
 
-      for (const host of ['codex', 'workbuddy', 'dsh']) {
-        const read = (query) => gDiscMod.readPersistedGlobalOutline({
-          host, storeDir: pStore, currentSessionId: 'active', workspace: '/workspace', query
+      const { createGlobalBoardService } = await importRel('lib/global-board-service.mjs');
+      for (const host of ['agy', 'codex', 'workbuddy', 'dsh']) {
+        const service = createGlobalBoardService(host);
+        const read = query => service.read({
+          discover, storeDir: pStore, currentSessionId: 'main', workspace: '/repo', query
         });
         const { globalSig } = read({}).value;
         assert.equal(read({ sinceSig: globalSig }).unchanged, true);
         assert(read({ scope: 'all', sinceSig: globalSig }).value);
         assert(!globalSig.includes(pStore));
+        assert.equal(read({ scope: 'split', sessionIds: ['main', 'sub'] }).splitUnavailable, true);
+        let calls = 0;
+        const synthesize = (board, opts) => {
+          assert.equal(board.scopeKey, opts.scopeKey);
+          assert.equal(opts.storeDir, pStore);
+          calls++;
+        };
+        const refined = await service.act({
+          query: { action: 'synthesize', sinceSig: globalSig }, storeDir: pStore, read, synthesize
+        });
+        assert.equal(calls, 1);
+        assert.notEqual(refined.value.globalSig, globalSig);
+        const cleared = await service.act({
+          query: { action: 'clear_synthesis', sinceSig: refined.value.globalSig }, storeDir: pStore, read
+        });
+        assert(cleared.value.board);
+        assert.notEqual(cleared.value.globalSig, refined.value.globalSig);
       }
 
       // 6. handleGlobalOutlineGet sinceSig negotiation
@@ -8755,7 +8779,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   const beIoMod = await importRel('lib/board-export-io.mjs');
   const ocMod = await importRel('lib/outline-core.mjs');
   const ssMod = await importRel('lib/session-store.mjs');
-  const gdMod = await importRel('lib/global-discovery.mjs');
+  const gdMod = await importRel('lib/global-board-service.mjs');
   const gbMod = await importRel('lib/global-board-core.mjs');
   const codexStoreMod = await importRel('codex/codex-store.mjs');
   const wbStoreMod = await importRel('workbuddy/workbuddy-store.mjs');
@@ -9151,7 +9175,6 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    gdMod.clearPersistedGlobalCache();
     fs.rmSync(tmpExportDir, { recursive: true, force: true });
     fs.rmSync(tmpO_Agy, { recursive: true, force: true });
     fs.rmSync(tmpO_Codex, { recursive: true, force: true });
@@ -9165,7 +9188,6 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
 // === Multi-Client Global Synthesis, Active Discovery, Drill-Down & Decision Choices Parity ===
 {
   const gsMod = await importRel('lib/global-synthesis.mjs');
-  const gdMod = await importRel('lib/global-discovery.mjs');
   const extMod = await importRel('lib/extraction-signals.mjs');
   const cxParser = await importRel('lib/parsers/codex-transcript.mjs');
   const wbParser = await importRel('lib/parsers/workbuddy-transcript.mjs');
@@ -9553,7 +9575,6 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    gdMod.clearPersistedGlobalCache();
     fs.rmSync(tmpPar, { recursive: true, force: true });
   }
 

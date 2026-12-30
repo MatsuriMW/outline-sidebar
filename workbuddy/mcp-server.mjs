@@ -4,21 +4,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLruCache } from '../lib/fs-utils.mjs';
 import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { buildGlobalScopeKey } from '../lib/global-board-core.mjs';
-import {
-  buildHostGlobalOutlineResponse,
-  clearPersistedGlobalCache,
-  createWorkBuddyGlobalDiscovery,
-  resolveGitRepoRoot,
-  writeGlobalBoardTitle
-} from '../lib/global-discovery.mjs';
-import {
-  clearCachedGlobalSynthesis,
-  createGlobalSynthesisCoordinator
-} from '../lib/global-synthesis.mjs';
+import { createWorkBuddyGlobalDiscovery } from '../lib/global-discovery.mjs';
+import { createGlobalBoardService, writeGlobalBoardTitle } from '../lib/global-board-service.mjs';
 import { handleBoardExportAction } from '../lib/board-export-io.mjs';
 import {
   buildCoreOutlineTools,
@@ -71,8 +60,7 @@ const SESSION_ID_DESC =
 
 let cachedWbGlobalDiscover = null;
 let cachedWbGlobalDirs = '';
-const wbGlobalPayloadCache = createLruCache(16);
-const wbGlobalSynthCoordinator = createGlobalSynthesisCoordinator();
+const globalBoard = createGlobalBoardService('workbuddy');
 
 function getWbGlobalDiscover() {
   const storeDir = getWorkBuddyStoreDir();
@@ -80,7 +68,7 @@ function getWbGlobalDiscover() {
   const sig = `${storeDir}|${homesSig}`;
   if (!cachedWbGlobalDiscover || cachedWbGlobalDirs !== sig) {
     cachedWbGlobalDirs = sig;
-    wbGlobalPayloadCache.clear();
+    globalBoard.invalidate();
     cachedWbGlobalDiscover = createWorkBuddyGlobalDiscovery({
       storeDir,
       listSessions: listRecentWorkBuddySessions,
@@ -104,14 +92,12 @@ function resolveWbGlobalContext(args = {}, meta = null) {
 
 function getWbGlobalOutlinePayload(args = {}, meta = null) {
   const { curSid, ws } = resolveWbGlobalContext(args, meta);
-  return buildHostGlobalOutlineResponse({
-    host: 'workbuddy',
+  return globalBoard.read({
     storeDir: getWorkBuddyStoreDir(),
     discover: getWbGlobalDiscover(),
     currentSessionId: curSid,
     workspace: ws,
-    query: args,
-    payloadCache: wbGlobalPayloadCache
+    query: args
   });
 }
 
@@ -487,32 +473,13 @@ export async function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_panel_global_action') {
-        const action = String(args.action || '');
-        const storeDir = getWorkBuddyStoreDir();
-        if (action === 'clear_synthesis') {
-          const { ws } = resolveWbGlobalContext(args, meta);
-          const scopeKey = buildGlobalScopeKey({
-            scope: args.scope,
-            timeWindow: args.timeWindow,
-            currentWorkspaceRoot: ws ? resolveGitRepoRoot(ws) : ''
-          });
-          clearCachedGlobalSynthesis(storeDir, scopeKey);
-          wbGlobalPayloadCache.clear();
-          return { jsonrpc: '2.0', id, result: jsonToolResult(getWbGlobalOutlinePayload(args, meta)) };
-        }
-        if (action === 'synthesize') {
-          const cur = getWbGlobalOutlinePayload({ ...args, filter: 'all', forceSync: true }, meta);
-          const vm = cur && cur.value && cur.value.board;
-          const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
-          await wbGlobalSynthCoordinator.runScoped(resolvedScopeKey, () =>
-            synthesizeWorkBuddyGlobalSessions(vm, { storeDir, scopeKey: resolvedScopeKey }).then((res) => {
-              wbGlobalPayloadCache.clear();
-              return res;
-            })
-          );
-          return { jsonrpc: '2.0', id, result: jsonToolResult(getWbGlobalOutlinePayload(args, meta)) };
-        }
-        throw new Error(`Unknown global action: ${action}`);
+        const payload = await globalBoard.act({
+          query: args,
+          storeDir: getWorkBuddyStoreDir(),
+          read: query => getWbGlobalOutlinePayload(query, meta),
+          synthesize: synthesizeWorkBuddyGlobalSessions
+        });
+        return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };
       }
 
       if (toolName === 'outline_panel_get') {
@@ -573,8 +540,7 @@ export async function handleRpcRequest(msg) {
         if (action === 'rename' && args.target === 'global_board') {
           const scopeKey = String(args.scopeKey || '').trim() || 'default';
           const title = writeGlobalBoardTitle(getWorkBuddyStoreDir(), scopeKey, args.title);
-          clearPersistedGlobalCache();
-          wbGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { scopeKey, title } }) };
         }
         if (action === 'open_file') {
@@ -593,8 +559,7 @@ export async function handleRpcRequest(msg) {
           const payload = nodeId
             ? renameWorkBuddyNodeTitle(sid, nodeId, args.title)
             : renameWorkBuddySessionTitle(sid, args.title);
-          clearPersistedGlobalCache();
-          wbGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
         }
         if (action === 'backfill') {
@@ -610,7 +575,7 @@ export async function handleRpcRequest(msg) {
         }
         if (action === 'clear') {
           const cleared = clearWorkBuddyOutlineSession(sid);
-          wbGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: cleared }) };
         }
         if (action === 'refine_apply') {
@@ -622,7 +587,7 @@ export async function handleRpcRequest(msg) {
             opts.flow = args.flow;
           }
           const applied = refineWorkBuddyOutline(sid, args.topics, opts);
-          wbGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: applied }) };
         }
         if (action === 'auto_refine_control') {
@@ -631,7 +596,7 @@ export async function handleRpcRequest(msg) {
         if (action === 'refine') {
           try {
             const payload = await refineWorkBuddySessionWithModel(sid, { forceFull: Boolean(args.forceFull), auto: args.auto });
-            wbGlobalPayloadCache.clear();
+            globalBoard.invalidate();
             return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
           } catch (err) {
             const msg = String((err && err.message) || err || '');

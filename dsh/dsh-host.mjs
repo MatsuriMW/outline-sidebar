@@ -23,20 +23,9 @@ import {
   visibleSessionId
 } from './dsh-store.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { createLruCache } from '../lib/fs-utils.mjs';
-import { buildGlobalScopeKey } from '../lib/global-board-core.mjs';
-import {
-  buildHostGlobalOutlineResponse,
-  clearPersistedGlobalCache,
-  createDshGlobalDiscovery,
-  resolveGitRepoRoot,
-  writeGlobalBoardTitle
-} from '../lib/global-discovery.mjs';
-import {
-  clearCachedGlobalSynthesis,
-  createGlobalSynthesisCoordinator,
-  synthesizeGlobalSessions
-} from '../lib/global-synthesis.mjs';
+import { createDshGlobalDiscovery } from '../lib/global-discovery.mjs';
+import { createGlobalBoardService, writeGlobalBoardTitle } from '../lib/global-board-service.mjs';
+import { synthesizeGlobalSessions } from '../lib/global-synthesis.mjs';
 import { handleBoardExportAction } from '../lib/board-export-io.mjs';
 import { MODEL_STATUSES, buildNodesFromMessages } from '../lib/outline-core.mjs';
 import {
@@ -616,8 +605,7 @@ export function apply(ctx) {
   };
   let cachedDshGlobalDiscover = null;
   let cachedDshGlobalStoreDir = '';
-  const dshGlobalPayloadCache = createLruCache(16);
-  const dshGlobalSynthCoordinator = createGlobalSynthesisCoordinator();
+  const globalBoard = createGlobalBoardService('dsh');
 
   const normalizeLiveSessionEntry = (rawItem, fallbackId = '', sessionsSvc = null) => {
     if (!rawItem) return null;
@@ -759,7 +747,7 @@ export function apply(ctx) {
   const getDshGlobalDiscover = (storeDir) => {
     if (!cachedDshGlobalDiscover || cachedDshGlobalStoreDir !== storeDir) {
       cachedDshGlobalStoreDir = storeDir;
-      dshGlobalPayloadCache.clear();
+      globalBoard.invalidate();
       cachedDshGlobalDiscover = createDshGlobalDiscovery({
         storeDir,
         loadSession: loadSessionReadOnly,
@@ -796,21 +784,14 @@ export function apply(ctx) {
       priorityIds: curSid ? [curSid] : [],
       forceSync
     });
-    return buildHostGlobalOutlineResponse({
-      host: 'dsh',
+    return globalBoard.read({
       storeDir,
       discover: getDshGlobalDiscover(storeDir),
       currentSessionId: curSid,
       workspace: curWs,
       query: queryObj,
-      payloadCache: dshGlobalPayloadCache,
       discoverRuntimeOpts: { liveSessions, sessionsSvc, extrasById }
     });
-  };
-
-  const invalidateDshGlobalCache = () => {
-    clearPersistedGlobalCache();
-    dshGlobalPayloadCache.clear();
   };
 
   const mountWebRoutes = (webServer, sessions, llm) => {
@@ -860,91 +841,42 @@ export function apply(ctx) {
           return;
         }
 
-        if (req.method === 'GET' && subPath === '/global-outline') {
-          const curSid = requireDshSessionId(url.searchParams.get('sessionId') || url.searchParams.get('conversationId'));
-          let curWs = url.searchParams.get('workspace') || '';
+        const globalGet = req.method === 'GET' && subPath === '/global-outline';
+        if (globalGet || (req.method === 'POST' && subPath === '/global-action')) {
+          const query = globalGet ? Object.fromEntries(url.searchParams) : await readBodyJson(req);
           const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
+          const curSid = requireDshSessionId(query.sessionId || query.conversationId);
+          let curWs = typeof query.workspace === 'string' ? query.workspace.trim() : '';
           if (!curWs && curSid) {
             try {
-              const dshSess = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(curSid) : undefined;
-              curWs = resolveDshCwd(ctx, dshSess) || (loadSessionReadOnly(curSid).workspace || '');
+              const dshSess = sessionsSvc?.get?.(curSid);
+              curWs = resolveDshCwd(ctx, dshSess) || loadSessionReadOnly(curSid).workspace || '';
             } catch {}
           }
-          const payload = await getDshGlobalOutlineResponse(
-            sessionsSvc,
-            curSid,
-            curWs,
-            Object.fromEntries(url.searchParams)
-          );
-          sendJson(res, 200, payload);
-          return;
-        }
-
-        if (req.method === 'POST' && subPath === '/global-action') {
-          const body = await readBodyJson(req);
-          const action = String(body.action || '');
-          const storeDir = getStoreDir();
-          const sessionsSvc = sessions || getOptionalSvc(ctx, 'sessions');
-          const llmSvc = llm || getOptionalSvc(ctx, 'llm');
-          const curSid = requireDshSessionId(body.sessionId || body.conversationId);
-          let curWs = typeof body.workspace === 'string' ? body.workspace.trim() : '';
-          if (!curWs && curSid) {
-            try {
-              const dshSess = sessionsSvc && typeof sessionsSvc.get === 'function' ? sessionsSvc.get(curSid) : undefined;
-              curWs = resolveDshCwd(ctx, dshSess) || (loadSessionReadOnly(curSid).workspace || '');
-            } catch {}
+          const read = q => getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, q);
+          if (globalGet) {
+            const payload = await read(query);
+            sendJson(res, payload.ok ? 200 : 400, payload);
+            return;
           }
-          if (action === 'clear_synthesis') {
-            const scopeKey = buildGlobalScopeKey({
-              scope: body.scope,
-              timeWindow: body.timeWindow,
-              currentWorkspaceRoot: curWs ? resolveGitRepoRoot(curWs) : ''
+          const synthesize = (board, opts) => {
+            const llmSvc = llm || getOptionalSvc(ctx, 'llm');
+            if (typeof llmSvc?.prepareCall !== 'function') throw new Error('global synthesize: LLM service unavailable');
+            const routeSession = resolveDshSessionForLlm(sessionsSvc, curSid, listLiveDshSessions(sessionsSvc));
+            if (!routeSession) throw new Error('global synthesize: no live session with model route');
+            return synthesizeGlobalSessions(board, {
+              ...opts,
+              arrayMaps: true,
+              runModel: ({ systemPrompt, userBody }) =>
+                refineWithLlm(llmSvc, routeSession, { systemPrompt, userBody }, {}, { purpose: 'outline-global-refine' })
             });
-            clearCachedGlobalSynthesis(storeDir, scopeKey);
-            invalidateDshGlobalCache();
-            const payload = await getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, body);
-            sendJson(res, 200, payload);
-            return;
+          };
+          try {
+            const payload = await globalBoard.act({ query, storeDir: getStoreDir(), read, synthesize });
+            sendJson(res, payload.ok ? 200 : 400, payload);
+          } catch (err) {
+            sendJson(res, 400, { ok: false, error: String(err?.message || err) });
           }
-          if (action === 'synthesize') {
-            if (!llmSvc || typeof llmSvc.prepareCall !== 'function') {
-              sendJson(res, 400, { ok: false, error: 'global synthesize: LLM service unavailable' });
-              return;
-            }
-            const liveSessions = listLiveDshSessions(sessionsSvc);
-            const routeSession = resolveDshSessionForLlm(sessionsSvc, curSid, liveSessions);
-            if (!routeSession) {
-              sendJson(res, 400, { ok: false, error: 'global synthesize: no live session with model route' });
-              return;
-            }
-            try {
-              const cur = await getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, {
-                ...body,
-                filter: 'all',
-                forceSync: true
-              });
-              const vm = cur && cur.value && cur.value.board;
-              const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
-              await dshGlobalSynthCoordinator.runScoped(resolvedScopeKey, () =>
-                synthesizeGlobalSessions(vm, {
-                  storeDir,
-                  scopeKey: resolvedScopeKey,
-                  arrayMaps: true,
-                  runModel: ({ systemPrompt, userBody }) =>
-                    refineWithLlm(llmSvc, routeSession, { systemPrompt, userBody }, {}, { purpose: 'outline-global-refine' })
-                }).then((synthRes) => {
-                  invalidateDshGlobalCache();
-                  return synthRes;
-                })
-              );
-              const updated = await getDshGlobalOutlineResponse(sessionsSvc, curSid, curWs, body);
-              sendJson(res, 200, updated);
-            } catch (err) {
-              sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
-            }
-            return;
-          }
-          sendJson(res, 400, { ok: false, error: `Unknown global action: ${action}` });
           return;
         }
 
@@ -1028,7 +960,7 @@ export function apply(ctx) {
           if (action === 'rename' && body.target === 'global_board') {
             const scopeKey = String(body.scopeKey || '').trim() || 'default';
             const title = writeGlobalBoardTitle(getStoreDir(), scopeKey, body.title);
-            invalidateDshGlobalCache();
+            globalBoard.invalidate();
             sendJson(res, 200, { ok: true, value: { scopeKey, title } });
             return;
           }
@@ -1048,7 +980,7 @@ export function apply(ctx) {
             const payload = nodeId
               ? renameNodeTitle(sid, nodeId, body.title)
               : renameSessionTitle(sid, body.title);
-            invalidateDshGlobalCache();
+            globalBoard.invalidate();
             sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
@@ -1077,7 +1009,7 @@ export function apply(ctx) {
             const agentTeam = readDshAgentTeam(ctx, dshSession);
             const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
             const payload = clearOutlineSession(sid, { syncSig });
-            invalidateDshGlobalCache();
+            globalBoard.invalidate();
             sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             return;
           }
@@ -1127,7 +1059,7 @@ export function apply(ctx) {
                 agentTeam,
                 syncSig
               });
-              invalidateDshGlobalCache();
+              globalBoard.invalidate();
               sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             } catch (err) {
               sendJson(res, 400, { ok: false, error: String((err && err.message) || err) });
@@ -1193,7 +1125,7 @@ export function apply(ctx) {
                   });
                 }
               });
-              invalidateDshGlobalCache();
+              globalBoard.invalidate();
               sendJson(res, 200, { ok: true, value: { ...payload, parentSession } });
             } catch (err) {
               sendJson(res, 500, { ok: false, error: String((err && err.message) || err) });

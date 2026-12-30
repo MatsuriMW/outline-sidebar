@@ -36,6 +36,7 @@ const SYNC_MAP = [
   ['lib/browser/board-export.mjs', 'lib/browser/board-export.mjs'],
   ['lib/browser/mcp-app-bridge.mjs', 'lib/browser/mcp-app-bridge.mjs'],
   ['lib/global-board-core.mjs', 'lib/global-board-core.mjs'],
+  ['lib/global-board-service.mjs', 'lib/global-board-service.mjs'],
   ['lib/global-discovery.mjs', 'lib/global-discovery.mjs'],
   ['lib/global-synthesis.mjs', 'lib/global-synthesis.mjs'],
   ['lib/ruler.mjs', 'lib/ruler.mjs'],
