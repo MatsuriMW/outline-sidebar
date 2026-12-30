@@ -1126,6 +1126,87 @@ const agyTailAfter = agyTailSynced.body.value.nodes.find((n) => !n.isTopicGroup)
 assert.equal(agyTailAfter.conclusion, 'AGY live task finished cleanly.', 'AGY refined session updates blank tail conclusion in-place');
 assert.equal(agyTailAfter.pinned, true, 'AGY live tail update preserves pinned flag');
 
+{
+  const prefix = 'antigravity-multi-conversation-layout-v3-';
+  const store = path.join(tmpAgyStore, 'app_storage.json');
+  process.env.OUTLINE_AGY_APP_STORAGE = store;
+  const [a, b, c, outside] = [1, 2, 3, 4].map(n => `00000000-0000-4000-8000-00000000000${n}`);
+  for (const id of [a, b, c, outside]) {
+    writeBrainTranscript(id, [
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', content: `<USER_REQUEST>Investigate pane ${id}</USER_REQUEST>` },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', content: 'Pane result' }
+    ]);
+  }
+  const storage = {};
+  const pane = cascadeId => ({ type: 'pane', cascadeId, id: 'pane-' + cascadeId });
+  function layout(ids, focus, index = [ids]) {
+    storage[prefix + 'index'] = JSON.stringify(index);
+    storage[prefix + [...ids].sort().join('+')] = JSON.stringify({
+      focusedPaneId: 'pane-' + focus,
+      rootNode: { type: 'split', children: [pane(ids[0]), { type: 'split', children: ids.slice(1).map(pane) }] }
+    });
+    fs.writeFileSync(store, JSON.stringify(storage));
+  }
+  const query = { conversationId: a, scope: 'split', forceSync: true };
+  const get = (q = query) => sidecarMod.handleGlobalOutlineGet(q);
+  const sources = value => value.board.blocks.map(block => block.sourceSessionId);
+  layout([outside, a], a);
+  layout([b, a], b);
+  assert.equal(sidecarMod.handleOutlineGet({ conversationId: a, checkSplit: '1' }).body.splitAvailable, true);
+  const first = get({ ...query, scope: 'workspace', preferSplit: '1' }).body.value;
+  assert.deepEqual(sources(first), [b, a]);
+  assert.equal(first.board.activeBlockId, 'gblk:' + b);
+  assert.equal(first.markdown.includes(outside), false);
+  const core = await importRel('lib/global-board-core.mjs');
+  const splitVm = core.buildGlobalBoardViewModel([a, outside, b].map(id => ({
+    id, workspace: '/' + id, updatedAt: 1,
+    nodes: [{ id: 't1', turn: 1, title: 'Investigate the pane', status: 'DONE' }]
+  })), {
+    scope: 'split', sessionIds: [b, a, b], currentWorkspaceRoot: '/' + a,
+    synthesis: { sources: [[b, 1], [a, 1]], summary: 'other scope' }
+  });
+  assert.deepEqual(sources({ board: splitVm }), [b, a]);
+  assert.equal(splitVm.scopeKey, first.board.scopeKey, 'Duplicate pane IDs must not change the split scope key');
+  assert.equal(splitVm.summary, '');
+  assert.deepEqual(core.buildGlobalSynthesisInput(splitVm).sessions.map(s => s.sessionId).sort(), [a, b]);
+  assert.equal(fs.existsSync(path.join(tmpAgyStore, 'sessions', outside + '.json')), false);
+  assert.equal(get({ ...query, sinceSig: first.globalSig }).body.unchanged, true);
+  assert.equal(get({ scope: 'split' }).status, 400);
+  assert.equal(get({ ...query, conversationId: outside }).status, 400);
+  const sidebar = { surface: 'sidebar-board', scope: 'all', preferSplit: '1', forceSync: true };
+  assert.deepEqual(sources(get(sidebar).body.value), [b, a]);
+  layout([b, a], a);
+  const focused = get({ ...query, sinceSig: first.globalSig }).body.value;
+  assert.equal(focused.board.activeBlockId, 'gblk:' + a);
+  assert.equal(focused.board.scopeKey, first.board.scopeKey);
+  layout([a, b], a);
+  const moved = get({ ...query, sinceSig: focused.globalSig }).body.value;
+  assert.deepEqual(sources(moved), [a, b]);
+  assert.equal(moved.board.scopeKey, first.board.scopeKey);
+  layout([b, a, c, '_new'], a);
+  assert.deepEqual(sources(get().body.value), [b, a, c]);
+  layout([c, a], c);
+  const replaced = get({ ...query, sinceSig: first.globalSig }).body.value;
+  assert.deepEqual(sources(replaced), [c, a]);
+  assert.notEqual(replaced.board.scopeKey, first.board.scopeKey);
+  assert.equal((await sidecarMod.handleGlobalAction({ ...query, action: 'synthesize', scopeKey: first.board.scopeKey })).status, 409);
+  layout([a, c], a, [[a, c], [b, outside]]);
+  assert.deepEqual(sources(get().body.value), [a, c]);
+  assert.equal(get({ ...sidebar, scope: 'split' }).status, 400);
+  assert.equal(get(sidebar).body.splitUnavailable, true);
+  layout([a, c], a, [[a, c], [b, a]]);
+  assert.equal(get().status, 400);
+  for (const ids of [[a, a], [a, '../invalid'], [a, '_new'], [a]]) {
+    layout(ids, a);
+    assert.equal(get().status, 400);
+  }
+  layout([a, c], a, []);
+  assert.equal(get().status, 400, 'Closed split cannot use retained layouts');
+  fs.writeFileSync(store, '{');
+  assert.equal(get().status, 400);
+  delete process.env.OUTLINE_AGY_APP_STORAGE;
+}
+
 fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 

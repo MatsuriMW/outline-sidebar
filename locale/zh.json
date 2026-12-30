@@ -244,6 +244,8 @@
   "updateHighlightsTitle": "更新要点",
   "viewGlobal": "全局",
   "viewGlobalTip": "全局思维链（当前宿主并行会话）",
+  "globalScopeSplit": "当前分屏",
+  "globalSplitUnavailable": "暂未识别到当前分屏。分屏恢复后会自动更新。",
   "globalScopeWorkspace": "当前工作区",
   "globalScopeAll": "全部工作区",
   "globalTimeToday": "今日",

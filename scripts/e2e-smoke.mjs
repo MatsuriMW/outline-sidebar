@@ -403,17 +403,27 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
   ]);
   let isGlobalSynthesized = false;
 
-  const buildGlobalResponse = () => {
+  let splitIds = null;
+  let splitSynthesisKey = "";
+  const buildGlobalResponse = (query = {}) => {
+    const split = query.scope === "split" || (query.preferSplit === "1" && splitIds?.length);
+    if (split && !splitIds?.length) return { ok: false, error: "Split closed" };
+    const members = split ? sessions.filter(s => splitIds.includes(s.id)) : sessions;
+    const scopeKey = split ? "split:" + [...splitIds].sort().join("+") : "all:today:*";
+    const synthesized = split ? splitSynthesisKey === scopeKey : isGlobalSynthesized;
     const board = buildGlobalBoardViewModel(sessions, {
-      scope: "all",
+      scope: split ? "split" : "all",
+      sessionIds: splitIds,
+      currentSessionId: split ? splitIds[0] : "",
       timeWindow: "today",
       filter: "all",
       includeChores: true,
       nowMs,
-      ...(isGlobalSynthesized
+      ...(synthesized
         ? {
             synthesis: {
-              sources: sessions.map((s) => [s.id, s.updatedAt]),
+              scopeKey,
+              sources: members.map((s) => [s.id, s.updatedAt]),
               goal: "验证全局自动精排 3 分钟冷却规则与目标锚定",
               summary: "全局精排已自动完成。",
               sessionGoals: { "g-1": "目标一", "g-2": "目标二", "g-3": "目标三" },
@@ -422,6 +432,8 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
           }
         : {}),
     });
+    board.splitAvailable = Boolean(splitIds?.length);
+    if (split) board.splitFocusId = splitIds[0];
     return {
       ok: true,
       value: {
@@ -429,8 +441,8 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
         board,
         markdown: "# Global",
         partialSync: false,
-        hasSynthesis: isGlobalSynthesized,
-        globalSig: `sig-${isGlobalSynthesized ? "syn" : "raw"}`,
+        hasSynthesis: synthesized,
+        globalSig: `${scopeKey}-${synthesized ? "syn" : "raw"}`,
         updatedAt: Date.now(),
       },
     };
@@ -533,24 +545,27 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     }
     if (url.pathname === "/api/global-outline") {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(buildGlobalResponse()));
+      res.end(JSON.stringify(buildGlobalResponse(Object.fromEntries(url.searchParams))));
       return;
     }
     if (url.pathname === "/api/global-action" && req.method === "POST") {
       const body = await readJsonBody(req);
       if (body.action === "synthesize") {
         events.synthCalls.push({ at: Date.now(), auto: Boolean(body.auto) });
-        isGlobalSynthesized = true;
+        if (body.scope === "split") splitSynthesisKey = body.scopeKey;
+        else isGlobalSynthesized = true;
       }
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(buildGlobalResponse()));
+      res.end(JSON.stringify(buildGlobalResponse(body)));
       return;
     }
     if (url.pathname === "/api/outline" || url.pathname === "/api/dsh-outline-sidebar/outline") {
       const isDsh = url.pathname.startsWith("/api/dsh-outline-sidebar");
       const id = url.searchParams.get(isDsh ? "sessionId" : "conversationId") || "s-3";
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(buildOutlineResponse(id, isDsh)));
+      const response = buildOutlineResponse(id, isDsh);
+      if (url.searchParams.has("checkSplit") && splitIds?.includes(id)) response.splitAvailable = true;
+      res.end(JSON.stringify(response));
       return;
     }
     if ((url.pathname === "/api/action" || url.pathname === "/api/dsh-outline-sidebar/action") && req.method === "POST") {
@@ -691,6 +706,31 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     assert.equal(g2Call.auto?.turn, 5);
     assert.equal(g2Call.auto?.after, 0);
     console.log("[PASS] 3. /board drill into 5-turn unrefined session auto-refines");
+
+    splitIds = ["g-3", "g-1"];
+    await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=g-1` });
+    const splitRail = () => evalJs(cdp, "Array.from(document.querySelectorAll('#sessionRail [data-block]'), el => el.dataset.block).join(',')");
+    await waitFor(async () => (await splitRail()) === "gblk:g-3,gblk:g-1", "automatic split view in pane order");
+    assert.ok(await evalJs(cdp, "Boolean(document.querySelector('[data-g-scope=split].active') && !document.querySelector('[data-g-time]'))"));
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('.board-switcher-pop.is-unified-sheet'))"), false);
+    await evalJs(cdp, "document.querySelector('[data-g-cmd=synthesize]').click()");
+    await waitFor(async () => evalJs(cdp, "document.querySelector('.board-pivot-summary')?.innerText.includes('全局精排已自动完成')"), "split synthesis overview");
+    assert.equal(splitSynthesisKey, "split:g-1+g-3");
+    splitIds = ["g-2", "g-1", "g-3"];
+    await waitFor(async () => (await splitRail()) === "gblk:g-2,gblk:g-1,gblk:g-3", "split adds pane");
+    assert.equal(await evalJs(cdp, "document.body.innerText.includes('全局精排已自动完成')"), false);
+    splitIds = ["g-2", "g-1"];
+    await waitFor(async () => (await splitRail()) === "gblk:g-2,gblk:g-1", "split removes pane");
+    splitIds = [];
+    await waitFor(async () => evalJs(cdp, "document.querySelector('#sessionRail').hidden && document.body.innerText.match(/暂未识别|No split detected/) !== null"), "closed split clears board");
+    splitIds = ["g-1", "g-3"];
+    await waitFor(async () => (await splitRail()) === "gblk:g-1,gblk:g-3", "new split recovers");
+    await evalJs(cdp, "document.querySelector('[data-g-scope=all]').click()");
+    await waitFor(async () => (await splitRail()) === "gblk:g-1,gblk:g-2,gblk:g-3", "explicit all workspaces scope");
+    await cdp.send("Page.navigate", { url: `${baseUrl}/board` });
+    await waitFor(async () => (await splitRail()) === "gblk:g-1,gblk:g-3", "fullscreen defaults to split");
+    splitIds = null;
+    console.log("[PASS] AGY split defaults, live membership, empty state, recovery and manual override");
 
     // 4. AGY narrow (420x800) single-session /: 3-turn=0, 4-turn tree=0 -> board=1 -> re-enter=1
     events.refineCalls.length = 0;
