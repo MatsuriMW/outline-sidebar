@@ -55,11 +55,11 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 
 ### 下载与安装
 
-要求：**Node.js 18+** 与 `agy` CLI。下载独立安装包 [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0)）：
+要求：**Node.js 18+** 与 `agy` CLI。下载独立安装包 [`outline-sidebar-antigravity-v1.15.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.15.0.zip)（见 [GitHub Releases](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.15.0)）：
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
-unzip -o outline-sidebar-antigravity-v1.14.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.15.0.zip
+unzip -o outline-sidebar-antigravity-v1.15.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
@@ -119,11 +119,11 @@ While moving fast with AI agents, you rarely stop to read every implementation d
 
 ### Download and Install
 
-Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0):
+Requires **Node.js 18+** and the `agy` CLI. Download [`outline-sidebar-antigravity-v1.15.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.15.0.zip) from [GitHub Releases](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.15.0):
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip
-unzip -o outline-sidebar-antigravity-v1.14.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.15.0.zip
+unzip -o outline-sidebar-antigravity-v1.15.0.zip
 agy plugin validate --strict ./outline-sidebar
 agy plugin install ./outline-sidebar
 agy plugin list
