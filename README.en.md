@@ -109,7 +109,7 @@ Switch to **Global** (or run `/outline global`) to reuse the same bounded sectio
 >
 > That lets the board answer a more valuable question: *how did my current judgment gradually form across multiple sessions?*
 - **Edge legend**: The canvas stays pure thought-chain (no red file-conflict lines or blue file-handoff lines; same-repo shared files feed input #6 in the background). **Gold solid (`depends_on`)** = judgment dependency across sessions · **Gray dashed (`parallel_explore`)** = distinct explorations toward the same goal · **Amber dashed (`ref_handoff`)** = shared `PR #N` or session-ID reference handoff (bare `PR #N` matches only within a known repository) · **Violet solid (`lineage`)** = parent-child lineage.
-- **Antigravity Current split** opens by default for a conversation in an in-app split. Without a bound conversation, the fullscreen board requires a single group with a known focused pane. While visible, the board checks the local layout about every two seconds. It follows additions, removals, replacements and focus changes in pane order across dates and workspaces, including chores. Blank panes appear once they have content. If the group closes or becomes ambiguous, the board clears until it can identify the group again. You can switch to a workspace scope manually. Global Refine caches results by membership. Automatic refinement after membership changes uses model quota and respects the three-minute cooldown.
+- **Antigravity Current split** opens by default for a conversation in an in-app split. Without a bound conversation, the fullscreen board requires a single group with a known focused pane. While visible, the board checks the local layout about every two seconds. It follows additions, removals, replacements and focus changes in pane order across dates and workspaces, including chores. Unstarted blank panes (`_new`) stay hidden; assigned panes without content turns yet are counted and shown as disabled rows in the session rail without fabricating canvas cards until content arrives. Removing a drilled member returns to the split board. If the group closes or becomes ambiguous, the board clears until it can identify the group again. You can switch to a workspace scope manually. Global Refine caches results by membership. Automatic refinement after membership changes uses model quota and respects the three-minute cooldown.
 - **Filters, rail & fullscreen entry**: filter by `This workspace / All workspaces` (auto-expanding to all workspaces when fewer than 3 sessions match today), `Today / Last 7d`, `All / Needs me`, `Chores N` (folding settled lightweight timer/email/QA chores by default), click **Focus current**, or **Copy global thought-chain Markdown**. Global session blocks use a two-row header (full-width unwrapped title on top; full visible project name and single status on the left, unified **Open board** icon button / open / fold actions on the right) plus a deduplicated mineral teal goal strip beneath the header (reserving up to 8 wrapped lines). Opening via `/outline global` displays a persistent session rail on the left inside the panel (numbered tooltips on narrow panes, kept when switching back to Outline, collapsible via `‹`). **Antigravity** also provides a fullscreen left-sidebar **Whiteboard** (`/board`, Current split when available, otherwise Today) with drill-in/return to single-session boards.
 
 ### Reorganizing Long Threads (Refine)
@@ -310,7 +310,7 @@ dsh web
 <a id="open-antigravity"></a>
 #### Google Antigravity
 
-- The first reply in a new conversation includes a link to open the right panel. Run `/outline` anytime to open it, or `/outline global` to open the Global board straight inside the panel.
+- The first reply includes a panel link. Run `/whiteboard` to open the current split or single conversation board.
 - Also available under **Extensions → Whiteboard** in the right panel (right-click the tab → **Pin Tab** to keep it visible).
 - For a fullscreen cross-session canvas, open **Whiteboard** (`/board`) from Antigravity's left sidebar with drill-in/return to single-session boards.
 
@@ -372,6 +372,21 @@ dsh web
 
 ### Slash Commands
 
+Run `/whiteboard` in Antigravity to open the right pane. If the current conversation belongs to a split, the board shows that group in pane order. Otherwise it opens the current conversation’s board, even in a narrow window.
+
+| Command | Action |
+| --- | --- |
+| `/whiteboard single` | Show only the current conversation’s board |
+| `/whiteboard split` | Show only the current split, or an empty view if the group cannot be identified |
+| `/whiteboard global` | Show today’s sessions across all workspaces |
+| `/whiteboard outline` | Open the current conversation’s outline |
+| `/whiteboard text` | Print the outline in chat |
+| `/whiteboard export [path]` | Export Markdown to a file or display it in chat if no path is given |
+| `/whiteboard regroup` | Group topics up to three levels deep |
+| `/whiteboard clear` | Clear the current conversation’s outline |
+
+Text, export, regroup and clear apply only to the conversation where you ran the command, even in a split. Existing `/outline` commands still work.
+
 - `/outline`: open the right-hand Whiteboard panel (also prints Markdown on DeepSeek Harness).
 - `/outline global`: open the Global board with the persistent left session navigation rail inside the panel (select a session to focus its block; numbered tooltips on narrow panes; stays available after switching back to Outline; collapse with `‹`).
 - `/outline export [filepath]`: export the current filtered view as Markdown.
@@ -382,7 +397,7 @@ dsh web
 
 | Feature | Google Antigravity | OpenAI Codex Desktop | WorkBuddy Desktop | DeepSeek Harness |
 |---|---|---|---|---|
-| **How to open** | First-reply link / `/outline` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
+| **How to open** | First-reply link / `/whiteboard` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
 | **Session binding** | Automatic | Manual picker or optional hook | Automatic (click title to switch) | Automatic |
 | **Double-click jump** | Expand details + copy snippet for find | Expand details + copy snippet for find | Expand details + copy snippet for find | Scroll chat directly to message with highlight |
 | **Quote behavior** | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft & clipboard, no auto-send |

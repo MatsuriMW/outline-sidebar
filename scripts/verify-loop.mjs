@@ -187,7 +187,7 @@ function isDocsOrSkillsFile(rel) {
 function isContractDocFile(rel) {
   return (
     rel === "rules/outline-sync.md"
-    || rel.startsWith("skills/outline/")
+    || rel.startsWith("skills/")
     || rel.startsWith("codex/skills/")
     || rel.startsWith("workbuddy/skills/")
   );
@@ -451,7 +451,7 @@ export function planVerification({
       rel.startsWith("agy/")
       || rel.startsWith("hooks/")
       || rel.startsWith("rules/")
-      || rel.startsWith("skills/outline/")
+      || rel.startsWith("skills/")
       || rel === "mcp_config.json"
       || rel === "hooks.json"
       || rel.startsWith(".antigravity-plugin/")

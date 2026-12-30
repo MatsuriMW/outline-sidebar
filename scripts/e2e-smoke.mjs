@@ -433,7 +433,10 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
         : {}),
     });
     board.splitAvailable = Boolean(splitIds?.length);
-    if (split) board.splitFocusId = splitIds[0];
+    if (split) {
+      board.splitFocusId = splitIds[0];
+      board.splitMemberIds = splitIds;
+    }
     return {
       ok: true,
       value: {
@@ -518,10 +521,10 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     }
     if (url.pathname === "/") {
       const convId = url.searchParams.get("conversationId") || "s-3";
-      const safeId = convId.replace(/[^a-zA-Z0-9_-]/g, "");
+      url.searchParams.set("conversationId", convId);
       const html = agyHtmlBase.replace(
         '<script src="/preload.js"></script>',
-        () => `<script src="/preload.js"></script>\n  <script>window.__ANTIGRAVITY_SIDECAR_SEARCH__ = "?conversationId=${safeId}";</script>`,
+        () => `<script src="/preload.js"></script>\n  <script>window.__ANTIGRAVITY_SIDECAR_SEARCH__ = "?${url.searchParams}";</script>`,
       );
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(html);
@@ -738,6 +741,39 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       source: "Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => 420 }); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 420 });",
     });
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 800, deviceScaleFactor: 2, mobile: false, screenWidth: 1440, screenHeight: 900 });
+    const openWhiteboard = async (view, id = "s-3") => {
+      const url = `${baseUrl}/?conversationId=${id}&view=${view}`;
+      await cdp.send("Page.navigate", { url });
+      await waitFor(async () => evalJs(cdp, `location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`), view);
+    };
+    await openWhiteboard("auto");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active'))"), "narrow single board");
+    await openWhiteboard("split");
+    await waitFor(async () => evalJs(cdp, "/暂未识别|No split detected/.test(document.body.innerText)"), "missing split stays empty");
+    splitIds = ["g-3", "g-1"];
+    await openWhiteboard("auto", "g-1");
+    await waitFor(async () => (await splitRail()) === "gblk:g-3,gblk:g-1", "whiteboard follows split");
+    splitIds = ["g-1", "pending", "g-2"];
+    await waitFor(async () => evalJs(cdp, `document.querySelector('#sessionRail [data-block="gblk:g-1"] + button:disabled + [data-block="gblk:g-2"]') !== null &&
+      document.querySelector('.global-stat-badge')?.textContent.startsWith('3')`), "pending pane counts without a fabricated card");
+    await evalJs(cdp, "document.querySelector('.board-session-branches[data-board-drill-session=g-2]').click()");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-g-cmd=exit-drill]'))"), "drill into split member");
+    splitIds = ["g-3", "g-1"];
+    await waitFor(async () => (await splitRail()) === "gblk:g-3,gblk:g-1" &&
+      await evalJs(cdp, "!document.querySelector('#sessionRail :disabled, [data-g-cmd=exit-drill], [data-board-drill-session=g-2]')"),
+      "removal while drilled clears stale detail and pending member");
+    await openWhiteboard("single", "g-1");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active') && document.querySelector('[data-board-card]'))"), "force single inside split");
+    await openWhiteboard("outline", "g-1");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewTreeBtn.active') && document.querySelector('[data-card-node]'))"), "force outline inside split");
+    await openWhiteboard("global&scope=all", "g-1");
+    await waitFor(async () => (await splitRail()) === "gblk:g-1,gblk:g-2,gblk:g-3", "explicit global ignores split");
+    await openWhiteboard("split", "g-1");
+    await waitFor(async () => (await splitRail()) === "gblk:g-3,gblk:g-1", "explicit split");
+    splitIds = null;
+    events.refineCalls.length = 0;
+    console.log("[PASS] /whiteboard auto, single, outline, global and split in narrow Antigravity pane");
+
     await cdp.send("Page.navigate", { url: `${baseUrl}/?conversationId=agents` });
     await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-toggle-branches]'))"), "branch tracker");
     assert.equal(await evalJs(cdp, "document.querySelector('.branch-list') === null"), true);

@@ -81,6 +81,18 @@ assert(
   'rules/outline-sync.md specifies zero-tool fast open for bare /outline'
 );
 
+const whiteboardSkill = fs.readFileSync(path.join(ROOT, 'skills/whiteboard/SKILL.md'), 'utf8');
+assert.match(whiteboardSkill, /^---\r?\nname:\s*whiteboard\r?\n/);
+assert.match(whiteboardSkill, /do \*\*not\*\* call any `outline_\*` MCP tool/i);
+assert(outlineRuleMd.includes('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=auto)'));
+for (const [command, query] of [
+  ['', 'auto'], [' single', 'single'], [' split', 'split'], [' global', 'global&scope=all'], [' outline', 'outline']
+]) {
+  const row = whiteboardSkill.split(/\r?\n/).find(line => line.startsWith('| `/whiteboard' + command + '`'));
+  assert(row?.endsWith('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=' + query + ') |'), command || 'auto');
+}
+for (const action of ['text', 'export', 'regroup', 'clear']) assert(whiteboardSkill.includes('/whiteboard ' + action));
+
 const sidecarJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/sidecar.json'), 'utf8')
 );
@@ -114,7 +126,7 @@ for (const instructions of [skillMd, outlineRuleMd]) {
   assert(instructions.includes('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=global)'));
   assert(!instructions.includes('sidecar://outline-sidebar/outline_pane/board'));
 }
-assert(sidecarAppCtrl.includes("searchParams.get('view') === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
+assert(sidecarAppCtrl.includes("requestedView === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
 const sidecarApp = `${sidecarHostBridge}\n${sidecarGlobalBar}\n${sidecarAppCtrl}\n${sidecarTreeRenderer}`;
 for (const [label, text] of [
   ['index.html', sidecarHtml],
@@ -981,6 +993,16 @@ const slashWithEvidence = [
 ].join('\n');
 const slashEvNodes = buildNodesFromMessages(parseAntigravityTranscript(slashWithEvidence, []), []);
 assert.equal(slashEvNodes.length, 1, 'Bare /outline turn with real file/command evidence is retained');
+const whiteboardNodes = transcript => buildNodesFromMessages(parseAntigravityTranscript(transcript, []), []);
+for (const command of ['/whiteboard', '/whiteboard open', '/whiteboard single', '/whiteboard split', '/whiteboard global', '/whiteboard outline', '/outline-sidebar:whiteboard']) {
+  const transcript = slashFilterTranscript.replaceAll('>/outline<', '>' + command + '<');
+  assert.deepEqual(whiteboardNodes(transcript).map(n => n.title), slashNodes.map(n => n.title), command);
+}
+for (const command of ['/whiteboard text', '/whiteboard export', '/whiteboard regroup', '/whiteboard clear', '/whiteboard split and explain']) {
+  assert.equal(whiteboardNodes(slashFilterTranscript.replace('/outline export', command))[2].title, command);
+}
+assert.equal(whiteboardNodes(slashWithEvidence.replace('/outline', '/whiteboard')).length, 1);
+assert.equal(buildNodesFromMessages([{ role: 'user', content: '/whiteboard' }]).length, 1, 'Other hosts keep their own /whiteboard turns');
 
 // Refine with rewritten titles + sourceTurns on conv-agy-ev (which has touchedFiles, commands, verifiedByCommand, subagent)
 const pinBeforeRef = sidecarMod.handleOutlineAction({
@@ -1173,6 +1195,7 @@ assert.equal(agyTailAfter.pinned, true, 'AGY live tail update preserves pinned f
   assert.equal(get({ ...query, sinceSig: first.globalSig }).body.unchanged, true);
   assert.equal(get({ scope: 'split' }).status, 400);
   assert.equal(get({ ...query, conversationId: outside }).status, 400);
+  assert.equal(sidecarMod.handleOutlineGet({ conversationId: outside, checkSplit: '1' }).body.splitAvailable, false, 'An unrelated split must not redirect /whiteboard');
   const sidebar = { surface: 'sidebar-board', scope: 'all', preferSplit: '1', forceSync: true };
   assert.deepEqual(sources(get(sidebar).body.value), [b, a]);
   layout([b, a], a);
@@ -1185,6 +1208,20 @@ assert.equal(agyTailAfter.pinned, true, 'AGY live tail update preserves pinned f
   assert.equal(moved.board.scopeKey, first.board.scopeKey);
   layout([b, a, c, '_new'], a);
   assert.deepEqual(sources(get().body.value), [b, a, c]);
+  const pending = '00000000-0000-4000-8000-000000000005';
+  layout([a, pending, '_new', b], pending);
+  const added = get({ ...query, sinceSig: moved.globalSig }).body.value;
+  assert.deepEqual(added.board.splitMemberIds, [a, pending, b], 'Keep real panes before the first content turn');
+  assert.deepEqual(sources(added), [a, b], 'Do not invent cards for a pending pane');
+  assert.deepEqual(core.buildGlobalSynthesisInput(added.board).sessions.map(s => s.sessionId).sort(), [a, b]);
+  layout([pending, a], a);
+  const removed = get({ ...query, sinceSig: added.globalSig }).body.value;
+  assert.deepEqual(removed.board.splitMemberIds, [pending, a]);
+  assert.deepEqual(sources(removed), [a]);
+  writeBrainTranscript(pending, [
+    { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '<USER_REQUEST>Investigate new pane</USER_REQUEST>' }
+  ]);
+  assert.deepEqual(sources(get({ ...query, sinceSig: removed.globalSig }).body.value), [pending, a]);
   layout([c, a], c);
   const replaced = get({ ...query, sinceSig: first.globalSig }).body.value;
   assert.deepEqual(sources(replaced), [c, a]);
@@ -7619,7 +7656,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert(sidebarBoardHtml.includes("window.__OUTLINE_SIDECAR_SURFACE__ = 'sidebar-board'"), '/board HTML injects sidebar-board surface flag');
     assert(sidecarApp.includes('state.drilledSessionId === cleanId'), 'IS_SIDEBAR_BOARD host bind keeps global view unless actively drilled');
     assert(/if \(IS_SIDEBAR_BOARD && state\.viewMode === 'global'\) \{\s*state\.drilledSessionId = '';\s*stopLivePoll\(\);/.test(sidecarApp), 'applyBoundConversationId clears drilledSessionId and stops live poll when returning to global');
-    assert(/addEventListener\('focus'[\s\S]{0,220}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,160}fetchGlobalOutline\(\)/.test(sidecarApp), 'focus handler refreshes global board instead of polling single session in sidebar global mode');
+    assert(/addEventListener\('focus'[\s\S]{0,220}\(IS_SIDEBAR_BOARD \|\| state\.globalScope === 'split'\) && state\.viewMode === 'global'[\s\S]{0,160}fetchGlobalOutline\(\)/.test(sidecarApp), 'focus handler refreshes global board instead of polling single session in sidebar global and split modes');
     assert(sidecarApp.includes("addEventListener('visibilitychange', onVisibilityChange)") && /function onVisibilityChange\(\)[\s\S]{0,240}IS_SIDEBAR_BOARD && state\.viewMode === 'global'[\s\S]{0,900}stopLivePoll\(\)/.test(sidecarApp), 'visibilitychange handler keeps live poll stopped in sidebar global mode');
     assert(sidecarApp.includes("IS_SIDEBAR_BOARD && state.viewMode === 'global'"), 'IS_SIDEBAR_BOARD startup loads global outline even when conversationId is present');
     const sidecarMainSrcForBoard = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/main.mjs'), 'utf8');

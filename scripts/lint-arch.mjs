@@ -579,7 +579,7 @@ export function checkPluginManifests(rootDir = DEFAULT_ROOT) {
     };
     walkHooks(hooks, "");
   }
-  for (const docRel of ["rules/outline-sync.md", "skills/outline/SKILL.md"]) {
+  for (const docRel of ["rules/outline-sync.md", "skills/outline/SKILL.md", "skills/whiteboard/SKILL.md"]) {
     const abs = path.join(rootDir, docRel);
     if (!fs.existsSync(abs)) continue;
     const src = fs.readFileSync(abs, "utf8");

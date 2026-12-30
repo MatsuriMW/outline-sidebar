@@ -8,6 +8,11 @@ window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
       ? ''
       : '<button type="button" title="' + escapeHtml(close) + '" aria-label="' + escapeHtml(close) + '"><b>‹</b><span>' + escapeHtml(label) + '</span></button>';
     return backBtn + list.map((b, index) => {
+      if (!b.id) {
+        return '<button type="button" disabled aria-current="' + (b.sourceSessionId === conversationId) +
+          '" title="' + escapeHtml(i18n.syncedEmpty) + '"><b>' + (index + 1) + '</b><span>' +
+          escapeHtml(i18n.syncedEmpty) + '</span></button>';
+      }
       const title = escapeHtml(b.title + ' · ' + b.keyPoint);
       return '<button type="button" data-block="' + escapeHtml(b.id) + '" data-bucket="' + escapeHtml(b.bucket) +
         '" aria-current="' + (b.sourceSessionId === conversationId) + '" aria-label="' + title + '" title="' + title +
@@ -33,9 +38,8 @@ window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
     }
     const split = state.globalScope === 'split';
     const st = (state.globalBoard && state.globalBoard.globalStats) || {};
-    const countText = typeof i18n.globalSessionsCount === 'function'
-      ? i18n.globalSessionsCount(st.totalSessions || 0)
-      : String(st.totalSessions || 0);
+    const count = state.globalBoard?.splitMemberIds?.length ?? st.totalSessions ?? 0;
+    const countText = typeof i18n.globalSessionsCount === 'function' ? i18n.globalSessionsCount(count) : String(count);
     const canSynthesizeHost = state.globalCanSynthesize !== undefined
       ? Boolean(state.globalCanSynthesize)
       : Boolean(state.globalHost);
