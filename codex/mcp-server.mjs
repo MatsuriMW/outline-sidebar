@@ -117,11 +117,12 @@ export const TOOLS = [
     name: 'outline_open',
     title: 'Whiteboard',
     description:
-      'Open the Whiteboard panel bound to the exact Codex threadId. Use on /outline or once on the first substantive reply when threadId is provided by SessionStart.',
+      'Open the Whiteboard panel bound to the exact Codex threadId. Use on /whiteboard, /outline, or once on the first substantive reply when threadId is provided by SessionStart.',
     inputSchema: {
       type: 'object',
       properties: {
-        view: { type: 'string', enum: ['global'] },
+        view: { type: 'string', enum: ['board', 'global', 'outline'] },
+        scope: { type: 'string', enum: ['workspace', 'all'] },
         threadId: { type: 'string', description: THREAD_ID_DESC }
       }
     },
@@ -436,6 +437,8 @@ export async function handleRpcRequest(msg) {
     try {
       if (toolName === 'outline_panel' || toolName === 'outline_open') {
         const tid = resolveOptionalThreadId(args, meta);
+        const openView = args.view === 'board' || args.view === 'global' || args.view === 'outline' ? args.view : '';
+        const openScope = openView === 'global' && (args.scope === 'all' || args.scope === 'workspace') ? args.scope : '';
         const locInfo = readCodexHostLocaleInfo();
         const hostLocale = locInfo.locale;
         const hostLocaleExplicit = locInfo.explicit;
@@ -457,7 +460,8 @@ export async function handleRpcRequest(msg) {
                 conversationId: tid,
                 hostLocale,
                 hostLocaleExplicit,
-                ...(args.view === 'global' ? { view: 'global' } : {}),
+                ...(openView ? { view: openView } : {}),
+                ...(openScope ? { scope: openScope } : {}),
                 outline,
                 threads: [],
                 updateInfo,
@@ -475,7 +479,8 @@ export async function handleRpcRequest(msg) {
             {
               ok: true,
               conversationId: '',
-              ...(args.view === 'global' ? { view: 'global' } : {}),
+              ...(openView ? { view: openView } : {}),
+              ...(openScope ? { scope: openScope } : {}),
               hostLocale,
               hostLocaleExplicit,
               outline: null,

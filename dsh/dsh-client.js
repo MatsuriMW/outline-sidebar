@@ -10255,12 +10255,20 @@
           const view = requestedViews.get(sessionId);
           if (!view) return;
           requestedViews.delete(sessionId);
+          if (view === 'global' || view === 'global:all') {
+            if (view === 'global:all') {
+              setGlobalScope('all');
+              userChoseGlobalScopeRef.current = true;
+            }
+            setRailOpen(true);
+            setDrilledSessionId('');
+            setDrilledPayload(null);
+            pendingGlobalAutoRefineRef.current = true;
+            setViewMode('global');
+            return;
+          }
           setDrilledSessionId('');
           setDrilledPayload(null);
-          if (view === 'global') {
-            setRailOpen(true);
-            pendingGlobalAutoRefineRef.current = true;
-          }
           setViewMode(view);
         };
         wake();
@@ -13506,7 +13514,7 @@
         if (!sid || typeof EventSource !== 'function') return undefined;
         const events = new EventSource(apiUrl('/commands?sessionId=' + encodeURIComponent(sid)));
         events.onmessage = ({ data }) => {
-          if (data !== 'global' && data !== 'tree') return;
+          if (data !== 'global' && data !== 'global:all' && data !== 'board' && data !== 'tree') return;
           requestedViews.set(sid, data);
           props.onToggle(sid, true);
           window.dispatchEvent(new CustomEvent('outline-wake', { detail: sid }));

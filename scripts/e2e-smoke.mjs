@@ -245,6 +245,11 @@ window.IntersectionObserver = class {
   observe(el) { queueMicrotask(() => this._cb([{ target: el, isIntersecting: true }])); }
   disconnect() {}
 };
+window.__DSH_ES__ = [];
+window.EventSource = class {
+  constructor(url) { this.url = url; this.onmessage = null; window.__DSH_ES__.push(this); }
+  close() {}
+};
 </script>
 <script>
 const module = { exports: {} };
@@ -258,7 +263,26 @@ try {
   if (!dshFactory || !dshFactory.SafeOutlineTab) {
     window.__DSH_ERROR__ = 'SafeOutlineTab export missing';
   } else {
-    MiniReact.mount(dshFactory.SafeOutlineTab, { sessionId: '${sid}' }, document.getElementById('root'));
+    let HeaderBtn = null;
+    if (typeof dshFactory.apply === 'function') {
+      const mockCtx = {
+        effect: (fn) => fn(),
+        sidebarRightTabs: { register: () => () => {} },
+        slots: {
+          inject: (_name, cb) => cb(),
+          register: (meta, Comp) => { if (meta && meta.name === 'conversation.session.header.utilities') HeaderBtn = Comp; return () => {}; }
+        }
+      };
+      try { dshFactory.apply(mockCtx); } catch {}
+    }
+    const noopToggle = () => {};
+    const TestRoot = (props) => MiniReact.React.createElement(
+      MiniReact.React.Fragment,
+      null,
+      HeaderBtn ? MiniReact.React.createElement(HeaderBtn, { sessionId: props.sessionId, onToggle: noopToggle }) : null,
+      MiniReact.React.createElement(dshFactory.SafeOutlineTab, props)
+    );
+    MiniReact.mount(TestRoot, { sessionId: '${sid}' }, document.getElementById('root'));
     window.__DSH_READY__ = true;
   }
 } catch (err) {
@@ -971,14 +995,18 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       })()`);
       return Boolean(tip && (tip.left === 'auto' || tip.right.includes('100%')));
     }, "DSH floating rail tooltip flips left near right edge");
-    await evalJs(cdp, "(() => { const btns = [...document.querySelectorAll('.dsh-ol-viewbtn')]; if (btns[2]) btns[2].click(); })()");
-    await waitFor(() => evalJs(cdp, "Boolean(document.querySelectorAll('.dsh-ol-viewbtn')[2].classList.contains('active'))"), "DSH global view active");
+    await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'tree' })");
+    await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('.dsh-ol-viewbtn.active') && document.querySelectorAll('.dsh-ol-viewbtn')[0].classList.contains('active'))"), "DSH SSE tree wake");
+    await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'board' })");
+    await waitFor(() => evalJs(cdp, "Boolean(document.querySelectorAll('.dsh-ol-viewbtn')[1].classList.contains('active'))"), "DSH SSE board wake");
+    await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'global:all' })");
+    await waitFor(() => evalJs(cdp, "Boolean(document.querySelectorAll('.dsh-ol-viewbtn')[2].classList.contains('active'))"), "DSH SSE global:all wake");
     await waitFor(async () => {
       const snap = await dshRailSnap();
       return snap.folds >= 1 && snap.thumbs === snap.folds;
-    }, "DSH folded rail items reset on global view switch");
+    }, "DSH folded rail items reset on global:all scope switch");
     await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: dshNarrowScript.identifier });
-    console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1 & floating rail");
+    console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1, floating rail & SSE /whiteboard");
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
     for (const [route, manifest] of [
@@ -995,8 +1023,8 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       await waitFor(() => evalJs(cdp, `document.querySelector('#updatePopover .update-pop-title')?.innerText.includes("v${version}")`), `${manifest} update popover`);
       if (route !== "/") {
         await evalJs(cdp, "document.querySelector('#updateCheckBtn').click()");
-        await evalJs(cdp, "document.querySelector('#viewBoardBtn').click()");
-        await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active') && document.querySelector('[data-board-rail-handle]'))"), `${manifest} movable rail`);
+        await evalJs(cdp, "window.dispatchEvent(new CustomEvent('outline-host-bind', { detail: { view: 'board' } }))");
+        await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active') && document.querySelector('[data-board-rail-handle]'))"), `${manifest} board bind + movable rail`);
         const before = await railSnapshot();
         await dragRail("[data-board-rail-handle]", 80, 50);
         const after = await railSnapshot();
@@ -1007,9 +1035,15 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
         assert.equal((await railSnapshot()).thumbs[0], false, `${manifest} rail fold`);
         await evalJs(cdp, "document.querySelector('[data-board-rail-toggle]').click()");
         assert.ok((await railSnapshot()).width <= 40, `${manifest} compact launcher`);
+        await evalJs(cdp, "window.dispatchEvent(new CustomEvent('outline-host-bind', { detail: { view: 'global', scope: 'workspace' } }))");
+        await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('#viewGlobalBtn.active') && document.querySelector('[data-g-scope=workspace].active'))"), `${manifest} global scope=workspace bind`);
+        await evalJs(cdp, "window.dispatchEvent(new CustomEvent('outline-host-bind', { detail: { view: 'global', scope: 'all' } }))");
+        await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('#viewGlobalBtn.active') && document.querySelector('[data-g-scope=all].active'))"), `${manifest} global scope=all bind`);
+        await evalJs(cdp, "window.dispatchEvent(new CustomEvent('outline-host-bind', { detail: { view: 'outline' } }))");
+        await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('#viewTreeBtn.active'))"), `${manifest} outline bind`);
       }
     }
-    console.log("[PASS] Shared update buttons, popovers, and floating rails on Codex & WorkBuddy");
+    console.log("[PASS] Shared update buttons, floating rails, and /whiteboard host-bind routing on Codex & WorkBuddy");
 
     // 6. Zero console errors & zero uncaught exceptions
     assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(" | ")}`);

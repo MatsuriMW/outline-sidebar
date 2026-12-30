@@ -15,6 +15,7 @@ const SYNC_MAP = [
   ['workbuddy/.mcp.json', '.mcp.json'],
   ['workbuddy/hooks/hooks.json', 'hooks/hooks.json'],
   ['workbuddy/skills/outline/SKILL.md', 'skills/outline/SKILL.md'],
+  ['workbuddy/skills/whiteboard/SKILL.md', 'skills/whiteboard/SKILL.md'],
   ['LICENSE', 'LICENSE'],
   ['NOTICE', 'NOTICE'],
   ['assets/logo.svg', 'assets/logo.svg'],

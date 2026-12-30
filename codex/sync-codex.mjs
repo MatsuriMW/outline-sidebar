@@ -19,6 +19,7 @@ const SYNC_MAP = [
   ['codex/.codex-plugin/plugin.json', '.codex-plugin/plugin.json'],
   ['codex/.mcp.json', '.mcp.json'],
   ['codex/skills/outline/SKILL.md', 'skills/outline/SKILL.md'],
+  ['codex/skills/whiteboard/SKILL.md', 'skills/whiteboard/SKILL.md'],
   ['LICENSE', 'LICENSE'],
   ['NOTICE', 'NOTICE'],
   ['assets/logo.svg', 'assets/logo.svg'],

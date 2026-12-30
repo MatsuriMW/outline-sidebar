@@ -798,10 +798,39 @@
         }
       }
 
-      let openGlobalOnBind = false;
+      let pendingHostBindView = null;
+      function applyPendingBindView() {
+        const req = pendingHostBindView;
+        if (!req) return false;
+        if (req.view !== 'global' && !state.conversationId) return false;
+        pendingHostBindView = null;
+        if (req.view === 'global') {
+          let scopeChanged = false;
+          if (req.scope === 'all' || req.scope === 'workspace') {
+            scopeChanged = state.globalScope !== req.scope;
+            state.globalScope = req.scope;
+            state.userChoseGlobalScope = true;
+          }
+          if (state.viewMode === 'global' && !state.drilledSessionId && scopeChanged) {
+            pendingGlobalAutoRefineOnEntry = false;
+            applyGlobalSnapshot({});
+            render();
+            void fetchGlobalOutline();
+          } else {
+            setViewMode('global');
+          }
+        } else if (req.view === 'board') {
+          setViewMode('board');
+        } else if (req.view === 'outline') {
+          setViewMode('tree');
+        }
+        return true;
+      }
       window.addEventListener('outline-host-bind', (e) => {
         const detail = (e && e.detail) || {};
-        if (detail.view === 'global') openGlobalOnBind = true;
+        if (detail.view === 'board' || detail.view === 'global' || detail.view === 'outline') {
+          pendingHostBindView = { view: detail.view, scope: detail.scope || '' };
+        }
         applyHostLocale(detail.locale, detail.localeExplicit);
         if (detail.initialPayload) {
           applyHostLocale(detail.initialPayload.hostLocale, detail.initialPayload.hostLocaleExplicit);
@@ -815,15 +844,10 @@
         const nextId = typeof detail.conversationId === 'string' ? detail.conversationId.trim() : '';
         if (nextId && (nextId !== state.conversationId || (detail.initialPayload && Array.isArray(detail.initialPayload.nodes)))) {
           applyBoundConversationId(nextId, detail.initialPayload);
-          if (openGlobalOnBind) {
-            openGlobalOnBind = false;
-            setViewMode('global');
-          }
+          applyPendingBindView();
           return;
         }
-        if (openGlobalOnBind && state.conversationId) {
-          openGlobalOnBind = false;
-          setViewMode('global');
+        if (applyPendingBindView()) {
           return;
         }
         if (!state.conversationId && isCodexHostWithPicker() && !Array.isArray(detail.threads)) {

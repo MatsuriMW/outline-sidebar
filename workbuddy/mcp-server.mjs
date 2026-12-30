@@ -101,11 +101,12 @@ export const TOOLS = [
     name: 'outline_open',
     title: 'Whiteboard',
     description:
-      'Open the Whiteboard right-hand panel for the active WorkBuddy session. Pass sessionId if known from SessionStart, otherwise omit.',
+      'Open the Whiteboard right-hand panel for the active WorkBuddy session. Use on /whiteboard, /outline, or once on the first substantive reply. Pass sessionId if known from SessionStart, otherwise omit.',
     inputSchema: {
       type: 'object',
       properties: {
-        view: { type: 'string', enum: ['global'] },
+        view: { type: 'string', enum: ['board', 'global', 'outline'] },
+        scope: { type: 'string', enum: ['workspace', 'all'] },
         sessionId: { type: 'string', description: SESSION_ID_DESC }
       }
     },
@@ -396,6 +397,8 @@ export async function handleRpcRequest(msg) {
     try {
       if (toolName === 'outline_open') {
         const sid = resolveOptionalSessionId(args, meta);
+        const openView = args.view === 'board' || args.view === 'global' || args.view === 'outline' ? args.view : '';
+        const openScope = openView === 'global' && (args.scope === 'all' || args.scope === 'workspace') ? args.scope : '';
         const locInfo = readWorkBuddyHostLocaleInfo();
         const hostLocale = locInfo.locale;
         const hostLocaleExplicit = locInfo.explicit;
@@ -424,7 +427,8 @@ export async function handleRpcRequest(msg) {
                 conversationId: sid,
                 hostLocale,
                 hostLocaleExplicit,
-                ...(args.view === 'global' ? { view: 'global' } : {}),
+                ...(openView ? { view: openView } : {}),
+                ...(openScope ? { scope: openScope } : {}),
                 outline,
                 sessions: [],
                 updateInfo,
@@ -444,7 +448,8 @@ export async function handleRpcRequest(msg) {
               ok: true,
               sessionId: '',
               conversationId: '',
-              ...(args.view === 'global' ? { view: 'global' } : {}),
+              ...(openView ? { view: openView } : {}),
+              ...(openScope ? { scope: openScope } : {}),
               hostLocale,
               hostLocaleExplicit,
               outline: null,
