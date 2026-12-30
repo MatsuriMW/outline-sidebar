@@ -433,7 +433,10 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
         : {}),
     });
     board.splitAvailable = Boolean(splitIds?.length);
-    if (split) board.splitFocusId = splitIds[0];
+    if (split) {
+      board.splitFocusId = splitIds[0];
+      board.splitMemberIds = splitIds;
+    }
     return {
       ok: true,
       value: {
@@ -750,6 +753,15 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     splitIds = ["g-3", "g-1"];
     await openWhiteboard("auto", "g-1");
     await waitFor(async () => (await splitRail()) === "gblk:g-3,gblk:g-1", "whiteboard follows split");
+    splitIds = ["g-1", "pending", "g-2"];
+    await waitFor(async () => evalJs(cdp, `document.querySelector('#sessionRail [data-block="gblk:g-1"] + button:disabled + [data-block="gblk:g-2"]') !== null &&
+      document.querySelector('.global-stat-badge')?.textContent.startsWith('3')`), "pending pane counts without a fabricated card");
+    await evalJs(cdp, "document.querySelector('.board-session-branches[data-board-drill-session=g-2]').click()");
+    await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('[data-g-cmd=exit-drill]'))"), "drill into split member");
+    splitIds = ["g-3", "g-1"];
+    await waitFor(async () => (await splitRail()) === "gblk:g-3,gblk:g-1" &&
+      await evalJs(cdp, "!document.querySelector('#sessionRail :disabled, [data-g-cmd=exit-drill], [data-board-drill-session=g-2]')"),
+      "removal while drilled clears stale detail and pending member");
     await openWhiteboard("single", "g-1");
     await waitFor(async () => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active') && document.querySelector('[data-board-card]'))"), "force single inside split");
     await openWhiteboard("outline", "g-1");

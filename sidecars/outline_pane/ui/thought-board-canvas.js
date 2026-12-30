@@ -1399,7 +1399,9 @@ window.__OUTLINE_BOARD__ = (function () {
         dom.topHud.style.display = 'none';
         if (dom.quickHud) dom.quickHud.style.display = 'none';
         dom.empty.style.display = 'flex';
-        dom.empty.textContent = lastBoardVm?.splitUnavailable ? l.raw.globalSplitUnavailable : isGlobal ? l.globalEmpty : (!lastIsBound ? l.emptyUnbound : l.emptyWait);
+        const globalEmpty = lastBoardVm?.splitMemberIds?.length && !lastBoardVm.globalStats?.totalSessions
+          ? l.raw.syncedEmpty : l.globalEmpty;
+        dom.empty.textContent = lastBoardVm?.splitUnavailable ? l.raw.globalSplitUnavailable : isGlobal ? globalEmpty : (!lastIsBound ? l.emptyUnbound : l.emptyWait);
         lastTicks = [];
         selectedCardId = null;
         focusedTickIdx = -1;
