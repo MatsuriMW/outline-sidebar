@@ -12,7 +12,7 @@ In **Codex** and **Antigravity**, expand **Agents** to see who is working, who n
 
 Look for **Whiteboard** in your client. The plugin ID `outline-sidebar`, saved sessions, and `/outline` commands stay the same. Some screenshots show the previous name.
 
-Available for **Google Antigravity (`v1.14.0`)**, **OpenAI Codex Desktop (`v1.11.0`)**, **WorkBuddy Desktop (`v1.10.0`)**, and **DeepSeek Harness (`v1.17.0`)**.
+Available for **Google Antigravity (`v1.14.0`)**, **OpenAI Codex Desktop (`v1.11.1`)**, **WorkBuddy Desktop (`v1.10.1`)**, and **DeepSeek Harness (`v1.17.0`)**.
 
 ## Contents
 
@@ -42,8 +42,8 @@ All four active clients share the same 3-level cognitive outline, read-only Thou
 | Client | Version | Host-Specific Capabilities | Jump |
 |---|---|---|---|
 | **Google Antigravity** | `v1.14.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`, defaulting to Today) with drill-in/return, Global Refine & Judgment evolution card, global-board double-click direct chat jump | [Install](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.11.0` | MCP Apps sidebar, manual or optional hook-based automatic session binding, active session discovery & Global Refine, right-pane drill-in/return, subagent branch tree & choice-decision extraction | [Install](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.10.0` | Native right-panel tab, automatic active-session binding, active session discovery & Global Refine, right-pane drill-in/return, native composer quote pills & choice-decision extraction | [Install](#workbuddy-desktop) |
+| **OpenAI Codex Desktop** | `v1.11.1` | MCP Apps sidebar, manual or optional hook-based automatic session binding, active session discovery & Global Refine, right-pane drill-in/return, subagent branch tree & choice-decision extraction | [Install](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.10.1` | Native right-panel tab, automatic active-session binding, active session discovery & Global Refine, right-pane drill-in/return, native composer quote pills & choice-decision extraction | [Install](#workbuddy-desktop) |
 | **DeepSeek Harness** | `v1.17.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, live session global discovery & Global Refine, right-pane drill-in/return, double-click scroll & highlight in chat | [Install](#deepseek-harness) |
 
 The legacy **Claude Code** edition (`v0.15.0`) is archived in a collapsed section at the bottom of this page.
@@ -209,8 +209,8 @@ Follow these steps:
 **Manual downloads:**
 
 - **Google Antigravity (`v1.14.0`)**: [`outline-sidebar-antigravity-v1.14.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.14.0.zip)
-- **OpenAI Codex Desktop (`v1.11.0`)**: [`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip)
-- **WorkBuddy Desktop (`v1.10.0`)**: [`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip)
+- **OpenAI Codex Desktop (`v1.11.1`)**: [`outline-sidebar-codex-v1.11.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.1.zip)
+- **WorkBuddy Desktop (`v1.10.1`)**: [`outline-sidebar-workbuddy-v1.10.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.1.zip)
 - **DeepSeek Harness (`v1.17.0`)**: [`dsh-plugin-outline-sidebar-1.17.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.17.0.tgz)
 - [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.14.0)
 
@@ -248,7 +248,7 @@ Restart **Codex Desktop** once if it was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.11.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.11.1.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` auto-binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -278,7 +278,7 @@ Please install the WorkBuddy edition of Whiteboard Sidebar (https://github.com/M
 3. Report the installed version, remind me to restart WorkBuddy Desktop once, and explain how to open the panel.
 ```
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.10.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.10.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.10.1.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration: `npm run sync:workbuddy -- --mcp-direct`

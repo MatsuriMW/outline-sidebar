@@ -1,6 +1,6 @@
 {
   "name": "outline-sidebar",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Follow decisions and subagent progress in a three-level outline and a read-only whiteboard beside each Codex thread.",
   "author": {
     "name": "MatsuriMW",
