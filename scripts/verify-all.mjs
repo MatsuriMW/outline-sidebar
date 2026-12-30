@@ -81,6 +81,18 @@ assert(
   'rules/outline-sync.md specifies zero-tool fast open for bare /outline'
 );
 
+const whiteboardSkill = fs.readFileSync(path.join(ROOT, 'skills/whiteboard/SKILL.md'), 'utf8');
+assert.match(whiteboardSkill, /^---\r?\nname:\s*whiteboard\r?\n/);
+assert.match(whiteboardSkill, /do \*\*not\*\* call any `outline_\*` MCP tool/i);
+assert(outlineRuleMd.includes('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=auto)'));
+for (const [command, query] of [
+  ['', 'auto'], [' single', 'single'], [' split', 'split'], [' global', 'global&scope=all'], [' outline', 'outline']
+]) {
+  const row = whiteboardSkill.split(/\r?\n/).find(line => line.startsWith('| `/whiteboard' + command + '`'));
+  assert(row?.endsWith('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=' + query + ') |'), command || 'auto');
+}
+for (const action of ['text', 'export', 'regroup', 'clear']) assert(whiteboardSkill.includes('/whiteboard ' + action));
+
 const sidecarJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/sidecar.json'), 'utf8')
 );
@@ -114,7 +126,7 @@ for (const instructions of [skillMd, outlineRuleMd]) {
   assert(instructions.includes('[Whiteboard](sidecar://outline-sidebar/outline_pane/?view=global)'));
   assert(!instructions.includes('sidecar://outline-sidebar/outline_pane/board'));
 }
-assert(sidecarAppCtrl.includes("searchParams.get('view') === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
+assert(sidecarAppCtrl.includes("requestedView === 'global'") && sidecarAppCtrl.includes("setViewMode('global', { skipRender: true })"));
 const sidecarApp = `${sidecarHostBridge}\n${sidecarGlobalBar}\n${sidecarAppCtrl}\n${sidecarTreeRenderer}`;
 for (const [label, text] of [
   ['index.html', sidecarHtml],
@@ -981,6 +993,16 @@ const slashWithEvidence = [
 ].join('\n');
 const slashEvNodes = buildNodesFromMessages(parseAntigravityTranscript(slashWithEvidence, []), []);
 assert.equal(slashEvNodes.length, 1, 'Bare /outline turn with real file/command evidence is retained');
+const whiteboardNodes = transcript => buildNodesFromMessages(parseAntigravityTranscript(transcript, []), []);
+for (const command of ['/whiteboard', '/whiteboard open', '/whiteboard single', '/whiteboard split', '/whiteboard global', '/whiteboard outline', '/outline-sidebar:whiteboard']) {
+  const transcript = slashFilterTranscript.replaceAll('>/outline<', '>' + command + '<');
+  assert.deepEqual(whiteboardNodes(transcript).map(n => n.title), slashNodes.map(n => n.title), command);
+}
+for (const command of ['/whiteboard text', '/whiteboard export', '/whiteboard regroup', '/whiteboard clear', '/whiteboard split and explain']) {
+  assert.equal(whiteboardNodes(slashFilterTranscript.replace('/outline export', command))[2].title, command);
+}
+assert.equal(whiteboardNodes(slashWithEvidence.replace('/outline', '/whiteboard')).length, 1);
+assert.equal(buildNodesFromMessages([{ role: 'user', content: '/whiteboard' }]).length, 1, 'Other hosts keep their own /whiteboard turns');
 
 // Refine with rewritten titles + sourceTurns on conv-agy-ev (which has touchedFiles, commands, verifiedByCommand, subagent)
 const pinBeforeRef = sidecarMod.handleOutlineAction({
@@ -1173,6 +1195,7 @@ assert.equal(agyTailAfter.pinned, true, 'AGY live tail update preserves pinned f
   assert.equal(get({ ...query, sinceSig: first.globalSig }).body.unchanged, true);
   assert.equal(get({ scope: 'split' }).status, 400);
   assert.equal(get({ ...query, conversationId: outside }).status, 400);
+  assert.equal(sidecarMod.handleOutlineGet({ conversationId: outside, checkSplit: '1' }).body.splitAvailable, false, 'An unrelated split must not redirect /whiteboard');
   const sidebar = { surface: 'sidebar-board', scope: 'all', preferSplit: '1', forceSync: true };
   assert.deepEqual(sources(get(sidebar).body.value), [b, a]);
   layout([b, a], a);

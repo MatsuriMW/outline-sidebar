@@ -310,7 +310,7 @@ dsh web
 <a id="open-antigravity"></a>
 #### Google Antigravity
 
-- The first reply in a new conversation includes a link to open the right panel. Run `/outline` anytime to open it, or `/outline global` to open the Global board straight inside the panel.
+- The first reply includes a panel link. Run `/whiteboard` to open the current split or single conversation board.
 - Also available under **Extensions → Whiteboard** in the right panel (right-click the tab → **Pin Tab** to keep it visible).
 - For a fullscreen cross-session canvas, open **Whiteboard** (`/board`) from Antigravity's left sidebar with drill-in/return to single-session boards.
 
@@ -372,6 +372,21 @@ dsh web
 
 ### Slash Commands
 
+Run `/whiteboard` in Antigravity to open the right pane. If the current conversation belongs to a split, the board shows that group in pane order. Otherwise it opens the current conversation’s board, even in a narrow window.
+
+| Command | Action |
+| --- | --- |
+| `/whiteboard single` | Show only the current conversation’s board |
+| `/whiteboard split` | Show only the current split, or an empty view if the group cannot be identified |
+| `/whiteboard global` | Show today’s sessions across all workspaces |
+| `/whiteboard outline` | Open the current conversation’s outline |
+| `/whiteboard text` | Print the outline in chat |
+| `/whiteboard export [path]` | Export Markdown to a file or display it in chat if no path is given |
+| `/whiteboard regroup` | Group topics up to three levels deep |
+| `/whiteboard clear` | Clear the current conversation’s outline |
+
+Text, export, regroup and clear apply only to the conversation where you ran the command, even in a split. Existing `/outline` commands still work.
+
 - `/outline`: open the right-hand Whiteboard panel (also prints Markdown on DeepSeek Harness).
 - `/outline global`: open the Global board with the persistent left session navigation rail inside the panel (select a session to focus its block; numbered tooltips on narrow panes; stays available after switching back to Outline; collapse with `‹`).
 - `/outline export [filepath]`: export the current filtered view as Markdown.
@@ -382,7 +397,7 @@ dsh web
 
 | Feature | Google Antigravity | OpenAI Codex Desktop | WorkBuddy Desktop | DeepSeek Harness |
 |---|---|---|---|---|
-| **How to open** | First-reply link / `/outline` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
+| **How to open** | First-reply link / `/whiteboard` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
 | **Session binding** | Automatic | Manual picker or optional hook | Automatic (click title to switch) | Automatic |
 | **Double-click jump** | Expand details + copy snippet for find | Expand details + copy snippet for find | Expand details + copy snippet for find | Scroll chat directly to message with highlight |
 | **Quote behavior** | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft & clipboard, no auto-send |

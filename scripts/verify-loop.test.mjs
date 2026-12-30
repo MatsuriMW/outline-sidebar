@@ -100,8 +100,10 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   assert.equal(contractPlan.flags.codexSyncRecommended, true);
   assert.equal(contractPlan.flags.workbuddySyncRecommended, true);
 
-  const agyCliFastPlan = planVerification({ changedFiles: ["rules/outline-sync.md"], mode: "fast", hasAgyCli: true });
-  assert.deepEqual(stepIds(agyCliFastPlan), ["lint-arch", "test-lint-arch", "verify-all", "agy-plugin-validate"]);
+  for (const file of ["rules/outline-sync.md", "skills/whiteboard/SKILL.md"]) {
+    const agyCliFastPlan = planVerification({ changedFiles: [file], mode: "fast", hasAgyCli: true });
+    assert.deepEqual(stepIds(agyCliFastPlan), ["lint-arch", "test-lint-arch", "verify-all", "agy-plugin-validate"]);
+  }
 
   const agyCliDocsPlan = planVerification({ changedFiles: ["README.md"], mode: "fast", hasAgyCli: true });
   assert.ok(!stepIds(agyCliDocsPlan).includes("agy-plugin-validate"));

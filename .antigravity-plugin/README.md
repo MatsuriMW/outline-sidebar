@@ -67,15 +67,23 @@ agy plugin list
 
 ### 怎么使用
 
-- **打开右侧栏**：新对话首次回复末尾自动附带打开链接；随时输入 `/outline` 打开（建议右键标签页选择 **Pin Tab** 常驻）。
-- **打开全局白板**：输入 `/outline global` 直接在右侧栏打开全局白板并显示左侧常驻会话导航栏（点击定位区块，窄屏折为带提示编号按钮，点 `‹` 收起）；或从左侧导航栏打开全屏 **Whiteboard**（`/board`）。
+在 Antigravity 输入 `/whiteboard` 打开右侧栏。当前会话属于应用内分屏时，白板按窗格顺序展示这组会话。否则直接打开当前会话的白板，窄窗口也一样。
+
+| 命令 | 用途 |
+| --- | --- |
+| `/whiteboard single` | 只看当前会话的白板 |
+| `/whiteboard split` | 只看当前分屏，无法确认分屏时显示空状态 |
+| `/whiteboard global` | 查看所有工作区的今日会话 |
+| `/whiteboard outline` | 打开当前会话的目录 |
+| `/whiteboard text` | 在对话里显示当前大纲 |
+| `/whiteboard export [路径]` | 导出 Markdown，省略路径时直接显示 |
+| `/whiteboard regroup` | 按话题重新分组，最多三层 |
+| `/whiteboard clear` | 清空当前会话的大纲 |
+
+即使在分屏中，文本、导出、重排和清空也只针对发出命令的会话。原有 `/outline` 系列命令继续可用。
+
+- 新对话首次回复附带打开链接。右键标签页选择 **Pin Tab** 可常驻。也可从左侧导航栏打开全屏 **Whiteboard**（`/board`）。
 - **双击定位原文**：双击普通条目或话题标题展开详情并复制定位片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴定位；双击分支直接打开子会话。
-- **斜杠命令**：
-  - `/outline`：打开或刷新当前会话右侧栏。
-  - `/outline global`：直接打开全局白板并在面板左侧展开常驻会话导航栏。
-  - `/outline export [文件路径]`：将当前筛选视图导出为 Markdown。
-  - `/outline regroup`：按话题重新整理父子层级（最多 3 层）。
-  - `/outline clear`：清空当前会话的大纲记录。
 
 ### 隐私与安全
 
@@ -131,15 +139,23 @@ agy plugin list
 
 ### How to Use
 
-- **Open the right panel**: new conversations include a link in the first reply; run `/outline` anytime (right-click the tab → **Pin Tab** to keep it visible).
-- **Open the Global board**: run `/outline global` to open the Global board inside the panel with its persistent left session rail (numbered tooltips on narrow panes, collapsible via `‹`), or open the fullscreen **Whiteboard** (`/board`) from Antigravity's left sidebar.
+Run `/whiteboard` in Antigravity to open the right pane. If the current conversation belongs to a split, the board shows that group in pane order. Otherwise it opens the current conversation’s board, even in a narrow window.
+
+| Command | Action |
+| --- | --- |
+| `/whiteboard single` | Show only the current conversation’s board |
+| `/whiteboard split` | Show only the current split, or an empty view if the group cannot be identified |
+| `/whiteboard global` | Show today’s sessions across all workspaces |
+| `/whiteboard outline` | Open the current conversation’s outline |
+| `/whiteboard text` | Print the outline in chat |
+| `/whiteboard export [path]` | Export Markdown to a file or display it in chat if no path is given |
+| `/whiteboard regroup` | Group topics up to three levels deep |
+| `/whiteboard clear` | Clear the current conversation’s outline |
+
+Text, export, regroup and clear apply only to the conversation where you ran the command, even in a split. Existing `/outline` commands still work.
+
+- The first reply includes a link to the panel. Right-click its tab and choose **Pin Tab** to keep it open. The left sidebar opens the fullscreen **Whiteboard** (`/board`).
 - **Double-click lookup**: double-clicking a regular row or topic expands details and copies a snippet for `Ctrl+F` (`Cmd+F` on macOS) in chat; double-clicking a branch opens the child session directly.
-- **Slash commands**:
-  - `/outline`: open or refresh the Whiteboard panel for the current conversation.
-  - `/outline global`: open the Global board with the persistent left session rail inside the panel.
-  - `/outline export [filepath]`: export the current filtered view as Markdown.
-  - `/outline regroup`: reorganize parent-child topic grouping (up to 3 levels).
-  - `/outline clear`: clear the outline for the current conversation.
 
 ### Privacy and Safety
 

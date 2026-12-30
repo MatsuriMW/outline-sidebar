@@ -20,6 +20,7 @@ const SYNC_MAP = [
   ['assets/logo.svg', 'assets/logo.svg'],
   ['rules/outline-sync.md', 'rules/outline-sync.md'],
   ['skills/outline/SKILL.md', 'skills/outline/SKILL.md'],
+  ['skills/whiteboard/SKILL.md', 'skills/whiteboard/SKILL.md'],
   ['lib/fs-utils.mjs', 'lib/fs-utils.mjs'],
   ['lib/evidence.mjs', 'lib/evidence.mjs'],
   ['lib/status.mjs', 'lib/status.mjs'],

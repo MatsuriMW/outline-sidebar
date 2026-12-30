@@ -308,7 +308,7 @@ dsh web
 <a id="open-antigravity"></a>
 #### Google Antigravity
 
-- 新对话首次回复末尾自动附带打开链接；随时输入 `/outline` 打开右侧栏，或输入 `/outline global` 直接在右侧栏打开全局白板。
+- 新对话首次回复末尾附带侧栏链接。输入 `/whiteboard` 自动打开当前分屏或单会话白板。
 - 也可在右侧栏 **扩展插件 → Whiteboard** 中进入（建议右键标签页 **Pin Tab** 常驻）。
 - 需要全屏跨会话视角时，从左侧导航栏打开 **Whiteboard**（`/board`），点击会话钻入单会话白板并一键返回。
 
@@ -370,6 +370,21 @@ dsh web
 
 ### 斜杠命令
 
+在 Antigravity 输入 `/whiteboard` 打开右侧栏。当前会话属于应用内分屏时，白板按窗格顺序展示这组会话。否则直接打开当前会话的白板，窄窗口也一样。
+
+| 命令 | 用途 |
+| --- | --- |
+| `/whiteboard single` | 只看当前会话的白板 |
+| `/whiteboard split` | 只看当前分屏，无法确认分屏时显示空状态 |
+| `/whiteboard global` | 查看所有工作区的今日会话 |
+| `/whiteboard outline` | 打开当前会话的目录 |
+| `/whiteboard text` | 在对话里显示当前大纲 |
+| `/whiteboard export [路径]` | 导出 Markdown，省略路径时直接显示 |
+| `/whiteboard regroup` | 按话题重新分组，最多三层 |
+| `/whiteboard clear` | 清空当前会话的大纲 |
+
+即使在分屏中，文本、导出、重排和清空也只针对发出命令的会话。原有 `/outline` 系列命令继续可用。
+
 - `/outline`：打开当前会话右侧栏（DeepSeek Harness 上同时输出 Markdown 文本）。
 - `/outline global`：直接打开全局白板并在面板左侧展开常驻会话导航栏（点击定位到对应会话区块，窄屏折叠为带提示的编号按钮，切回目录后仍可用，点 `‹` 收起）。
 - `/outline export [路径]`：按当前筛选导出为 Markdown。
@@ -380,7 +395,7 @@ dsh web
 
 | 对比项 | Google Antigravity | OpenAI Codex Desktop | WorkBuddy Desktop | DeepSeek Harness |
 |---|---|---|---|---|
-| **打开入口** | 首次回复链接 / `/outline` / 左侧栏 `Whiteboard`（`/board`） | 右侧新标签页 / `/outline` | 对话内卡片 / 新标签页 / `/outline` | 顶栏开关 / 右侧栏 / `/outline` |
+| **打开入口** | 首次回复链接 / `/whiteboard` / 左侧栏 `Whiteboard`（`/board`） | 右侧新标签页 / `/outline` | 对话内卡片 / 新标签页 / `/outline` | 顶栏开关 / 右侧栏 / `/outline` |
 | **会话绑定** | 自动绑定 | 手动选择或可选钩子自动绑定 | 自动绑定（点标题可切换） | 自动绑定 |
 | **双击定位原文** | 展开详情并复制片段配合查找 | 展开详情并复制片段配合查找 | 展开详情并复制片段配合查找 | 直接滚动聊天区到原消息并高亮 |
 | **引用通道** | 剪贴板或上下文，不自动发送 | 剪贴板或上下文，不自动发送 | 原生输入框引用标签，不自动发送 | 输入框草稿和剪贴板，不自动发送 |

@@ -204,6 +204,8 @@
         window.__OUTLINE_SIDECAR_SURFACE__ === 'sidebar-board' ||
         (typeof location !== 'undefined' && (location.pathname === '/board' || location.pathname === '/board/')) ||
         searchParams.get('surface') === 'sidebar-board';
+      const requestedView = IS_SIDEBAR_BOARD || isCodexHostWithPicker() ? '' : searchParams.get('view');
+      const hasFixedView = IS_SIDEBAR_BOARD || requestedView === 'single' || requestedView === 'outline';
 
       function getCurrentConvId() {
         return (
@@ -355,6 +357,8 @@
       }
 
       function detectDefaultViewMode() {
+        if (requestedView === 'auto' || requestedView === 'single') return 'board';
+        if (requestedView === 'outline') return 'tree';
         try {
           const eng = window.__OUTLINE_BOARD_LAYOUT__;
           if (!eng || typeof eng.isHostFullscreenLike !== 'function') return 'tree';
@@ -397,7 +401,7 @@
         board: null,
         lastLiveTurn: null,
         viewMode: IS_SIDEBAR_BOARD ? 'global' : detectDefaultViewMode(),
-        userChoseViewMode: IS_SIDEBAR_BOARD,
+        userChoseViewMode: hasFixedView,
         drilledSessionId: '',
         pendingBranchSession: '',
         homeConversationId: '',
@@ -723,7 +727,7 @@
           state.viewMode = IS_SIDEBAR_BOARD
             ? (state.drilledSessionId === cleanId ? 'board' : 'global')
             : (nextViewMode || detectDefaultViewMode());
-          state.userChoseViewMode = IS_SIDEBAR_BOARD || Boolean(nextViewMode);
+          state.userChoseViewMode = hasFixedView || Boolean(nextViewMode);
           stopRefineMonitors();
           state.refining = false;
           state.refineStartedAt = 0;
@@ -3674,7 +3678,13 @@
         if (document.visibilityState === 'visible') void enterGlobalView({ triggerAutoRefine: true });
         else wasHiddenInGlobalBoard = true;
       } else if (state.conversationId) {
-        if (searchParams.get('view') === 'global') setViewMode('global', { skipRender: true });
+        if (requestedView === 'split' || requestedView === 'global') {
+          if (requestedView === 'split' || searchParams.get('scope') === 'all') {
+            state.globalScope = requestedView === 'split' ? 'split' : 'all';
+            state.userChoseGlobalScope = true;
+          }
+          setViewMode('global', { skipRender: true });
+        }
         loadBoundOutline();
       } else {
         render();

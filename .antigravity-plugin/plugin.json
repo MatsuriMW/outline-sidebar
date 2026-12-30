@@ -6,9 +6,9 @@
   "description": "Trace decisions, subagents and Swarm tasks in a three-level outline and a read-only whiteboard.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Open Whiteboard for this conversation",
-    "Export our current conversation outline and settled conclusions to Markdown",
-    "Regroup the current conversation outline by topic"
+    "/whiteboard",
+    "/whiteboard global",
+    "/whiteboard export"
   ],
   "author": {
     "name": "MatsuriMW",
