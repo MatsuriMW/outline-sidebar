@@ -4,21 +4,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLruCache } from '../lib/fs-utils.mjs';
 import { createPanelHtmlAssembler } from '../lib/panel-assembler.mjs';
 import { createUpdateChecker, handleUpdateAction } from '../lib/update-checker.mjs';
-import { buildGlobalScopeKey } from '../lib/global-board-core.mjs';
-import {
-  buildHostGlobalOutlineResponse,
-  clearPersistedGlobalCache,
-  createCodexGlobalDiscovery,
-  resolveGitRepoRoot,
-  writeGlobalBoardTitle
-} from '../lib/global-discovery.mjs';
-import {
-  clearCachedGlobalSynthesis,
-  createGlobalSynthesisCoordinator
-} from '../lib/global-synthesis.mjs';
+import { createCodexGlobalDiscovery } from '../lib/global-discovery.mjs';
+import { createGlobalBoardService, writeGlobalBoardTitle } from '../lib/global-board-service.mjs';
 import { handleBoardExportAction } from '../lib/board-export-io.mjs';
 import {
   buildCoreOutlineTools,
@@ -71,8 +60,7 @@ const THREAD_ID_DESC =
 
 let cachedCodexGlobalDiscover = null;
 let cachedCodexGlobalDirs = '';
-const codexGlobalPayloadCache = createLruCache(16);
-const codexGlobalSynthCoordinator = createGlobalSynthesisCoordinator();
+const globalBoard = createGlobalBoardService('codex');
 
 function getCodexGlobalDiscover() {
   const storeDir = getCodexStoreDir();
@@ -80,7 +68,7 @@ function getCodexGlobalDiscover() {
   const sig = `${storeDir}|${codexHome}`;
   if (!cachedCodexGlobalDiscover || cachedCodexGlobalDirs !== sig) {
     cachedCodexGlobalDirs = sig;
-    codexGlobalPayloadCache.clear();
+    globalBoard.invalidate();
     cachedCodexGlobalDiscover = createCodexGlobalDiscovery({
       storeDir,
       listThreads: listRecentCodexThreads,
@@ -99,20 +87,13 @@ function resolveCodexGlobalContext(args = {}, meta = null) {
       ws = loadCodexSessionReadOnly(curTid).workspace || '';
     } catch {}
   }
-  return { curTid, ws };
-}
-
-function getCodexGlobalOutlinePayload(args = {}, meta = null) {
-  const { curTid, ws } = resolveCodexGlobalContext(args, meta);
-  return buildHostGlobalOutlineResponse({
-    host: 'codex',
+  return {
     storeDir: getCodexStoreDir(),
     discover: getCodexGlobalDiscover(),
     currentSessionId: curTid,
     workspace: ws,
-    query: args,
-    payloadCache: codexGlobalPayloadCache
-  });
+    query: args
+  };
 }
 
 export const TOOLS = [
@@ -513,36 +494,15 @@ export async function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_panel_global_get') {
-        return { jsonrpc: '2.0', id, result: jsonToolResult(getCodexGlobalOutlinePayload(args, meta)) };
+        return { jsonrpc: '2.0', id, result: jsonToolResult(globalBoard.read(resolveCodexGlobalContext(args, meta))) };
       }
 
       if (toolName === 'outline_panel_global_action') {
-        const action = String(args.action || '');
-        const storeDir = getCodexStoreDir();
-        if (action === 'clear_synthesis') {
-          const { ws } = resolveCodexGlobalContext(args, meta);
-          const scopeKey = buildGlobalScopeKey({
-            scope: args.scope,
-            timeWindow: args.timeWindow,
-            currentWorkspaceRoot: ws ? resolveGitRepoRoot(ws) : ''
-          });
-          clearCachedGlobalSynthesis(storeDir, scopeKey);
-          codexGlobalPayloadCache.clear();
-          return { jsonrpc: '2.0', id, result: jsonToolResult(getCodexGlobalOutlinePayload(args, meta)) };
-        }
-        if (action === 'synthesize') {
-          const cur = getCodexGlobalOutlinePayload({ ...args, filter: 'all', forceSync: true }, meta);
-          const vm = cur && cur.value && cur.value.board;
-          const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
-          await codexGlobalSynthCoordinator.runScoped(resolvedScopeKey, () =>
-            synthesizeCodexGlobalSessions(vm, { storeDir, scopeKey: resolvedScopeKey }).then((res) => {
-              codexGlobalPayloadCache.clear();
-              return res;
-            })
-          );
-          return { jsonrpc: '2.0', id, result: jsonToolResult(getCodexGlobalOutlinePayload(args, meta)) };
-        }
-        throw new Error(`Unknown global action: ${action}`);
+        const payload = await globalBoard.act({
+          ...resolveCodexGlobalContext(args, meta),
+          synthesize: synthesizeCodexGlobalSessions
+        });
+        return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };
       }
 
       if (toolName === 'outline_panel_get') {
@@ -603,8 +563,7 @@ export async function handleRpcRequest(msg) {
         if (action === 'rename' && args.target === 'global_board') {
           const scopeKey = String(args.scopeKey || '').trim() || 'default';
           const title = writeGlobalBoardTitle(getCodexStoreDir(), scopeKey, args.title);
-          clearPersistedGlobalCache();
-          codexGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: { scopeKey, title } }) };
         }
         if (action === 'open_file') {
@@ -631,8 +590,7 @@ export async function handleRpcRequest(msg) {
           const payload = nodeId
             ? renameCodexNodeTitle(tid, nodeId, args.title)
             : renameCodexSessionTitle(tid, args.title);
-          clearPersistedGlobalCache();
-          codexGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
         }
         if (action === 'backfill') {
@@ -648,7 +606,7 @@ export async function handleRpcRequest(msg) {
         }
         if (action === 'clear') {
           const cleared = clearCodexOutlineSession(tid);
-          codexGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: cleared }) };
         }
         if (action === 'refine_apply') {
@@ -660,7 +618,7 @@ export async function handleRpcRequest(msg) {
             opts.flow = args.flow;
           }
           const applied = refineCodexOutline(tid, args.topics, opts);
-          codexGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: applied }) };
         }
         if (action === 'auto_refine_control') {
@@ -668,7 +626,7 @@ export async function handleRpcRequest(msg) {
         }
         if (action === 'refine') {
           const payload = await refineCodexSessionWithLightweightModel(tid, { forceFull: Boolean(args.forceFull), auto: args.auto });
-          codexGlobalPayloadCache.clear();
+          globalBoard.invalidate();
           return { jsonrpc: '2.0', id, result: jsonToolResult({ ok: true, value: payload }) };
         }
         throw new Error(`Unknown action: ${action}`);

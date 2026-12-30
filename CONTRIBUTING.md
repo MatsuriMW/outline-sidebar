@@ -7,6 +7,7 @@ Thanks for contributing! This guide summarizes the repository layout, public arc
 - **Shared pure-ESM core**: All modules under `lib/` (with zero-import HTML-inlined modules under `lib/browser/`), enforced automatically by `scripts/lint-arch.mjs` with zero manual exclusion lists.
 - **Zero runtime dependencies & zero build steps**: Active modules use pure ESM JavaScript (`"type": "module"`) targeting Node.js 18+ (Antigravity / WorkBuddy) / 20+ (DeepSeek Harness) / 22+ (Codex Desktop).
 - **Four active hosts**: DeepSeek Harness (`dsh/`), Google Antigravity (`agy/`, `sidecars/outline_pane/`), OpenAI Codex Desktop (`codex/`), and WorkBuddy Desktop (`workbuddy/`).
+- **Global whiteboard**: Host adapters bind the active session and supply the model callback. Only `agy/agy-split-layout.mjs` reads Antigravity's layout. In `lib/`, `global-discovery.mjs` finds and syncs candidates, `global-board-core.mjs` builds the view model, `global-board-service.mjs` handles conditional reads, titles and actions, and `global-synthesis.mjs` persists synthesis by scope. A split's membership identifies its scope. Focus and pane order affect the response signature.
 - **Repository tooling & verification**: `scripts/` holds only repo-level verification, lint, and fuzz suites.
 - **Frozen legacy files**: Claude Code v0.15.0 files (`.claude-plugin/`, `hooks/`, `fonts/`, `tools/`, `tests/`, `types/`, `tsconfig.json`) are retained for compatibility only. Do not add new features there; keep `scripts/verify-all.mjs` Part A passing.
 
