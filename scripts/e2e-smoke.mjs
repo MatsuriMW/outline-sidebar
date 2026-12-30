@@ -725,6 +725,12 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     assert.equal(await evalJs(cdp, `document.querySelector('${reportGroup} .board-report').textContent`), "● 1");
     await evalJs(cdp, `document.querySelector('${workerGroup}').click()`);
     assert.equal(await evalJs(cdp, "document.querySelector('[data-board-card=agent-c]') === null"), true);
+    await evalJs(cdp, "document.querySelector('[data-board-fold-block]').click()");
+    assert.equal(await evalJs(cdp, `document.querySelector('${workerGroup}') === null`), true);
+    await evalJs(cdp, "document.querySelector('[data-board-cmd=focus-attention]').click()");
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('[data-board-card=agent-c].is-selected'))"), true,
+      "one attention click should reveal and select a worker behind both a folded block and a folded branch");
+    await evalJs(cdp, `document.querySelector('${workerGroup}').click()`);
     await evalJs(cdp, `document.querySelector('${workerGroup}').click(); document.querySelector('[data-board-card=agent-c]').click()`);
     assert.match(await evalJs(cdp, "document.querySelector('.board-inspector').innerText"), /等待确认数据范围/);
     await evalJs(cdp, `document.querySelector('${reportGroup}').click(); document.querySelector('[data-board-card=agent-a]').click()`);

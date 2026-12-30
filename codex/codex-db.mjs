@@ -10,6 +10,7 @@ import {
   unwrapShellCommand
 } from '../lib/outline-core.mjs';
 import {
+  normalizeCodexAgentStatus,
   parseCodexRolloutJsonlWithSignals,
   parseCodexThreadItemsWithSignals
 } from '../lib/parsers/codex-transcript.mjs';
@@ -1112,16 +1113,6 @@ function readChildDetailsFromHistDb(histDb, child) {
   }
 
   return { conclusion, mtimeMs, latestTurnStatus, touchedFiles, verifiedByCommand };
-}
-
-export function normalizeCodexAgentStatus(rawStatus, hasConclusion) {
-  const s = String(rawStatus || '').trim().toLowerCase();
-  if (/error|fail/.test(s)) return 'error';
-  if (/kill|cancel|abort|shutdown/.test(s)) return 'killed';
-  if (/wait|idle|pause|interrupt/.test(s)) return 'waiting';
-  if (/complete|done|finish|closed|resolved/.test(s)) return 'done';
-  if (/run|active|work|open|pending|start|in_?progress/.test(s)) return 'running';
-  return hasConclusion ? 'done' : 'running';
 }
 
 export function readCodexChildThreads(threadId, opts = {}) {

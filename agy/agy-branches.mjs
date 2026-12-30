@@ -323,6 +323,7 @@ function parseBoardStats(boardPath) {
     if (agent && agent !== 'coordinator') {
       const m = ensure(agent);
       m.postCount += 1;
+      m.awaitingReport = false;
       if (Number.isFinite(ts) && ts > 0) {
         if (!m.firstPostTime || ts < m.firstPostTime) m.firstPostTime = ts;
         if (ts > m.lastPostTime) m.lastPostTime = ts;
@@ -333,13 +334,19 @@ function parseBoardStats(boardPath) {
       }
     }
 
-    // Capture first @mention brief for targeted worker
+    // Only an explicit brief starts a new assignment. Ordinary mentions can refer to other workers.
     const mentions = postText.match(/@([a-z0-9_-]+)/gi) || [];
     for (const rawM of mentions) {
       const target = rawM.slice(1).toLowerCase();
       if (!target || target === 'all' || target === 'coordinator' || target === agent.toLowerCase()) continue;
       const m = ensure(target);
-      if (!m.brief && postText) {
+      if (obj.kind === 'brief' && postText.startsWith(rawM)) {
+        m.brief = cleanSnippet(postText, 260);
+        m.hasDonePost = false;
+        m.lastReport = '';
+        m.lastPostTime = 0;
+        m.awaitingReport = true;
+      } else if (!m.brief && postText) {
         m.brief = cleanSnippet(postText, 260);
       }
       if (!m.firstPostTime && Number.isFinite(ts) && ts > 0) {
@@ -467,6 +474,10 @@ export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
       status = 'needok';
     } else if (childSignals.gateStatus === 'error') {
       status = 'error';
+    } else if (bStat.hasDonePost && (!tail.exists || tail.status === 'waiting' || tail.status === 'done')) {
+      status = 'done';
+    } else if (bStat.awaitingReport && tail.status !== 'error') {
+      status = 'running';
     } else if (tail.exists) {
       status = tail.status === 'done' ? 'waiting' : tail.status;
     } else {
@@ -475,7 +486,7 @@ export function readSwarmData(conversationId, brainDir, workspaceRoots = []) {
 
     const wm = typeof info.workspace_mode === 'string' ? info.workspace_mode.trim() : '';
     const workspace = wm && wm !== 'inherit' ? wm : '';
-    const conclusion = bStat.lastReport || tail.lastReply || '';
+    const conclusion = bStat.awaitingReport ? '' : bStat.lastReport || tail.lastReply || '';
     const wakeupAt = bStat.lastPostTime || tail.mtimeMs || 0;
     const unreadWakeup = Boolean(conclusion && (bStat.hasDonePost || status === 'done' || status === 'waiting'));
 

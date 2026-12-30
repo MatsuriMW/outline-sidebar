@@ -717,32 +717,26 @@ window.__OUTLINE_BOARD__ = (function () {
       focusedTickIdx = idx;
     }
 
+    function revealFocusTarget(blockId, cardId) {
+      // A folded block has no pills or branch clusters in the layout.
+      if (blockId && collapsedBlockIds.delete(blockId)) renderCanvas({ forceFit: false });
+      if (!cardId || !lastLayout || lastLayout.cardMap[cardId]) return;
+      const hit = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(cardId))
+        || (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === cardId));
+      if (hit?.id) {
+        collapsedClusters.delete(hit.id);
+        expandedClusters.add(hit.id);
+        renderCanvas({ forceFit: false });
+      }
+    }
+
     function focusCard(nodeId, optsFocus = {}) {
       if (!lastLayout || !lastLayout.cardMap) return;
-      let rect = lastLayout.cardMap[nodeId];
-      if (!rect) {
-        const ownerBlk = (lastBoardVm && Array.isArray(lastBoardVm.blocks) ? lastBoardVm.blocks : []).find((b) =>
-          (b.stepIds || []).includes(nodeId)
-        );
-        let changed = false;
-        if (ownerBlk && collapsedBlockIds.has(ownerBlk.id)) {
-          collapsedBlockIds.delete(ownerBlk.id);
-          changed = true;
-        }
-        const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(nodeId));
-        const hitCluster = !hitPill
-          ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === nodeId))
-          : null;
-        const hit = hitPill || hitCluster;
-        if (hit && hit.id) {
-          expandedClusters.add(hit.id);
-          changed = true;
-        }
-        if (changed) {
-          renderCanvas({ forceFit: false });
-          rect = lastLayout && lastLayout.cardMap && lastLayout.cardMap[nodeId];
-        }
+      if (!lastLayout.cardMap[nodeId]) {
+        const ownerBlk = lastBoardVm?.blocks?.find((b) => (b.stepIds || []).includes(nodeId));
+        revealFocusTarget(ownerBlk?.id, nodeId);
       }
+      const rect = lastLayout?.cardMap[nodeId];
       if (!rect) return;
       const { w, h } = getViewportSize();
       if (w < 40 || h < 40) return;
@@ -851,21 +845,7 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!lastBoardVm) return;
       const targetBlkId = lastBoardVm.activeBlockId || (lastLayout && lastLayout.activeBlockId);
       const targetCardId = lastBoardVm.activeCardId || (lastLayout && lastLayout.activeCardId);
-      if (targetBlkId && collapsedBlockIds.has(targetBlkId)) {
-        collapsedBlockIds.delete(targetBlkId);
-        renderCanvas({ forceFit: false });
-      }
-      if (targetCardId && lastLayout && !lastLayout.cardMap[targetCardId]) {
-        const hitPill = (lastLayout.foldPills || []).find((p) => (p.hiddenCardIds || []).includes(targetCardId));
-        const hitCluster = !hitPill
-          ? (lastLayout.branchClusters || []).find((cl) => (cl.branches || []).some((b) => b.id === targetCardId))
-          : null;
-        const hit = hitPill || hitCluster;
-        if (hit && hit.id) {
-          expandedClusters.add(hit.id);
-          renderCanvas({ forceFit: false });
-        }
-      }
+      revealFocusTarget(targetBlkId, targetCardId);
       const blkRect = targetBlkId && lastLayout && lastLayout.blockMap ? lastLayout.blockMap[targetBlkId] : null;
       const cardRect = targetCardId && lastLayout && lastLayout.cardMap ? lastLayout.cardMap[targetCardId] : null;
       const engine = getLayoutEngine();

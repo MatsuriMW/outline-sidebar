@@ -4,7 +4,8 @@ import {
   insertNodeAfterSubtree,
   renumberWithInheritedBranchTurns
 } from '../lib/branch-utils.mjs';
-import { normalizeCodexAgentStatus, probeCodexThreadSync, readCodexChildThreads } from './codex-db.mjs';
+import { mergeCodexAgentCall, normalizeCodexAgentStatus } from '../lib/parsers/codex-transcript.mjs';
+import { probeCodexThreadSync, readCodexChildThreads } from './codex-db.mjs';
 
 export function formatCodexShortModel(raw) {
   const s = String(raw || '').trim();
@@ -32,30 +33,10 @@ function collectCollabCallsFromTurns(turnNodes) {
       if (!sc || !sc.conversationId) continue;
       const cid = String(sc.conversationId).trim();
       if (!cid) continue;
-      const prev = callsByChildId.get(cid);
-      if (!prev) {
-        callsByChildId.set(cid, {
-          conversationId: cid,
-          turn: turnNum,
-          turnId: tn.id || null,
-          tool: sc.tool || '',
-          brief: sc.brief || '',
-          agentPath: sc.agentPath || '',
-          agentStatus: sc.agentStatus || '',
-          agentSummary: sc.agentSummary || '',
-          reportAt: sc.reportAt || 0,
-          createdAt: tn.createdAt || 0
-        });
-      } else {
-        if (!prev.brief && sc.brief) prev.brief = sc.brief;
-        if (!prev.agentPath && sc.agentPath) prev.agentPath = sc.agentPath;
-        if (!prev.tool && sc.tool) prev.tool = sc.tool;
-        if (sc.agentStatus) prev.agentStatus = sc.agentStatus;
-        if (sc.agentSummary) {
-          prev.agentSummary = sc.agentSummary;
-          prev.reportAt = sc.reportAt || 0;
-        }
+      if (!callsByChildId.has(cid)) {
+        callsByChildId.set(cid, { conversationId: cid, turn: turnNum, createdAt: tn.createdAt || 0 });
       }
+      mergeCodexAgentCall(callsByChildId.get(cid), sc);
     }
   }
   return callsByChildId;
@@ -84,7 +65,7 @@ function mergeChildrenWithCollabCalls(threadId, turnNodes, parentCwd = '') {
             ? ch.title
             : pathRole || (call.brief ? call.brief.slice(0, 48) : ch.title),
         status: call.agentStatus && !ch.edgeStatus && !ch.latestTurnStatus ? normalizeCodexAgentStatus(call.agentStatus, Boolean(ch.conclusion || call.agentSummary)) : ch.status,
-        reportAt: ch.reportAt || call.reportAt,
+        reportAt: ch.reportAt || (!ch.latestTurnStatus && call.reportAt),
         _launchTurn: call.turn
       });
     } else {
@@ -120,12 +101,14 @@ function mergeChildrenWithCollabCalls(threadId, turnNodes, parentCwd = '') {
 function makeBranchNode(seq, parentId, child) {
   const conclusion = String(child.conclusion || '').trim().slice(0, 220);
   const createdAt = child.createdAtMs || child.updatedAtMs || Date.now();
+  const name = String(child.title || child.role || 'Subagent').replace(/\s+/g, ' ').trim();
+  const task = child.agentPath?.split('/').filter(Boolean).pop();
   const node = {
     id: `t${seq}`,
     turn: seq,
     parentId: parentId || null,
     kind: 'subagent',
-    title: String(child.title || child.role || 'Subagent').replace(/\s+/g, ' ').trim().slice(0, 48),
+    title: !child.brief && task && task !== name ? task + ' · ' + name : name,
     question: '',
     conclusion,
     openItems: [],

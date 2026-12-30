@@ -2364,6 +2364,49 @@ assert.equal(rolloutNodes.length, 1);
 assert.equal(rolloutNodes[0].title, 'Check rollout parser');
 assert.equal(rolloutNodes[0].conclusion, 'Rollout parsed cleanly.');
 
+// Parallel spawn outputs can arrive out of order, after the next user message.
+for (const structured of [false, true]) {
+  const response = payload => ({ type: 'response_item', payload });
+  const completed = item => ({ type: 'event_msg', payload: { type: 'item_completed', item } });
+  const user = content => structured ? completed({ type: 'userMessage', content }) : response({ type: 'message', role: 'user', content });
+  const spawn = call_id => response({ type: 'function_call', name: 'spawn_agent', call_id, arguments: JSON.stringify({ message: 'Audit ' + call_id }) });
+  const result = (call_id, output) => response({ type: 'function_call_output', call_id, output });
+  const lines = [
+    user('Run the audits'), spawn('a'), spawn('b'), spawn('missing'), spawn('failed'),
+    response({ type: 'function_call', name: 'spawn_agent', call_id: 'opaque', encrypted_content: true,
+      arguments: JSON.stringify({ task_name: 'audit', message: 'opaque-content' }) }),
+    result('opaque', '{"agent_id":"child-c"}'),
+    ...(structured ? [completed({ type: 'collabAgentToolCall', tool: 'spawn_agent', receiverThreadIds: ['child-a'] })] : []),
+    user('Check the results'), result('b', '{"agent_id":"child-b"}'), result('a', '{"agent_id":"child-a"}'),
+    result('failed', 'spawn failed'), result('unrelated', '{"agent_id":"wrong-thread"}')
+  ];
+  const turns = buildNodesFromMessages(parseCodexRolloutJsonl(lines.map(x => JSON.stringify(x)).join('\n')));
+  assert.deepEqual(turns[0]._subagentCalls?.map(c => [c.conversationId, c.brief]), [['child-a', 'Audit a'], ['child-b', 'Audit b'], ['child-c', 'audit']]);
+  assert.equal(turns[1]._subagentCalls?.length || 0, 0);
+}
+
+{
+  const { attachCodexBranchNodes } = await importRel('codex/codex-branches.mjs');
+  const user = content => ({ type: 'userMessage', content });
+  const report = { type: 'collabAgentToolCall', agentsStates: { worker: { status: 'completed', message: 'Old result' } } };
+  const run = { type: 'collabAgentToolCall', agentsStates: { worker: 'in_progress' } };
+  const activity = kind => ({ type: 'subAgentActivity', kind, agentThreadId: 'worker', agentPath: '/root/audit' });
+  for (const restart of [run, activity('interacted')]) {
+    for (const followup of [[], [user('Check again')]]) {
+      const finished = followup.length && restart.kind === 'interacted';
+      const items = [user('Audit'), report, ...followup, restart, ...(finished ? [activity('completed')] : [])];
+      const rows = items.map((item, i) => ({ item_type: item.type, item_json: JSON.stringify(item), created_at_ms: i + 100 }));
+      const turns = buildNodesFromMessages(parseCodexThreadItems(rows));
+      const worker = attachCodexBranchNodes(turns, 'unpersisted-parent').find(n => n.kind === 'subagent');
+      assert.equal(worker.turn, 1);
+      assert.equal(worker.branchMeta.status, finished ? 'done' : 'running');
+      assert.equal(worker.conclusion, '', 'A restarted agent must not repeat the previous report');
+      assert(!worker.unreadWakeup && !worker.wakeupAt);
+      assert(!turns.at(-1)._subagentCalls[0].reportAt);
+    }
+  }
+}
+
 // Regression: multiple userMessages inside one turn_id split into distinct turns,
 // and XML question-reply + file-mention wrappers clean up to human-readable text.
 const codexMultiMsgInSameTurn = parseCodexThreadItems(
@@ -3201,6 +3244,18 @@ for (const rel of [
     const next = branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'alpha');
     assert.equal(next.conclusion, 'Reviewing second patch', 'Follow-up report supersedes earlier [done]');
     assert.equal(next.unreadWakeup, false, 'Earlier [done] does not label new progress as a completed report');
+    const boardPath = path.join(tmpAgySig, coord, '.system_generated/swarm/board.jsonl');
+    const readAlpha = () => branchesMod.readSwarmData(coord, tmpAgySig).workers.find(w => w.name === 'alpha');
+    fs.appendFileSync(path.join(tmpAgySig, w1, '.system_generated/logs/transcript.jsonl'),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Prior reply' }) + '\n');
+    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'alpha', text: '@coordinator [done] All clear' }) + '\n');
+    assert.equal(readAlpha().status, 'done', 'A parked worker has already finished the reported task');
+    fs.appendFileSync(boardPath, JSON.stringify({ agent: 'coordinator', kind: 'brief', text: '@alpha Review again' }) + '\n');
+    const reassigned = readAlpha();
+    assert.equal(reassigned.status, 'running');
+    assert.equal(reassigned.conclusion, '');
+    assert.equal(reassigned.unreadWakeup, false);
+    assert.match(reassigned.brief, /Review again/);
     const agyConflicts = hsMod.computeBranchFileConflicts(attached);
     assert.equal(agyConflicts['src/shared.js'].length, 2, 'AGY parallel worker file conflict detected');
   } finally {
@@ -6725,7 +6780,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const tb = await importRel('lib/turn-builder.mjs');
     const blMod = await importRel('lib/browser/board-layout.mjs');
     const hsMod = await importRel('lib/harness-signals.mjs');
-    assert.equal(ssMod.PARSER_SCHEMA_VERSION, 'v3', 'Exports PARSER_SCHEMA_VERSION=v3');
+    assert.equal(ssMod.PARSER_SCHEMA_VERSION, 'v4', 'Exports PARSER_SCHEMA_VERSION=v4');
 
     // Backfill decisionChoices onto curated session without overwriting curated title/conclusion/pin
     const curatedSess = {
