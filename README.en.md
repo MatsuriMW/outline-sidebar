@@ -63,7 +63,7 @@ Whiteboard Sidebar maintains a live structured outline and read-only Thought-Cha
 
 ### Read-Only Thought-Chain Board (`Outline | Board`)
 
-Click **Board** in the header (or press **`B`** when the panel is focused) to open the read-only Thought-Chain Board. Fullscreen windows open sessions directly in Board view (**DeepSeek Harness** also auto-expands the right sidebar), while split-screen keeps **Whiteboard** as the default:
+Sessions open in **Outline** by default in split screen and in **Board** when the window is full screen or nearly full screen. DeepSeek Harness also expands the right sidebar in full screen. To open the read-only board at any time, click **Board** in the header or press **B** while the panel has focus.
 
 <p align="center">
   <img src="docs/components/board-live-spine-outcome.webp" alt="Live screenshot: multi-column spatial Thought-Chain Board with Spine/All folding, subagent cluster, Revised pivot node, Session Outcome ledger, and bottom inspector" width="560" />
