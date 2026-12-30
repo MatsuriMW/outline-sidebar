@@ -960,11 +960,11 @@ window.__OUTLINE_BOARD__ = (function () {
       if (!targetId || !lastLayout) return empty;
       const engine = getLayoutEngine();
       if (engine && typeof engine.computeLineageGraph === 'function') {
-        return engine.computeLineageGraph(lastLayout.edges || [], targetId);
+        return engine.computeLineageGraph(lastLayout.lineageEdges, targetId);
       }
       const neighbors = new Set([targetId]);
       const activeEdgeIds = new Set();
-      for (const e of lastLayout.edges || []) {
+      for (const e of lastLayout.lineageEdges || []) {
         if (e.fromNodeId === targetId || e.toNodeId === targetId) {
           activeEdgeIds.add(e.id);
           neighbors.add(e.fromNodeId);

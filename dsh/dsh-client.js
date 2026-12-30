@@ -4,7 +4,7 @@
 
 (function () {
   const PLUGIN_ID = 'dsh-plugin-outline-sidebar';
-  const CLIENT_BUILD = '1.16.0';
+  const CLIENT_BUILD = '1.17.0';
   const API_PATH = 'api/dsh-outline-sidebar';
   const MAX_SHOWN = 5;
 
@@ -4778,6 +4778,7 @@
           cards: [],
           cardMap: {},
           edges: [],
+          lineageEdges: [],
           foldPills: [],
           branchClusters: [],
           outcomeRect: null,
@@ -5308,6 +5309,8 @@
         cards: layoutCards,
         cardMap,
         edges: layoutEdges,
+        // Dock connectors replace drawn edges, but selection still needs the delegation chain.
+        lineageEdges: layoutEdges.concat(vmEdges.filter(e => e.type === 'branches_to' && dockedBranchIds.has(e.toNodeId) && cardMap[e.toNodeId])),
         foldPills,
         branchClusters,
         outcomeRect,
@@ -5562,7 +5565,7 @@
       const tid = targetId ? String(targetId) : '';
       const upstreamNodes = new Set();
       const downstreamNodes = new Set();
-      const lineageNodes = new Set();
+      const lineageNodes = new Set(tid ? [tid] : []);
       const upstreamEdgeIds = new Set();
       const downstreamEdgeIds = new Set();
       const activeEdgeIds = new Set();
@@ -5579,7 +5582,6 @@
         if (!incoming.has(e.toNodeId)) incoming.set(e.toNodeId, []);
         incoming.get(e.toNodeId).push(e);
       }
-      lineageNodes.add(tid);
       const upVisited = new Set([tid]);
       const upQueue = [tid];
       while (upQueue.length > 0) {
@@ -8262,7 +8264,7 @@
 
       const lineage = useMemo(() => {
         const target = hasSel ? selectedId : hasHover ? hoveredId : '';
-        return BOARD_LAYOUT_HELPERS.computeLineageGraph(layout ? layout.edges : [], target);
+        return BOARD_LAYOUT_HELPERS.computeLineageGraph(layout ? layout.lineageEdges : [], target);
       }, [hasSel, hasHover, selectedId, hoveredId, layout]);
 
       const ticks = useMemo(() => {

@@ -733,6 +733,8 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     await evalJs(cdp, `document.querySelector('${workerGroup}').click()`);
     await evalJs(cdp, `document.querySelector('${workerGroup}').click(); document.querySelector('[data-board-card=agent-c]').click()`);
     assert.match(await evalJs(cdp, "document.querySelector('.board-inspector').innerText"), /等待确认数据范围/);
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelector('[data-board-card=agent-b].is-lineage-up'))"), true,
+      "selecting a docked helper highlights its delegating worker");
     await evalJs(cdp, `document.querySelector('${reportGroup}').click(); document.querySelector('[data-board-card=agent-a]').click()`);
     const details = await evalJs(cdp, "document.querySelector('.board-inspector').innerText");
     assert.match(details, /检查两个入口的权限/);

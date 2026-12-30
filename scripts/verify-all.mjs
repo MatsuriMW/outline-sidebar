@@ -46,7 +46,7 @@ assert(fs.existsSync(path.join(ROOT, 'fonts/OutlineSidebarLucide.ttf')), 'Claude
 assert(fs.existsSync(path.join(ROOT, 'tests/outline.test.tsx')), 'Claude tests intact');
 
 // ============================================================================
-// PART B: Verify Google Antigravity Edition (v1.13.0 Sidecar + Scoped MCP)
+// PART B: Verify Google Antigravity Edition (v1.14.0 Sidecar + Scoped MCP)
 // ============================================================================
 const agyManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, '.antigravity-plugin/plugin.json'), 'utf8')
@@ -59,7 +59,7 @@ const allowedAgyKeys = new Set([
 for (const k of Object.keys(agyManifest)) {
   assert(allowedAgyKeys.has(k), `Disallowed key in .antigravity-plugin/plugin.json: ${k}`);
 }
-assert.equal(agyManifest.version, '1.13.0');
+assert.equal(agyManifest.version, '1.14.0');
 assert(fs.existsSync(path.join(ROOT, agyManifest.logo)), 'Antigravity logo exists');
 
 const mcpConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'mcp_config.json'), 'utf8'));
@@ -157,7 +157,7 @@ assert(
   'sidecar icons.js defines inline SVG icons including zipper, plan, and status groups'
 );
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
-assert(sidecarApp.includes("'1.13.0'"), 'sidecar app.js version constant present');
+assert(sidecarApp.includes("'1.14.0'"), 'sidecar app.js version constant present');
 assert(!sidecarApp.includes('v${CLIENT_BUILD}'), 'sidecar app.js must not display version number in UI');
 assert(sidecarApp.includes('createDensityState(1)'), 'sidecar app.js defaults to detail: 1 via density-model');
 assert(!sidecarHtml.includes('densityBtn') && sidecarHtml.includes('rulerDensitySeg'), 'sidecar removes header densityBtn and keeps bottom-right rulerDensitySeg');
@@ -353,7 +353,7 @@ process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpAgyBrain;
 process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
 const sidecarMod = await importRel('sidecars/outline_pane/main.mjs');
-assert.equal(sidecarMod.handleHealth().version, '1.13.0');
+assert.equal(sidecarMod.handleHealth().version, '1.14.0');
 assert.equal(sidecarMod.handleOutlineGet({}).status, 400, 'Sidecar GET requires conversationId');
 assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'auto' }).status, 400);
 assert.equal(sidecarMod.handleOutlineAction({ action: 'backfill' }).status, 400, 'Sidecar POST requires conversationId');
@@ -492,7 +492,7 @@ const mcpReplies = await new Promise((resolve, reject) => {
   for (const r of reqs) proc.stdin.write(JSON.stringify(r) + '\n');
 });
 
-assert.equal(mcpReplies[0].result.serverInfo.version, '1.13.0');
+assert.equal(mcpReplies[0].result.serverInfo.version, '1.14.0');
 const listedTools = mcpReplies[1].result.tools;
 assert.deepEqual(
   listedTools.filter((tool) => tool._meta?.['com.google.antigravity/ui']),
@@ -1126,11 +1126,11 @@ fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
 // ============================================================================
-// PART C: Verify DeepSeek Harness (dsh) Edition (v1.16.0)
+// PART C: Verify DeepSeek Harness (dsh) Edition (v1.17.0)
 // ============================================================================
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'dsh-plugin-outline-sidebar');
-assert.equal(pkg.version, '1.16.0');
+assert.equal(pkg.version, '1.17.0');
 assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
@@ -1866,7 +1866,7 @@ assert.equal(teamBranches2[0].status, 'DONE', 'Completed Agent Team task transit
 const clientCode = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
 const clientNoSvgNs = clientCode.replaceAll('xmlns="http://www.w3.org/2000/svg"', '');
 assert(!clientNoSvgNs.includes('http://') && !clientNoSvgNs.includes('https://'), 'Zero external URLs in client.js');
-assert(clientCode.includes("CLIENT_BUILD = '1.16.0'"), 'client.js version updated to 1.16.0');
+assert(clientCode.includes("CLIENT_BUILD = '1.17.0'"), 'client.js version updated to 1.17.0');
 assert(!clientCode.includes('v${CLIENT_BUILD}'), 'client.js must not display version number in UI');
 assert(!clientCode.includes("padStart(2, '0')"), 'client.js does not zero-pad turn numbers');
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
@@ -2149,13 +2149,13 @@ fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
 
 // ============================================================================
-// PART D: Verify OpenAI Codex Desktop Edition (v1.10.0 MCP Apps + SQLite)
+// PART D: Verify OpenAI Codex Desktop Edition (v1.11.0 MCP Apps + SQLite)
 // ============================================================================
 const codexManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'codex/.codex-plugin/plugin.json'), 'utf8')
 );
 assert.equal(codexManifest.name, 'outline-sidebar');
-assert.equal(codexManifest.version, '1.10.0');
+assert.equal(codexManifest.version, '1.11.0');
 assert.equal(codexManifest.skills, './skills/');
 assert.equal(codexManifest.mcpServers, './.mcp.json');
 assert.equal(codexManifest.extensions['com.openai'].requires_local_executor, true);
@@ -2214,7 +2214,7 @@ for (const token of [
     Map, Promise, setTimeout: () => 0, clearTimeout() {}
   });
   await Promise.resolve();
-  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.10.0'), 'Codex shim sends ui/initialize with v1.10.0');
+  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.11.0'), 'Codex shim sends ui/initialize with v1.11.0');
   mockWin.sidecar.ui.toggleConversation('child-01');
   assert(posted.some(m => m.method === 'ui/open-link' && m.params?.url === 'codex://threads/child-01'));
   mockWin.sidecar.ui.addArtifactComment({ comment: 'Quote text' });
@@ -2710,7 +2710,7 @@ const codexMcpRes = await new Promise((resolve, reject) => {
 
 assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected stderr: ${codexMcpRes.stderr}`);
 const cReplies = codexMcpRes.out;
-assert.equal(cReplies[0].result.serverInfo.version, '1.10.0');
+assert.equal(cReplies[0].result.serverInfo.version, '1.11.0');
 const codexTools = cReplies[1].result.tools;
 assert.equal(codexTools.length, 13, 'Codex MCP server exposes 13 tools');
 assert(codexTools.some((t) => t.name === 'outline_panel_global_get'), 'Codex MCP server exposes outline_panel_global_get');
@@ -4228,7 +4228,7 @@ for (const rel of [
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
 
 // ============================================================================
-// PART H: WorkBuddy Desktop (`workbuddy` v1.9.0) Adapter & MCP App Verification
+// PART H: WorkBuddy Desktop (`workbuddy` v1.10.0) Adapter & MCP App Verification
 // ============================================================================
 {
   const tmpWbHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-home-'));
@@ -4250,7 +4250,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const wbHooksCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/hooks/hooks.json'), 'utf8'));
     const wbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/outline/SKILL.md'), 'utf8');
     assert.equal(wbManifest.name, 'outline-sidebar');
-    assert.equal(wbManifest.version, '1.9.0');
+    assert.equal(wbManifest.version, '1.10.0');
     assert(wbMcpCfg.mcpServers['outline-sidebar'].args.some((a) => a.includes('${CODEBUDDY_PLUGIN_ROOT}')), 'WorkBuddy .mcp.json uses CODEBUDDY_PLUGIN_ROOT');
     assert(Array.isArray(wbHooksCfg.hooks.SessionStart) && Array.isArray(wbHooksCfg.hooks.PostToolUse), 'WorkBuddy hooks.json defines SessionStart and PostToolUse');
     assert(wbSkill.includes('outline_open') && wbSkill.includes('host/getWBCurrentSessionId'), 'WorkBuddy SKILL.md documents outline_open auto-bind');
@@ -4522,7 +4522,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     // 5. MCP server contract & assembled HTML
     const wbServer = await importRel('workbuddy/mcp-server.mjs');
     const wbInit = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-01-26' } });
-    assert.equal(wbInit.result.serverInfo.version, '1.9.0');
+    assert.equal(wbInit.result.serverInfo.version, '1.10.0');
     const wbResList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
     assert.equal(wbResList.result.resources[0].mimeType, 'text/html;profile=mcp-app');
     const wbResRead = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: wbServer.PANEL_RESOURCE_URI } });
@@ -7343,6 +7343,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const lg = blMod.computeLineageGraph(linEdges, 'b');
     assert(lg.lineageNodes.has('a') && lg.lineageNodes.has('b') && lg.lineageNodes.has('c') && lg.lineageNodes.has('d'), 'computeLineageGraph traverses cycle safely');
     assert(lg.upstreamEdgeIds.has('e1') && lg.downstreamEdgeIds.has('e2') && lg.downstreamEdgeIds.has('e3'), 'computeLineageGraph splits upstream & downstream edges');
+    assert.deepEqual([...blMod.computeLineageGraph([], 'solo').lineageNodes], ['solo'], 'An isolated card stays highlighted');
     const lgEmpty = blMod.computeLineageGraph(linEdges, '');
     assert.equal(lgEmpty.lineageNodes.size, 0, 'computeLineageGraph returns empty sets for blank targetId');
 
