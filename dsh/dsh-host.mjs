@@ -610,6 +610,9 @@ export function apply(ctx) {
           if (cmd === 'split') {
             return { kind: 'error', text: 'Split view is not supported in DeepSeek Harness. Use /whiteboard or /whiteboard global.' };
           }
+          if (cmd === 'regroup') {
+            return { kind: 'error', text: 'Topic regrouping via /whiteboard regroup is not supported in DeepSeek Harness. Use Refine in the Whiteboard panel.' };
+          }
           if (cmd === 'clear') {
             clearOutlineSession(sid);
             globalBoard.invalidate();

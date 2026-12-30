@@ -9617,6 +9617,9 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const wbSplitRes = wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'split' });
     assert.equal(wbSplitRes.kind, 'error', 'DSH /whiteboard split rejects unsupported split view');
     assert.match(wbSplitRes.text, /not supported/i);
+    const wbRegroupRes = wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'regroup' });
+    assert.equal(wbRegroupRes.kind, 'error', 'DSH /whiteboard regroup rejects unsupported regroup command');
+    assert.match(wbRegroupRes.text, /not supported/i);
     assert.equal(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'clear' }).text, 'Session outline cleared.');
     assert.equal(wbCmd.handler({ agent: {}, rawInput: '' }).kind, 'error');
 
