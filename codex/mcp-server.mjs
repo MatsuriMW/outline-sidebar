@@ -87,18 +87,13 @@ function resolveCodexGlobalContext(args = {}, meta = null) {
       ws = loadCodexSessionReadOnly(curTid).workspace || '';
     } catch {}
   }
-  return { curTid, ws };
-}
-
-function getCodexGlobalOutlinePayload(args = {}, meta = null) {
-  const { curTid, ws } = resolveCodexGlobalContext(args, meta);
-  return globalBoard.read({
+  return {
     storeDir: getCodexStoreDir(),
     discover: getCodexGlobalDiscover(),
     currentSessionId: curTid,
     workspace: ws,
     query: args
-  });
+  };
 }
 
 export const TOOLS = [
@@ -499,14 +494,12 @@ export async function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_panel_global_get') {
-        return { jsonrpc: '2.0', id, result: jsonToolResult(getCodexGlobalOutlinePayload(args, meta)) };
+        return { jsonrpc: '2.0', id, result: jsonToolResult(globalBoard.read(resolveCodexGlobalContext(args, meta))) };
       }
 
       if (toolName === 'outline_panel_global_action') {
         const payload = await globalBoard.act({
-          query: args,
-          storeDir: getCodexStoreDir(),
-          read: query => getCodexGlobalOutlinePayload(query, meta),
+          ...resolveCodexGlobalContext(args, meta),
           synthesize: synthesizeCodexGlobalSessions
         });
         return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };

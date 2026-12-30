@@ -8053,12 +8053,21 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       const pr2 = discover();
       assert.equal(pr2.sessions[0].title, 'Main v2 changed', 'Persisted discovery invalidates cache on file change');
 
+      const replacement = path.join(pStore, 'replacement.json');
+      fs.writeFileSync(replacement, fs.readFileSync(sMain, 'utf8').replace('Main v2', 'Main v3'));
+      fs.utimesSync(replacement, futureP, futureP);
+      fs.renameSync(replacement, sMain);
+      assert.equal(discover().sessions[0].title, 'Main v3 changed', 'Same-size atomic replacement with unchanged mtime is visible');
+
       const { createGlobalBoardService } = await importRel('lib/global-board-service.mjs');
       for (const host of ['agy', 'codex', 'workbuddy', 'dsh']) {
         const service = createGlobalBoardService(host);
-        const read = query => service.read({
-          discover, storeDir: pStore, currentSessionId: 'main', workspace: '/repo', query
-        });
+        let discoveries = 0;
+        const context = {
+          discover: opts => { discoveries++; return discover(opts); },
+          storeDir: pStore, currentSessionId: 'main', workspace: '/repo'
+        };
+        const read = query => service.read({ ...context, query });
         const { globalSig } = read({}).value;
         assert.equal(read({ sinceSig: globalSig }).unchanged, true);
         assert(read({ scope: 'all', sinceSig: globalSig }).value);
@@ -8071,13 +8080,21 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
           calls++;
         };
         const refined = await service.act({
-          query: { action: 'synthesize', sinceSig: globalSig }, storeDir: pStore, read, synthesize
+          ...context, query: { action: 'synthesize', sinceSig: globalSig }, synthesize
         });
         assert.equal(calls, 1);
         assert.notEqual(refined.value.globalSig, globalSig);
+        discoveries = 0;
         const cleared = await service.act({
-          query: { action: 'clear_synthesis', sinceSig: refined.value.globalSig }, storeDir: pStore, read
+          ...context, query: { action: 'clear_synthesis', forceSync: true, sinceSig: refined.value.globalSig }
         });
+        assert.equal(discoveries, 1, 'Clear only discovers sessions for the result');
+        const stale = await service.act({
+          ...context, splitLayout: { ids: ['main', 'other'] },
+          query: { action: 'clear_synthesis', scope: 'split', scopeKey: 'split:main+old' }
+        });
+        assert.equal(stale.conflict, true);
+        assert.equal(discoveries, 1, 'Stale split clear is rejected before discovery');
         assert(cleared.value.board);
         assert.notEqual(cleared.value.globalSig, refined.value.globalSig);
       }
@@ -9458,6 +9475,21 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       };
       void dshHandler(req, res);
     });
+    const prepareCall = mockLlm.prepareCall;
+    mockLlm.prepareCall = undefined;
+    const synthQuery = { action: 'synthesize', sessionId: 'dsh-g-1', scope: 'all' };
+    const actionUrl = '/api/dsh-outline-sidebar/global-action';
+    const missingModel = await callDshParity('POST', actionUrl, synthQuery);
+    assert.equal(missingModel.status, 400);
+    assert.match(missingModel.json.error, /LLM service unavailable/);
+    mockLlm.prepareCall = prepareCall;
+    const route = dshLive1.requestContext;
+    dshLive1.requestContext = dshLive2.requestContext = () => null;
+    const missingRoute = await callDshParity('POST', actionUrl, synthQuery);
+    assert.equal(missingRoute.status, 400);
+    assert.match(missingRoute.json.error, /no live session/);
+    dshLive1.requestContext = dshLive2.requestContext = route;
+    assert(!fs.existsSync(path.join(dshData, 'sessions', 'dsh-g-1.json')), 'Rejected synthesis skips transcript sync');
     const dshGlobGet = await callDshParity('GET', '/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
     assert.equal(dshGlobGet.status, 200);
     assert.equal(dshGlobGet.json.value.canSynthesize, true);

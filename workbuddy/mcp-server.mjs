@@ -87,18 +87,13 @@ function resolveWbGlobalContext(args = {}, meta = null) {
       ws = loadWorkBuddySessionReadOnly(curSid).workspace || '';
     } catch {}
   }
-  return { curSid, ws };
-}
-
-function getWbGlobalOutlinePayload(args = {}, meta = null) {
-  const { curSid, ws } = resolveWbGlobalContext(args, meta);
-  return globalBoard.read({
+  return {
     storeDir: getWorkBuddyStoreDir(),
     discover: getWbGlobalDiscover(),
     currentSessionId: curSid,
     workspace: ws,
     query: args
-  });
+  };
 }
 
 export const TOOLS = [
@@ -469,14 +464,12 @@ export async function handleRpcRequest(msg) {
       }
 
       if (toolName === 'outline_panel_global_get') {
-        return { jsonrpc: '2.0', id, result: jsonToolResult(getWbGlobalOutlinePayload(args, meta)) };
+        return { jsonrpc: '2.0', id, result: jsonToolResult(globalBoard.read(resolveWbGlobalContext(args, meta))) };
       }
 
       if (toolName === 'outline_panel_global_action') {
         const payload = await globalBoard.act({
-          query: args,
-          storeDir: getWorkBuddyStoreDir(),
-          read: query => getWbGlobalOutlinePayload(query, meta),
+          ...resolveWbGlobalContext(args, meta),
           synthesize: synthesizeWorkBuddyGlobalSessions
         });
         return { jsonrpc: '2.0', id, result: jsonToolResult(payload) };

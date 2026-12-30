@@ -94,7 +94,7 @@ function getAgyGlobalDiscover() {
   return cachedGlobalDiscover;
 }
 
-function readGlobalBoard(data, fallbackConvId) {
+function resolveAgyGlobalContext(data, fallbackConvId) {
   const rawConvId = data.conversationId || fallbackConvId || '';
   let currentSessionId = '';
   try {
@@ -114,14 +114,14 @@ function readGlobalBoard(data, fallbackConvId) {
       currentWorkspace = '';
     }
   }
-  return globalBoard.read({
+  return {
     storeDir: getStoreDir(),
     discover: getAgyGlobalDiscover(),
     currentSessionId,
     workspace: currentWorkspace,
     splitLayout: layout,
     query: split ? { ...data, scope: 'split' } : data
-  });
+  };
 }
 
 function globalResponse(body) {
@@ -130,15 +130,14 @@ function globalResponse(body) {
 
 export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
   const q = query && typeof query === 'object' ? query : {};
-  return globalResponse(readGlobalBoard(q, fallbackConvId));
+  return globalResponse(globalBoard.read(resolveAgyGlobalContext(q, fallbackConvId)));
 }
 
 export async function handleGlobalAction(body = {}, fallbackConvId = '') {
   try {
     return globalResponse(await globalBoard.act({
-      query: body || {},
-      storeDir: getStoreDir(),
-      read: query => readGlobalBoard(query, fallbackConvId),
+      ...resolveAgyGlobalContext(body || {}, fallbackConvId),
+      read: query => globalBoard.read(resolveAgyGlobalContext(query, fallbackConvId)),
       synthesize: synthesizeGlobalSessionsWithModel
     }));
   } catch (err) {
@@ -205,6 +204,11 @@ export function handleOutlineGet(query, fallbackConvId = '') {
   };
 }
 
+function mutationResponse(value) {
+  globalBoard.invalidate();
+  return { status: 200, body: { ok: true, value } };
+}
+
 export function handleOutlineAction(body, fallbackConvId = '') {
   const data = body && typeof body === 'object' ? body : {};
   const action = String(data.action || '');
@@ -218,8 +222,7 @@ export function handleOutlineAction(body, fallbackConvId = '') {
   if (action === 'rename' && data.target === 'global_board') {
     const scopeKey = String(data.scopeKey || '').trim() || 'default';
     const title = writeGlobalBoardTitle(getStoreDir(), scopeKey, data.title);
-    globalBoard.invalidate();
-    return { status: 200, body: { ok: true, value: { scopeKey, title } } };
+    return mutationResponse({ scopeKey, title });
   }
 
   const targetHint = action === 'rename' && data.targetSessionId ? data.targetSessionId : data.conversationId;
@@ -232,32 +235,31 @@ export function handleOutlineAction(body, fallbackConvId = '') {
       const payload = nodeId
         ? renameNodeTitle(convId, nodeId, data.title)
         : renameSessionTitle(convId, data.title);
-      globalBoard.invalidate();
-      return { status: 200, body: { ok: true, value: payload } };
+      return mutationResponse(payload);
     }
     if (action === 'auto_refine_control') {
       return { status: 200, body: { ok: true, active: controlAutoRefine(convId, data.auto?.id, data.cancel) } };
     }
     if (action === 'backfill') {
       const payload = backfillOutline(convId);
-      return { status: 200, body: { ok: true, value: payload } };
+      return mutationResponse(payload);
     }
     if (action === 'mark') {
       if (!data.id || typeof data.id !== 'string') {
         return { status: 400, body: { ok: false, error: 'Marking requires a node id.' } };
       }
       const payload = updateNodeFlags(convId, data.id, data);
-      return { status: 200, body: { ok: true, value: payload } };
+      return mutationResponse(payload);
     }
     if (action === 'regroup') {
       const mappings = Array.isArray(data.mappings) ? data.mappings : [];
       const payload = regroupOutlineNodes(convId, mappings);
-      return { status: 200, body: { ok: true, value: payload } };
+      return mutationResponse(payload);
     }
     if (action === 'clear') {
       disposeAgyRefineWorker(convId);
       const payload = clearOutlineSession(convId);
-      return { status: 200, body: { ok: true, value: payload } };
+      return mutationResponse(payload);
     }
     if (action === 'refine_apply') {
       const opts = {};
@@ -268,11 +270,11 @@ export function handleOutlineAction(body, fallbackConvId = '') {
         opts.flow = data.flow;
       }
       const payload = refineOutline(convId, data.topics, opts);
-      return { status: 200, body: { ok: true, value: payload } };
+      return mutationResponse(payload);
     }
     if (action === 'refine') {
       return refineSessionWithLightweightModel(convId, { forceFull: Boolean(data.forceFull), auto: data.auto })
-        .then((payload) => ({ status: 200, body: { ok: true, value: payload } }))
+        .then(mutationResponse)
         .catch((err) => ({
           status: 500,
           body: { ok: false, error: String((err && err.message) || err) }
