@@ -389,7 +389,7 @@ Text, export, regroup and clear apply only to the conversation where you ran the
 
 If the pane stays closed in split view, click **Whiteboard** in the reply.
 
-**Move or collapse Chains** by dragging the header or clicking `−`. You can drag the small pulse icon too. Click it to restore the panel. Click any session or stage header to hide or show its preview without changing the canvas.
+**Move or collapse Chains** (all four hosts) by dragging the header or clicking `−`. You can drag the small pulse icon too. Click it to restore the panel. Click any session or stage header to hide or show its preview without changing the canvas.
 
 - `/outline`: open the right-hand Whiteboard panel (also prints Markdown on DeepSeek Harness).
 - `/outline global`: open the Global board with the persistent left session navigation rail inside the panel (select a session to focus its block; numbered tooltips on narrow panes; stays available after switching back to Outline; collapse with `‹`).

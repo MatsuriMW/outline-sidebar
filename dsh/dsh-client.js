@@ -1017,7 +1017,19 @@
       .dsh-ol-board-swfbtn:hover { background: var(--dsh-ol-hud-surface-active); color: var(--dsh-ol-hud-ink); }
       .dsh-ol-board-swfh { font-size: var(--dsh-ol-fs-xs); color: var(--dsh-ol-hud-ink-faint); }
       .dsh-ol-board-lrail { --dsh-ol-rail-top: 12px; position: absolute; left: 12px; top: var(--dsh-ol-rail-top, 12px); z-index: 15; width: 104px; max-height: calc(100% - var(--dsh-ol-rail-top, 12px) - 24px); display: flex; flex-direction: column; padding: 6px; border-radius: 14px; border: 1px solid var(--dsh-ol-hud-border); background: var(--dsh-ol-hud-sheet-bg); color: var(--dsh-ol-hud-ink); box-shadow: var(--dsh-ol-hud-shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); overflow: visible; transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+      .dsh-ol-board-lrail.floating { max-height: calc(100% - 12px); transition: none; }
+      .dsh-ol-board-lrail.compact { width: 36px; padding: 0; border-radius: 50%; }
+      .dsh-ol-board-rlaunch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; color: #6ac2c6; background: transparent; cursor: grab; touch-action: none; }
+      .dsh-ol-board-rlaunch:hover { background: var(--dsh-ol-hud-surface-active); }
+      .dsh-ol-board-rlaunch:active { cursor: grabbing; }
       .dsh-ol-board-lrailhead { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 1px 2px 5px; margin-bottom: 5px; border-bottom: 1px solid var(--dsh-ol-hud-border-subtle); flex-shrink: 0; }
+      .dsh-ol-board-lrailhead.draggable { cursor: grab; touch-action: none; }
+      .dsh-ol-board-lrailhead.draggable:active { cursor: grabbing; }
+      .dsh-ol-board-rbar { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 21px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--dsh-ol-hud-ink-muted); font: inherit; font-size: var(--dsh-ol-fs-2xs); cursor: pointer; }
+      .dsh-ol-board-rbar:hover { background: var(--dsh-ol-hud-surface-active); }
+      .dsh-ol-board-rbar svg { width: 11px; height: 11px; }
+      .dsh-ol-board-rbar[aria-expanded="false"] svg { transform: rotate(-90deg); }
+      .dsh-ol-board-lrailitem.current .dsh-ol-board-rbar { color: var(--dsh-ol-hud-ink); }
       .dsh-ol-board-lrailtitle { font-size: var(--dsh-ol-fs-2xs); font-weight: var(--dsh-ol-fw-semibold); color: var(--dsh-ol-hud-ink-muted); white-space: nowrap; }
       .dsh-ol-board-lrailacts { display: inline-flex; align-items: center; gap: 1px; flex-shrink: 0; }
       .dsh-ol-board-lrailbtn { width: 20px; height: 20px; border: none; border-radius: 6px; background: transparent; color: var(--dsh-ol-hud-ink-muted); font-size: var(--dsh-ol-fs-md); line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.12s ease, color 0.12s ease; }
@@ -7421,6 +7433,17 @@
       const [focusedBlockId, setFocusedBlockId] = useState(null);
       const [railTopPx, setRailTopPx] = useState(12);
       const [hoveredRailItem, setHoveredRailItem] = useState(null);
+      const [railCompact, setRailCompact] = useState(false);
+      const [railPos, setRailPos] = useState(null);
+      const [foldedRailIds, setFoldedRailIds] = useState(() => new Set());
+      const railPosRef = useRef(null);
+      const railDragRef = useRef(null);
+      const railDragCleanupRef = useRef(null);
+      const railSuppressClickUntilRef = useRef(0);
+      railPosRef.current = railPos;
+      useEffect(() => () => {
+        if (railDragCleanupRef.current) railDragCleanupRef.current();
+      }, []);
       const [narrativeCollapsed, setNarrativeCollapsed] = useState(false);
       const [overviewListFilter, setOverviewListFilter] = useState('all');
       const [zoomPopOpen, setZoomPopOpen] = useState(false);
@@ -7633,6 +7656,7 @@
         overviewSheetOpenRef.current = false;
         setFocusedBlockId(null);
         setHoveredRailItem(null);
+        setFoldedRailIds(new Set());
         setNarrativeCollapsed(false);
         setOverviewListFilter('all');
         setZoomPopOpen(false);
@@ -7663,6 +7687,7 @@
         setDetailModeOverride('');
         setExpandedClusters(new Set());
         setCollapsedBlockIds(new Set());
+        setFoldedRailIds(new Set());
         lastFocusedBlockIdRef.current = null;
         attentionIdxRef.current = 0;
         pivotIdxRef.current = 0;
@@ -7676,7 +7701,7 @@
         const measure = () => {
           const w = el.clientWidth || 0;
           const h = el.clientHeight || 0;
-          if (w > 20 && h > 20) setVpSize({ w, h });
+          if (w > 20 && h > 20) setVpSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
         };
         measure();
         const ro = new ResizeObserver(measure);
@@ -7719,7 +7744,7 @@
         const fallbackTop = 22;
         const fallbackBot = 22;
         const sidePad = w > 420 ? 16 : 12;
-        const railVisible = !overviewSheetOpenRef.current;
+        const railVisible = !overviewSheetOpenRef.current && !railPosRef.current;
         const vp = vpRef.current;
         if (!vp || typeof vp.getBoundingClientRect !== 'function') {
           return { top: fallbackTop, bottom: fallbackBot, left: railVisible ? computeLeftRailClearance(w, 0) : sidePad, right: sidePad };
@@ -8407,11 +8432,82 @@
         if (!layout) return [];
         return BOARD_LAYOUT_HELPERS.buildSwitcherGroups(layout, board);
       }, [layout, board]);
+      const clampRailPos = useCallback((x, y) => {
+        const vp = vpRef.current;
+        const rail = railRef.current;
+        if (!vp || !rail) return { x: Math.max(0, x), y: Math.max(0, y) };
+        const vw = vp.clientWidth || 0;
+        const vh = vp.clientHeight || 0;
+        const rw = rail.offsetWidth || 0;
+        const rh = rail.offsetHeight || 0;
+        return {
+          x: Math.max(0, Math.min(Math.max(0, vw - rw), Math.round(x))),
+          y: Math.max(0, Math.min(Math.max(0, vh - rh), Math.round(y)))
+        };
+      }, []);
+
+      useEffect(() => {
+        if (!railPosRef.current) return;
+        const clamped = clampRailPos(railPosRef.current.x, railPosRef.current.y);
+        if (clamped.x !== railPosRef.current.x || clamped.y !== railPosRef.current.y) {
+          setRailPos(clamped);
+        }
+      }, [vpSize.w, vpSize.h, railCompact, foldedRailIds, clampRailPos]);
+
+      const startRailDrag = useCallback((ev) => {
+        if (ev.button !== 0) return;
+        const isLauncher = Boolean(ev.currentTarget && ev.currentTarget.classList && ev.currentTarget.classList.contains('dsh-ol-board-rlaunch'));
+        if (!isLauncher && ev.target && ev.target.closest && ev.target.closest('button')) return;
+        const rail = railRef.current;
+        if (!rail) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const origin = railPosRef.current || { x: rail.offsetLeft, y: rail.offsetTop };
+        const drag = { startX: ev.clientX, startY: ev.clientY, origX: origin.x, origY: origin.y, moved: false };
+        if (railDragCleanupRef.current) railDragCleanupRef.current();
+        railDragRef.current = drag;
+        const onMove = (me) => {
+          if (railDragRef.current !== drag) return;
+          const dx = me.clientX - drag.startX;
+          const dy = me.clientY - drag.startY;
+          if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+          drag.moved = true;
+          setHoveredRailItem(null);
+          const next = clampRailPos(drag.origX + dx, drag.origY + dy);
+          if (railRef.current) {
+            railRef.current.style.left = `${next.x}px`;
+            railRef.current.style.top = `${next.y}px`;
+          }
+          drag.last = next;
+        };
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onEnd);
+          window.removeEventListener('pointercancel', onEnd);
+          if (railDragCleanupRef.current === cleanup) railDragCleanupRef.current = null;
+        };
+        const onEnd = () => {
+          cleanup();
+          if (railDragRef.current !== drag) return;
+          railDragRef.current = null;
+          if (drag.moved && drag.last) {
+            railSuppressClickUntilRef.current = Date.now() + 200;
+            railPosRef.current = drag.last;
+            setRailPos(drag.last);
+          }
+        };
+        railDragCleanupRef.current = cleanup;
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onEnd);
+        window.addEventListener('pointercancel', onEnd);
+      }, [clampRailPos]);
+
       useEffect(() => {
         if (isSheetOpen) {
           setHoveredRailItem(null);
           return;
         }
+        if (railPosRef.current) return;
         const vp = vpRef.current;
         if (vp) {
           vp.scrollTop = 0;
@@ -8430,7 +8526,7 @@
           if (top < listEl.scrollTop) listEl.scrollTop = top;
           else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight;
         }
-      }, [topHudRevealed, isSheetOpen, vpSize.w, vpSize.h, curBlkId, selectedId]);
+      }, [topHudRevealed, isSheetOpen, vpSize.w, vpSize.h, curBlkId, selectedId, railCompact]);
       const renderMiniThumb = (g) => {
         const spark = buildTrajectorySparklineModel(g, { selectedCardId: selectedId, formatTurn, isZh: lang !== 'en' });
         return h('svg', { width: spark.width, height: spark.height, viewBox: `0 0 ${spark.width} ${spark.height}`, role: spark.hasInteractiveBeat ? 'group' : undefined, 'aria-hidden': spark.hasInteractiveBeat ? undefined : 'true', style: { display: 'block' } },
@@ -9523,89 +9619,174 @@
               })()
             : null,
           layout && nodesCount > 0 && !isSheetOpen && switcherGroups.length > 0
-            ? h('div', {
-                ref: railRef,
-                className: 'dsh-ol-board-lrail',
-                style: { '--dsh-ol-rail-top': `${railTopPx}px` },
-                onClick: (ev) => ev.stopPropagation(),
-                onPointerDown: (ev) => ev.stopPropagation(),
-                onMouseLeave: () => setHoveredRailItem(null),
-                onBlur: (ev) => {
-                  const next = ev && ev.relatedTarget;
-                  if (!railRef.current || !next || !railRef.current.contains(next)) {
-                    setHoveredRailItem(null);
+            ? (() => {
+                const isZhRail = lang !== 'en';
+                const railToggleTip = `${railCompact ? (isZhRail ? '展开' : 'Expand') : (isZhRail ? '收起' : 'Collapse')} ${i18n.boardRailTitle}`;
+                const railDragTip = isZhRail ? '拖动思维链' : 'Drag chains';
+                const activeRailPos = (railDragRef.current && railDragRef.current.last) || railPos;
+                return h('div', {
+                  ref: railRef,
+                  className: `dsh-ol-board-lrail${activeRailPos ? ' floating' : ''}${railCompact ? ' compact' : ''}`,
+                  style: activeRailPos ? { left: `${activeRailPos.x}px`, top: `${activeRailPos.y}px` } : { '--dsh-ol-rail-top': `${railTopPx}px` },
+                  onClick: (ev) => ev.stopPropagation(),
+                  onPointerDown: (ev) => ev.stopPropagation(),
+                  onMouseLeave: () => setHoveredRailItem(null),
+                  onBlur: (ev) => {
+                    const next = ev && ev.relatedTarget;
+                    if (!railRef.current || !next || !railRef.current.contains(next)) {
+                      setHoveredRailItem(null);
+                    }
                   }
-                }
-              },
-                h('div', { className: 'dsh-ol-board-lrailhead' },
-                  h('span', { className: 'dsh-ol-board-lrailtitle' }, i18n.boardRailTitle),
-                  h('div', { className: 'dsh-ol-board-lrailacts' },
-                    h('button', {
-                      type: 'button',
-                      className: 'dsh-ol-board-lrailbtn',
-                      title: i18n.boardRailExpandTip,
-                      'aria-label': i18n.boardRailExpandTip,
-                      onClick: () => {
-                        setHoveredRailItem(null);
-                        setOverviewSheetOpen(true);
-                        setZoomPopOpen(false);
-                      }
-                    }, ICON_OVERVIEW_EXPAND())
-                  )
-                ),
-                h('div', { className: 'dsh-ol-board-lraillist' },
-                  switcherGroups.map((g) => {
-                    const gTitle = g.title || i18n.boardStageFallback(g.index + 1);
-                    const gWs = isGlobalBoard ? String(g.workspaceName || g.summary || '').trim() : '';
-                    const gGoal = BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(g);
-                    const subParts = [i18n.boardCardCount(g.cardCount)];
-                    if (g.attentionCount > 0) subParts.push(i18n.boardStatusAttentionCount(g.attentionCount));
-                    else if (g.activeCount > 0) subParts.push(i18n.boardStatusActiveCount(g.activeCount));
-                    else if (g.doneCount > 0) subParts.push(i18n.boardStatusDoneCount(g.doneCount));
-                    const gSub = subParts.join(' · ');
-                    const showTip = (ev) => {
-                      const railEl = railRef.current;
-                      const itemEl = ev.currentTarget;
-                      let top = 32;
-                      if (railEl && itemEl && typeof railEl.getBoundingClientRect === 'function' && typeof itemEl.getBoundingClientRect === 'function') {
-                        const rr = railEl.getBoundingClientRect();
-                        const ir = itemEl.getBoundingClientRect();
-                        if (rr.height > 0) {
-                          const cy = ir.top + ir.height / 2 - rr.top;
-                          top = Math.round(Math.max(8, Math.min(Math.max(8, rr.height - 46), cy - 20)));
+                },
+                  railCompact
+                    ? h('button', {
+                        type: 'button',
+                        className: 'dsh-ol-board-rlaunch',
+                        'data-dsh-rail-toggle': '1',
+                        'aria-expanded': 'false',
+                        'aria-label': railToggleTip,
+                        title: `${railToggleTip} · ${railDragTip}`,
+                        onPointerDown: startRailDrag,
+                        onClick: () => {
+                          if (Date.now() < railSuppressClickUntilRef.current) return;
+                          setRailCompact(false);
                         }
-                      }
-                      setHoveredRailItem({ blockId: g.blockId, title: gTitle, ws: gWs, goal: gGoal, sub: gSub, top });
-                    };
-                    return h('div', {
-                      key: g.blockId,
-                      className: `dsh-ol-board-lrailitem${g.blockId === curBlkId ? ' current' : ''}`,
-                      role: 'button',
-                      tabIndex: 0,
-                      onMouseEnter: showTip,
-                      onFocus: showTip,
-                      onClick: () => focusBlock(g.blockId),
-                      onKeyDown: (ev) => {
-                        if (ev.target && ev.target.closest && ev.target.closest('button, [data-dsh-beat-card]')) return;
-                        if (ev.key === 'Enter' || ev.key === ' ') {
-                          ev.preventDefault();
-                          focusBlock(g.blockId);
-                        }
-                      }
-                    },
-                      h('div', { className: 'dsh-ol-board-swthumb', title: formatThumbTip(g) || undefined }, renderMiniThumb(g))
-                    );
-                  })
-                ),
-                hoveredRailItem
-                  ? h('div', { className: 'dsh-ol-board-rtip', role: 'tooltip', style: { top: `${hoveredRailItem.top}px` } },
-                      h('div', { className: 'dsh-ol-board-rtiptitle' }, hoveredRailItem.title),
-                      hoveredRailItem.ws ? h('div', { className: 'dsh-ol-board-rtipws' }, hoveredRailItem.ws) : null,
-                      hoveredRailItem.goal ? h('div', { className: 'dsh-ol-board-rtipgoal' }, `◎ ${hoveredRailItem.goal}`) : null,
-                      hoveredRailItem.sub ? h('div', { className: 'dsh-ol-board-rtipsub' }, hoveredRailItem.sub) : null
-                    )
-                  : null
-              )
+                      }, svgIcon(22, '0 0 24 24', [
+                        h('path', { key: 'a', d: 'M2 13h5l3-9 4 16 3-10 2 3h3', stroke: 'currentColor', strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' })
+                      ]))
+                    : [
+                        h('div', {
+                          key: 'head',
+                          className: 'dsh-ol-board-lrailhead draggable',
+                          'data-dsh-rail-handle': '1',
+                          title: railDragTip,
+                          onPointerDown: startRailDrag
+                        },
+                          h('span', { className: 'dsh-ol-board-lrailtitle' }, i18n.boardRailTitle),
+                          h('div', { className: 'dsh-ol-board-lrailacts' },
+                            h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-lrailbtn',
+                              'data-dsh-rail-toggle': '1',
+                              'aria-expanded': 'true',
+                              title: railToggleTip,
+                              'aria-label': railToggleTip,
+                              onClick: () => {
+                                setHoveredRailItem(null);
+                                setRailCompact(true);
+                              }
+                            }, ICON_MINUS()),
+                            h('button', {
+                              type: 'button',
+                              className: 'dsh-ol-board-lrailbtn',
+                              title: i18n.boardRailExpandTip,
+                              'aria-label': i18n.boardRailExpandTip,
+                              onClick: () => {
+                                setHoveredRailItem(null);
+                                setOverviewSheetOpen(true);
+                                setZoomPopOpen(false);
+                              }
+                            }, ICON_OVERVIEW_EXPAND())
+                          )
+                        ),
+                        h('div', { key: 'list', className: 'dsh-ol-board-lraillist' },
+                          switcherGroups.map((g) => {
+                            const gTitle = g.title || i18n.boardStageFallback(g.index + 1);
+                            const gWs = isGlobalBoard ? String(g.workspaceName || g.summary || '').trim() : '';
+                            const gGoal = BOARD_LAYOUT_HELPERS.getDistinctBlockGoal(g);
+                            const subParts = [i18n.boardCardCount(g.cardCount)];
+                            if (g.attentionCount > 0) subParts.push(i18n.boardStatusAttentionCount(g.attentionCount));
+                            else if (g.activeCount > 0) subParts.push(i18n.boardStatusActiveCount(g.activeCount));
+                            else if (g.doneCount > 0) subParts.push(i18n.boardStatusDoneCount(g.doneCount));
+                            const gSub = subParts.join(' · ');
+                            const folded = foldedRailIds.has(g.blockId);
+                            const barLabel = `${isGlobalBoard ? (isZhRail ? '会话' : 'Session') : (isZhRail ? '阶段' : 'Stage')} ${g.index + 1}`;
+                            const showTip = (ev) => {
+                              const railEl = railRef.current;
+                              const itemEl = ev.currentTarget;
+                              let top = 32;
+                              let flip = false;
+                              let maxWidth = 0;
+                              if (railEl && itemEl && typeof railEl.getBoundingClientRect === 'function' && typeof itemEl.getBoundingClientRect === 'function') {
+                                const rr = railEl.getBoundingClientRect();
+                                const ir = itemEl.getBoundingClientRect();
+                                if (rr.height > 0) {
+                                  const cy = ir.top + ir.height / 2 - rr.top;
+                                  top = Math.round(Math.max(8, Math.min(Math.max(8, rr.height - 46), cy - 20)));
+                                }
+                                const vpEl = vpRef.current;
+                                if (railPosRef.current && vpEl && typeof vpEl.getBoundingClientRect === 'function') {
+                                  const vr = vpEl.getBoundingClientRect();
+                                  const leftSpace = rr.left - vr.left;
+                                  const rightSpace = vr.right - rr.right;
+                                  flip = leftSpace > rightSpace;
+                                  maxWidth = Math.min(240, Math.max(80, Math.round(Math.max(leftSpace, rightSpace) - 12)));
+                                }
+                              }
+                              setHoveredRailItem({ blockId: g.blockId, title: gTitle, ws: gWs, goal: gGoal, sub: gSub, top, flip, maxWidth });
+                            };
+                            return h('div', {
+                              key: g.blockId,
+                              className: `dsh-ol-board-lrailitem${g.blockId === curBlkId ? ' current' : ''}`,
+                              onMouseEnter: showTip,
+                              onFocus: showTip
+                            },
+                              h('button', {
+                                type: 'button',
+                                className: 'dsh-ol-board-rbar',
+                                'data-dsh-rail-fold': g.blockId,
+                                'aria-expanded': folded ? 'false' : 'true',
+                                'aria-label': gTitle,
+                                onClick: (ev) => {
+                                  ev.stopPropagation();
+                                  setFoldedRailIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(g.blockId)) next.delete(g.blockId);
+                                    else next.add(g.blockId);
+                                    return next;
+                                  });
+                                }
+                              }, h('span', null, barLabel), CHEVRON_DOWN()),
+                              !folded
+                                ? h('div', {
+                                    className: 'dsh-ol-board-swthumb',
+                                    role: 'button',
+                                    tabIndex: 0,
+                                    'aria-label': gTitle,
+                                    title: formatThumbTip(g) || undefined,
+                                    onClick: () => focusBlock(g.blockId),
+                                    onKeyDown: (ev) => {
+                                      if (ev.target && ev.target.closest && ev.target.closest('button, [data-dsh-beat-card]')) return;
+                                      if (ev.key === 'Enter' || ev.key === ' ') {
+                                        ev.preventDefault();
+                                        focusBlock(g.blockId);
+                                      }
+                                    }
+                                  }, renderMiniThumb(g))
+                                : null
+                            );
+                          })
+                        ),
+                        hoveredRailItem
+                          ? h('div', {
+                              key: 'tip',
+                              className: 'dsh-ol-board-rtip',
+                              role: 'tooltip',
+                              style: {
+                                top: `${hoveredRailItem.top}px`,
+                                ...(hoveredRailItem.flip ? { left: 'auto', right: 'calc(100% + 8px)' } : {}),
+                                ...(hoveredRailItem.maxWidth ? { maxWidth: `${hoveredRailItem.maxWidth}px` } : {})
+                              }
+                            },
+                              h('div', { className: 'dsh-ol-board-rtiptitle' }, hoveredRailItem.title),
+                              hoveredRailItem.ws ? h('div', { className: 'dsh-ol-board-rtipws' }, hoveredRailItem.ws) : null,
+                              hoveredRailItem.goal ? h('div', { className: 'dsh-ol-board-rtipgoal' }, `◎ ${hoveredRailItem.goal}`) : null,
+                              hoveredRailItem.sub ? h('div', { className: 'dsh-ol-board-rtipsub' }, hoveredRailItem.sub) : null
+                            )
+                          : null
+                      ]
+                );
+              })()
             : null,
           layout
             ? h('button', {
@@ -9863,6 +10044,7 @@
       );
     }
 
+    const ALWAYS_MATCH_CARD = () => true;
     function OutlinePanelInner(props) {
       const { sessionId, getSidebarRight, getHostCtx } = props;
       const [hostLangInfo, setHostLangInfo] = useState(() => readHostLangInfo(typeof getHostCtx === 'function' ? getHostCtx() : null));
@@ -10072,10 +10254,10 @@
           const view = requestedViews.get(sessionId);
           if (!view) return;
           requestedViews.delete(sessionId);
+          setDrilledSessionId('');
+          setDrilledPayload(null);
           if (view === 'global') {
             setRailOpen(true);
-            setDrilledSessionId('');
-            setDrilledPayload(null);
             pendingGlobalAutoRefineRef.current = true;
           }
           setViewMode(view);
@@ -13044,7 +13226,7 @@
               i18n,
               nodesCount: drilledPayload && Array.isArray(drilledPayload.nodes) ? drilledPayload.nodes.length : 0,
               isFilterActive: false,
-              matchesCard: () => true,
+              matchesCard: ALWAYS_MATCH_CARD,
               isRefining: false,
               isStreamingPreview: false,
               drillContext: {
@@ -13099,7 +13281,7 @@
                 i18n,
                 nodesCount: globalBoard && Array.isArray(globalBoard.cards) ? globalBoard.cards.length : 0,
                 isFilterActive: false,
-                matchesCard: () => true,
+                matchesCard: ALWAYS_MATCH_CARD,
                 isRefining: globalSynthesizing,
                 canGlobalRefine: globalCanSynthesize && ((globalBoard && globalBoard.globalStats && globalBoard.globalStats.totalSessions) || 0) >= 2,
                 isStreamingPreview: false,

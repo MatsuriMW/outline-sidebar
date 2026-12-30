@@ -860,7 +860,7 @@
       const thoughtBoard = typeof createThoughtBoard === 'function'
         ? createThoughtBoard({
             stageEl: document.getElementById('boardStage'),
-            movableRail: !isCodexHostWithPicker(),
+            movableRail: true,
             escapeHtml,
             renderStatusSvg,
             getStatusMeta,

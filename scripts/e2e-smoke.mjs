@@ -293,10 +293,18 @@ class CdpClient {
       }
     });
   }
-  send(method, params = {}) {
+  send(method, params = {}, timeoutMs = 15000) {
     const id = ++this.id;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        reject(new Error(`CDP timeout after ${timeoutMs}ms: ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (val) => { clearTimeout(timer); resolve(val); },
+        reject: (err) => { clearTimeout(timer); reject(err); }
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -320,7 +328,7 @@ async function evalJs(cdp, expression) {
     awaitPromise: true,
   });
   if (out.exceptionDetails) {
-    throw new Error(out.exceptionDetails.text || JSON.stringify(out.exceptionDetails));
+    throw new Error(out.exceptionDetails.exception?.description || out.exceptionDetails.text || JSON.stringify(out.exceptionDetails));
   }
   return out.result?.value;
 }
@@ -546,12 +554,12 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       res.end("/* noop */");
       return;
     }
-    if (url.pathname === "/api/global-outline") {
+    if (url.pathname === "/api/global-outline" || url.pathname === "/api/dsh-outline-sidebar/global-outline") {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(buildGlobalResponse(Object.fromEntries(url.searchParams))));
       return;
     }
-    if (url.pathname === "/api/global-action" && req.method === "POST") {
+    if ((url.pathname === "/api/global-action" || url.pathname === "/api/dsh-outline-sidebar/global-action") && req.method === "POST") {
       const body = await readJsonBody(req);
       if (body.action === "synthesize") {
         events.synthCalls.push({ at: Date.now(), auto: Boolean(body.auto) });
@@ -901,7 +909,7 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     console.log("[PASS] 4. AGY narrow (420x800): 3-turn=0, 4-turn tree=0 -> board=1 -> re-enter=1");
 
     // 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+    const dshNarrowScript = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
       source: "Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => 420 }); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 420 });",
     });
     await cdp.send("Page.navigate", { url: `${baseUrl}/dsh?sessionId=dsh-3` });
@@ -922,8 +930,57 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     await waitFor(() => events.dshRefineCalls.length === 1, "DSH 4-turn session on board auto-refines");
     assert.equal(events.dshRefineCalls[0].auto?.turn, 4);
     assert.equal(events.dshRefineCalls[0].auto?.after, 0);
-    console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1");
+    await waitFor(
+      () => evalJs(cdp, "Boolean(document.querySelector('[data-dsh-rail-handle]') && !document.querySelector('.dsh-ol-board-stage.is-refining') && !document.querySelector('.dsh-ol-board-world.cam-anim'))"),
+      "DSH floating rail settled",
+    );
+    const dshRailSnap = () => evalJs(cdp, `(() => {
+      const rail = document.querySelector('.dsh-ol-board-lrail');
+      const b = rail.getBoundingClientRect();
+      const vp = rail.parentElement.getBoundingClientRect();
+      return {
+        left: rail.offsetLeft, top: rail.offsetTop, width: rail.offsetWidth,
+        inside: b.left >= vp.left && b.right <= vp.right && b.top >= vp.top && b.bottom <= vp.bottom,
+        thumbs: Array.from(rail.querySelectorAll('.dsh-ol-board-swthumb')).length,
+        folds: Array.from(rail.querySelectorAll('[data-dsh-rail-fold]')).length
+      };
+    })()`);
+    const dshR0 = await dshRailSnap();
+    assert.ok(dshR0.folds >= 1 && dshR0.thumbs === dshR0.folds);
+    await dragRail("[data-dsh-rail-handle]", 90, 60);
+    const dshR1 = await dshRailSnap();
+    assert.equal(dshR1.left, dshR0.left + 90);
+    assert.equal(dshR1.top, dshR0.top + 60);
+    await evalJs(cdp, "document.querySelector('[data-dsh-rail-fold]').click()");
+    await waitFor(async () => (await dshRailSnap()).thumbs === dshR0.thumbs - 1, "DSH independent rail fold");
+    await evalJs(cdp, "document.querySelector('[data-dsh-rail-toggle]').click()");
+    await waitFor(async () => (await dshRailSnap()).width <= 40, "DSH compact launcher");
+    await dragRail(".dsh-ol-board-rlaunch", 300, 420);
+    await SLEEP(220);
+    const dshRC = await dshRailSnap();
+    assert.ok(dshRC.inside && dshRC.left > dshR1.left && dshRC.width <= 40, "DSH dragged launcher stays in viewport");
+    await evalJs(cdp, "document.querySelector('[data-dsh-rail-toggle]').click()");
+    await waitFor(async () => (await dshRailSnap()).thumbs === dshR0.thumbs - 1, "DSH launcher restores fold state");
+    await dragRail("[data-dsh-rail-handle]", 260, -200);
+    await waitFor(async () => {
+      const tip = await evalJs(cdp, `(() => {
+        const item = document.querySelector('.dsh-ol-board-lrailitem');
+        if (item) item.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+        const el = document.querySelector('.dsh-ol-board-rtip');
+        return el ? { left: el.style.left, right: el.style.right } : null;
+      })()`);
+      return Boolean(tip && (tip.left === 'auto' || tip.right.includes('100%')));
+    }, "DSH floating rail tooltip flips left near right edge");
+    await evalJs(cdp, "(() => { const btns = [...document.querySelectorAll('.dsh-ol-viewbtn')]; if (btns[2]) btns[2].click(); })()");
+    await waitFor(() => evalJs(cdp, "Boolean(document.querySelectorAll('.dsh-ol-viewbtn')[2].classList.contains('active'))"), "DSH global view active");
+    await waitFor(async () => {
+      const snap = await dshRailSnap();
+      return snap.folds >= 1 && snap.thumbs === snap.folds;
+    }, "DSH folded rail items reset on global view switch");
+    await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: dshNarrowScript.identifier });
+    console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1 & floating rail");
 
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
     for (const [route, manifest] of [
       ["/", ".antigravity-plugin/plugin.json"],
       ["/codex", "codex/.codex-plugin/plugin.json"],
@@ -936,8 +993,23 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       assert.ok(title.includes(`v${version}`), `${manifest} expected v${version} in tooltip, got ${title}`);
       await evalJs(cdp, "document.querySelector('#updateCheckBtn').click()");
       await waitFor(() => evalJs(cdp, `document.querySelector('#updatePopover .update-pop-title')?.innerText.includes("v${version}")`), `${manifest} update popover`);
+      if (route !== "/") {
+        await evalJs(cdp, "document.querySelector('#updateCheckBtn').click()");
+        await evalJs(cdp, "document.querySelector('#viewBoardBtn').click()");
+        await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('#viewBoardBtn.active') && document.querySelector('[data-board-rail-handle]'))"), `${manifest} movable rail`);
+        const before = await railSnapshot();
+        await dragRail("[data-board-rail-handle]", 80, 50);
+        const after = await railSnapshot();
+        assert.equal(after.left, before.left + 80, `${manifest} rail drag X`);
+        assert.equal(after.top, before.top + 50, `${manifest} rail drag Y`);
+        await SLEEP(220);
+        await evalJs(cdp, "document.querySelector('[data-board-rail-fold]').click()");
+        assert.equal((await railSnapshot()).thumbs[0], false, `${manifest} rail fold`);
+        await evalJs(cdp, "document.querySelector('[data-board-rail-toggle]').click()");
+        assert.ok((await railSnapshot()).width <= 40, `${manifest} compact launcher`);
+      }
     }
-    console.log("[PASS] Shared update buttons and popovers show each host's manifest version");
+    console.log("[PASS] Shared update buttons, popovers, and floating rails on Codex & WorkBuddy");
 
     // 6. Zero console errors & zero uncaught exceptions
     assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(" | ")}`);
