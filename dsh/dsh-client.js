@@ -8475,6 +8475,7 @@
           setHoveredRailItem(null);
           const next = clampRailPos(drag.origX + dx, drag.origY + dy);
           if (railRef.current) {
+            railRef.current.classList.add('floating');
             railRef.current.style.left = `${next.x}px`;
             railRef.current.style.top = `${next.y}px`;
           }
