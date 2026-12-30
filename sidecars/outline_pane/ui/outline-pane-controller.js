@@ -1,5 +1,5 @@
     (function () {
-      const { outlinePluginVersion: CLIENT_BUILD = '1.14.0' } = window.sidecar || {};
+      const { outlinePluginVersion: CLIENT_BUILD = '1.15.0' } = window.sidecar || {};
       const MAX_SHOWN = 5;
       const TIME_GAP_MS = 30 * 60 * 1000;
       const {

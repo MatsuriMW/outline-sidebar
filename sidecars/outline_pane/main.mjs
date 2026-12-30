@@ -34,7 +34,7 @@ import {
   synthesizeGlobalSessionsWithModel
 } from '../../agy/agy-refine-llm.mjs';
 
-export const VERSION = '1.14.0';
+export const VERSION = '1.15.0';
 export const updateChecker = createUpdateChecker({
   platform: 'agy',
   currentVersion: VERSION,
