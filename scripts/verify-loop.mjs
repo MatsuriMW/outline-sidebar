@@ -251,6 +251,34 @@ function extractSyncMapEntries(syncScriptPath) {
   }
 }
 
+function collectRelativeFiles(rootDir, relDir, out) {
+  const absDir = path.join(rootDir, ...relDir.split("/"));
+  if (!fs.existsSync(absDir)) return;
+  for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
+    if (ent.name === ".DS_Store") continue;
+    const childRel = `${relDir}/${ent.name}`;
+    if (ent.isDirectory()) collectRelativeFiles(rootDir, childRel, out);
+    else if (ent.isFile()) out.push(childRel);
+  }
+}
+
+function collectDshShippedFiles(rootDir) {
+  const out = [];
+  for (const dir of ["dsh", "lib", "skills/outline"]) {
+    collectRelativeFiles(rootDir, dir, out);
+  }
+  const localeDir = path.join(rootDir, "locale");
+  if (fs.existsSync(localeDir)) {
+    for (const ent of fs.readdirSync(localeDir, { withFileTypes: true })) {
+      if (ent.isFile() && ent.name.endsWith(".json")) out.push(`locale/${ent.name}`);
+    }
+  }
+  for (const single of ["cordis.patch.yml", "icon.svg"]) {
+    if (fs.existsSync(path.join(rootDir, single))) out.push(single);
+  }
+  return [...new Set(out)].sort();
+}
+
 export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir()) {
   const targets = [
     {
@@ -293,6 +321,22 @@ export function checkLocalHostDrift(rootDir = DEFAULT_ROOT, homeDir = os.homedir
     const installedVersion = readJsonVersion(t.installedManifest);
     if (repoVersion && installedVersion && repoVersion !== installedVersion) {
       drift.push({ host: t.host, kind: "version", repoVersion, installedVersion, driftedFiles: [], syncHint: t.syncHint });
+    } else if (t.host === "dsh") {
+      const driftedFiles = [];
+      for (const rel of collectDshShippedFiles(rootDir)) {
+        const srcPath = path.join(rootDir, ...rel.split("/"));
+        const dstPath = path.join(t.installedRoot, ...rel.split("/"));
+        let matches = false;
+        try {
+          matches = fs.existsSync(dstPath) && fs.readFileSync(srcPath).equals(fs.readFileSync(dstPath));
+        } catch {
+          matches = false;
+        }
+        if (!matches) driftedFiles.push(rel);
+      }
+      if (driftedFiles.length > 0) {
+        drift.push({ host: t.host, kind: "files", repoVersion, installedVersion, driftedFiles, syncHint: t.syncHint });
+      }
     } else if (t.syncScript && fs.existsSync(t.syncScript)) {
       const driftedFiles = [];
       let anyAgyRuntime = false;
@@ -423,10 +467,22 @@ export function planVerification({
     codexSyncRecommended: false,
     workbuddySyncRecommended: false,
     dshPackRecommended: false,
+    e2eRecommended: false,
   };
   const unmappedFiles = [];
 
   for (const rel of normalized) {
+    if (
+      !includeE2e
+      && (
+        rel.startsWith("sidecars/")
+        || rel === "dsh/dsh-client.js"
+        || rel.startsWith("lib/browser/")
+        || rel === "scripts/e2e-smoke.mjs"
+      )
+    ) {
+      flags.e2eRecommended = true;
+    }
     if (isAgyRuntimeFile(rel)) {
       flags.agyRestartRecommended = true;
     }
@@ -801,6 +857,7 @@ function main() {
     if (plan.flags.codexSyncRecommended) console.log("HINT: Codex surface changed -> consider npm run sync:codex");
     if (plan.flags.workbuddySyncRecommended) console.log("HINT: WorkBuddy surface changed -> consider npm run sync:workbuddy");
     if (plan.flags.dshPackRecommended) console.log("HINT: DSH surface changed -> consider npm pack --pack-destination ./dist");
+    if (plan.flags.e2eRecommended) console.log("HINT: Board/UI or E2E surface changed -> consider npm run verify:e2e");
     for (const d of hostDrift) {
       if (d.kind === "files") {
         const preview = d.driftedFiles.slice(0, 3).join(", ");

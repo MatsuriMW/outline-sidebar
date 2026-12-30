@@ -174,6 +174,13 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   assert.equal(fullPlan.flags.agySyncRecommended, true);
   assert.equal(fullPlan.flags.codexSyncRecommended, true);
   assert.equal(fullPlan.flags.workbuddySyncRecommended, true);
+  assert.equal(fullPlan.flags.e2eRecommended, true);
+
+  for (const uiFile of ["sidecars/outline_pane/main.mjs", "dsh/dsh-client.js", "lib/browser/mcp-app-bridge.mjs", "scripts/e2e-smoke.mjs"]) {
+    assert.equal(planVerification({ changedFiles: [uiFile], mode: "fast", includeE2e: false }).flags.e2eRecommended, true, uiFile);
+    assert.equal(planVerification({ changedFiles: [uiFile], mode: "fast", includeE2e: true }).flags.e2eRecommended, false, uiFile);
+  }
+  assert.equal(planVerification({ changedFiles: ["README.md", "dsh/dsh-host.mjs"], mode: "fast" }).flags.e2eRecommended, false);
 });
 
 test("resolveAgyValidateCmd handles POSIX bins and Windows .exe/.cmd/.bat shims without enabling a shell", () => {
@@ -297,6 +304,43 @@ test("checkLocalHostDrift detects unsynced SYNC_MAP files when versions match an
 
     fs.writeFileSync(path.join(installed, "README.md"), "# new readme\n");
     fs.writeFileSync(path.join(installed, "lib/core.mjs"), "export const v = 2;\n");
+    assert.deepEqual(checkLocalHostDrift(repo, home), []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("checkLocalHostDrift detects DSH shipped file drift when package versions match", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "osb-dsh-repo-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "osb-dsh-home-"));
+  try {
+    fs.mkdirSync(path.join(repo, "dsh"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "lib/browser"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "locale"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "package.json"), JSON.stringify({ version: "1.18.0" }));
+    fs.writeFileSync(path.join(repo, "dsh/dsh-client.js"), "// v2\n");
+    fs.writeFileSync(path.join(repo, "lib/browser/x.mjs"), "export const x = 1;\n");
+    fs.writeFileSync(path.join(repo, "locale/zh.json"), "{}\n");
+    fs.writeFileSync(path.join(repo, "cordis.patch.yml"), "plugins: []\n");
+
+    const installed = path.join(home, ".dsh/profiles/desktop/node_modules/dsh-plugin-outline-sidebar");
+    fs.mkdirSync(path.join(installed, "dsh"), { recursive: true });
+    fs.mkdirSync(path.join(installed, "lib/browser"), { recursive: true });
+    fs.mkdirSync(path.join(installed, "locale"), { recursive: true });
+    fs.writeFileSync(path.join(installed, "package.json"), JSON.stringify({ version: "1.18.0" }));
+    fs.writeFileSync(path.join(installed, "dsh/dsh-client.js"), "// v1\n");
+    fs.writeFileSync(path.join(installed, "lib/browser/x.mjs"), "export const x = 1;\n");
+    fs.writeFileSync(path.join(installed, "locale/zh.json"), "{}\n");
+    fs.writeFileSync(path.join(installed, "cordis.patch.yml"), "plugins: []\n");
+
+    const drift = checkLocalHostDrift(repo, home);
+    assert.equal(drift.length, 1);
+    assert.equal(drift[0].host, "dsh");
+    assert.equal(drift[0].kind, "files");
+    assert.deepEqual(drift[0].driftedFiles, ["dsh/dsh-client.js"]);
+
+    fs.writeFileSync(path.join(installed, "dsh/dsh-client.js"), "// v2\n");
     assert.deepEqual(checkLocalHostDrift(repo, home), []);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });

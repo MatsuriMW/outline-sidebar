@@ -16,6 +16,7 @@ Available for **Google Antigravity (`v1.15.0`)**, **OpenAI Codex Desktop (`v1.11
 
 ## Contents
 
+- [What's New](#whats-new)
 - [Supported Clients](#supported-clients)
 - [Why This Plugin Exists](#why-this-plugin-exists)
 - [Core Features and Screenshots](#core-features-and-screenshots)
@@ -34,6 +35,12 @@ Available for **Google Antigravity (`v1.15.0`)**, **OpenAI Codex Desktop (`v1.11
 - [Privacy and Safety](#privacy-and-safety)
 - [Legacy Archive (Claude Code)](#legacy-archive-claude-code)
 - [License](#license)
+
+## What's New
+
+- **Antigravity split-view whiteboard**: Added a dedicated split-view whiteboard for Antigravity in-app splits—running `/whiteboard` or opening the left-sidebar `/board` defaults to aggregating the current split in pane order, tracks pane additions/removals, focus changes, and pending empty-pane placeholders in real time (returning to the split board if a drilled member leaves), and supports `/whiteboard single`, `split`, `outline`, and `global`.
+- **`/whiteboard` command routing across all four hosts**: Codex, WorkBuddy, and DeepSeek Harness now support `/whiteboard` for board, global, outline, export, and clear while keeping `/outline` compatible (split view remains Antigravity-only).
+- **Movable, collapsible, and independently foldable Chains floating rail (all four hosts)**: Drag the header to reposition (freeing left canvas space and flipping hover tooltips left near the right edge), click `−` to collapse into a draggable pulse launcher, and toggle individual session/stage previews without altering the canvas.
 
 ## Supported Clients
 
