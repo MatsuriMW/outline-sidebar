@@ -54,6 +54,7 @@ const SYNC_MAP = [
   ['lib/panel-assembler.mjs', 'lib/panel-assembler.mjs'],
   ['lib/update-checker.mjs', 'lib/update-checker.mjs'],
   ['agy/agy-session-io.mjs', 'agy/agy-session-io.mjs'],
+  ['agy/agy-split-layout.mjs', 'agy/agy-split-layout.mjs'],
   ['agy/agy-store.mjs', 'agy/agy-store.mjs'],
   ['agy/agy-branches.mjs', 'agy/agy-branches.mjs'],
   ['agy/agy-worker-pool.mjs', 'agy/agy-worker-pool.mjs'],

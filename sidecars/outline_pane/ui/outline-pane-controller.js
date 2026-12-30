@@ -595,7 +595,7 @@
       }
 
       function getGlobalCacheKey() {
-        return `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.globalIncludeChores ? 1 : 0}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
+        return `${state.userChoseGlobalScope ? 1 : 0}:${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}:${state.globalIncludeChores ? 1 : 0}:${state.lang}:${state.conversationId || ''}:${state.workspace || state.hostWorkspaceRoot || ''}`;
       }
 
       // Invariant: state.nodes is always replaced as a fresh array reference on updates, never mutated in place.
@@ -697,7 +697,7 @@
         const cleanId = String(nextConvId || '').trim();
         if (!cleanId) return;
         const preserveGlobalBoard = Boolean(opts && opts.preserveGlobalBoard);
-        const nextViewMode = opts && typeof opts.nextViewMode === 'string' ? opts.nextViewMode : '';
+        const nextViewMode = opts.nextViewMode || (state.globalScope === 'split' && state.viewMode === 'global' ? 'global' : '');
         const changed = cleanId !== state.conversationId;
         state.conversationId = cleanId;
         state.showThreadPicker = false;
@@ -761,6 +761,10 @@
           if (panelVisible()) void enterGlobalView({ triggerAutoRefine: true });
           else wasHiddenInGlobalBoard = true;
           return;
+        }
+        if (changed && state.viewMode === 'global' && !preserveGlobalBoard) {
+          state.railOpen = true;
+          void enterGlobalView();
         }
         loadBoundOutline(initialPayload);
       }
@@ -945,11 +949,15 @@
       function renderSessionRail() {
         const blocks = state.globalBoard?.blocks || [];
         rail.hidden = !state.railOpen || !blocks.length;
-        if (rail.hidden) return;
-        rail.setAttribute('aria-label', t().boardGlobalRoot);
+        if (rail.hidden) {
+          if (lastRailHtml) rail.innerHTML = lastRailHtml = '';
+          return;
+        }
+        const label = state.globalScope === 'split' ? t().globalScopeSplit : t().boardGlobalRoot;
+        rail.setAttribute('aria-label', label);
         const html = renderSessionRailHtml({
-          blocks,
-          conversationId: state.conversationId,
+          blocks, label,
+          conversationId: state.globalBoard?.splitFocusId || state.conversationId,
           isSidebarBoard: IS_SIDEBAR_BOARD,
           i18n: t(),
           escapeHtml
@@ -984,29 +992,39 @@
           canSynthesize,
           isSynthesizing: state.globalSynthesizing
         });
-        if (!decision.shouldRefine) return false;
+        if (!decision.shouldRefine) {
+          if (state.globalScope === 'split' && !state.globalHasSynthesis && canSynthesize &&
+              (decision.reason === 'cooldown' || state.globalSynthesizing)) pendingGlobalAutoRefineOnEntry = true;
+          return false;
+        }
         void handleGlobalSynthesize({ auto: true });
         return true;
       }
 
+      function applyGlobalSnapshot(value) {
+        state.globalBoard = value.board || null;
+        state.globalMarkdown = value.markdown || '';
+        state.globalPartialSync = Boolean(value.partialSync);
+        state.globalHasSynthesis = Boolean(value.hasSynthesis);
+        state.globalCanSynthesize = Boolean(value.canSynthesize ?? value.host);
+        state.globalCustomTitle = value.customBoardTitle || '';
+        state.globalHost = value.host || '';
+      }
+
+      function clearSplitBoard() {
+        globalBoardCache.delete(getGlobalCacheKey());
+        applyGlobalSnapshot({ board: { boardKind: 'global', splitUnavailable: true, blocks: [], cards: [] } });
+      }
+
       async function fetchGlobalOutline(quiet = false) {
         if (state.globalLoading) return;
-        const gKey = getGlobalCacheKey();
+        let gKey = getGlobalCacheKey();
         const cachedSnap = globalBoardCache.get(gKey);
-        const restoredSig =
-          cachedSnap && cachedSnap.board && cachedSnap.sig ? cachedSnap.sig : '';
-        if (!quiet && cachedSnap && cachedSnap.board) {
-          state.globalBoard = cachedSnap.board;
-          state.globalMarkdown = cachedSnap.markdown || '';
-          state.globalPartialSync = Boolean(cachedSnap.partialSync);
-          state.globalHasSynthesis = Boolean(cachedSnap.hasSynthesis);
-          state.globalCanSynthesize = cachedSnap.canSynthesize !== undefined
-            ? Boolean(cachedSnap.canSynthesize)
-            : Boolean(cachedSnap.host);
-          state.globalCustomTitle = cachedSnap.customBoardTitle || '';
-          if (cachedSnap.host) state.globalHost = cachedSnap.host;
+        if (!quiet && cachedSnap?.board && state.globalScope !== 'split') {
+          applyGlobalSnapshot(cachedSnap);
           if (state.viewMode === 'global') render();
         }
+        const restoredSig = cachedSnap?.board === state.globalBoard && cachedSnap?.globalSig;
         state.globalLoading = true;
         let didAutoExpand = false;
         let fetchOk = false;
@@ -1018,6 +1036,8 @@
             filter: state.globalFilter,
             lang: state.lang
           });
+          if (!state.userChoseGlobalScope && state.globalScope !== 'split') qs.set('preferSplit', '1');
+          if (IS_SIDEBAR_BOARD) qs.set('surface', 'sidebar-board');
           if (state.globalIncludeChores) qs.set('includeChores', '1');
           if (state.conversationId) qs.set('conversationId', state.conversationId);
           const ws = state.workspace || state.hostWorkspaceRoot || '';
@@ -1028,14 +1048,20 @@
           if (gKey !== getGlobalCacheKey()) return;
           if (data && data.ok && data.unchanged) {
             fetchOk = true;
-            if (cachedSnap && data.globalSig) {
-              cachedSnap.sig = data.globalSig;
-            }
             return;
           }
           if (data && data.ok && data.value) {
             fetchOk = true;
             const val = data.value;
+            if (val.board?.splitFocusId) {
+              const previousCount = state.globalBoard?.globalStats?.totalSessions || 0;
+              if (val.board.scopeKey !== state.globalBoard?.scopeKey || state.globalPartialSync ||
+                  (previousCount < 2 && val.board.globalStats?.totalSessions >= 2)) {
+                pendingGlobalAutoRefineOnEntry = true;
+              }
+              state.globalScope = 'split';
+              gKey = getGlobalCacheKey();
+            }
             const totalSess = (val.board && val.board.globalStats && val.board.globalStats.totalSessions) || 0;
             if (
               !state.userChoseGlobalScope &&
@@ -1052,27 +1078,15 @@
               void fetchGlobalOutline();
               return;
             }
-            state.globalBoard = val.board || null;
-            state.globalMarkdown = val.markdown || '';
-            state.globalPartialSync = Boolean(val.partialSync);
-            state.globalHasSynthesis = Boolean(val.hasSynthesis);
-            state.globalCanSynthesize = val.canSynthesize !== undefined
-              ? Boolean(val.canSynthesize)
-              : Boolean(val.host);
-            state.globalCustomTitle = typeof val.customBoardTitle === 'string' ? val.customBoardTitle : '';
-            state.globalHost = val.host || '';
-            lruMapSet(globalBoardCache, gKey, {
-              sig: val.globalSig || '',
-              board: state.globalBoard,
-              markdown: state.globalMarkdown,
-              partialSync: state.globalPartialSync,
-              hasSynthesis: state.globalHasSynthesis,
-              canSynthesize: state.globalCanSynthesize,
-              customBoardTitle: state.globalCustomTitle,
-              host: state.globalHost
-            }, 8);
+            applyGlobalSnapshot(val);
+            lruMapSet(globalBoardCache, gKey, val, 8);
+          } else if (state.globalScope === 'split' || data?.splitUnavailable) {
+            state.globalScope = 'split';
+            gKey = getGlobalCacheKey();
+            clearSplitBoard();
           }
         } catch (err) {
+          if (gKey === getGlobalCacheKey() && state.globalScope === 'split') clearSplitBoard();
           if (!quiet) showToast((err && err.message) || t().failed);
         } finally {
           state.globalLoading = false;
@@ -1118,6 +1132,8 @@
               conversationId: state.conversationId || '',
               workspace: state.workspace || state.hostWorkspaceRoot || '',
               scope: state.globalScope,
+              ...(IS_SIDEBAR_BOARD ? { surface: 'sidebar-board' } : {}),
+              ...(state.globalScope === 'split' ? { scopeKey: state.globalBoard?.scopeKey } : {}),
               timeWindow: state.globalTimeWindow,
               filter: state.globalFilter,
               includeChores: state.globalIncludeChores,
@@ -1125,30 +1141,13 @@
             })
           });
           const data = await res.json();
+          if (gKey !== getGlobalCacheKey()) return;
           if (data && data.ok && data.value) {
-            const val = data.value;
-            state.globalBoard = val.board || null;
-            state.globalMarkdown = val.markdown || '';
-            state.globalPartialSync = Boolean(val.partialSync);
-            state.globalHasSynthesis = Boolean(val.hasSynthesis);
-            state.globalCanSynthesize = val.canSynthesize !== undefined
-              ? Boolean(val.canSynthesize)
-              : Boolean(val.host || state.globalHost);
-            if (typeof val.customBoardTitle === 'string') {
-              state.globalCustomTitle = val.customBoardTitle;
-            }
-            state.globalHost = val.host || state.globalHost || '';
             globalBoardCache.clear();
-            lruMapSet(globalBoardCache, gKey, {
-              sig: val.globalSig || '',
-              board: state.globalBoard,
-              markdown: state.globalMarkdown,
-              partialSync: state.globalPartialSync,
-              hasSynthesis: state.globalHasSynthesis,
-              canSynthesize: state.globalCanSynthesize,
-              customBoardTitle: state.globalCustomTitle,
-              host: state.globalHost
-            }, 8);
+            if (state.globalScope !== 'split') {
+              applyGlobalSnapshot(data.value);
+              lruMapSet(globalBoardCache, gKey, data.value, 8);
+            }
             if (!auto) showToast(t().globalSynthesized);
           } else if (!auto || panelVisible()) {
             showToast((data && data.error) || t().failed);
@@ -1162,6 +1161,7 @@
           }
           state.globalSynthesizing = false;
           state.globalSynthStartedAt = 0;
+          if (state.globalScope === 'split' && state.viewMode === 'global') void fetchGlobalOutline(true);
           if (state.viewMode === 'global') render();
         }
       }
@@ -1220,18 +1220,9 @@
         state.refineProgress = null;
         state.viewMode = 'global';
         state.userChoseViewMode = true;
-        if (!state.globalBoard) {
+        if (!state.globalBoard && state.globalScope !== 'split') {
           const cached = globalBoardCache.get(getGlobalCacheKey());
-          if (cached && cached.board) {
-            state.globalBoard = cached.board;
-            state.globalMarkdown = cached.markdown || '';
-            state.globalPartialSync = Boolean(cached.partialSync);
-            state.globalHasSynthesis = Boolean(cached.hasSynthesis);
-            state.globalCanSynthesize = cached.canSynthesize !== undefined
-              ? Boolean(cached.canSynthesize)
-              : Boolean(cached.host);
-            if (cached.host) state.globalHost = cached.host;
-          }
+          if (cached?.board) applyGlobalSnapshot(cached);
         }
         render();
         void fetchGlobalOutline();
@@ -1431,6 +1422,7 @@
           lens: state.lens
         });
         if (sync) qs.set('sync', '1');
+        if (!state.userChoseViewMode && state.viewMode !== 'global') qs.set('checkSplit', '1');
         const requestedId = state.conversationId;
         if (useSince && livePanel.bound(requestedId) && state.updatedAt > 0) qs.set('since', String(state.updatedAt));
         const res = await apiFetch(`/api/outline?${qs.toString()}`, { method: 'GET' });
@@ -1439,6 +1431,10 @@
           throw new Error(json.error || `HTTP ${res.status}`);
         }
         if (requestedId !== state.conversationId) return null;
+        if (json.splitAvailable && !state.userChoseViewMode && state.viewMode !== 'global') {
+          state.globalScope = 'split';
+          setViewMode('global', { userAction: false });
+        }
         if (Object.prototype.hasOwnProperty.call(json, 'refineProgress')) {
           handleRefineProgressUpdate(json.refineProgress || null);
         }
@@ -1796,7 +1792,7 @@
 
       function getEffectiveBoardTitle(i18n) {
         if (state.viewMode === 'global') {
-          return String(state.globalCustomTitle || (IS_SIDEBAR_BOARD ? i18n.boardSidebarTitle : i18n.boardGlobalRoot)).trim();
+          return String(state.globalCustomTitle || (state.globalScope === 'split' ? i18n.globalScopeSplit : IS_SIDEBAR_BOARD ? i18n.boardSidebarTitle : i18n.boardGlobalRoot)).trim();
         }
         return String(state.title || i18n.defaultTitle).replace(/`/g, '').trim();
       }
@@ -1808,7 +1804,7 @@
         state.editingTitle = false;
         if (isGlobal) {
           const scopeKey = (state.globalBoard && state.globalBoard.scopeKey) || `${state.globalScope}:${state.globalTimeWindow}:*`;
-          if (clean === state.globalCustomTitle) {
+          if ((state.globalScope === 'split' && !state.globalBoard?.scopeKey) || clean === state.globalCustomTitle) {
             render();
             return;
           }
@@ -2923,7 +2919,7 @@
           thoughtBoard.render({
             board: state.globalBoard,
             conversationId: state.conversationId,
-            boardFilterKey: `${state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}`,
+            boardFilterKey: `${state.globalBoard?.scopeKey || state.globalScope}:${state.globalTimeWindow}:${state.globalFilter}`,
             sessionTitle: getEffectiveBoardTitle(i18n),
             lang: state.lang,
             isBound: true,
@@ -3406,8 +3402,10 @@
           state.userChoseGlobalScope = true;
           if (next && next !== state.globalScope) {
             state.globalScope = next;
+            pendingGlobalAutoRefineOnEntry = false;
+            applyGlobalSnapshot({});
+            render();
             void fetchGlobalOutline();
-            renderGlobalFilterBar();
           }
           return;
         }
@@ -3441,8 +3439,9 @@
         const gCmdEl = e.target.closest('[data-g-cmd]');
         if (gCmdEl) {
           const cmd = gCmdEl.getAttribute('data-g-cmd');
-          if (cmd === 'focus-current' && thoughtBoard && state.conversationId) {
-            thoughtBoard.focusBlock(`gblk:${state.conversationId}`);
+          const currentId = state.globalBoard?.splitFocusId || state.conversationId;
+          if (cmd === 'focus-current' && thoughtBoard && currentId) {
+            thoughtBoard.focusBlock(`gblk:${currentId}`);
           } else if (cmd === 'copy-md') {
             if (state.globalMarkdown) {
               copyFallback(state.globalMarkdown);
@@ -3569,10 +3568,19 @@
         }
       });
 
-      setInterval(() => {
-        if (panelVisible() && !state.globalSynthesizing && !state.drilledSessionId &&
+      setTimeout(function pollGlobalBoard() {
+        setTimeout(pollGlobalBoard, state.globalScope === 'split' ? 2000 : 6000);
+        if (!panelVisible() || state.drilledSessionId) return;
+        if (state.globalScope === 'split') {
+          const boundId = window.sidecar?.conversationId?.trim();
+          if (!IS_SIDEBAR_BOARD && boundId && boundId !== state.conversationId) {
+            applyBoundConversationId(boundId);
+            return;
+          }
+        }
+        if ((!state.globalSynthesizing || state.globalScope === 'split') &&
             (state.railOpen || state.viewMode === 'global')) void fetchGlobalOutline(true);
-      }, 6000);
+      }, 2000);
 
       let lastFocusSyncAt = 0;
       const FOCUS_SYNC_COOLDOWN_MS = 1500;

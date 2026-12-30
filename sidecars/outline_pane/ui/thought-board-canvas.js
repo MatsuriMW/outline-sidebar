@@ -158,7 +158,7 @@ window.__OUTLINE_BOARD__ = (function () {
         globalEvolutionTitle: d.globalEvolutionTitle || (d.isZh ? '判断演进' : 'Judgment evolution'),
         globalSynthesisStale: d.globalSynthesisStale || (d.isZh ? '有新进展 · 可重排' : 'Updates available'),
         globalDraftBadge: d.globalDraftBadge || (d.isZh ? '点击「全局精排」提炼跨会话判断演进' : 'Click Refine global to synthesize cross-session judgment'),
-        globalRoot: d.boardGlobalRoot || (d.isZh ? '全局白板' : 'Global Board'),
+        globalRoot: lastBoardVm?.splitFocusId ? d.globalScopeSplit : d.boardGlobalRoot || (d.isZh ? '全局白板' : 'Global Board'),
         backToGlobal: d.boardBackToGlobal || (d.isZh ? '返回全局' : 'All sessions'),
         drillSession: d.boardDrillSession || (d.isZh ? '进入白板' : 'Inspect board'),
         stepPrev: d.boardStepPrev || (d.isZh ? '上一张 (←)' : 'Previous card (←)'),
@@ -1387,6 +1387,7 @@ window.__OUTLINE_BOARD__ = (function () {
       const hasCards = Boolean(lastBoardVm && Array.isArray(lastBoardVm.cards) && lastBoardVm.cards.length > 0);
 
       if (!hasCards || (!isGlobal && (!lastIsBound || lastNodesLen === 0))) {
+        lastLayout = null;
         dom.world.style.display = 'none';
         dom.controls.style.display = 'none';
         if (dom.topHandle) dom.topHandle.style.display = 'none';
@@ -1398,7 +1399,7 @@ window.__OUTLINE_BOARD__ = (function () {
         dom.topHud.style.display = 'none';
         if (dom.quickHud) dom.quickHud.style.display = 'none';
         dom.empty.style.display = 'flex';
-        dom.empty.textContent = isGlobal ? l.globalEmpty : (!lastIsBound ? l.emptyUnbound : l.emptyWait);
+        dom.empty.textContent = lastBoardVm?.splitUnavailable ? l.raw.globalSplitUnavailable : isGlobal ? l.globalEmpty : (!lastIsBound ? l.emptyUnbound : l.emptyWait);
         lastTicks = [];
         selectedCardId = null;
         focusedTickIdx = -1;
@@ -2374,7 +2375,8 @@ window.__OUTLINE_BOARD__ = (function () {
         const isGlobalNext = Boolean(p.board && p.board.boardKind === 'global');
         lastRealConvId = String(p.conversationId || '');
         const convKey = isGlobalNext ? `__global__:${lastRealConvId}:${p.boardFilterKey || ''}` : lastRealConvId;
-        if (convKey !== lastConvKey) {
+        const scopeChanged = convKey !== lastConvKey;
+        if (scopeChanged) {
           lastConvKey = convKey;
           lastRenderSig = '';
           hasFittedOnce = false;
@@ -2445,6 +2447,10 @@ window.__OUTLINE_BOARD__ = (function () {
           vpStable
         ) {
           return;
+        }
+        if (nextBoardVm?.splitFocusId && (nextBoardVm.summary || nextBoardVm.pivots?.length) &&
+            (scopeChanged || (!lastBoardVm?.summary && !lastBoardVm?.pivots?.length))) {
+          overviewSheetOpen = true;
         }
         lastBoardVm = nextBoardVm;
         lastLang = nextLang;

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,7 @@ import {
   updateNodeFlags
 } from '../../agy/agy-store.mjs';
 import { getBrainDir } from '../../agy/agy-store.mjs';
+import { readAgySplitLayout } from '../../agy/agy-split-layout.mjs';
 import { readSwarmParent } from '../../agy/agy-branches.mjs';
 import {
   controlAutoRefine,
@@ -106,97 +108,86 @@ function getAgyGlobalDiscover() {
   return cachedGlobalDiscover;
 }
 
-export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
-  const q = query && typeof query === 'object' ? query : {};
+function resolveGlobalScope(data, fallbackConvId) {
+  const rawConvId = data.conversationId || fallbackConvId || '';
   let currentSessionId = '';
   try {
-    currentSessionId = requireConversationId(q.conversationId || fallbackConvId || '');
+    currentSessionId = requireConversationId(rawConvId);
   } catch {
     currentSessionId = '';
   }
-  let currentWorkspace = typeof q.workspace === 'string' ? q.workspace.trim() : '';
-  if (!currentWorkspace && currentSessionId) {
+  const sidebar = data.surface === 'sidebar-board' && !rawConvId;
+  const layout = readAgySplitLayout(currentSessionId, sidebar);
+  const split = data.scope === 'split' || (data.preferSplit === '1' && Boolean(layout));
+  if (split && !layout?.ids.length) return null;
+  const sessionIds = split ? layout.ids : [];
+  if (split) currentSessionId = layout.focusedId;
+  let currentWorkspace = typeof data.workspace === 'string' ? data.workspace.trim() : '';
+  if (!split && !currentWorkspace && currentSessionId) {
     try {
       currentWorkspace = loadSessionReadOnly(currentSessionId).workspace || '';
     } catch {
       currentWorkspace = '';
     }
   }
-  const currentWorkspaceRoot = currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : '';
-  const scope = q.scope === 'all' ? 'all' : 'workspace';
-  const timeWindow = q.timeWindow === '7d' ? '7d' : 'today';
+  const currentWorkspaceRoot = !split && currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : '';
+  const scope = split ? 'split' : data.scope === 'all' ? 'all' : 'workspace';
+  const timeWindow = data.timeWindow === '7d' ? '7d' : 'today';
+  const scopeKey = buildGlobalScopeKey({ scope, timeWindow, currentWorkspaceRoot, sessionIds });
+  return { currentSessionId, currentWorkspaceRoot, scope, timeWindow, sessionIds, scopeKey, splitAvailable: Boolean(layout?.ids.length) };
+}
+
+function missingSplit() {
+  return { status: 400, body: { ok: false, splitUnavailable: true, error: 'No unambiguous split view.' } };
+}
+
+export function handleGlobalOutlineGet(query = {}, fallbackConvId = '') {
+  const q = query && typeof query === 'object' ? query : {};
+  const resolved = resolveGlobalScope(q, fallbackConvId);
+  if (!resolved) return missingSplit();
+  const { currentSessionId, scope, sessionIds, scopeKey, splitAvailable } = resolved;
+  const split = scope === 'split';
   const filter = q.filter === 'attention' ? 'attention' : 'all';
   const includeChores = q.includeChores === true || q.includeChores === '1' || q.includeChores === 'true';
   const lang = q.lang === 'en' ? 'en' : 'zh';
   const storeDir = getStoreDir();
   const { sessions, partialSync, discoverSig } = getAgyGlobalDiscover()({
-    priorityIds: currentSessionId ? [currentSessionId] : [],
+    priorityIds: split ? sessionIds : currentSessionId ? [currentSessionId] : [],
+    onlyPriority: split,
     forceSync: q.forceSync === true || q.forceSync === '1' || q.forceSync === 'true'
   });
-  const scopeKey = buildGlobalScopeKey({ scope, timeWindow, currentWorkspaceRoot });
   const synSig = statFileSigSafe(path.join(storeDir, 'global-synthesis.json'));
   const titlesSig = statFileSigSafe(path.join(storeDir, GLOBAL_BOARD_TITLES_FILE));
   const timeBucket = Math.floor(Date.now() / GLOBAL_SIG_BUCKET_MS);
-  const globalSig = `${discoverSig}|syn:${synSig}|ttl:${titlesSig}|tb:${timeBucket}|${scopeKey}|${currentSessionId}|${filter}|${lang}|ch:${includeChores ? 1 : 0}`;
-  if (typeof q.sinceSig === 'string' && q.sinceSig && q.sinceSig === globalSig) {
-    return {
-      status: 200,
-      body: { ok: true, unchanged: true, globalSig }
-    };
+  const globalSig = createHash('sha256').update(JSON.stringify([
+    discoverSig, synSig, titlesSig, scopeKey, currentSessionId, filter, lang,
+    includeChores, splitAvailable, sessionIds
+  ])).digest('hex') + '|tb:' + timeBucket;
+  if (q.sinceSig === globalSig) {
+    return { status: 200, body: { ok: true, unchanged: true, globalSig } };
   }
-  const cached = globalPayloadCache.get(globalSig);
-  if (cached) {
-    return {
-      status: 200,
-      body: {
-        ok: true,
-        value: {
-          host: 'agy',
-          board: cached.board,
-          markdown: cached.markdown,
-          partialSync: cached.partialSync,
-          hasSynthesis: cached.hasSynthesis,
-          canSynthesize: true,
-          customBoardTitle: cached.customBoardTitle,
-          globalSig,
-          updatedAt: cached.updatedAt
-        }
-      }
+  let value = globalPayloadCache.get(globalSig);
+  if (!value) {
+    const synthesis = readCachedGlobalSynthesis(storeDir, scopeKey);
+    const board = buildGlobalBoardViewModel(sessions, {
+      ...resolved, filter, includeChores, partialSync, synthesis
+    });
+    board.splitAvailable = splitAvailable;
+    if (split) board.splitFocusId = currentSessionId;
+    value = {
+      host: 'agy',
+      board,
+      markdown: globalBoardToMarkdown(board, lang),
+      partialSync,
+      hasSynthesis: !board.isFallback,
+      canSynthesize: !split || !partialSync,
+      customBoardTitle: readGlobalBoardTitle(storeDir, scopeKey),
+      globalSig,
+      updatedAt: Date.now()
     };
+    globalPayloadCache.set(globalSig, value);
   }
-  const synthesis = readCachedGlobalSynthesis(storeDir, scopeKey);
-  const customBoardTitle = readGlobalBoardTitle(storeDir, scopeKey);
-  const board = buildGlobalBoardViewModel(sessions, {
-    currentSessionId,
-    currentWorkspaceRoot,
-    scope,
-    timeWindow,
-    filter,
-    includeChores,
-    partialSync,
-    synthesis
-  });
-  const markdown = globalBoardToMarkdown(board, lang);
-  const hasSynthesis = !board.isFallback;
-  const updatedAt = Date.now();
-  globalPayloadCache.set(globalSig, { board, markdown, partialSync, hasSynthesis, customBoardTitle, updatedAt });
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      value: {
-        host: 'agy',
-        board,
-        markdown,
-        partialSync,
-        hasSynthesis,
-        canSynthesize: true,
-        customBoardTitle,
-        globalSig,
-        updatedAt
-      }
-    }
-  };
+  return { status: 200, body: { ok: true, value } };
 }
 
 export async function handleGlobalAction(body = {}, fallbackConvId = '') {
@@ -204,25 +195,25 @@ export async function handleGlobalAction(body = {}, fallbackConvId = '') {
   const action = String(data.action || '');
   const storeDir = getStoreDir();
   if (action === 'clear_synthesis') {
-    let currentWorkspace = typeof data.workspace === 'string' ? data.workspace.trim() : '';
-    const rawConvId = data.conversationId || fallbackConvId || '';
-    if (!currentWorkspace && rawConvId) {
-      try { currentWorkspace = loadSessionReadOnly(requireConversationId(rawConvId)).workspace || ''; } catch {}
+    const resolved = resolveGlobalScope(data, fallbackConvId);
+    if (!resolved) return missingSplit();
+    const { scopeKey } = resolved;
+    if (resolved.scope === 'split' && data.scopeKey && data.scopeKey !== scopeKey) {
+      return { status: 409, body: { ok: false, error: 'Split view changed.' } };
     }
-    const scopeKey = buildGlobalScopeKey({
-      scope: data.scope,
-      timeWindow: data.timeWindow,
-      currentWorkspaceRoot: currentWorkspace ? resolveGitRepoRoot(currentWorkspace) : ''
-    });
     clearCachedGlobalSynthesis(storeDir, scopeKey);
     globalPayloadCache.clear();
     return handleGlobalOutlineGet(data, fallbackConvId);
   }
   if (action === 'synthesize') {
     try {
-      const cur = handleGlobalOutlineGet({ ...data, filter: 'all', forceSync: true }, fallbackConvId);
-      const vm = cur.body && cur.body.value && cur.body.value.board;
-      const resolvedScopeKey = String((vm && vm.scopeKey) || 'default');
+      const cur = handleGlobalOutlineGet({ ...data, sinceSig: '', filter: 'all', forceSync: true }, fallbackConvId);
+      if (!cur.body.ok) return cur;
+      const vm = cur.body.value.board;
+      const resolvedScopeKey = vm.scopeKey;
+      if (vm.splitFocusId && data.scopeKey && data.scopeKey !== resolvedScopeKey) {
+        return { status: 409, body: { ok: false, error: 'Split view changed.' } };
+      }
       await globalSynthCoordinator.runScoped(resolvedScopeKey, () =>
         synthesizeGlobalSessionsWithModel(vm, { storeDir, scopeKey: resolvedScopeKey }).then((res) => {
           globalPayloadCache.clear();
@@ -245,6 +236,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
     query && (query.sync === '1' || query.sync === 'true' || query.sync === true);
   const session = wantsSync ? syncSessionFromTranscript(convId) : loadSessionReadOnly(convId);
   const since = query && Number(query.since);
+  const splitAvailable = query?.checkSplit === '1' && Boolean(readAgySplitLayout(convId)?.ids.length);
   const updateInfo = updateChecker.getUpdateInfo();
   const dismissedUpdate = updateInfo ? null : updateChecker.getUpdateInfo({ includeDismissed: true });
   const refineProgress = getRefineProgress(convId);
@@ -272,6 +264,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
       body: {
         ok: true,
         unchanged: true,
+        splitAvailable,
         updatedAt: session.updatedAt,
         ...(updateInfo ? { updateInfo } : {}),
         ...(dismissedUpdate ? { dismissedUpdate } : {}),
@@ -283,6 +276,7 @@ export function handleOutlineGet(query, fallbackConvId = '') {
     status: 200,
     body: {
       ok: true,
+      splitAvailable,
       ...(refineProgress ? { refineProgress } : {}),
       value: {
         ...buildOutlinePayload(session, lens, { includeMarkdown: false }),
@@ -387,6 +381,7 @@ function startCodeChangeWatcher() {
       path.join(__dirname, 'main.mjs'),
       path.join(REPO_ROOT, 'agy/agy-session-io.mjs'),
       path.join(REPO_ROOT, 'agy/agy-store.mjs'),
+      path.join(REPO_ROOT, 'agy/agy-split-layout.mjs'),
       path.join(REPO_ROOT, 'agy/agy-branches.mjs'),
       path.join(REPO_ROOT, 'agy/agy-worker-pool.mjs'),
       path.join(REPO_ROOT, 'agy/agy-refine-llm.mjs'),

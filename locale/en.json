@@ -244,6 +244,8 @@
   "updateHighlightsTitle": "Highlights",
   "viewGlobal": "Global",
   "viewGlobalTip": "Global thought chain (parallel sessions)",
+  "globalScopeSplit": "Current split",
+  "globalSplitUnavailable": "No split detected. The board will update when the split returns.",
   "globalScopeWorkspace": "Workspace",
   "globalScopeAll": "All workspaces",
   "globalTimeToday": "Today",

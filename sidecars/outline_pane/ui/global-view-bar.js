@@ -1,9 +1,8 @@
 // Pure HTML renderer for Global Board navigation rail and top filter / drilled-session bar.
 window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
-  function renderSessionRailHtml({ blocks, conversationId, isSidebarBoard, i18n, escapeHtml }) {
+  function renderSessionRailHtml({ blocks, conversationId, isSidebarBoard, i18n, escapeHtml, label = i18n.boardGlobalRoot }) {
     const list = Array.isArray(blocks) ? blocks : [];
     if (!list.length) return '';
-    const label = i18n.boardGlobalRoot;
     const close = i18n.close;
     const backBtn = isSidebarBoard
       ? ''
@@ -32,6 +31,7 @@ window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
     if (state.viewMode !== 'global') {
       return { visible: false, html: '' };
     }
+    const split = state.globalScope === 'split';
     const st = (state.globalBoard && state.globalBoard.globalStats) || {};
     const countText = typeof i18n.globalSessionsCount === 'function'
       ? i18n.globalSessionsCount(st.totalSessions || 0)
@@ -44,26 +44,29 @@ window.__OUTLINE_GLOBAL_VIEW_BAR__ = (function () {
       visible: true,
       html: [
         `<div class="global-filter-group">`,
+        split || state.globalBoard?.splitAvailable
+          ? `  <button type="button" class="global-pill-btn${split ? ' active' : ''}" data-g-scope="split">${escapeHtml(i18n.globalScopeSplit)}</button>`
+          : '',
         `  <button type="button" class="global-pill-btn${state.globalScope === 'workspace' ? ' active' : ''}" data-g-scope="workspace">${escapeHtml(i18n.globalScopeWorkspace)}</button>`,
         `  <button type="button" class="global-pill-btn${state.globalScope === 'all' ? ' active' : ''}" data-g-scope="all">${escapeHtml(i18n.globalScopeAll)}</button>`,
         `</div>`,
-        `<div class="global-filter-group">`,
-        `  <button type="button" class="global-pill-btn${state.globalTimeWindow === 'today' ? ' active' : ''}" data-g-time="today">${escapeHtml(i18n.globalTimeToday)}</button>`,
-        `  <button type="button" class="global-pill-btn${state.globalTimeWindow === '7d' ? ' active' : ''}" data-g-time="7d">${escapeHtml(i18n.globalTime7d)}</button>`,
-        `</div>`,
+        split ? '' : `<div class="global-filter-group">
+          <button type="button" class="global-pill-btn${state.globalTimeWindow === 'today' ? ' active' : ''}" data-g-time="today">${escapeHtml(i18n.globalTimeToday)}</button>
+          <button type="button" class="global-pill-btn${state.globalTimeWindow === '7d' ? ' active' : ''}" data-g-time="7d">${escapeHtml(i18n.globalTime7d)}</button>
+        </div>`,
         `<div class="global-filter-group">`,
         `  <button type="button" class="global-pill-btn${state.globalFilter === 'all' ? ' active' : ''}" data-g-filter="all">${escapeHtml(i18n.globalFilterAll)}</button>`,
         `  <button type="button" class="global-pill-btn is-warn${state.globalFilter === 'attention' ? ' active' : ''}" data-g-filter="attention">${escapeHtml(i18n.globalFilterAttention)}${st.attentionCount ? ` ${st.attentionCount}` : ''}</button>`,
         `</div>`,
-        st.choreCount > 0 && state.globalFilter === 'all'
+        !split && st.choreCount > 0 && state.globalFilter === 'all'
           ? `<button type="button" class="global-pill-btn${state.globalIncludeChores ? ' active' : ''}" data-g-chores="1">${escapeHtml(i18n.globalChoresToggle)} ${st.choreCount}</button>`
           : '',
         `<span class="global-stat-badge">${escapeHtml(countText)}</span>`,
         state.globalPartialSync ? `<span class="global-partial-badge">${escapeHtml(i18n.globalPartialSync)}</span>` : '',
         `<span style="flex:1;min-width:2px;"></span>`,
-        state.conversationId ? `<button type="button" class="global-action-btn" data-g-cmd="focus-current" title="${escapeHtml(i18n.globalFocusCurrent)}">${(icons && icons.ICON_TARGET) || ''}<span>${escapeHtml(i18n.globalFocusCurrent)}</span></button>` : '',
+        (split ? state.globalBoard?.splitFocusId : state.conversationId) ? `<button type="button" class="global-action-btn" data-g-cmd="focus-current" title="${escapeHtml(i18n.globalFocusCurrent)}">${(icons && icons.ICON_TARGET) || ''}<span>${escapeHtml(i18n.globalFocusCurrent)}</span></button>` : '',
         canSynthesize ? `<button type="button" class="global-action-btn" data-g-cmd="synthesize"${state.globalSynthesizing ? ' disabled' : ''}>${(icons && icons.ICON_REFINE) || ''}<span>${escapeHtml(state.globalSynthesizing ? i18n.globalSynthesizing : i18n.globalSynthesizeBtn)}</span></button>` : '',
-        `<button type="button" class="global-action-btn" data-g-cmd="copy-md" title="${escapeHtml(i18n.globalCopyMd)}">${(icons && icons.ICON_COPY) || ''}</button>`
+        state.globalBoard?.splitUnavailable ? '' : `<button type="button" class="global-action-btn" data-g-cmd="copy-md" title="${escapeHtml(i18n.globalCopyMd)}">${(icons && icons.ICON_COPY) || ''}</button>`
       ].join('')
     };
   }
