@@ -720,7 +720,6 @@
   color: var(--hud-ink-faint);
 }
 
-/* Left-docked persistent all-session sparkline rail (Option A) */
 .board-left-rail {
   --board-rail-top: 12px;
   position: absolute;
@@ -742,6 +741,52 @@
   overflow: visible;
   transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.board-left-rail.is-floating {
+  max-height: calc(100% - 12px);
+  transition: none;
+}
+.board-left-rail.is-compact {
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.board-rail-launcher {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  color: #6ac2c6;
+  background: transparent;
+}
+[data-board-rail-handle],
+.board-rail-launcher {
+  cursor: grab;
+  touch-action: none;
+}
+[data-board-rail-handle]:active,
+.board-rail-launcher:active { cursor: grabbing; }
+.board-rail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 21px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--hud-ink-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+.board-rail-bar:hover,
+.board-rail-launcher:hover { background: var(--hud-surface-active); }
+.board-rail-bar svg { width: 11px; height: 11px; }
+.board-rail-bar[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.board-rail-item.is-current .board-rail-bar { color: var(--hud-ink); }
 .board-left-rail-head {
   display: flex;
   align-items: center;

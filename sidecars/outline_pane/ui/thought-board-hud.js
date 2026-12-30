@@ -530,6 +530,7 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
 
   function renderLeftRailHtml({
     boardVm,
+    railState,
     layout,
     isGlobal,
     selectedCardId,
@@ -550,6 +551,13 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
     const curBlkId = (selCard && selCard.blockId) || lastFocusedBlockId || boardVm.activeBlockId || (blocks[0] && blocks[0].id);
     const railTitle = l.railTitle || (l.zh ? '思维链' : 'Chains');
     const expandTip = l.railExpandTip || (l.zh ? '展开总览' : 'Expand overview');
+    const toggleTip = escapeHtml(`${railState?.compact ? l.expand : l.collapse} ${railTitle}`);
+    const dragTip = escapeHtml(l.zh ? '拖动思维链' : 'Drag chains');
+    if (railState?.compact) {
+      return `<button type="button" class="board-rail-launcher" data-board-rail-toggle aria-expanded="false" aria-label="${toggleTip}" title="${toggleTip} · ${dragTip}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>
+      </button>`;
+    }
     const itemsHtml = groups.map((g) => {
       const title = g.title || l.stageFallback(g.index + 1);
       const isCur = g.blockId === curBlkId;
@@ -568,17 +576,26 @@ window.__OUTLINE_BOARD_HUD__ = (function () {
       const distinctGoal = engine && typeof engine.getDistinctBlockGoal === 'function'
         ? engine.getDistinctBlockGoal(g)
         : '';
+      const id = escapeHtml(g.blockId);
+      const folded = railState?.folded.has(g.blockId);
+      const focus = `data-board-focus-block="${id}" role="button" tabindex="0" aria-label="${escapeHtml(title)}"`;
+      const bar = railState ? `<button type="button" class="board-rail-bar" data-board-rail-fold="${id}" aria-expanded="${!folded}" aria-label="${escapeHtml(title)}">
+        <span>${escapeHtml(isGlobal ? (l.zh ? '会话' : 'Session') : (l.zh ? '阶段' : 'Stage'))} ${g.index + 1}</span>
+        ${icons.ICON_CHEVRON_DOWN}
+      </button>` : '';
       return [
-        `<div class="board-rail-item${isCur ? ' is-current' : ''}" data-board-rail-item="${escapeHtml(g.blockId)}" data-board-focus-block="${escapeHtml(g.blockId)}" data-rail-title="${escapeHtml(title)}" data-rail-ws="${escapeHtml(wsLabel)}" data-rail-goal="${escapeHtml(distinctGoal)}" data-rail-sub="${escapeHtml(subParts.join(' · '))}" role="button" tabindex="0">`,
-        `  <div class="board-switcher-thumb"${thumbTip ? ` title="${escapeHtml(thumbTip)}"` : ''}>${thumbSvg}</div>`,
+        `<div class="board-rail-item${isCur ? ' is-current' : ''}" data-board-rail-item="${id}" ${railState ? '' : focus} data-rail-title="${escapeHtml(title)}" data-rail-ws="${escapeHtml(wsLabel)}" data-rail-goal="${escapeHtml(distinctGoal)}" data-rail-sub="${escapeHtml(subParts.join(' · '))}">`,
+        bar,
+        `  <div class="board-switcher-thumb" ${railState ? focus : ''}${folded ? ' hidden' : ''}${thumbTip ? ` title="${escapeHtml(thumbTip)}"` : ''}>${thumbSvg}</div>`,
         `</div>`
       ].join('');
     }).join('');
 
     return [
-      `<div class="board-left-rail-head">`,
+      `<div class="board-left-rail-head"${railState ? ` data-board-rail-handle title="${dragTip}"` : ''}>`,
       `  <span class="board-left-rail-title">${escapeHtml(railTitle)}</span>`,
       `  <div class="board-left-rail-acts">`,
+      railState ? `<button type="button" class="board-left-rail-btn" data-board-rail-toggle aria-expanded="true" aria-label="${toggleTip}" title="${toggleTip}">${icons.ICON_MINUS}</button>` : '',
       `    <button type="button" class="board-left-rail-btn" data-board-rail-expand="1" title="${escapeHtml(expandTip)}" aria-label="${escapeHtml(expandTip)}">${icons.ICON_OVERVIEW_EXPAND || ''}</button>`,
       `  </div>`,
       `</div>`,

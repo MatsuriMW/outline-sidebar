@@ -7307,6 +7307,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     });
     assert(railHtml.includes('board-left-rail-head') && railHtml.includes('data-board-rail-expand="1"') && !railHtml.includes('data-board-rail-close'), 'Persistent left rail renders expand control without destructive close button');
     assert.equal((railHtml.match(/class="board-rail-item/g) || []).length, 2, 'Left rail lists all session sparklines');
+    assert.doesNotMatch(railHtml, /data-board-rail-(?:toggle|fold|handle)/, 'Embedded MCP boards keep their fixed rail');
     assert(railHtml.includes('data-board-beat-card="gc-2"') && railHtml.includes('board-rail-tooltip'), 'Left rail keeps sparkline beats clickable and includes unclipped tooltip container');
 
     // Regression: handle blur clears hovered state on both sidecar and DSH; single ICON_DRILL_BOARD source
@@ -8409,7 +8410,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       assert(/\.dsh-ol-board-vp\s*\{[^}]*overflow:\s*clip/.test(dshClientJs), '.dsh-ol-board-vp uses overflow: clip so scrollIntoView cannot shift top command bar');
       assert(!sidecarBoardCanvas.includes('scrollIntoView('), 'thought-board-canvas.js avoids scrollIntoView on ticks/rail items');
       assert(!dshClientJs.includes("curItem.scrollIntoView") && !dshClientJs.includes("actEl.scrollIntoView"), 'DSH ThoughtBoard avoids scrollIntoView on ticks/rail items');
-      assert(/function renderPivotStrip\(\)[\s\S]{0,1600}updateRailTopOffset\(\)/.test(sidecarBoardCanvas), 'renderPivotStrip refreshes --board-rail-top after command bar updates');
+      assert(/function renderPivotStrip\(\)[\s\S]{0,1600}updateRailPosition\(\)/.test(sidecarBoardCanvas), 'renderPivotStrip refreshes --board-rail-top after command bar updates');
 
       // 10. Source guards for app.js & dsh-client.js bounded client caches + tree short-circuit
       assert(sidecarApp.includes('CLIENT_CACHE_MAX = 20') && sidecarApp.includes('pruneClientOutlineStorage'), 'app.js has bounded client localStorage cache');

@@ -82,6 +82,10 @@ agy plugin list
 
 即使在分屏中，文本、导出、重排和清空也只针对发出命令的会话。原有 `/outline` 系列命令继续可用。
 
+分屏中如果侧栏没有自动弹出，点击回复中的 **Whiteboard** 链接即可打开。
+
+**移动和折叠思维链**　拖动「思维链」标题栏移动浮窗。点 `−` 收成一个可拖动的心电图图标，点击图标恢复。点击各会话或阶段的标题条可单独收起、展开缩略图，主画布保持不变。
+
 - 新对话首次回复附带打开链接。右键标签页选择 **Pin Tab** 可常驻。也可从左侧导航栏打开全屏 **Whiteboard**（`/board`）。
 - **双击定位原文**：双击普通条目或话题标题展开详情并复制定位片段，切到对话区按 `Ctrl+F`（macOS 为 `Cmd+F`）粘贴定位；双击分支直接打开子会话。
 
@@ -153,6 +157,10 @@ Run `/whiteboard` in Antigravity to open the right pane. If the current conversa
 | `/whiteboard clear` | Clear the current conversation’s outline |
 
 Text, export, regroup and clear apply only to the conversation where you ran the command, even in a split. Existing `/outline` commands still work.
+
+If the pane stays closed in split view, click **Whiteboard** in the reply.
+
+**Move or collapse Chains** by dragging the header or clicking `−`. You can drag the small pulse icon too. Click it to restore the panel. Click any session or stage header to hide or show its preview without changing the canvas.
 
 - The first reply includes a link to the panel. Right-click its tab and choose **Pin Tab** to keep it open. The left sidebar opens the fullscreen **Whiteboard** (`/board`).
 - **Double-click lookup**: double-clicking a regular row or topic expands details and copies a snippet for `Ctrl+F` (`Cmd+F` on macOS) in chat; double-clicking a branch opens the child session directly.
