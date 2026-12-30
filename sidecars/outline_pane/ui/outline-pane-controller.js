@@ -3586,7 +3586,7 @@
       });
 
       setTimeout(function pollGlobalBoard() {
-        setTimeout(pollGlobalBoard, state.globalScope === 'split' || requestedView === 'auto' ? 2000 : 6000);
+        setTimeout(pollGlobalBoard, state.globalScope === 'split' || (requestedView === 'auto' && !state.userChoseViewMode && !state.userChoseGlobalScope) ? 2000 : 6000);
         if (!panelVisible()) return;
         if (state.drilledSessionId) {
           if (state.globalScope === 'split') void fetchGlobalOutline(true);
