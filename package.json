@@ -71,6 +71,7 @@
     "locale/*.json",
     "icon.svg",
     "docs/outline-sidebar.webp",
+    "docs/outline-sidebar.en.webp",
     "README.md",
     "README.en.md",
     "NOTICE"
