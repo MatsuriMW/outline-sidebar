@@ -3622,6 +3622,19 @@
             ? sessionsSvc.binding(sessionId)
             : undefined;
         const sess = binding && binding.session;
+        if (Number.isFinite(target.turnSeq) && sess) {
+          let seqTurnEl = findChatTurnEl(target.turn, rootEl);
+          if (!seqTurnEl && typeof sess.loadThrough === 'function') {
+            const preFlow = typeof document.querySelector === 'function' ? document.querySelector('[data-chat-flow]') : null;
+            disengageChatScrollFollow(preFlow && preFlow.parentElement);
+            await sess.loadThrough(target.turnSeq);
+            seqTurnEl = await waitForChatTurnEl(target.turn, rootEl, 600);
+          }
+          if (seqTurnEl) {
+            flashAndScrollChatEl(seqTurnEl);
+            return { found: true, snippet: primarySnippet };
+          }
+        }
         const projFace =
           sess && sess.projections && typeof sess.projections.faceOf === 'function'
             ? sess.projections.faceOf('turnOutline')

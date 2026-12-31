@@ -2494,6 +2494,230 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
     assert.deepEqual(calls, [['copy', 'target-3'], ['notice', 'copied-id']], 'openSessionInDsh copies ID when no host opener exists');
   }
 }
+
+// PR 2 (DSH native tools): str_replace_editor (ignore view), pwsh, ask_user_question 3-state, turnSeq end-to-end
+{
+  const dshTr = await importRel('dsh/dsh-transcript.mjs');
+  const dshSt = await importRel('dsh/dsh-store.mjs');
+  const ocMod = await importRel('lib/outline-core.mjs');
+
+  // 1) str_replace_editor + pwsh in parseDshMessagesWithSignals
+  const trRes = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Inspect and edit files' }] },
+    {
+      role: 'assistant',
+      source: { kind: 'model' },
+      content: [
+        { type: 'tool-call', id: 'se-view', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'view', path: '/ws/read-only.js' }) },
+        { type: 'tool-call', id: 'se-create', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'create', path: '/ws/created.js' }) },
+        { type: 'tool-call', id: 'se-rep', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'str_replace', path: '/ws/edited.js' }) },
+        { type: 'tool-call', id: 'se-ins', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'insert', path: '/ws/inserted.js' }) },
+        { type: 'tool-call', id: 'se-fp', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'str_replace', file_path: '/ws/wrong-key.js' }) },
+        { type: 'tool-call', id: 'pw-fail', name: 'pwsh', arguments: JSON.stringify({ command: 'npm test' }) },
+        { type: 'tool-call', id: 'pw-ok', name: 'pwsh', arguments: JSON.stringify({ command: 'npm run verify' }) }
+      ]
+    },
+    { role: 'tool', toolCallId: 'se-view', isError: false, content: [{ type: 'text', text: 'content' }] },
+    { role: 'tool', toolCallId: 'se-create', isError: false, content: [{ type: 'text', text: 'created' }] },
+    { role: 'tool', toolCallId: 'se-rep', isError: false, content: [{ type: 'text', text: 'replaced' }] },
+    { role: 'tool', toolCallId: 'se-ins', isError: false, content: [{ type: 'text', text: 'inserted' }] },
+    { role: 'tool', toolCallId: 'se-fp', isError: false, content: [{ type: 'text', text: 'ok' }] },
+    { role: 'tool', toolCallId: 'pw-fail', isError: true, content: [{ type: 'text', text: 'exit with code 1' }] },
+    { role: 'tool', toolCallId: 'pw-ok', isError: false, content: [{ type: 'text', text: 'PASS' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'All edits verified.' }] }
+  ], ['/ws'], [
+    { type: 'user/message', seq: 42, time: 1000, data: { id: 'u1' } }
+  ]);
+  const trNodes = buildNodesFromMessages(trRes.messages, ['/ws']);
+  assert.equal(trNodes.length, 1);
+  assert.equal(trNodes[0].turnSeq, 42, 'turnSeq propagates from user/message event to built node');
+  assert.deepEqual(
+    trNodes[0].touchedFiles.sort(),
+    ['created.js', 'edited.js', 'inserted.js'],
+    'str_replace_editor ignores view & wrong file_path key while recording create/str_replace/insert via args.path'
+  );
+  assert.equal(trNodes[0].commands.length, 2, 'pwsh records failing and passing commands');
+  assert.equal(trNodes[0].commands[0].isOk, false);
+  assert.equal(trNodes[0].commands[1].isOk, true);
+  assert.equal(trNodes[0].verifiedByCommand, true);
+
+  // 2) str_replace_editor + pwsh in observeDshToolResult
+  const obsSid = 'sess-dsh-native-obs';
+  dshSt.backfillOutline(obsSid, [
+    { id: 'ou1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Seed verified file' }] },
+    {
+      role: 'assistant',
+      source: { kind: 'model' },
+      content: [
+        { type: 'tool-call', id: 'ob-1', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'create', path: '/ws/src/app.js' }) },
+        { type: 'tool-call', id: 'ob-2', name: 'pwsh', arguments: JSON.stringify({ command: 'npm test' }) }
+      ]
+    },
+    { role: 'tool', toolCallId: 'ob-1', isError: false, content: [{ type: 'text', text: 'ok' }] },
+    { role: 'tool', toolCallId: 'ob-2', isError: false, content: [{ type: 'text', text: 'PASS' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Verified.' }] }
+  ], { cwd: '/ws' });
+  const viewObs = dshSt.loadSessionReadOnly(obsSid);
+  assert(viewObs.nodes[0].verifiedByCommand, 'seeded node is verified by pwsh');
+  const viewBeforeCount = (viewObs.pendingEvidence && viewObs.pendingEvidence.touchedFiles || []).length;
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'str_replace_editor', arguments: { command: 'view', path: '/ws/src/app.js' } },
+    { isError: false }
+  );
+  const afterView = dshSt.loadSessionReadOnly(obsSid);
+  assert.equal((afterView.pendingEvidence && afterView.pendingEvidence.touchedFiles || []).length, viewBeforeCount, 'observeDshToolResult ignores str_replace_editor view');
+  assert(!afterView.nodes.some((n) => n.isStale), 'str_replace_editor view does not trigger stale');
+
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'str_replace_editor', arguments: { command: 'str_replace', path: '/ws/src/app.js' } },
+    { isError: false }
+  );
+  const afterEdit = dshSt.loadSessionReadOnly(obsSid);
+  assert(afterEdit.pendingEvidence.touchedFiles.includes('src/app.js'), 'observeDshToolResult records str_replace args.path');
+  assert(afterEdit.nodes.some((n) => n.isStale), 'observeDshToolResult triggers stale on str_replace');
+
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'pwsh', arguments: { command: 'npm test' } },
+    { isError: true }
+  );
+  assert(dshSt.loadSessionReadOnly(obsSid).nodes.some((n) => n.isStale), 'failing pwsh keeps stale');
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'pwsh', arguments: { command: 'npm test' } },
+    { isError: false }
+  );
+  assert(!dshSt.loadSessionReadOnly(obsSid).nodes.some((n) => n.isStale), 'passing pwsh clears stale');
+
+  // 3) ask_user_question 3-state matrix
+  const askQs = [
+    {
+      id: 'q1',
+      question: 'Choose backend?',
+      options: [{ label: 'SQLite (Recommended)' }, { label: 'Postgres' }],
+      multi_select: false
+    },
+    {
+      id: 'q2',
+      question: 'Optional tags?',
+      options: [{ label: 'alpha' }, { label: 'beta' }],
+      multi_select: true
+    }
+  ];
+  // State 1: unanswered -> NEEDOK
+  const s1Res = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 10, data: { id: 'u1' } }]);
+  const s1Nodes = buildNodesFromMessages(s1Res.messages, ['/ws']);
+  assert.equal(s1Nodes[0].status, 'NEEDOK', 'unanswered ask_user_question emits NEEDOK');
+  assert.equal(s1Nodes[0].gateReason, 'Choose backend?');
+  assert.equal(s1Res.pendingGateReason, 'Choose backend?');
+
+  // State 2a: timed pendingNotice without reply -> stays NEEDOK even with follow-up assistant text
+  const s2aRes = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-t', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
+    { role: 'tool', toolCallId: 'aq-t', isError: false, content: [{ type: 'text', text: JSON.stringify({ pending: true, message: 'No answer batch arrived before the timeout. This is pending, not a skipped answer. The user can still answer; their reply will be a user message identified as answer_to_pending_question.' }) }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Continuing independent work while waiting.' }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 20, data: { id: 'u1' } }]);
+  const s2aNodes = buildNodesFromMessages(s2aRes.messages, ['/ws']);
+  assert.equal(s2aNodes[0].status, 'NEEDOK', 'timed pendingNotice keeps NEEDOK despite follow-up assistant prose');
+  assert.equal(s2aNodes[0].gateReason, 'Choose backend?');
+
+  // State 2b: timed pendingNotice + matching answer_to_pending_question user reply -> clears NEEDOK & populates decisionChoices
+  const s2bRes = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-t', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
+    { role: 'tool', toolCallId: 'aq-t', isError: false, content: [{ type: 'text', text: JSON.stringify({ pending: true, pendingNotice: 'timed out' }) }] },
+    {
+      id: 'u-reply',
+      role: 'user',
+      source: { kind: 'user-question-reply', callId: 'aq-t', outcome: 'answered' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          kind: 'answer_to_pending_question',
+          tool: 'ask_user_question',
+          callId: 'aq-t',
+          questions: askQs,
+          answers: [
+            { id: 'q1', selected: ['SQLite (Recommended)'], custom: 'with WAL' },
+            { id: 'q2', selected: ['alpha', 'beta'] }
+          ]
+        })
+      }]
+    },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Proceeding with SQLite.' }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 21, data: { id: 'u1' } }]);
+  const s2bNodes = buildNodesFromMessages(s2bRes.messages, ['/ws']);
+  assert.equal(s2bNodes.length, 1, 'answer_to_pending_question reply does not spawn a bogus extra turn');
+  assert.notEqual(s2bNodes[0].status, 'NEEDOK', 'matching answer_to_pending_question clears NEEDOK');
+  assert.equal(s2bNodes[0].decisionChoices.length, 2, 'timed reply populates decisionChoices for both questions');
+  assert(s2bNodes[0].decisionChoices[0].chosen.includes('SQLite'));
+  assert(s2bNodes[0].decisionChoices[0].chosen.includes('with WAL'));
+  assert.deepEqual(s2bNodes[0].decisionChoices[0].rejected, ['Postgres']);
+
+  // State 3: normal answered batch (skipped question ignored)
+  const s3Res = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-3', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
+    { role: 'tool', toolCallId: 'aq-3', isError: false, content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['Postgres'] }, { id: 'q2', selected: [] }] }) }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Using Postgres.' }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 30, data: { id: 'u1' } }]);
+  const s3Nodes = buildNodesFromMessages(s3Res.messages, ['/ws']);
+  assert.notEqual(s3Nodes[0].status, 'NEEDOK', 'answered ask_user_question clears NEEDOK');
+  assert.equal(s3Nodes[0].decisionChoices.length, 1, 'skipped empty selected+custom entry is ignored');
+  assert.equal(s3Nodes[0].decisionChoices[0].chosen, 'Postgres');
+
+  // 4) turnSeq end-to-end: applyGeneratedOutline preserves turnSeq & scrollDshChatToNode uses loadThrough(target.turnSeq)
+  const refSess = { sessionId: 'sess-turnseq', nodes: [], nextSeq: 1, refined: false };
+  const refinedNodes = ocMod.buildNodesFromTopics([
+    { title: 'DB Setup', children: [{ title: 'Select SQLite', sourceTurns: [1], status: 'DONE' }] }
+  ]);
+  ocMod.applyGeneratedOutline(refSess, refinedNodes, true, { transcriptTurns: trNodes });
+  const leafWithSeq = refSess.nodes.find((n) => !n.isTopicGroup);
+  assert.equal(leafWithSeq.turnSeq, 42, 'applyGeneratedOutline preserves turnSeq from transcriptTurns');
+  {
+    const scrollStart = clientCode.indexOf('async function scrollDshChatToNode(');
+    const scrollEnd = clientCode.indexOf('    function detectSystemLang(', scrollStart);
+    assert(scrollStart > 0 && scrollEnd > scrollStart, 'Found scrollDshChatToNode in dsh-client.js');
+    const scrollSrc = clientCode.slice(scrollStart, scrollEnd);
+    const loadedSeqs = [];
+    let mountedAfterLoad = false;
+    const fakeEl = { scrollIntoView() {}, classList: { add() {}, remove() {} } };
+    const scrollBox = {
+      document: { body: {}, querySelector: () => null },
+      extractChatNeedles: () => [{ raw: 'Select SQLite', norm: 'select sqlite' }],
+      readHostSvc: (ctx, k) => ctx && ctx.get ? ctx.get(k) : undefined,
+      findChatTurnEl: () => (mountedAfterLoad ? fakeEl : null),
+      disengageChatScrollFollow: () => {},
+      waitForChatTurnEl: async () => (mountedAfterLoad ? fakeEl : null),
+      flashAndScrollChatEl: () => {},
+      normalizeSearchText: (s) => String(s || '').toLowerCase(),
+      CHAT_EXCLUDED_TAGS: new Set()
+    };
+    vm.runInNewContext(`${scrollSrc}\nthis.scrollDshChatToNode = scrollDshChatToNode;`, scrollBox);
+    const scrollResult = await scrollBox.scrollDshChatToNode(
+      { turn: 1, turnSeq: 42, title: 'Select SQLite' },
+      null,
+      'sess-turnseq',
+      () => ({
+        get: (k) => k === 'sessions' ? {
+          binding: () => ({
+            session: {
+              loadThrough: async (seq) => {
+                loadedSeqs.push(seq);
+                mountedAfterLoad = true;
+              },
+              projections: { faceOf: () => ({ getSnapshot: () => [] }) }
+            }
+          })
+        } : undefined
+      })
+    );
+    assert.deepEqual(loadedSeqs, [42], 'scrollDshChatToNode calls sess.loadThrough(target.turnSeq) even with empty turnOutline');
+    assert.equal(scrollResult.found, true);
+  }
+}
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');

@@ -165,14 +165,11 @@ export function observeDshToolResult(exec, result) {
   if (!toolName || toolName.startsWith('outline_')) return;
 
   const isFileEdit = /^(write|edit|multi_edit|apply_patch|write_file|edit_file)$/i.test(toolName);
-  const isBash = /^(bash|shell|run_command|exec)$/i.test(toolName);
+  const isStrReplaceEditor = /^str_replace_editor$/i.test(toolName);
+  const isBash = /^(bash|pwsh|shell|run_command|exec)$/i.test(toolName);
   const isSubagent = /^(subagent|task|delegate|invoke_subagent|agent_team)$/i.test(toolName);
   // Early no-op fast exit: ignore read/grep/glob/ls/search without touching disk.
-  if (!isFileEdit && !isBash && !isSubagent) return;
-
-  const sessionId = resolveSessionId(exec.sessionId || exec.conversationId || exec.agentId);
-  markActiveSession(sessionId);
-  const session = loadSession(sessionId);
+  if (!isFileEdit && !isStrReplaceEditor && !isBash && !isSubagent) return;
 
   let args = exec.arguments || exec.args || {};
   if (typeof args === 'string') {
@@ -182,11 +179,23 @@ export function observeDshToolResult(exec, result) {
       args = {};
     }
   }
+  if (!args || typeof args !== 'object') args = {};
+  if (isStrReplaceEditor) {
+    const editorCmd = String(args.command || '').trim().toLowerCase();
+    if (editorCmd !== 'create' && editorCmd !== 'str_replace' && editorCmd !== 'insert') return;
+  }
+
+  const sessionId = resolveSessionId(exec.sessionId || exec.conversationId || exec.agentId);
+  markActiveSession(sessionId);
+  const session = loadSession(sessionId);
+
   const isOk = !(result && (result.isError || result.error));
   let dirty = false;
 
-  if (isFileEdit) {
-    const rawPath = args.file_path || args.filePath || args.path || args.Path || '';
+  if (isFileEdit || isStrReplaceEditor) {
+    const rawPath = isStrReplaceEditor
+      ? (args.path || '')
+      : (args.file_path || args.filePath || args.path || args.Path || '');
     const rel = normalizeRelPath(rawPath, exec.cwd || session.workspace || '');
     if (rel) {
       if (!session.pendingEvidence.touchedFiles.includes(rel)) {
