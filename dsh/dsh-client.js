@@ -2538,6 +2538,7 @@
       }
     }
 
+    // @mirror:start live-panel
     function createLivePanel({ visible, busy, refine, control }) {
       let session = '';
       let after = null;
@@ -2620,7 +2621,9 @@
 
       return { observe, stop, cancelPending, bound: (id) => id === session && after !== null };
     }
+    // @mirror:end live-panel
 
+    // @mirror:start board-auto-refine
     const GLOBAL_AUTO_REFINE_COOLDOWN_MS = 3 * 60 * 1000;
     const SINGLE_BOARD_AUTO_REFINE_MIN_TURNS = 4;
     const GLOBAL_AUTO_REFINE_STORAGE_KEY = 'outline-board-auto-refine:global-entry-at';
@@ -2741,6 +2744,7 @@
         resetSession
       };
     }
+    // @mirror:end board-auto-refine
 
     // 1:1 parity adapter mirroring lib/browser/density-model.mjs (zero external imports)
     const DENSITY_HELPERS = (() => {
@@ -5901,6 +5905,7 @@
     return { ZOOM_MIN, ZOOM_MAX, CARD_W, BLOCK_W, boardPoint, zoomedAt, panned, fitted, fitWidth, fitBoardCamera, clampCamera, focusRect, getZoomTier, SEMANTIC_ZOOM_STEPS, SEMANTIC_ZOOM_BOUNDS, getSemanticZoomStep, isPointOnBoardContent, isHostFullscreenLike, getDistinctBlockGoal, estimateCardHeight, computeBoardLayout, boardToMermaid, blockToHandoffMarkdown, sessionOutcomeToMarkdown, computeLineageGraph, buildScrubberTicks, buildSwitcherGroups };
     })();
 
+    // @mirror:start board-hud-model
     // Zero-import pure view-model & sparkline geometry helpers for the dark frosted Board HUD.
     // Shared across AGY, Codex, WorkBuddy (wrapped as window.__OUTLINE_BOARD_HUD_MODEL__) and mirrored verbatim in dsh/dsh-client.js.
 
@@ -6117,7 +6122,9 @@
         : groups;
       return { pivotsByBlockId, unmappedPivots, groupsWithPivotsCount, effectiveFilter, visibleGroups };
     }
+    // @mirror:end board-hud-model
 
+    // @mirror:start board-sound
     // Zero-import procedural Web Audio gear-click controller for 5-tier semantic board zoom.
     // Shared across AGY, Codex, WorkBuddy (wrapped as window.__OUTLINE_BOARD_SOUND__) and mirrored verbatim in dsh/dsh-client.js.
 
@@ -6302,7 +6309,9 @@
         dispose
       };
     }
+    // @mirror:end board-sound
 
+    // @mirror:start board-export
     // Zero-import pure SVG/PNG/Markdown board exporter.
     // Shared across AGY, Codex, WorkBuddy (wrapped as window.__OUTLINE_BOARD_EXPORT__) and mirrored verbatim in dsh/dsh-client.js.
 
@@ -6896,6 +6905,7 @@
         img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(String(svgString || ''))}`;
       });
     }
+    // @mirror:end board-export
 
     function AttentionRuler({
       ruler,
