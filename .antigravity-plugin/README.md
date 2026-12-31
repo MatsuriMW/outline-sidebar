@@ -7,12 +7,14 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 ## 目录 / Contents
 
 - [中文说明](#中文说明)
+  - [最新更新（What's New）](#最新更新whats-new)
   - [为什么做这个插件](#为什么做这个插件)
   - [主要功能](#主要功能)
   - [下载与安装](#下载与安装)
   - [怎么使用](#怎么使用)
   - [隐私与安全](#隐私与安全)
 - [English Guide](#english-guide)
+  - [What's New](#whats-new)
   - [Why This Plugin Exists](#why-this-plugin-exists)
   - [Key Features](#key-features)
   - [Download and Install](#download-and-install)
@@ -22,6 +24,11 @@ A right-sidebar outline and read-only Thought-Chain Board for Google Antigravity
 ---
 
 ## 中文说明
+
+### 最新更新（What's New）
+
+- **Antigravity 分屏视图白板**：针对应用内分屏视图新增分屏白板——输入 `/whiteboard` 或打开左侧栏 `/board` 时优先按窗格顺序聚合当前分屏会话，实时跟随窗格增删、焦点切换与待内容占位行，支持 `/whiteboard single` / `split` / `outline` / `global` 切换。
+- **可拖动与独立折叠的「思维链」浮窗**：支持拖动标题栏移动、点 `−` 收为可拖动的心电图入口，以及单独收起或展开各会话/阶段缩略图。
 
 ### 为什么做这个插件
 
@@ -98,6 +105,11 @@ agy plugin list
 ---
 
 ## English Guide
+
+### What's New
+
+- **Antigravity split-view whiteboard**: Added a split-view whiteboard for in-app splits—`/whiteboard` and the fullscreen `/board` default to aggregating the current split in pane order with live pane add/remove, focus tracking, and pending empty-pane placeholders, plus `/whiteboard single`, `split`, `outline`, and `global`.
+- **Movable, collapsible, and independently foldable Chains rail**: Drag the header to reposition, click `−` to collapse to a draggable pulse icon, and fold or expand individual session/stage previews without altering the canvas.
 
 ### Why This Plugin Exists
 
