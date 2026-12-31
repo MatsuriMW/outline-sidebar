@@ -543,50 +543,97 @@ export function apply(ctx) {
       commandListeners.clear();
     });
   }
+  const pushCommandView = (rawId, view) => {
+    const listeners = commandListeners.get(rawId);
+    if (!listeners) return;
+    for (const client of [...listeners]) {
+      if (client.writableEnded || client.destroyed) {
+        listeners.delete(client);
+        continue;
+      }
+      try {
+        client.write('data: ' + view + '\n\n');
+      } catch {
+        listeners.delete(client);
+      }
+    }
+    if (!listeners.size) commandListeners.delete(rawId);
+  };
   const mountCommands = (cmdService) => {
     if (!cmdService || typeof cmdService.register !== 'function') return;
-    return cmdService.register({
-      name: 'outline',
-      description: 'View, filter, export, or clear the 3-level session cognitive outline',
-      input: { hint: '[global | all | qa | conclusions | open | clear]' },
-      handler: ({ agent, rawInput }) => {
-        const sub = String(rawInput || '').trim().toLowerCase();
-        const rawId = requireDshSessionId(agent && (agent.sessionId || agent.id));
-        if (!rawId) return { kind: 'error', text: 'A sessionId is required.' };
-        const sid = resolveSessionId(rawId);
-        if (!sub || sub === 'global') {
-          const view = sub || 'tree';
-          const listeners = commandListeners.get(rawId);
-          if (listeners) {
-            for (const client of [...listeners]) {
-              if (client.writableEnded || client.destroyed) {
-                listeners.delete(client);
-                continue;
-              }
-              try {
-                client.write('data: ' + view + '\n\n');
-              } catch {
-                listeners.delete(client);
-              }
-            }
-            if (!listeners.size) commandListeners.delete(rawId);
+    const resolveLens = (word) => (word === 'qa' || word === 'conclusions' || word === 'open' ? word : 'all');
+    const disposers = [
+      cmdService.register({
+        name: 'outline',
+        description: 'View, filter, export, or clear the 3-level session cognitive outline',
+        input: { hint: '[global | all | qa | conclusions | open | clear]' },
+        handler: ({ agent, rawInput }) => {
+          const sub = String(rawInput || '').trim().toLowerCase();
+          const rawId = requireDshSessionId(agent && (agent.sessionId || agent.id));
+          if (!rawId) return { kind: 'error', text: 'A sessionId is required.' };
+          const sid = resolveSessionId(rawId);
+          if (!sub || sub === 'global') {
+            pushCommandView(rawId, sub || 'tree');
+            if (sub) return { kind: 'success', text: 'Outline · Global' };
           }
-          if (sub) return { kind: 'success', text: 'Outline · Global' };
+          if (sub === 'clear') {
+            clearOutlineSession(sid);
+            globalBoard.invalidate();
+            return { kind: 'success', text: 'Session outline cleared.' };
+          }
+          return { kind: 'success', text: toMarkdown(loadSession(sid), resolveLens(sub)) };
         }
-        if (sub === 'clear') {
-          clearOutlineSession(sid);
-          return { kind: 'success', text: 'Session outline cleared.' };
+      }),
+      cmdService.register({
+        name: 'whiteboard',
+        description: 'Open Whiteboard (board, global, outline), export Markdown, or clear the session outline',
+        input: { hint: '[single | global | outline | text | export | qa | conclusions | open | clear]' },
+        handler: ({ agent, rawInput }) => {
+          const parts = String(rawInput || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+          const cmd = parts[0] || '';
+          const arg = parts[1] || '';
+          const rawId = requireDshSessionId(agent && (agent.sessionId || agent.id));
+          if (!rawId) return { kind: 'error', text: 'A sessionId is required.' };
+          const sid = resolveSessionId(rawId);
+          if (!cmd || cmd === 'open' || cmd === 'single') {
+            pushCommandView(rawId, 'board');
+            return { kind: 'success', text: 'Whiteboard' };
+          }
+          if (cmd === 'global') {
+            pushCommandView(rawId, 'global:all');
+            return { kind: 'success', text: 'Whiteboard · Global' };
+          }
+          if (cmd === 'outline') {
+            pushCommandView(rawId, 'tree');
+            return { kind: 'success', text: 'Whiteboard · Outline' };
+          }
+          if (cmd === 'split') {
+            return { kind: 'error', text: 'Split view is not supported in DeepSeek Harness. Use /whiteboard or /whiteboard global.' };
+          }
+          if (cmd === 'regroup') {
+            return { kind: 'error', text: 'Topic regrouping via /whiteboard regroup is not supported in DeepSeek Harness. Use Refine in the Whiteboard panel.' };
+          }
+          if (cmd === 'clear') {
+            clearOutlineSession(sid);
+            globalBoard.invalidate();
+            return { kind: 'success', text: 'Session outline cleared.' };
+          }
+          const lens = cmd === 'export' ? resolveLens(arg) : resolveLens(cmd);
+          return { kind: 'success', text: toMarkdown(loadSession(sid), lens) };
         }
-        const lens = sub === 'qa' || sub === 'conclusions' || sub === 'open' ? sub : 'all';
-        const session = loadSession(sid);
-        return { kind: 'success', text: toMarkdown(session, lens) };
+      })
+    ];
+    return () => {
+      for (const d of disposers) {
+        if (typeof d === 'function') d();
       }
-    });
+    };
   };
 
   if (typeof ctx.inject === 'function') {
     ctx.inject(['commands'], (subCtx) => {
-      mountCommands(subCtx.commands);
+      if (typeof subCtx.effect === 'function') subCtx.effect(() => mountCommands(subCtx.commands));
+      else mountCommands(subCtx.commands);
     });
   } else {
     try {

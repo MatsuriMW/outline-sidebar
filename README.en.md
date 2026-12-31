@@ -372,22 +372,22 @@ dsh web
 
 ### Slash Commands
 
-Run `/whiteboard` in Antigravity to open the right pane. If the current conversation belongs to a split, the board shows that group in pane order. Otherwise it opens the current conversation’s board, even in a narrow window.
+Run `/whiteboard` on all four hosts to open Whiteboard. In Antigravity, if the current conversation belongs to a split, the board shows that group in pane order; otherwise it opens the current conversation’s board even in a narrow window. Codex, WorkBuddy, and DeepSeek Harness do not support split view, so `/whiteboard split` is Antigravity-only.
 
 | Command | Action |
 | --- | --- |
-| `/whiteboard single` | Show only the current conversation’s board |
-| `/whiteboard split` | Show only the current split, or an empty view if the group cannot be identified |
+| `/whiteboard` / `/whiteboard single` | Open the current conversation’s board (Antigravity defaults to Current split when grouped) |
+| `/whiteboard split` | Antigravity only: show only the current split, or an empty view if the group cannot be identified |
 | `/whiteboard global` | Show today’s sessions across all workspaces |
 | `/whiteboard outline` | Open the current conversation’s outline |
 | `/whiteboard text` | Print the outline in chat |
-| `/whiteboard export [path]` | Export Markdown to a file or display it in chat if no path is given |
-| `/whiteboard regroup` | Group topics up to three levels deep |
+| `/whiteboard export [path]` | Export Markdown to a file (or display in chat when no path is given / on DeepSeek Harness) |
+| `/whiteboard regroup` | Group topics up to three levels deep (Antigravity / Codex / WorkBuddy) |
 | `/whiteboard clear` | Clear the current conversation’s outline |
 
 Text, export, regroup and clear apply only to the conversation where you ran the command, even in a split. Existing `/outline` commands still work.
 
-If the pane stays closed in split view, click **Whiteboard** in the reply.
+If the pane stays closed in Antigravity split view, click **Whiteboard** in the reply.
 
 **Move or collapse Chains** (all four hosts) by dragging the header or clicking `−`. You can drag the small pulse icon too. Click it to restore the panel. Click any session or stage header to hide or show its preview without changing the canvas.
 

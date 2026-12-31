@@ -93,6 +93,22 @@ for (const [command, query] of [
 }
 for (const action of ['text', 'export', 'regroup', 'clear']) assert(whiteboardSkill.includes('/whiteboard ' + action));
 
+const { isBareOutlineOpenText } = await importRel('lib/turn-builder.mjs');
+for (const cmd of ['/outline', '/outline open', '/outline global', '/whiteboard', '/whiteboard open', '/whiteboard single', '/whiteboard split', '/whiteboard global', '/whiteboard outline', '/outline-sidebar:whiteboard global']) {
+  assert.equal(isBareOutlineOpenText(cmd), true, `bare open recognized: ${cmd}`);
+}
+assert.equal(isBareOutlineOpenText('/whiteboard text'), false);
+assert.equal(isBareOutlineOpenText('/whiteboard export'), false);
+
+const codexWbSkill = fs.readFileSync(path.join(ROOT, 'codex/skills/whiteboard/SKILL.md'), 'utf8');
+assert.match(codexWbSkill, /^---\r?\nname:\s*whiteboard\r?\n/);
+assert(!codexWbSkill.includes('/whiteboard split'), 'codex whiteboard skill omits split');
+for (const a of ['single', 'global', 'outline', 'text', 'export', 'regroup', 'clear']) assert(codexWbSkill.includes('/whiteboard ' + a));
+const wbWbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/whiteboard/SKILL.md'), 'utf8');
+assert.match(wbWbSkill, /^---\r?\nname:\s*whiteboard\r?\n/);
+assert(!wbWbSkill.includes('/whiteboard split'), 'workbuddy whiteboard skill omits split');
+for (const a of ['single', 'global', 'outline', 'text', 'export', 'regroup', 'clear']) assert(wbWbSkill.includes('/whiteboard ' + a));
+
 const sidecarJson = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/sidecar.json'), 'utf8')
 );
@@ -1002,7 +1018,7 @@ for (const command of ['/whiteboard text', '/whiteboard export', '/whiteboard re
   assert.equal(whiteboardNodes(slashFilterTranscript.replace('/outline export', command))[2].title, command);
 }
 assert.equal(whiteboardNodes(slashWithEvidence.replace('/outline', '/whiteboard')).length, 1);
-assert.equal(buildNodesFromMessages([{ role: 'user', content: '/whiteboard' }]).length, 1, 'Other hosts keep their own /whiteboard turns');
+assert.equal(buildNodesFromMessages([{ role: 'user', content: '/whiteboard' }]).length, 0, 'Bare /whiteboard open turns are skipped across hosts');
 
 // Refine with rewritten titles + sourceTurns on conv-agy-ev (which has touchedFiles, commands, verifiedByCommand, subagent)
 const pinBeforeRef = sidecarMod.handleOutlineAction({
@@ -2311,6 +2327,7 @@ for (const token of [
 // Codex shim VM smoke test with shared mcp-app-bridge
 {
   const posted = [];
+  const dispatched = [];
   let msgHandler = () => {};
   const mockWin = {
     __ANTIGRAVITY_SIDECAR_SEARCH__: '?threadId=codex-t1',
@@ -2326,7 +2343,7 @@ for (const token of [
       }
     },
     addEventListener: (t, fn) => { if (t === 'message') msgHandler = fn; },
-    dispatchEvent: () => {},
+    dispatchEvent: (ev) => { dispatched.push(ev); },
     postMessage: () => {}
   };
   vm.runInNewContext(codexShimBundleJs, {
@@ -2339,6 +2356,8 @@ for (const token of [
   await Promise.resolve();
   assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.11.2'), 'Codex shim sends ui/initialize with v1.11.2');
   assert.equal(mockWin.sidecar.outlinePluginVersion, codexManifest.version);
+  msgHandler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { view: 'global', scope: 'all' } } } });
+  assert(dispatched.some((e) => e?.type === 'outline-host-bind' && e.detail?.view === 'global' && e.detail?.scope === 'all'), 'mcp-app-bridge forwards view/scope on tool-input');
   mockWin.sidecar.ui.toggleConversation('child-01');
   assert(posted.some(m => m.method === 'ui/open-link' && m.params?.url === 'codex://threads/child-01'));
   mockWin.sidecar.ui.addArtifactComment({ comment: 'Quote text' });
@@ -2350,7 +2369,8 @@ for (const token of [
 // Parser unit checks: parseCodexThreadItems + parseCodexRolloutJsonl
 {
   const readSkill = 'cat /plugins/cache/outline-sidebar-local/outline-sidebar/1.6.2/skills/outline/SKILL.md';
-  for (const [command, expected] of [[readSkill, 0], [readSkill + ' && npm run verify', 1], ['cat /repo/notes.md', 1]]) {
+  const readWbSkill = 'cat /plugins/cache/outline-sidebar-local/outline-sidebar/1.11.2/skills/whiteboard/SKILL.md';
+  for (const [command, expected] of [[readSkill, 0], [readSkill + ' && npm run verify', 1], [readWbSkill, 0], [readWbSkill + ' && npm run verify', 1], ['cat /repo/notes.md', 1]]) {
     const rows = [
       { type: 'userMessage', content: [{ type: 'text', text: '/outline global' }] },
       { type: 'commandExecution', command, exitCode: 0 },
@@ -9382,6 +9402,18 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       params: { name: 'outline_panel_global_action', arguments: { action: 'clear_synthesis', scope: 'all', timeWindow: 'today' } }
     });
     assert.equal(cxCleared.result.structuredContent.value.hasSynthesis, false);
+    const cxWbOpen = await handleCxRpc({
+      jsonrpc: '2.0', id: 13, method: 'tools/call',
+      params: { name: 'outline_open', arguments: { view: 'global', scope: 'all' } }
+    });
+    assert.equal(cxWbOpen.result.structuredContent.view, 'global');
+    assert.equal(cxWbOpen.result.structuredContent.scope, 'all');
+    const cxWbBoard = await handleCxRpc({
+      jsonrpc: '2.0', id: 14, method: 'tools/call',
+      params: { name: 'outline_open', arguments: { view: 'board' } }
+    });
+    assert.equal(cxWbBoard.result.structuredContent.view, 'board');
+    assert.equal(cxWbBoard.result.structuredContent.scope, undefined);
 
     // 5. WorkBuddy active discovery + synthesis (no in-chat fallback) + clear_synthesis
     const wbHome = path.join(tmpPar, 'wb-home');
@@ -9428,6 +9460,18 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     });
     assert.equal(wbAfter.result.structuredContent.value.hasSynthesis, true);
     assert.equal(wbAfter.result.structuredContent.value.board.goal, 'WorkBuddy 齐平');
+    const wbWbOpen = await handleWbRpc({
+      jsonrpc: '2.0', id: 22, method: 'tools/call',
+      params: { name: 'outline_open', arguments: { view: 'global', scope: 'all' } }
+    });
+    assert.equal(wbWbOpen.result.structuredContent.view, 'global');
+    assert.equal(wbWbOpen.result.structuredContent.scope, 'all');
+    const wbWbOutline = await handleWbRpc({
+      jsonrpc: '2.0', id: 23, method: 'tools/call',
+      params: { name: 'outline_open', arguments: { view: 'outline' } }
+    });
+    assert.equal(wbWbOutline.result.structuredContent.view, 'outline');
+    assert.equal(wbWbOutline.result.structuredContent.scope, undefined);
 
     // 6. DSH live session discovery + branch preservation + /global-action synthesize & clear_synthesis
     const dshData = path.join(tmpPar, 'dsh-data');
@@ -9451,6 +9495,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const dshLive2 = makeDshSess('dsh-g-2', 'DSH task beta');
     const dshSub = makeDshSess('dsh-g-sub', 'Subagent hidden', { origin: 'subagent' });
     const dshRoutes = new Map();
+    const dshCommands = new Map();
     const mockSessionsSvc = {
       get: (id) => (id === 'dsh-g-1' ? dshLive1 : id === 'dsh-g-2' ? dshLive2 : id === 'dsh-g-sub' ? dshSub : undefined),
       list: () => [dshLive1, dshLive2, dshSub]
@@ -9481,6 +9526,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       tools: { register: () => () => {} },
       get: (k) => (k === 'sessions' ? mockSessionsSvc : k === 'llm' ? mockLlm : undefined),
       inject: (keys, cb) => {
+        if (keys.includes('commands')) {
+          cb({
+            commands: {
+              register: (spec) => { dshCommands.set(spec.name, spec); return () => {}; }
+            }
+          });
+        }
         if (keys.includes('webServer')) {
           cb({
             effect: (fn) => fn(),
@@ -9538,6 +9590,38 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     assert.equal(dshSynthRes.json.value.board.goal, 'DSH global parity');
     const dshClearRes = await callDshParity('POST', '/api/dsh-outline-sidebar/global-action', { action: 'clear_synthesis', sessionId: 'dsh-g-1', scope: 'all', timeWindow: 'today' });
     assert.equal(dshClearRes.json.value.hasSynthesis, false);
+    const wbCmd = dshCommands.get('whiteboard');
+    assert(dshCommands.has('outline') && wbCmd, 'DSH registers both /outline and /whiteboard commands');
+    const cmdEvents = [];
+    const cmdSseRes = {
+      writableEnded: false,
+      destroyed: false,
+      writeHead() {},
+      once() {},
+      write(chunk) { cmdEvents.push(String(chunk)); },
+      end() { this.writableEnded = true; }
+    };
+    const sseReq = {
+      method: 'GET',
+      url: '/api/dsh-outline-sidebar/commands?sessionId=dsh-g-1',
+      on: () => {}
+    };
+    void dshHandler(sseReq, cmdSseRes);
+    assert.equal(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: '' }).text, 'Whiteboard');
+    assert.equal(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'single' }).text, 'Whiteboard');
+    assert.equal(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'global' }).text, 'Whiteboard · Global');
+    assert.equal(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'outline' }).text, 'Whiteboard · Outline');
+    assert.deepEqual(cmdEvents, [': connected\n\n', 'data: board\n\n', 'data: board\n\n', 'data: global:all\n\n', 'data: tree\n\n']);
+    assert.match(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'text' }).text, /Session Outline|会话大纲|#/);
+    assert.match(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'export qa' }).text, /Session Outline|会话大纲|#/);
+    const wbSplitRes = wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'split' });
+    assert.equal(wbSplitRes.kind, 'error', 'DSH /whiteboard split rejects unsupported split view');
+    assert.match(wbSplitRes.text, /not supported/i);
+    const wbRegroupRes = wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'regroup' });
+    assert.equal(wbRegroupRes.kind, 'error', 'DSH /whiteboard regroup rejects unsupported regroup command');
+    assert.match(wbRegroupRes.text, /not supported/i);
+    assert.equal(wbCmd.handler({ agent: { sessionId: 'dsh-g-1' }, rawInput: 'clear' }).text, 'Session outline cleared.');
+    assert.equal(wbCmd.handler({ agent: {}, rawInput: '' }).kind, 'error');
 
     // 7. Codex & WorkBuddy decisionChoices extraction
     const decQs = [{ question: 'Pick strategy?', options: ['(Recommended) Shared core', 'Duplicate per host', 'Manual'] }];
@@ -9613,6 +9697,13 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
       tools: { register: () => () => {} },
       get: (k) => (k === 'sessions' ? concSessionsSvc : k === 'subagents' ? concSubagentSvc : k === 'llm' ? mockLlm : undefined),
       inject: (keys, cb) => {
+        if (keys.includes('commands')) {
+          cb({
+            commands: {
+              register: (spec) => { dshCommands.set(spec.name, spec); return () => {}; }
+            }
+          });
+        }
         if (keys.includes('webServer')) {
           cb({
             effect: (fn) => fn(),

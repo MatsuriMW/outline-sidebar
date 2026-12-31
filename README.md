@@ -370,22 +370,22 @@ dsh web
 
 ### 斜杠命令
 
-在 Antigravity 输入 `/whiteboard` 打开右侧栏。当前会话属于应用内分屏时，白板按窗格顺序展示这组会话。否则直接打开当前会话的白板，窄窗口也一样。
+在四个客户端均可输入 `/whiteboard` 打开白板。Antigravity 若当前会话属于应用内分屏，白板按窗格顺序展示这组会话；其他情况下直接打开当前会话的白板（窄窗口也一样）。Codex、WorkBuddy 与 DeepSeek Harness 不支持分屏，因此不提供 `/whiteboard split`。
 
 | 命令 | 用途 |
 | --- | --- |
-| `/whiteboard single` | 只看当前会话的白板 |
-| `/whiteboard split` | 只看当前分屏，无法确认分屏时显示空状态 |
+| `/whiteboard` / `/whiteboard single` | 打开当前会话的白板（Antigravity 分屏下默认先看当前分屏） |
+| `/whiteboard split` | 仅 Antigravity：只看当前分屏，无法确认分屏时显示空状态 |
 | `/whiteboard global` | 查看所有工作区的今日会话 |
 | `/whiteboard outline` | 打开当前会话的目录 |
 | `/whiteboard text` | 在对话里显示当前大纲 |
-| `/whiteboard export [路径]` | 导出 Markdown，省略路径时直接显示 |
-| `/whiteboard regroup` | 按话题重新分组，最多三层 |
+| `/whiteboard export [路径]` | 导出 Markdown（省略路径或 DeepSeek Harness 上直接显示） |
+| `/whiteboard regroup` | 按话题重新分组，最多三层（Antigravity / Codex / WorkBuddy） |
 | `/whiteboard clear` | 清空当前会话的大纲 |
 
 即使在分屏中，文本、导出、重排和清空也只针对发出命令的会话。原有 `/outline` 系列命令继续可用。
 
-分屏中如果侧栏没有自动弹出，点击回复中的 **Whiteboard** 链接即可打开。
+Antigravity 分屏中如果侧栏没有自动弹出，点击回复中的 **Whiteboard** 链接即可打开。
 
 **移动和折叠思维链**（四端通用）　拖动「思维链」标题栏移动浮窗。点 `−` 收成一个可拖动的心电图图标，点击图标恢复。点击各会话或阶段的标题条可单独收起、展开缩略图，主画布保持不变。
 
