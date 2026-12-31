@@ -2718,6 +2718,117 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
     assert.equal(scrollResult.found, true);
   }
 }
+
+// PR 3 (DSH SSE live sync): session/created no-throw, debounced sync:<seq>, session/disposed cleanup, commandStreamHub ref-counting
+{
+  const sseListeners = new Map();
+  const sseRoutes = new Map();
+  const sseCleanups = [];
+  hostMod.apply({
+    on(ev, fn) {
+      if (!sseListeners.has(ev)) sseListeners.set(ev, []);
+      sseListeners.get(ev).push(fn);
+      return () => {};
+    },
+    effect(fn) {
+      const clean = fn();
+      if (typeof clean === 'function') sseCleanups.push(clean);
+    },
+    tools: { register: () => () => {} },
+    get: () => undefined,
+    inject(keys, cb) {
+      if (keys.length === 1 && keys[0] === 'webServer') {
+        cb({
+          effect: (fn) => {
+            const clean = fn();
+            if (typeof clean === 'function') sseCleanups.push(clean);
+          },
+          webServer: { register: (spec) => { sseRoutes.set(spec.path, spec.handler); return () => {}; } }
+        });
+      }
+    }
+  });
+  const emitSseEv = (ev, ...args) => {
+    for (const fn of sseListeners.get(ev) || []) fn(...args);
+  };
+  // 1) Throwing session/created getter must NOT propagate / veto session publication
+  assert.doesNotThrow(() => {
+    emitSseEv('session/created', {
+      get id() { throw new Error('veto test'); }
+    });
+  }, 'session/created listener swallows errors so publication is never vetoed');
+
+  // 2) 10 rapid session/event emissions within <250ms produce exactly 1 sync:<lastSeq> frame
+  const sseHandler = sseRoutes.get('/api/dsh-outline-sidebar');
+  const sseFrames = [];
+  let sseEnded = false;
+  const subRes = {
+    writableEnded: false,
+    destroyed: false,
+    writeHead() {},
+    once() {},
+    write(chunk) { sseFrames.push(String(chunk)); },
+    end() { this.writableEnded = true; sseEnded = true; }
+  };
+  void sseHandler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=sse-live-1', on: () => {} }, subRes);
+  for (let i = 1; i <= 10; i += 1) {
+    emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 100 + i });
+  }
+  emitSseEv('session/event', { id: 'sse-unsub-2' }, { seq: 999 });
+  await new Promise((r) => setTimeout(r, 340));
+  assert.deepEqual(sseFrames, [': connected\n\n', 'data: sync:110\n\n'], '10 rapid session/event calls debounce into a single sync:<lastSeq> frame');
+
+  // 3) session/disposed cancels pending timer and closes SSE stream cleanly
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 200 });
+  emitSseEv('session/disposed', { id: 'sse-live-1' });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(sseEnded, true, 'session/disposed closes SSE response');
+  assert.deepEqual(sseFrames, [': connected\n\n', 'data: sync:110\n\n'], 'session/disposed cancels pending debounced sync frame');
+
+  // 4) commandStreamHub shares ONE EventSource across multiple subscribers and closes only on last unsubscribe
+  const hubStart = clientCode.indexOf('const commandStreamHub = new Map();');
+  const hubEnd = clientCode.indexOf('    function OutlineHeaderButton(', hubStart);
+  assert(hubStart > 0 && hubEnd > hubStart, 'Found commandStreamHub in dsh-client.js');
+  const hubSrc = clientCode.slice(hubStart, hubEnd);
+  const createdEs = [];
+  class FakeEventSource {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.closed = false;
+      this.onopen = null;
+      this.onmessage = null;
+      this.onerror = null;
+      createdEs.push(this);
+    }
+    close() { this.closed = true; this.readyState = 2; }
+  }
+  const hubBox = {
+    EventSource: FakeEventSource,
+    apiUrl: (p) => `/api/dsh-outline-sidebar${p}`,
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext(`${hubSrc}\nthis.subscribeCommandStream = subscribeCommandStream;`, hubBox);
+  const gotA = [];
+  const gotB = [];
+  const healthB = [];
+  const unsubA = hubBox.subscribeCommandStream('s-hub', (d) => gotA.push(d));
+  const unsubB = hubBox.subscribeCommandStream('s-hub', (d) => gotB.push(d), (h) => healthB.push(h));
+  assert.equal(createdEs.length, 1, 'commandStreamHub reuses single EventSource for same sessionId');
+  createdEs[0].onopen();
+  createdEs[0].onmessage({ data: 'sync:7' });
+  createdEs[0].onmessage({ data: 'board' });
+  createdEs[0].onerror();
+  assert.deepEqual(gotA, ['sync:7', 'board']);
+  assert.deepEqual(gotB, ['sync:7', 'board']);
+  assert.deepEqual(healthB, [false, true, false]);
+  unsubA();
+  assert.equal(createdEs[0].closed, false, 'EventSource stays open while a subscriber remains');
+  unsubB();
+  assert.equal(createdEs[0].closed, true, 'EventSource closes when last subscriber unsubscribes');
+  for (const fn of sseCleanups) fn();
+}
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');

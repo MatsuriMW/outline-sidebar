@@ -1074,6 +1074,80 @@ export function checkUiTypographyDiscipline(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
+export function checkDshSessionCreatedNoThrow(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const hostPath = path.join(rootDir, "dsh/dsh-host.mjs");
+  if (!fs.existsSync(hostPath)) return errs;
+  const src = fs.readFileSync(hostPath, "utf8");
+  const re = /ctx\.on\(\s*['"]session\/created['"]\s*,\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{/g;
+  let m;
+  let found = 0;
+  while ((m = re.exec(src)) !== null) {
+    found += 1;
+    const openIdx = m.index + m[0].length - 1;
+    let depth = 0;
+    let closeIdx = -1;
+    for (let i = openIdx; i < src.length; i += 1) {
+      const ch = src[i];
+      if (ch === "{") depth += 1;
+      else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          closeIdx = i;
+          break;
+        }
+      }
+    }
+    if (closeIdx < 0) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] unclosed session/created listener");
+      continue;
+    }
+    const body = src.slice(openIdx + 1, closeIdx).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    if (!body.startsWith("try") || !/^try\s*\{/.test(body)) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] session/created callback must wrap entire body in try { ... } catch");
+      continue;
+    }
+    const tryOpen = body.indexOf("{");
+    let tDepth = 0;
+    let tryClose = -1;
+    for (let i = tryOpen; i < body.length; i += 1) {
+      if (body[i] === "{") tDepth += 1;
+      else if (body[i] === "}") {
+        tDepth -= 1;
+        if (tDepth === 0) {
+          tryClose = i;
+          break;
+        }
+      }
+    }
+    const afterTry = tryClose >= 0 ? body.slice(tryClose + 1).trim() : "";
+    const catchMatch = /^catch\s*(?:\([^)]*\))?\s*\{/.exec(afterTry);
+    if (!catchMatch) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] session/created try block must have catch clause");
+      continue;
+    }
+    const cOpen = afterTry.indexOf("{");
+    let cDepth = 0;
+    let cClose = -1;
+    for (let i = cOpen; i < afterTry.length; i += 1) {
+      if (afterTry[i] === "{") cDepth += 1;
+      else if (afterTry[i] === "}") {
+        cDepth -= 1;
+        if (cDepth === 0) {
+          cClose = i;
+          break;
+        }
+      }
+    }
+    const trailing = cClose >= 0 ? afterTry.slice(cClose + 1).replace(/^finally\s*\{[\s\S]*\}\s*$/, "").trim() : "unclosed";
+    if (trailing) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] statements outside try/catch in session/created callback");
+    }
+  }
+  if (found === 0) return errs;
+  return errs;
+}
+
 export function runArchLint(rootDir = DEFAULT_ROOT, { skipSyntaxCheck = false } = {}) {
   const files = discoverActiveJsFiles(rootDir);
   const errs = [];
@@ -1107,6 +1181,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT, { skipSyntaxCheck = false } 
   errs.push(...checkI18nArchitecture(rootDir));
   errs.push(...checkUiTypographyDiscipline(rootDir));
   errs.push(...checkGenericFilenameRatchet(files));
+  errs.push(...checkDshSessionCreatedNoThrow(rootDir));
   return { ok: errs.length === 0, fileCount: files.length, errors: errs };
 }
 

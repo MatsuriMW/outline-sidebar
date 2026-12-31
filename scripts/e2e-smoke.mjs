@@ -995,6 +995,11 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       })()`);
       return Boolean(tip && (tip.left === 'auto' || tip.right.includes('100%')));
     }, "DSH floating rail tooltip flips left near right edge");
+    const esCount = await evalJs(cdp, "window.__DSH_ES__.length");
+    assert.equal(esCount, 1, `DSH shares single EventSource across HeaderBtn and SafeOutlineTab (got ${esCount})`);
+    await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'sync:42' })");
+    await SLEEP(50);
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelectorAll('.dsh-ol-viewbtn')[1].classList.contains('active'))"), true, "DSH sync:42 does not switch active view");
     await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'tree' })");
     await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('.dsh-ol-viewbtn.active') && document.querySelectorAll('.dsh-ol-viewbtn')[0].classList.contains('active'))"), "DSH SSE tree wake");
     await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'board' })");

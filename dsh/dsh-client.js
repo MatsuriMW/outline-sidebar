@@ -10207,6 +10207,8 @@
         };
       }, [sessionId, livePanel]);
       const eventDrivenRef = useRef(false);
+      const hostEventDrivenRef = useRef(false);
+      const sseHealthyRef = useRef(false);
       const prevSparkCountRef = useRef(getRulerItems(payload).length);
       const prevStatusMapRef = useRef(new Map());
       const hasAdaptiveInitRef = useRef(false);
@@ -10580,12 +10582,9 @@
         return () => io.disconnect();
       }, [fetchOutline]);
 
-      // Event-driven instant sync (running / turnOutline / agentTeam / sessions.list) with 250ms debounce
+      // Event-driven instant sync (SSE sync:* + running / turnOutline / agentTeam / sessions.list) with 250ms debounce
       useEffect(() => {
         if (!sessionId) return undefined;
-        const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
-        const sessionsSvc = readHostSvc(hostCtx, 'sessions');
-        if (!sessionsSvc) return undefined;
         const unsubs = [];
         let debounceTimer = null;
         const scheduleSync = () => {
@@ -10602,50 +10601,75 @@
             }
           }, 250);
         };
-        try {
-          const binding = typeof sessionsSvc.binding === 'function' ? sessionsSvc.binding(sessionId) : undefined;
-          const sess = binding && binding.session;
-          if (sess && typeof sess.subscribe === 'function') {
-            let lastRunning = Boolean(sess.getSnapshot && sess.getSnapshot().running);
-            unsubs.push(
-              sess.subscribe(() => {
-                const nowRunning = Boolean(sess.getSnapshot && sess.getSnapshot().running);
-                if (nowRunning !== lastRunning) {
-                  lastRunning = nowRunning;
-                  scheduleSync();
+        const syncEventDrivenFlag = () => {
+          eventDrivenRef.current = hostEventDrivenRef.current || sseHealthyRef.current;
+        };
+        unsubs.push(
+          subscribeCommandStream(
+            sessionId,
+            (data) => {
+              if (typeof data === 'string' && data.startsWith('sync:')) {
+                scheduleSync();
+              }
+            },
+            (healthy) => {
+              sseHealthyRef.current = Boolean(healthy);
+              syncEventDrivenFlag();
+            }
+          )
+        );
+        const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
+        const sessionsSvc = readHostSvc(hostCtx, 'sessions');
+        if (sessionsSvc) {
+          try {
+            const binding = typeof sessionsSvc.binding === 'function' ? sessionsSvc.binding(sessionId) : undefined;
+            const sess = binding && binding.session;
+            if (sess && typeof sess.subscribe === 'function') {
+              let lastRunning = Boolean(sess.getSnapshot && sess.getSnapshot().running);
+              unsubs.push(
+                sess.subscribe(() => {
+                  const nowRunning = Boolean(sess.getSnapshot && sess.getSnapshot().running);
+                  if (nowRunning !== lastRunning) {
+                    lastRunning = nowRunning;
+                    scheduleSync();
+                  }
+                })
+              );
+              hostEventDrivenRef.current = true;
+              syncEventDrivenFlag();
+            }
+            if (sess && sess.projections && typeof sess.projections.faceOf === 'function') {
+              for (const key of ['turnOutline', 'agentTeam']) {
+                const face = sess.projections.faceOf(key);
+                if (face && typeof face.subscribe === 'function') {
+                  unsubs.push(face.subscribe(scheduleSync));
+                  hostEventDrivenRef.current = true;
+                  syncEventDrivenFlag();
                 }
-              })
-            );
-            eventDrivenRef.current = true;
-          }
-          if (sess && sess.projections && typeof sess.projections.faceOf === 'function') {
-            for (const key of ['turnOutline', 'agentTeam']) {
-              const face = sess.projections.faceOf(key);
-              if (face && typeof face.subscribe === 'function') {
-                unsubs.push(face.subscribe(scheduleSync));
-                eventDrivenRef.current = true;
               }
             }
-          }
-          if (sessionsSvc.list && typeof sessionsSvc.list.subscribe === 'function') {
-            const readListSig = () => {
-              const snap = typeof sessionsSvc.list.getSnapshot === 'function' ? sessionsSvc.list.getSnapshot() : null;
-              const row = snap && snap.byId && snap.byId[sessionId];
-              return row ? `${row.updatedAt || 0}:${Boolean(row.running)}` : '';
-            };
-            let prevSig = readListSig();
-            unsubs.push(
-              sessionsSvc.list.subscribe(() => {
-                const nextSig = readListSig();
-                if (nextSig !== prevSig) {
-                  prevSig = nextSig;
-                  scheduleSync();
-                }
-              })
-            );
-          }
-        } catch {}
+            if (sessionsSvc.list && typeof sessionsSvc.list.subscribe === 'function') {
+              const readListSig = () => {
+                const snap = typeof sessionsSvc.list.getSnapshot === 'function' ? sessionsSvc.list.getSnapshot() : null;
+                const row = snap && snap.byId && snap.byId[sessionId];
+                return row ? `${row.updatedAt || 0}:${Boolean(row.running)}` : '';
+              };
+              let prevSig = readListSig();
+              unsubs.push(
+                sessionsSvc.list.subscribe(() => {
+                  const nextSig = readListSig();
+                  if (nextSig !== prevSig) {
+                    prevSig = nextSig;
+                    scheduleSync();
+                  }
+                })
+              );
+            }
+          } catch {}
+        }
         return () => {
+          hostEventDrivenRef.current = false;
+          sseHealthyRef.current = false;
           eventDrivenRef.current = false;
           if (debounceTimer) clearTimeout(debounceTimer);
           for (const fn of unsubs) {
@@ -13548,18 +13572,97 @@
     }
 
     const requestedViews = new Map();
+    const commandStreamHub = new Map();
+    function subscribeCommandStream(sid, onMessage, onHealthChange) {
+      if (!sid || typeof EventSource !== 'function') return () => {};
+      let entry = commandStreamHub.get(sid);
+      const notifyHealth = (nextHealthy) => {
+        entry.healthy = nextHealthy;
+        for (const fn of entry.healthListeners) {
+          try { fn(nextHealthy); } catch {}
+        }
+      };
+      const connect = () => {
+        if (!commandStreamHub.has(sid) || (entry.listeners.size === 0 && entry.healthListeners.size === 0)) return;
+        const es = new EventSource(apiUrl('/commands?sessionId=' + encodeURIComponent(sid)));
+        entry.es = es;
+        es.onopen = () => {
+          entry.attempt = 0;
+          notifyHealth(true);
+        };
+        es.onmessage = (ev) => {
+          if (!entry.healthy) {
+            entry.attempt = 0;
+            notifyHealth(true);
+          }
+          const data = ev && ev.data;
+          for (const fn of entry.listeners) {
+            try { fn(data); } catch {}
+          }
+        };
+        es.onerror = () => {
+          notifyHealth(false);
+          if (
+            es.readyState === 2 &&
+            commandStreamHub.has(sid) &&
+            (entry.listeners.size > 0 || entry.healthListeners.size > 0) &&
+            !entry.retryTimer
+          ) {
+            const delay = Math.min(20000, 1000 * Math.pow(2, entry.attempt));
+            entry.attempt += 1;
+            entry.retryTimer = setTimeout(() => {
+              entry.retryTimer = null;
+              connect();
+            }, delay);
+          }
+        };
+      };
+      if (!entry) {
+        entry = {
+          es: null,
+          listeners: new Set(),
+          healthListeners: new Set(),
+          healthy: false,
+          attempt: 0,
+          retryTimer: null
+        };
+        commandStreamHub.set(sid, entry);
+      }
+      if (typeof onMessage === 'function') entry.listeners.add(onMessage);
+      if (typeof onHealthChange === 'function') {
+        entry.healthListeners.add(onHealthChange);
+        try { onHealthChange(entry.healthy); } catch {}
+      }
+      if (!entry.es && !entry.retryTimer) {
+        connect();
+      }
+      return () => {
+        if (typeof onMessage === 'function') entry.listeners.delete(onMessage);
+        if (typeof onHealthChange === 'function') entry.healthListeners.delete(onHealthChange);
+        if (entry.listeners.size === 0 && entry.healthListeners.size === 0) {
+          if (entry.retryTimer) {
+            clearTimeout(entry.retryTimer);
+            entry.retryTimer = null;
+          }
+          if (entry.es) {
+            try { entry.es.close(); } catch {}
+            entry.es = null;
+          }
+          commandStreamHub.delete(sid);
+        }
+      };
+    }
+
     function OutlineHeaderButton(props) {
       const sid = props && props.sessionId;
       useEffect(() => {
-        if (!sid || typeof EventSource !== 'function') return undefined;
-        const events = new EventSource(apiUrl('/commands?sessionId=' + encodeURIComponent(sid)));
-        events.onmessage = ({ data }) => {
+        if (!sid) return undefined;
+        return subscribeCommandStream(sid, (data) => {
           if (data !== 'global' && data !== 'global:all' && data !== 'board' && data !== 'tree') return;
           requestedViews.set(sid, data);
           props.onToggle(sid, true);
           window.dispatchEvent(new CustomEvent('outline-wake', { detail: sid }));
-        };
-        return () => events.close();
+        });
       }, [sid, props.onToggle]);
       const meta = useSessionBadgeMeta(sid);
       const dictVer = useDictVersion();
