@@ -15,6 +15,42 @@ const STR_REPLACE_EDITOR_MUTATING_CMDS = new Set(['create', 'str_replace', 'inse
 const SHELL_TOOL_RE = /^(bash|pwsh|shell|run_command|exec)$/i;
 const SUBAGENT_TOOL_RE = /^(subagent|task|delegate|invoke_subagent|agent_team)$/i;
 
+/**
+ * Single source of truth for classifying DSH tool calls across transcript parsing
+ * and real-time `tools/result` observation.
+ */
+export function classifyDshToolCall(toolName, rawArgs) {
+  const name = String(toolName || '');
+  if (!name || name.startsWith('outline_')) return { kind: 'ignore' };
+  const args = parseToolArgs(rawArgs);
+  if (/^str_replace_editor$/i.test(name)) {
+    const editorCmd = String(args.command || '').trim().toLowerCase();
+    if (!STR_REPLACE_EDITOR_MUTATING_CMDS.has(editorCmd)) return { kind: 'ignore' };
+    return { kind: 'file_edit', filePath: String(args.path || ''), args };
+  }
+  if (/^ask_user_question$/i.test(name)) {
+    return { kind: 'ask_user', args };
+  }
+  if (FILE_EDIT_TOOL_RE.test(name)) {
+    return {
+      kind: 'file_edit',
+      filePath: String(args.file_path || args.filePath || args.path || args.Path || ''),
+      args
+    };
+  }
+  if (SHELL_TOOL_RE.test(name)) {
+    return {
+      kind: 'shell',
+      command: String(args.command || args.CommandLine || args.cmd || ''),
+      args
+    };
+  }
+  if (SUBAGENT_TOOL_RE.test(name)) {
+    return { kind: 'subagent', args };
+  }
+  return { kind: 'ignore' };
+}
+
 function mapDshAnswersForDecisions(answers) {
   if (!Array.isArray(answers)) return [];
   const out = [];
@@ -305,8 +341,9 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
 
     for (const tc of toolBlocks) {
       const tcName = String(tc.name || '');
-      if (!tcName || tcName.startsWith('outline_')) continue;
-      const args = parseToolArgs(tc.arguments ?? tc.input ?? tc.args);
+      const classified = classifyDshToolCall(tcName, tc.arguments ?? tc.input ?? tc.args);
+      if (classified.kind === 'ignore') continue;
+      const args = classified.args;
       const cid = String(tc.id || tc.callId || '');
       const turnIdx = realUserTurns.length - 1;
       if (cid && turnIdx >= 0) {
@@ -315,18 +352,7 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
       const res = cid ? toolResults.get(cid) : undefined;
       const isOk = !(res && res.isError);
 
-      if (/^str_replace_editor$/i.test(tcName)) {
-        const editorCmd = String(args.command || '').trim().toLowerCase();
-        if (STR_REPLACE_EDITOR_MUTATING_CMDS.has(editorCmd)) {
-          const rawPath = args.path || '';
-          if (rawPath && isOk) {
-            const rel = normalizeRelPath(String(rawPath), roots[0] || '', roots);
-            if (rel && !evidence.touchedFiles.includes(rel)) {
-              evidence.touchedFiles.push(rel);
-            }
-          }
-        }
-      } else if (/^ask_user_question$/i.test(tcName)) {
+      if (classified.kind === 'ask_user') {
         const questions = Array.isArray(args.questions) ? args.questions : [];
         const summary = String(
           (questions[0] && (questions[0].question || questions[0].header)) || '等待用户回答'
@@ -358,26 +384,24 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
             pushDecisions(questions, parsedRes.answers);
           }
         }
-      } else if (FILE_EDIT_TOOL_RE.test(tcName)) {
-        const rawPath = args.file_path || args.filePath || args.path || args.Path || '';
-        if (rawPath && isOk) {
-          const rel = normalizeRelPath(String(rawPath), roots[0] || '', roots);
+      } else if (classified.kind === 'file_edit') {
+        if (classified.filePath && isOk) {
+          const rel = normalizeRelPath(classified.filePath, roots[0] || '', roots);
           if (rel && !evidence.touchedFiles.includes(rel)) {
             evidence.touchedFiles.push(rel);
           }
         }
-      } else if (SHELL_TOOL_RE.test(tcName)) {
-        const rawCmd = args.command || args.CommandLine || args.cmd || '';
-        if (rawCmd) {
+      } else if (classified.kind === 'shell') {
+        if (classified.command) {
           const cmdOk =
             isOk && !/exit(?:ed)? with code (?:[1-9]\d*|-\d+)/i.test((res && res.text) || '');
-          const entry = upsertCommandEvidence(evidence.commands, rawCmd, cmdOk, {
+          const entry = upsertCommandEvidence(evidence.commands, classified.command, cmdOk, {
             failureHint: !cmdOk ? extractCommandFailureHint((res && res.text) || '') : ''
           });
           if (entry && res && Number.isFinite(res.time)) entry.at = res.time;
           else if (entry && Number.isFinite(ts)) entry.at = ts;
         }
-      } else if (SUBAGENT_TOOL_RE.test(tcName)) {
+      } else if (classified.kind === 'subagent') {
         const name = String(args.name || '').trim();
         const role = String(name || args.role || args.description || args.preset || 'subagent').slice(0, 48);
         const prompt = String(args.prompt || args.description || '').slice(0, 260);

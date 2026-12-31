@@ -2501,6 +2501,28 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   const dshSt = await importRel('dsh/dsh-store.mjs');
   const ocMod = await importRel('lib/outline-core.mjs');
 
+  // 0) Single-source classifyDshToolCall assertions (shared between dsh-transcript & dsh-store)
+  assert.equal(dshTr.classifyDshToolCall('outline_record_turn', {}).kind, 'ignore');
+  assert.equal(dshTr.classifyDshToolCall('str_replace_editor', JSON.stringify({ command: 'view', path: '/ws/a.js' })).kind, 'ignore');
+  assert.deepEqual(
+    (() => { const c = dshTr.classifyDshToolCall('str_replace_editor', { command: 'str_replace', path: '/ws/a.js', file_path: '/ws/wrong.js' }); return { kind: c.kind, filePath: c.filePath }; })(),
+    { kind: 'file_edit', filePath: '/ws/a.js' },
+    'str_replace_editor reads args.path only'
+  );
+  assert.equal(dshTr.classifyDshToolCall('str_replace_editor', { command: 'create', file_path: '/ws/wrong.js' }).filePath, '');
+  assert.equal(dshTr.classifyDshToolCall('pwsh', JSON.stringify({ command: 'npm test' })).kind, 'shell');
+  assert.equal(dshTr.classifyDshToolCall('pwsh', { command: 'npm test' }).command, 'npm test');
+  assert.equal(dshTr.classifyDshToolCall('write', { file_path: '/ws/b.js' }).filePath, '/ws/b.js');
+  assert.equal(dshTr.classifyDshToolCall('subagent', { name: 'auditor' }).kind, 'subagent');
+  assert.equal(dshTr.classifyDshToolCall('ask_user_question', { questions: [] }).kind, 'ask_user');
+  const dshStoreSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-store.mjs'), 'utf8');
+  assert(
+    dshStoreSrc.includes("import { classifyDshToolCall } from './dsh-transcript.mjs';") &&
+    !dshStoreSrc.includes('isStrReplaceEditor') &&
+    !dshStoreSrc.includes('isFileEdit'),
+    'dsh-store.mjs reuses classifyDshToolCall without duplicating tool regexes'
+  );
+
   // 1) str_replace_editor + pwsh in parseDshMessagesWithSignals
   const trRes = dshTr.parseDshMessagesWithSignals([
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Inspect and edit files' }] },
