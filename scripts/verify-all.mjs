@@ -2829,6 +2829,185 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(createdEs[0].closed, true, 'EventSource closes when last subscriber unsubscribes');
   for (const fn of sseCleanups) fn();
 }
+
+// PR 4 (DSH fullscreen global board & cold discovery): sidebar.panellist + main slot, standaloneGlobal scope='all',
+// sessionPersistence.list() filter-first/sort/cap/placeholder survival & graceful error fallback
+{
+  // 1) Slot registration & standaloneGlobal invariants
+  const registeredSlotsPr4 = [];
+  const injectedSlotNamesPr4 = [];
+  clientExports.apply({
+    effect: (fn) => fn(),
+    locale: { getSnapshot: () => ({ active: 'zh' }), subscribe: () => () => {} },
+    sidebarRightTabs: { register: () => () => {} },
+    slots: {
+      register(spec, Comp) {
+        registeredSlotsPr4.push({ spec, Comp });
+        return () => {};
+      },
+      inject: (name, cb) => { injectedSlotNamesPr4.push(name); return cb(); }
+    }
+  });
+  const panelListSlot = registeredSlotsPr4.find((x) => x.spec.name === 'sidebar.panellist');
+  const mainSlot = registeredSlotsPr4.find((x) => x.spec.name === 'main');
+  assert(panelListSlot, 'Registers sidebar.panellist slot');
+  assert.equal(panelListSlot.spec.id, 'outline-sidebar-global');
+  assert.equal(panelListSlot.spec.order, 90);
+  assert.equal('keepMounted' in panelListSlot.spec, false, 'sidebar.panellist must NOT receive keepMounted');
+  assert.equal(panelListSlot.Comp({ size: 18 }).props.width, 18, 'sidebar.panellist icon accepts { size }');
+  assert(mainSlot, 'Registers main fullscreen slot');
+  assert.equal(mainSlot.spec.key, 'outline-sidebar-global');
+  assert.equal(mainSlot.spec.scope, 'root');
+  const mainInjected = mainSlot.spec.inject();
+  assert.equal(mainInjected.sessionId, '');
+  assert.equal(mainInjected.standaloneGlobal, true);
+  assert(injectedSlotNamesPr4.includes('sidebar.panellist') && injectedSlotNamesPr4.includes('main'));
+  const mainEl = mainSlot.Comp(mainInjected);
+  assert.equal(mainEl.props.key, 'standalone-global');
+  assert.equal(mainEl.kids[0].props.standaloneGlobal, true);
+
+  assert(
+    clientCode.includes("const [viewMode, setViewMode] = useState(() => (standaloneGlobal ? 'global' : (detectDshFullscreen() ? 'board' : 'tree')));") &&
+    clientCode.includes("const [globalScope, setGlobalScope] = useState(() => (standaloneGlobal ? 'all' : 'workspace'));") &&
+    clientCode.includes('const userChoseGlobalScopeRef = useRef(standaloneGlobal);') &&
+    clientCode.includes('if (!sidNorm && !standaloneGlobal) return;') &&
+    clientCode.includes("if (sidNorm) qs.set('sessionId', sidNorm);"),
+    'standaloneGlobal initializes viewMode=global, globalScope=all, userChoseGlobalScopeRef=true, and omits empty sessionId'
+  );
+  assert(
+    !clientCode.includes('dsh-resource://subagentchat/session/${encodeURIComponent(clean)}') &&
+    clientCode.includes('onOpenConversation: openSessionInDsh'),
+    'Global board opens top-level sessions via uiWorkspace.openSession instead of subagentchat URI'
+  );
+  assert(
+    clientCode.includes('if (sidNorm) {\n                  prefillDshComposer(text, sidNorm, getHostCtx, {\n                    title: gc.title ||') &&
+    clientCode.includes('if (sidNorm) {\n                  prefillDshComposer(text, sidNorm, getHostCtx, {\n                    title: dn.title ||') &&
+    clientCode.includes('if (!sidNorm) {\n            copyTextFallback(anchor);\n            showNotice(i18n.quotedMsg);\n            return;\n          }'),
+    'Quote handlers skip prefillDshComposer and fall back to clipboard when sessionId is empty'
+  );
+
+  // 2) Cold session discovery via sessionPersistence.list()
+  const coldStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-cold-disc-'));
+  const prevColdEnv = process.env.DSH_OUTLINE_DATA_DIR;
+  process.env.DSH_OUTLINE_DATA_DIR = coldStore;
+  try {
+    fs.mkdirSync(path.join(coldStore, 'sessions'), { recursive: true });
+    const nowBase = Date.now();
+    // Pre-existing cached persisted session for cold-01 (highest createdAt)
+    fs.writeFileSync(
+      path.join(coldStore, 'sessions', 'cold-01.json'),
+      JSON.stringify({
+        sessionId: 'cold-01',
+        title: 'Cached Real Session',
+        workspace: '/repo/cached-proj',
+        updatedAt: nowBase - 1000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Persisted real node', status: 'DONE' }]
+      })
+    );
+    const liveSess = {
+      id: 'live-dup',
+      header: { id: 'live-dup', cwd: '/repo/live', createdAt: nowBase },
+      updatedAt: nowBase,
+      deriveMessages: () => [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Live prompt' }] }]
+    };
+    const unorderedColdEntries = [];
+    // Add invalid/filtered entries mixed throughout
+    unorderedColdEntries.push({ header: { id: 'bad-mig', cwd: '/repo/m', createdAt: nowBase + 9000 }, formatStatus: 'migration-required' });
+    unorderedColdEntries.push({ header: { id: 'bad-sub', cwd: '/repo/s', origin: 'subagent', createdAt: nowBase + 8000 } });
+    unorderedColdEntries.push({ header: { id: 'bad-side', cwd: '/repo/sd', origin: 'side', createdAt: nowBase + 7000 } });
+    unorderedColdEntries.push({ header: { id: 'live-dup', cwd: '/repo/live', createdAt: nowBase + 6000 } });
+    // Add 20 valid cold entries in scrambled order (cold-01 newest .. cold-20 oldest)
+    for (let i = 1; i <= 20; i += 1) {
+      const idx = ((i * 7) % 20) + 1;
+      const padded = String(idx).padStart(2, '0');
+      unorderedColdEntries.push({
+        header: {
+          id: `cold-${padded}`,
+          cwd: `/repo/proj-${padded}`,
+          createdAt: nowBase - idx * 60_000
+        }
+      });
+    }
+    let persistMode = 'ok';
+    const coldRoutes = new Map();
+    const coldSessionsSvc = { get: (id) => (id === 'live-dup' ? liveSess : undefined), list: () => [liveSess] };
+    hostMod.apply({
+      on: () => () => {},
+      effect: () => {},
+      tools: { register: () => () => {} },
+      get: (k) => {
+        if (k === 'sessions') return coldSessionsSvc;
+        if (k === 'sessionPersistence') {
+          return {
+            async list() {
+              if (persistMode === 'throw') throw new Error('lock busy');
+              return unorderedColdEntries;
+            }
+          };
+        }
+        return undefined;
+      },
+      inject: (keys, cb) => {
+        if (keys.length === 1 && keys[0] === 'webServer') {
+          cb({
+            effect: (fn) => fn(),
+            webServer: { register: (spec) => { coldRoutes.set(spec.path, spec.handler); return () => {}; } }
+          });
+        }
+      }
+    });
+    const coldHandler = coldRoutes.get('/api/dsh-outline-sidebar');
+    const callCold = (subUrl) => new Promise((resolve) => {
+      const req = { method: 'GET', url: subUrl, on: (ev, cb) => { if (ev === 'end') cb(); } };
+      const res = { status: 200, writeHead(s) { this.status = s; }, end(c) { resolve({ status: this.status, json: JSON.parse(c || '{}') }); } };
+      void coldHandler(req, res);
+    });
+
+    const coldNormal = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+    assert.equal(coldNormal.status, 200, 'Empty sessionId global-outline returns 200');
+    const blockIds = coldNormal.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(!blockIds.includes('bad-mig'), 'Filters migration-required cold entries');
+    assert(!blockIds.includes('bad-sub'), 'Filters subagent cold entries');
+    assert(!blockIds.includes('bad-side'), 'Filters side cold entries');
+    assert(blockIds.includes('live-dup'), 'Keeps live session');
+    assert(blockIds.includes('cold-01'), 'Keeps cached persisted session');
+    const cachedBlock = coldNormal.json.value.board.blocks.find((b) => b.sourceSessionId === 'cold-01');
+    assert.equal(cachedBlock.title, 'Cached Real Session', 'Reuses cached persisted session instead of placeholder');
+    for (let i = 2; i <= 8; i += 1) {
+      const id = `cold-${String(i).padStart(2, '0')}`;
+      assert(blockIds.includes(id), `Uncached newest cold session ${id} survives projectSessionMilestones via placeholder node`);
+    }
+    assert(!blockIds.includes('cold-09'), 'Normal cold discovery caps at 8 entries after filtering and sorting');
+    assert(!blockIds.includes('cold-20'), 'Oldest cold session excluded by cap');
+
+    const coldForce = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    const forceIds = coldForce.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert.equal(forceIds.length, 16, 'forceSync fills global board up to MAX_GLOBAL_SESSIONS (16)');
+    assert(forceIds.includes('live-dup') && forceIds.includes('cold-15'), 'forceSync includes live-dup plus cold-01..cold-15');
+    assert(!forceIds.includes('cold-17'), 'forceSync caps cold discovery at 16');
+
+    // Without live sessions or persisted live-dup, verify cold-16 itself is returned and cold-17 is excluded by cap=16
+    coldSessionsSvc.list = () => [];
+    const liveDupPath = path.join(coldStore, 'sessions', 'live-dup.json');
+    if (fs.existsSync(liveDupPath)) fs.unlinkSync(liveDupPath);
+    const savedColdEntries = unorderedColdEntries.slice();
+    unorderedColdEntries.length = 0;
+    unorderedColdEntries.push(...savedColdEntries.filter((e) => !e.header || e.header.id !== 'live-dup'));
+    const coldForceNoLive = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    const forceNoLiveIds = coldForceNoLive.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(forceNoLiveIds.includes('cold-16'), 'forceSync expands cold discovery cap to 16');
+    assert(!forceNoLiveIds.includes('cold-17'), 'forceSync caps cold discovery at 16 (excludes cold-17)');
+    coldSessionsSvc.list = () => [liveSess];
+
+    persistMode = 'throw';
+    const coldErr = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    assert.equal(coldErr.status, 200, 'sessionPersistence.list() throwing degrades gracefully to 200');
+  } finally {
+    if (prevColdEnv === undefined) delete process.env.DSH_OUTLINE_DATA_DIR;
+    else process.env.DSH_OUTLINE_DATA_DIR = prevColdEnv;
+    fs.rmSync(coldStore, { recursive: true, force: true });
+  }
+}
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');

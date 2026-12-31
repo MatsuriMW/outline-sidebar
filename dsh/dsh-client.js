@@ -10063,6 +10063,8 @@
     const ALWAYS_MATCH_CARD = () => true;
     function OutlinePanelInner(props) {
       const { sessionId, getSidebarRight, getHostCtx } = props;
+      const standaloneGlobal = Boolean(props && props.standaloneGlobal);
+      const sidNorm = sessionId || '';
       const [hostLangInfo, setHostLangInfo] = useState(() => readHostLangInfo(typeof getHostCtx === 'function' ? getHostCtx() : null));
       const [langPref, setLangPref] = useState(() => loadLangPref());
       const [dictVer, setDictVer] = useState(() => localeDictStore.version());
@@ -10096,7 +10098,7 @@
       const [wakeupReadVer, setWakeupReadVer] = useState(0);
       const [highlightedId, setHighlightedId] = useState(null);
       const [foldAll, setFoldAll] = useState(false);
-      const [viewMode, setViewMode] = useState(() => (detectDshFullscreen() ? 'board' : 'tree'));
+      const [viewMode, setViewMode] = useState(() => (standaloneGlobal ? 'global' : (detectDshFullscreen() ? 'board' : 'tree')));
       const [boardFitTrigger, setBoardFitTrigger] = useState(0);
       const boardApiRef = useRef(null);
       const [toast, setToast] = useState('');
@@ -10116,7 +10118,7 @@
       const [updateChecking, setUpdateChecking] = useState(false);
       const [updateCheckStatus, setUpdateCheckStatus] = useState('');
       const [railOpen, setRailOpen] = useState(false);
-      const [globalScope, setGlobalScope] = useState('workspace');
+      const [globalScope, setGlobalScope] = useState(() => (standaloneGlobal ? 'all' : 'workspace'));
       const [globalTimeWindow, setGlobalTimeWindow] = useState('today');
       const [globalFilter, setGlobalFilter] = useState('all');
       const [globalIncludeChores, setGlobalIncludeChores] = useState(false);
@@ -10133,7 +10135,7 @@
       const [drilledSessionId, setDrilledSessionId] = useState('');
       const [drilledPayload, setDrilledPayload] = useState(null);
       const drilledReqRef = useRef(0);
-      const userChoseGlobalScopeRef = useRef(false);
+      const userChoseGlobalScopeRef = useRef(standaloneGlobal);
       const autoExpandedGlobalScopeRef = useRef(false);
       const pendingGlobalAutoRefineRef = useRef(false);
       const wasHiddenInGlobalRef = useRef(false);
@@ -10219,13 +10221,13 @@
       const busyRef = useRef(false);
       const refiningRef = useRef(false);
       const aliveRef = useRef(true);
-      const sidRef = useRef(sessionId);
+      const sidRef = useRef(sidNorm);
       const wakeupMapRef = useRef(loadWakeupReadMap(sessionId));
       const dismissedUpdateVerRef = useRef('');
 
       busyRef.current = busy;
       refiningRef.current = refining;
-      sidRef.current = sessionId;
+      sidRef.current = sidNorm;
 
       useEffect(() => {
         wakeupMapRef.current = loadWakeupReadMap(sessionId);
@@ -10233,10 +10235,15 @@
         hasAdaptiveInitRef.current = false;
         prevStatusMapRef.current = new Map();
         const isFull = detectDshFullscreen();
-        setViewMode(isFull ? 'board' : 'tree');
+        setViewMode(standaloneGlobal ? 'global' : (isFull ? 'board' : 'tree'));
         setDrilledSessionId('');
         setDrilledPayload(null);
-        userChoseGlobalScopeRef.current = false;
+        if (standaloneGlobal) {
+          setGlobalScope('all');
+          userChoseGlobalScopeRef.current = true;
+        } else {
+          userChoseGlobalScopeRef.current = false;
+        }
         autoExpandedGlobalScopeRef.current = false;
         pendingGlobalAutoRefineRef.current = false;
         setFileFilter('');
@@ -10253,7 +10260,7 @@
         }
         setToast('');
         setToastAction(null);
-        if (isFull && sessionId && !autoOpenedFullscreenSessions.has(sessionId)) {
+        if (!standaloneGlobal && isFull && sessionId && !autoOpenedFullscreenSessions.has(sessionId)) {
           autoOpenedFullscreenSessions.add(sessionId);
           const sr = typeof getSidebarRight === 'function' ? getSidebarRight() : null;
           if (sr && typeof sr.isExpanded === 'function' && !sr.isExpanded()) {
@@ -10264,7 +10271,7 @@
             } catch {}
           }
         }
-      }, [sessionId, getSidebarRight]);
+      }, [sessionId, getSidebarRight, standaloneGlobal]);
 
       useEffect(() => {
         const wake = (event) => {
@@ -11244,13 +11251,18 @@
           showNotice(i18n.toastZipperEmpty);
           return;
         }
-        prefillDshComposer(text, sessionId, getHostCtx, {
+        if (!sidNorm) {
+          copyTextFallback(text);
+          showNotice(i18n.toastZipperQuoted);
+          return;
+        }
+        prefillDshComposer(text, sidNorm, getHostCtx, {
           label: i18n.prefix,
           title: i18n.zipperInfo(cp.index, cp.compactedTurns),
           body: text
         });
         showNotice(i18n.toastZipperQuoted);
-      }, [lang, sessionId, getHostCtx, showNotice, i18n]);
+      }, [lang, sidNorm, getHostCtx, showNotice, i18n]);
 
       const handleQuote = useCallback(
         (node, kindLabel, detailText) => {
@@ -11271,10 +11283,15 @@
             detail: trail.length > 1 ? trail.join(' / ') : '',
             body: detailText || node.conclusion || ''
           };
-          prefillDshComposer(anchor, sessionId, getHostCtx, quoteMeta);
+          if (!sidNorm) {
+            copyTextFallback(anchor);
+            showNotice(i18n.quotedMsg);
+            return;
+          }
+          prefillDshComposer(anchor, sidNorm, getHostCtx, quoteMeta);
           showNotice(i18n.quotedMsg);
         },
-        [nodeById, i18n, showNotice, sessionId, getHostCtx]
+        [nodeById, i18n, showNotice, sidNorm, getHostCtx]
       );
 
       function renderNode(node, depth) {
@@ -12167,14 +12184,14 @@
       }, []);
 
       const fetchGlobalOutline = useCallback(async (opts = {}) => {
-        if (!sessionId) return;
+        if (!sidNorm && !standaloneGlobal) return;
         const request = ++globalRequest.current;
         const sc = opts.scope || globalScope;
         const tw = opts.timeWindow || globalTimeWindow;
         const fl = opts.filter || globalFilter;
         const ic = opts.includeChores !== undefined ? Boolean(opts.includeChores) : globalIncludeChores;
         const ws = (payload && payload.workspace) || '';
-        const gKey = `${sessionId}:${sc}:${tw}:${fl}:${ic ? 1 : 0}:${lang}:${ws}`;
+        const gKey = `${sidNorm}:${sc}:${tw}:${fl}:${ic ? 1 : 0}:${lang}:${ws}`;
         const cached = globalCacheRef.current.get(gKey);
         const restoredSig = cached && cached.board && cached.sig ? cached.sig : '';
         if (!opts.quiet && cached && cached.board) {
@@ -12192,18 +12209,18 @@
         let fetchOk = false;
         try {
           const qs = new URLSearchParams({
-            sessionId,
             scope: sc,
             timeWindow: tw,
             filter: fl,
             lang
           });
+          if (sidNorm) qs.set('sessionId', sidNorm);
           if (ic) qs.set('includeChores', '1');
           if (ws) qs.set('workspace', ws);
           if (restoredSig) qs.set('sinceSig', restoredSig);
           const res = await fetch(apiUrl(`/global-outline?${qs.toString()}`), { cache: 'no-store' });
           const data = await res.json();
-          if (request !== globalRequest.current || sidRef.current !== sessionId) return;
+          if (request !== globalRequest.current || sidRef.current !== sidNorm) return;
           if (data && data.ok && data.unchanged) {
             fetchOk = true;
             if (cached && data.globalSig) cached.sig = data.globalSig;
@@ -12265,7 +12282,7 @@
             }
           }
         }
-      }, [sessionId, globalScope, globalTimeWindow, globalFilter, globalIncludeChores, lang, payload && payload.workspace, showNotice, i18n, maybeAutoRefineGlobalEntry]);
+      }, [sidNorm, standaloneGlobal, globalScope, globalTimeWindow, globalFilter, globalIncludeChores, lang, payload && payload.workspace, showNotice, i18n, maybeAutoRefineGlobalEntry]);
 
       useEffect(() => {
         if (!globalSynthesizing) return undefined;
@@ -12300,7 +12317,7 @@
             })
           });
           const data = await res.json().catch(() => ({}));
-          if (!aliveRef.current || sidRef.current !== sessionId) return;
+          if (!aliveRef.current || sidRef.current !== sidNorm) return;
           if (res.ok && data && data.ok && data.value) {
             const val = data.value;
             globalCacheRef.current.clear();
@@ -12313,7 +12330,7 @@
               hasSynthesis: Boolean(val.hasSynthesis),
               canSynthesize: val.canSynthesize !== undefined ? Boolean(val.canSynthesize) : true
             };
-            const gKey = `${sessionId}:${globalScope}:${globalTimeWindow}:${globalFilter}:${globalIncludeChores ? 1 : 0}:${lang}:${(payload && payload.workspace) || ''}`;
+            const gKey = `${sidNorm}:${globalScope}:${globalTimeWindow}:${globalFilter}:${globalIncludeChores ? 1 : 0}:${lang}:${(payload && payload.workspace) || ''}`;
             globalCacheRef.current.set(gKey, entry);
             globalBoardRef.current = entry.board;
             globalCanSynthesizeRef.current = entry.canSynthesize;
@@ -12757,28 +12774,32 @@
                 : null
             ),
             h('div', { className: 'dsh-ol-viewtoggle', role: 'tablist', 'aria-label': i18n.viewModeLabel },
-              h('button', {
-                type: 'button',
-                className: `dsh-ol-viewbtn${viewMode === 'tree' ? ' active' : ''}`,
-                role: 'tab',
-                'aria-selected': viewMode === 'tree',
-                title: i18n.viewTreeTip,
-                onClick: () => { drilledReqRef.current += 1; setDrilledSessionId(''); setDrilledPayload(null); setViewMode('tree'); }
-              }, i18n.viewTree),
-              h('button', {
-                type: 'button',
-                className: `dsh-ol-viewbtn${viewMode === 'board' ? ' active' : ''}`,
-                role: 'tab',
-                'aria-selected': viewMode === 'board',
-                title: i18n.viewBoardTip,
-                onClick: () => {
-                  drilledReqRef.current += 1;
-                  setDrilledSessionId('');
-                  setDrilledPayload(null);
-                  setViewMode('board');
-                  setBoardFitTrigger((v) => v + 1);
-                }
-              }, i18n.viewBoard),
+              !standaloneGlobal
+                ? h('button', {
+                    type: 'button',
+                    className: `dsh-ol-viewbtn${viewMode === 'tree' ? ' active' : ''}`,
+                    role: 'tab',
+                    'aria-selected': viewMode === 'tree',
+                    title: i18n.viewTreeTip,
+                    onClick: () => { drilledReqRef.current += 1; setDrilledSessionId(''); setDrilledPayload(null); setViewMode('tree'); }
+                  }, i18n.viewTree)
+                : null,
+              !standaloneGlobal
+                ? h('button', {
+                    type: 'button',
+                    className: `dsh-ol-viewbtn${viewMode === 'board' ? ' active' : ''}`,
+                    role: 'tab',
+                    'aria-selected': viewMode === 'board',
+                    title: i18n.viewBoardTip,
+                    onClick: () => {
+                      drilledReqRef.current += 1;
+                      setDrilledSessionId('');
+                      setDrilledPayload(null);
+                      setViewMode('board');
+                      setBoardFitTrigger((v) => v + 1);
+                    }
+                  }, i18n.viewBoard)
+                : null,
               h('button', {
                 type: 'button',
                 className: `dsh-ol-viewbtn${isGlobal ? ' active' : ''}`,
@@ -13316,11 +13337,13 @@
                   : null;
                 if (!dn) return;
                 const text = `${dn.turn > 0 ? `#${dn.turn} ` : ''}${dn.title || ''}${dn.conclusion ? ` — ${dn.conclusion}` : ''}`;
-                prefillDshComposer(text, sessionId, getHostCtx, {
-                  title: dn.title || '',
-                  turn: dn.turn || 0,
-                  conclusion: dn.conclusion || ''
-                });
+                if (sidNorm) {
+                  prefillDshComposer(text, sidNorm, getHostCtx, {
+                    title: dn.title || '',
+                    turn: dn.turn || 0,
+                    conclusion: dn.conclusion || ''
+                  });
+                }
                 copyTextFallback(text);
                 showNotice(i18n.quotedMsg);
               },
@@ -13369,11 +13392,13 @@
                 if (!gc) return;
                 const prefix = gc.sourceSessionTitle ? `[${gc.sourceSessionTitle}] ` : '';
                 const text = `${prefix}${gc.turn > 0 ? `#${gc.turn} ` : ''}${gc.title || ''}${gc.conclusion ? ` — ${gc.conclusion}` : ''}`;
-                prefillDshComposer(text, sessionId, getHostCtx, {
-                  title: gc.title || '',
-                  turn: gc.turn || 0,
-                  conclusion: gc.conclusion || ''
-                });
+                if (sidNorm) {
+                  prefillDshComposer(text, sidNorm, getHostCtx, {
+                    title: gc.title || '',
+                    turn: gc.turn || 0,
+                    conclusion: gc.conclusion || ''
+                  });
+                }
                 copyTextFallback(text);
                 showNotice(i18n.quotedMsg);
               },
@@ -13536,8 +13561,23 @@
       return h('div', { className: 'dsh-outline-root dsh-ol-workspace', 'data-force-theme': forceTheme || undefined }, rail, mainPanel);
     }
 
+    const GLOBAL_PANEL_ID = 'outline-sidebar-global';
+
+    function OutlineGlobalPanelIcon(iconProps) {
+      const sz = (iconProps && Number(iconProps.size)) || 16;
+      return h(
+        'svg',
+        { width: sz, height: sz, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
+        h('rect', { x: 2, y: 2, width: 5, height: 5, rx: 1 }),
+        h('rect', { x: 9, y: 2, width: 5, height: 5, rx: 1 }),
+        h('rect', { x: 2, y: 9, width: 5, height: 5, rx: 1 }),
+        h('rect', { x: 9, y: 9, width: 5, height: 5, rx: 1 })
+      );
+    }
+
     function SafeOutlineTab(props) {
-      return h(OutlineErrorBoundary, { key: props.sessionId }, h(OutlinePanelInner, props));
+      const key = (props && props.sessionId) || (props && props.standaloneGlobal ? 'standalone-global' : 'default');
+      return h(OutlineErrorBoundary, { key }, h(OutlinePanelInner, props));
     }
 
     function useSessionBadgeMeta(sessionId) {
@@ -13847,6 +13887,26 @@
           inject: (sessionId) => ({ sessionId, getHostCtx: () => ctx, onToggle: toggleOutlineTab })
         },
         OutlineHeaderButton
+      )));
+
+      ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
+        {
+          name: 'sidebar.panellist',
+          id: GLOBAL_PANEL_ID,
+          order: 90,
+          label: () => buildCopy(readHostLang(ctx)).viewGlobalTip
+        },
+        OutlineGlobalPanelIcon
+      )));
+
+      ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register(
+        {
+          name: 'main',
+          key: GLOBAL_PANEL_ID,
+          scope: 'root',
+          inject: () => ({ sessionId: '', standaloneGlobal: true, getSidebarRight, getHostCtx: () => ctx })
+        },
+        SafeOutlineTab
       )));
     }
 

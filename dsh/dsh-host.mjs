@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   applyDshActivityToTail,
@@ -853,6 +854,71 @@ export function apply(ctx) {
     return extrasById;
   };
 
+  const discoverColdDshSessions = async (storeDir, liveSessions, { forceSync = false } = {}) => {
+    const persistenceSvc = getOptionalSvc(ctx, 'sessionPersistence');
+    if (!persistenceSvc || typeof persistenceSvc.list !== 'function') return [];
+    let rawList;
+    try {
+      rawList = await persistenceSvc.list();
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+    const liveIds = new Set((Array.isArray(liveSessions) ? liveSessions : []).map((s) => s && s.id).filter(Boolean));
+    const filtered = [];
+    for (const entry of rawList) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (entry.formatStatus === 'migration-required') continue;
+      const header = entry.header && typeof entry.header === 'object' ? entry.header : null;
+      const id = header && header.id ? String(header.id).trim() : '';
+      if (!id || liveIds.has(id)) continue;
+      if (header.origin === 'subagent' || header.origin === 'side') continue;
+      filtered.push({
+        id,
+        cwd: typeof header.cwd === 'string' ? header.cwd : '',
+        createdAt: Number(header.createdAt) || 0
+      });
+    }
+    filtered.sort((a, b) => b.createdAt - a.createdAt);
+    const cap = forceSync ? 16 : 8;
+    const limited = filtered.slice(0, cap);
+    const out = [];
+    for (const item of limited) {
+      const persistedPath = storeDir ? path.join(storeDir, 'sessions', `${item.id}.json`) : '';
+      if (persistedPath && existsSync(persistedPath)) continue;
+      const cwdClean = item.cwd ? item.cwd.replace(/\\/g, '/').replace(/\/+$/, '') : '';
+      const title = (cwdClean ? path.basename(cwdClean) : '') || item.id.slice(0, 12);
+      out.push({
+        id: item.id,
+        updatedAt: item.createdAt,
+        coldSession: {
+          sessionId: item.id,
+          title,
+          workspace: item.cwd,
+          updatedAt: item.createdAt,
+          source: 'cold',
+          nodes: [
+            {
+              id: `cold:${item.id}`,
+              turn: 1,
+              parentId: null,
+              kind: 'turn',
+              title,
+              createdAt: item.createdAt,
+              source: 'cold',
+              status: 'DONE',
+              touchedFiles: [],
+              commands: [],
+              subagents: [],
+              openItems: []
+            }
+          ]
+        }
+      });
+    }
+    return out;
+  };
+
   const getDshGlobalDiscover = (storeDir) => {
     if (!cachedDshGlobalDiscover || cachedDshGlobalStoreDir !== storeDir) {
       cachedDshGlobalStoreDir = storeDir;
@@ -861,6 +927,7 @@ export function apply(ctx) {
         storeDir,
         loadSession: loadSessionReadOnly,
         syncSession(id, dshSession, runtimeOpts = {}) {
+          if (dshSession && dshSession.source === 'cold') return dshSession;
           const extrasById = runtimeOpts && runtimeOpts.extrasById instanceof Map ? runtimeOpts.extrasById : null;
           const sessionsService = runtimeOpts && runtimeOpts.sessionsSvc ? runtimeOpts.sessionsSvc : null;
           const extra = extrasById ? extrasById.get(id) : null;
@@ -889,6 +956,7 @@ export function apply(ctx) {
     const storeDir = getStoreDir();
     const liveSessions = listLiveDshSessions(sessionsSvc);
     const forceSync = queryObj.forceSync === true || queryObj.forceSync === '1' || queryObj.forceSync === 'true';
+    const coldSessions = await discoverColdDshSessions(storeDir, liveSessions, { forceSync });
     const extrasById = await prepareLiveDshGlobalExtras(sessionsSvc, liveSessions, {
       priorityIds: curSid ? [curSid] : [],
       forceSync
@@ -899,7 +967,11 @@ export function apply(ctx) {
       currentSessionId: curSid,
       workspace: curWs,
       query: queryObj,
-      discoverRuntimeOpts: { liveSessions, sessionsSvc, extrasById }
+      discoverRuntimeOpts: {
+        liveSessions: coldSessions.length > 0 ? [...liveSessions, ...coldSessions] : liveSessions,
+        sessionsSvc,
+        extrasById
+      }
     });
   };
 
