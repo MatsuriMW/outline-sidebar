@@ -1,7 +1,7 @@
 {
   "name": "outline-sidebar",
   "displayName": "Whiteboard",
-  "version": "1.10.2",
+  "version": "1.11.0",
   "description": "Review session decisions, file changes and verification status in a three-level outline and a read-only whiteboard.",
   "author": {
     "name": "MatsuriMW",

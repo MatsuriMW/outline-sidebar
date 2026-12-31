@@ -3,7 +3,7 @@
   if (!bridge || typeof bridge.initMcpAppShim !== 'function') return;
 
   bridge.initMcpAppShim({
-    appInfo: { name: 'outline-sidebar', version: '1.11.2' },
+    appInfo: { name: 'outline-sidebar', version: '1.12.0' },
     hostErrorLabel: 'MCP Apps host',
     sidecarFlags: { isCodexHost: true },
     idField: 'threadId',
