@@ -91,7 +91,7 @@
   }
 
   bridge.initMcpAppShim({
-    appInfo: { name: 'outline-sidebar', version: '1.10.2' },
+    appInfo: { name: 'outline-sidebar', version: '1.11.0' },
     // Pitfall #3: Inside WorkBuddy's Electron <webview>, window.parent === window.
     detectEmbedded: function (isIframe) {
       var hasWbPreload = false;
