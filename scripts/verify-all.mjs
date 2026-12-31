@@ -4804,6 +4804,10 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     assert.equal(openRes.result.isError, false);
     assert.equal(openRes.result._meta['workbuddy.ai/artifact'].stableId, `outline-${wbSid}`);
     assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Whiteboard');
+    assert(!wbToolsList.result.tools.some((t) => t.name === 'outline_panel'), 'WorkBuddy does not declare outline_panel');
+    const badPanelRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 51, method: 'tools/call', params: { name: 'outline_panel', arguments: {} } });
+    assert.equal(badPanelRes.error?.code, -32601, 'WorkBuddy rejects undeclared outline_panel with -32601');
+    assert.equal(badPanelRes.error?.message, 'Unknown tool: outline_panel');
 
     const listRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'outline_panel_list_sessions', arguments: { limit: 5 } } });
     assert.equal(listRes.result.structuredContent.sessions.length, 1);
