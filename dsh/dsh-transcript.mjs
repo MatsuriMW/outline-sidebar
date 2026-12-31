@@ -4,11 +4,79 @@ import {
   normalizeRelPath,
   upsertCommandEvidence
 } from '../lib/outline-core.mjs';
-import { extractCommandFailureHint, extractScoredThinkingCues } from '../lib/extraction-signals.mjs';
+import {
+  extractCommandFailureHint,
+  extractScoredThinkingCues,
+  extractStructuredQuestionDecisions
+} from '../lib/extraction-signals.mjs';
 
 const FILE_EDIT_TOOL_RE = /^(write|edit|multi_edit|apply_patch|write_file|edit_file)$/i;
-const SHELL_TOOL_RE = /^(bash|shell|run_command|exec)$/i;
+const STR_REPLACE_EDITOR_MUTATING_CMDS = new Set(['create', 'str_replace', 'insert']);
+const SHELL_TOOL_RE = /^(bash|pwsh|shell|run_command|exec)$/i;
 const SUBAGENT_TOOL_RE = /^(subagent|task|delegate|invoke_subagent|agent_team)$/i;
+
+function mapDshAnswersForDecisions(answers) {
+  if (!Array.isArray(answers)) return [];
+  const out = [];
+  for (const entry of answers) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rawSelected = Array.isArray(entry.selected)
+      ? entry.selected
+      : typeof entry.selected === 'string' && entry.selected.trim()
+        ? [entry.selected]
+        : [];
+    const combined = rawSelected.map((s) => String(s || '').trim()).filter(Boolean);
+    const custom = typeof entry.custom === 'string' ? entry.custom.trim() : '';
+    if (custom && !combined.includes(custom)) combined.push(custom);
+    if (combined.length === 0) continue;
+    out.push({
+      id: String(entry.id || ''),
+      answer: combined.length === 1 ? combined[0] : combined
+    });
+  }
+  return out;
+}
+
+function parsePendingQuestionReply(msg) {
+  if (!msg || msg.role !== 'user') return null;
+  const text = extractMessageText(msg).trim();
+  if (!text || (!text.startsWith('{') && !(msg.source && msg.source.kind === 'user-question-reply'))) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.kind !== 'answer_to_pending_question' || !parsed.callId) return null;
+    return {
+      callId: String(parsed.callId),
+      questions: Array.isArray(parsed.questions) ? parsed.questions : [],
+      answers: Array.isArray(parsed.answers) ? parsed.answers : []
+    };
+  } catch {
+    return null;
+  }
+}
+
+function parseAskUserToolResult(resText) {
+  const raw = String(resText || '').trim();
+  if (!raw) return { isPending: false, answers: null };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { isPending: false, answers: null };
+    const isPending = Boolean(
+      parsed.pending ||
+      parsed.pendingNotice ||
+      (typeof parsed.message === 'string' &&
+        /answer_to_pending_question|No answer batch arrived before the timeout/i.test(parsed.message))
+    );
+    return {
+      isPending,
+      answers: Array.isArray(parsed.answers) ? parsed.answers : null
+    };
+  } catch {
+    return { isPending: false, answers: null };
+  }
+}
 
 function parseToolArgs(raw) {
   if (raw && typeof raw === 'object') return raw;
@@ -162,19 +230,35 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
     });
   }
 
+  // Pre-pass timed ask_user_question follow-up replies keyed by callId
+  const pendingQuestionReplies = new Map();
+  for (const m of msgList) {
+    const reply = parsePendingQuestionReply(m);
+    if (reply) pendingQuestionReplies.set(reply.callId, reply);
+  }
+
   // Track real user turns and their event seq for accurate compaction/artifact/approval alignment
   const realUserTurns = [];
   const callIdToTurnIdx = new Map();
+  const unresolvedAskUserGates = [];
   const out = [];
 
   for (const m of msgList) {
     if (!m || typeof m !== 'object') continue;
     if (m.role === 'user') {
+      if (parsePendingQuestionReply(m)) continue;
       const ts = (m.id && userTimes.get(String(m.id))) || (Number.isFinite(m.createdAt) ? m.createdAt : NaN);
-      const userObj = Number.isFinite(ts) ? { ...m, createdAt: ts } : m;
+      const seq = m.id && userSeqsById.has(String(m.id)) ? userSeqsById.get(String(m.id)) : NaN;
+      let userObj = m;
+      if (Number.isFinite(ts) || Number.isFinite(seq)) {
+        userObj = {
+          ...m,
+          ...(Number.isFinite(ts) ? { createdAt: ts } : {}),
+          ...(Number.isFinite(seq) ? { turnSeq: seq } : {})
+        };
+      }
       out.push(userObj);
       if (isRealUserMessage(userObj)) {
-        const seq = m.id && userSeqsById.has(String(m.id)) ? userSeqsById.get(String(m.id)) : NaN;
         realUserTurns.push({ turn: realUserTurns.length + 1, seq, msgIdx: out.length - 1 });
       }
       continue;
@@ -215,7 +299,8 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
       subagents: [],
       subagentCalls: [],
       swarmAdds: [],
-      artifacts: []
+      artifacts: [],
+      decisionChoices: []
     };
 
     for (const tc of toolBlocks) {
@@ -223,13 +308,57 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
       if (!tcName || tcName.startsWith('outline_')) continue;
       const args = parseToolArgs(tc.arguments ?? tc.input ?? tc.args);
       const cid = String(tc.id || tc.callId || '');
-      if (cid && realUserTurns.length > 0) {
-        callIdToTurnIdx.set(cid, realUserTurns.length - 1);
+      const turnIdx = realUserTurns.length - 1;
+      if (cid && turnIdx >= 0) {
+        callIdToTurnIdx.set(cid, turnIdx);
       }
       const res = cid ? toolResults.get(cid) : undefined;
       const isOk = !(res && res.isError);
 
-      if (FILE_EDIT_TOOL_RE.test(tcName)) {
+      if (/^str_replace_editor$/i.test(tcName)) {
+        const editorCmd = String(args.command || '').trim().toLowerCase();
+        if (STR_REPLACE_EDITOR_MUTATING_CMDS.has(editorCmd)) {
+          const rawPath = args.path || '';
+          if (rawPath && isOk) {
+            const rel = normalizeRelPath(String(rawPath), roots[0] || '', roots);
+            if (rel && !evidence.touchedFiles.includes(rel)) {
+              evidence.touchedFiles.push(rel);
+            }
+          }
+        }
+      } else if (/^ask_user_question$/i.test(tcName)) {
+        const questions = Array.isArray(args.questions) ? args.questions : [];
+        const summary = String(
+          (questions[0] && (questions[0].question || questions[0].header)) || '等待用户回答'
+        ).trim().slice(0, 120);
+        const pushDecisions = (qs, ansList) => {
+          const mapped = mapDshAnswersForDecisions(ansList);
+          if (mapped.length === 0) return;
+          const choices = extractStructuredQuestionDecisions(qs, mapped);
+          for (const dc of choices) {
+            if (!dc || !dc.chosen) continue;
+            const dup = evidence.decisionChoices.some((x) => x.question === dc.question && x.chosen === dc.chosen);
+            if (!dup && evidence.decisionChoices.length < 4) {
+              evidence.decisionChoices.push(dc);
+            }
+          }
+        };
+        if (!res) {
+          if (turnIdx >= 0) unresolvedAskUserGates.push({ turnIdx, reason: summary });
+        } else if (!res.isError) {
+          const parsedRes = parseAskUserToolResult(res.text);
+          if (parsedRes.isPending) {
+            const reply = cid ? pendingQuestionReplies.get(cid) : null;
+            if (reply) {
+              pushDecisions(questions.length > 0 ? questions : reply.questions, reply.answers);
+            } else if (turnIdx >= 0) {
+              unresolvedAskUserGates.push({ turnIdx, reason: summary });
+            }
+          } else if (Array.isArray(parsedRes.answers)) {
+            pushDecisions(questions, parsedRes.answers);
+          }
+        }
+      } else if (FILE_EDIT_TOOL_RE.test(tcName)) {
         const rawPath = args.file_path || args.filePath || args.path || args.Path || '';
         if (rawPath && isOk) {
           const rel = normalizeRelPath(String(rawPath), roots[0] || '', roots);
@@ -274,7 +403,8 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
       evidence.commands.length > 0 ||
       evidence.subagents.length > 0 ||
       evidence.subagentCalls.length > 0 ||
-      evidence.artifacts.length > 0;
+      evidence.artifacts.length > 0 ||
+      evidence.decisionChoices.length > 0;
     if (text || hasEvidence || reasoningPreview) {
       const msg = { role: 'assistant', source: m.source || { kind: 'model' }, content: text, finalReply: Boolean(text && !toolBlocks.length), clearTurnStatus: true };
       if (reasoningPreview) msg.reasoningPreview = reasoningPreview;
@@ -326,7 +456,7 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
     if (tIdx < 0) continue;
     attachToTurn(tIdx, (msg) => {
       if (!msg.evidence) {
-        msg.evidence = { touchedFiles: [], commands: [], subagents: [], subagentCalls: [], swarmAdds: [], artifacts: [] };
+        msg.evidence = { touchedFiles: [], commands: [], subagents: [], subagentCalls: [], swarmAdds: [], artifacts: [], decisionChoices: [] };
       }
       if (!Array.isArray(msg.evidence.artifacts)) msg.evidence.artifacts = [];
       for (const f of dev.files) {
@@ -346,7 +476,7 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
     const done = te.todos.filter((t) => t && t.status === 'completed').length;
     attachToTurn(tIdx, (msg) => {
       if (!msg.evidence) {
-        msg.evidence = { touchedFiles: [], commands: [], subagents: [], subagentCalls: [], swarmAdds: [], artifacts: [] };
+        msg.evidence = { touchedFiles: [], commands: [], subagents: [], subagentCalls: [], swarmAdds: [], artifacts: [], decisionChoices: [] };
       }
       if (!Array.isArray(msg.evidence.artifacts)) msg.evidence.artifacts = [];
       msg.evidence.artifacts.push({
@@ -372,6 +502,16 @@ export function parseDshMessagesWithSignals(messages = [], workspaceRoots = [], 
       attachToTurn(tIdx, (msg) => {
         msg.turnStatus = 'NEEDOK';
         msg.gateReason = reason;
+      });
+    }
+  }
+  for (const gate of unresolvedAskUserGates) {
+    if (gate.turnIdx >= 0 && gate.turnIdx < realUserTurns.length) {
+      pendingGateReason = gate.reason;
+      if (gate.turnIdx === realUserTurns.length - 1) tailHasUnresolvedGate = true;
+      attachToTurn(gate.turnIdx, (msg) => {
+        msg.turnStatus = 'NEEDOK';
+        msg.gateReason = gate.reason;
       });
     }
   }
