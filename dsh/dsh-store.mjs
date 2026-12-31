@@ -525,7 +525,9 @@ export function refineOutline(sessionId, topics, opts = {}) {
       sessionId: sid,
       descendants: opts.descendants || [],
       sessionsService: opts.sessionsService || null,
-      agentTeam: opts.agentTeam || null
+      agentTeam: opts.agentTeam || null,
+      parentCwd: session.workspace || '',
+      parentEvents: Array.isArray(opts.parentEvents) ? opts.parentEvents : []
     });
     session.nextSeq = session.nodes.length + 1;
     if (transcriptTurns.length > 0) session.syncedTurnCount = transcriptTurns.length;

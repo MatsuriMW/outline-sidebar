@@ -670,7 +670,7 @@ export function apply(ctx) {
           : null;
     const id = String(rawItem.id || rawItem.sessionId || (ds && (ds.id || ds.sessionId)) || fallbackId || '').trim();
     if (!id || !ds) return null;
-    if (ds.header && ds.header.origin === 'subagent') return null;
+    if (ds.header && (ds.header.origin === 'subagent' || ds.header.origin === 'side')) return null;
     return {
       id,
       dshSession: ds,
@@ -1129,6 +1129,8 @@ export function apply(ctx) {
             }
             try {
               const cwd = resolveDshCwd(ctx, dshSession);
+              const parentEvents =
+                typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
               const descendants = await listDshDescendants(ctx, sid);
               const agentTeam = readDshAgentTeam(ctx, dshSession);
               const freshTurns = buildFreshTurns(dshSession, cwd);
@@ -1139,7 +1141,9 @@ export function apply(ctx) {
                       sessionId: sid,
                       descendants,
                       sessionsService: sessionsSvc,
-                      agentTeam
+                      agentTeam,
+                      parentCwd: cwd,
+                      parentEvents
                     })
                   : existing.nodes || [];
               const forceFull = Boolean(body.forceFull);
@@ -1168,6 +1172,7 @@ export function apply(ctx) {
                     descendants,
                     sessionsService: sessionsSvc,
                     agentTeam,
+                    parentEvents,
                     syncSig
                   });
                 }
@@ -1189,15 +1194,13 @@ export function apply(ctx) {
   };
 
   if (typeof ctx.inject === 'function') {
-    ctx.inject(['webServer', 'sessions', 'llm'], (subCtx) => {
-      subCtx.effect(() => mountWebRoutes(subCtx.webServer, subCtx.sessions, subCtx.llm));
+    ctx.inject(['webServer'], (subCtx) => {
+      subCtx.effect(() => mountWebRoutes(subCtx.webServer));
     });
   } else {
     try {
       const ws = ctx.get && ctx.get('webServer');
-      const sessionsSvc = ctx.get && ctx.get('sessions');
-      const llmSvc = ctx.get && ctx.get('llm');
-      if (ws) ctx.effect(() => mountWebRoutes(ws, sessionsSvc, llmSvc));
+      if (ws) ctx.effect(() => mountWebRoutes(ws));
     } catch {}
   }
 }
