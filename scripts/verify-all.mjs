@@ -2361,6 +2361,16 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(refSubBranch.branchMeta.workspace, 'feature-x', 'DSH refine forwards parentCwd so branch preserves cross-workspace name');
   assert.equal(refSubBranch.wakeupAt, 1700001234000, 'DSH refine forwards parentEvents so branch preserves settledAt/wakeupAt');
 
+  const refApplyActionRes = await callRef('POST', '/api/dsh-outline-sidebar/action', {
+    action: 'refine_apply',
+    sessionId: refSid,
+    topics: [{ title: 'Applied Meta', children: [{ title: 'Applied child', sourceTurns: [1], status: 'DONE' }] }]
+  });
+  assert.equal(refApplyActionRes.status, 200);
+  const refApplySubBranch = refApplyActionRes.json.value.nodes.find((n) => n.kind === 'subagent');
+  assert(refApplySubBranch, 'DSH refine_apply keeps subagent branch');
+  assert.equal(refApplySubBranch.wakeupAt, 1700001234000, 'DSH refine_apply forwards parentEvents so branch preserves settledAt/wakeupAt');
+
   const dshStoreDirect = await importRel('dsh/dsh-store.mjs');
   const directRefPayload = dshStoreDirect.refineOutline(
     refSid,

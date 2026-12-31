@@ -475,6 +475,8 @@ export function apply(ctx) {
         const descendants = await listDshDescendants(ctx, sid);
         const agentTeam = readDshAgentTeam(ctx, dshSession);
         const transcriptTurns = dshSession ? buildFreshTurns(dshSession, cwd) : [];
+        const parentEvents =
+          dshSession && typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
         const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
         const payload = refineOutline(sid, topics, {
           cwd,
@@ -484,6 +486,7 @@ export function apply(ctx) {
           descendants,
           sessionsService: sessionsSvc,
           agentTeam,
+          parentEvents,
           syncSig
         });
         return payload.markdown;
@@ -1095,6 +1098,8 @@ export function apply(ctx) {
               const descendants = await listDshDescendants(ctx, sid);
               const agentTeam = readDshAgentTeam(ctx, dshSession);
               const transcriptTurns = dshSession ? buildFreshTurns(dshSession, cwd) : [];
+              const parentEvents =
+                dshSession && typeof dshSession.snapshotEvents === 'function' ? dshSession.snapshotEvents() : [];
               const syncSig = computeDshSyncSig(dshSession, descendants, agentTeam);
               const payload = refineOutline(sid, body.topics, {
                 cwd,
@@ -1104,6 +1109,7 @@ export function apply(ctx) {
                 descendants,
                 sessionsService: sessionsSvc,
                 agentTeam,
+                parentEvents,
                 syncSig
               });
               globalBoard.invalidate();
