@@ -74,7 +74,8 @@ export function syncDshMirrors(rootDir = process.cwd(), { check = false } = {}) 
   return { ok, drifted, missingMarkers, updated: !check && next !== original };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const normEntry = (p) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+const isMain = Boolean(process.argv[1] && normEntry(process.argv[1]) === normEntry(fileURLToPath(import.meta.url)));
 if (isMain) {
   const check = process.argv.includes('--check');
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
