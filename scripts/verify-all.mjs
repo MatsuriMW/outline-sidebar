@@ -4694,7 +4694,12 @@ for (const rel of [
       const coreTools = buildCoreOutlineTools({ idField: 'conversationId' });
       assert(coreTools.find((t) => t.name === 'outline_get').inputSchema.properties.lens.enum.includes('qa'), 'outline_get schema supports qa lens');
       assert(coreTools.find((t) => t.name === 'outline_export').inputSchema.properties.lens.enum.includes('qa'), 'outline_export schema supports qa lens');
-      assert(fs.readFileSync(path.join(ROOT, 'codex/mcp-server.mjs'), 'utf8').includes("['all', 'qa', 'conclusions', 'open']"), 'Codex outline_panel_get schema supports qa lens');
+      const cxToolsMod = await importRel('codex/mcp-server.mjs');
+      assert.deepEqual(
+        cxToolsMod.TOOLS.find((t) => t.name === 'outline_panel_get').inputSchema.properties.lens.enum,
+        ['all', 'qa', 'conclusions', 'open'],
+        'Codex outline_panel_get schema supports qa lens'
+      );
 
       // 6. Sidecar & DSH UI contract checks for Q&A lens & question surfacing
       const sidecarHtmlQa = fs.readFileSync(path.join(ROOT, 'sidecars/outline_pane/index.html'), 'utf8');
@@ -5120,6 +5125,10 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     assert.equal(openRes.result.isError, false);
     assert.equal(openRes.result._meta['workbuddy.ai/artifact'].stableId, `outline-${wbSid}`);
     assert.equal(openRes.result._meta['workbuddy.ai/artifact'].title, 'Whiteboard');
+    assert(!wbToolsList.result.tools.some((t) => t.name === 'outline_panel'), 'WorkBuddy does not declare outline_panel');
+    const badPanelRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 51, method: 'tools/call', params: { name: 'outline_panel', arguments: {} } });
+    assert.equal(badPanelRes.error?.code, -32601, 'WorkBuddy rejects undeclared outline_panel with -32601');
+    assert.equal(badPanelRes.error?.message, 'Unknown tool: outline_panel');
 
     const listRes = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'outline_panel_list_sessions', arguments: { limit: 5 } } });
     assert.equal(listRes.result.structuredContent.sessions.length, 1);
@@ -5448,7 +5457,7 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
   assert(mmd.startsWith('flowchart TD') && mmd.includes('subgraph B1') && mmd.includes('fragile'), 'boardToMermaid outputs valid flowchart');
 
   // 9. Boundary check: zero board_state / board_annotate write actions anywhere in active server files
-  for (const rel of ['sidecars/outline_pane/main.mjs', 'codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs', 'dsh/dsh-host.mjs']) {
+  for (const rel of ['sidecars/outline_pane/main.mjs', 'lib/mcp-app-server.mjs', 'codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs', 'dsh/dsh-host.mjs']) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert(!src.includes('board_state') && !src.includes('board_annotate'), `${rel} must not add board write endpoints`);
   }
@@ -5928,10 +5937,15 @@ console.log('WORKBUDDY_DESKTOP_VERIFY_PASSED');
     const notInc = refineCore.extractIncrementalRefinePlan({ ...incSession, hasUnrefinedTurns: false }, allInputs);
     assert.equal(notInc.isIncremental, false, 'skips incremental mode when no unrefined turns');
 
-    // Schema parity check for forceFull option across Codex & WorkBuddy MCP servers
+    // Schema parity check for forceFull option across Codex & WorkBuddy MCP servers via shared lib/mcp-app-server.mjs
     for (const rel of ['codex/mcp-server.mjs', 'workbuddy/mcp-server.mjs']) {
       const s = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      assert(s.includes('forceFull'), `${rel} exposes forceFull option for incremental/full Refine`);
+      assert(s.includes('../lib/mcp-app-server.mjs'), `${rel} delegates to shared lib/mcp-app-server.mjs`);
+      const mod = await importRel(rel);
+      assert(
+        Boolean(mod.TOOLS.find((t) => t.name === 'outline_panel_action').inputSchema.properties.forceFull),
+        `${rel} exposes forceFull option for incremental/full Refine`
+      );
     }
   }
 
