@@ -3270,14 +3270,16 @@
         .join('/');
     }
 
-    function resolveFileAddress(sessionId, workspace, relOrAbs) {
+    function resolveFileAddress(sessionId, workspace, relOrAbs, hostId) {
       const normalized = String(relOrAbs || '').trim().replace(/\\/g, '/');
       if (!normalized || !sessionId) return '';
       const root = String(workspace || '').replace(/\\/g, '/').replace(/\/+$/, '');
       let rel = normalized;
       if (root && normalized === root) rel = '';
       else if (root && normalized.startsWith(`${root}/`)) rel = normalized.slice(root.length + 1);
-      return `dsh-resource://file/session/${encodeURIComponent(sessionId)}/${encodeResourcePath(rel)}`;
+      const base = `dsh-resource://file/session/${encodeURIComponent(sessionId)}/${encodeResourcePath(rel)}`;
+      const host = String(hostId || '').trim();
+      return host ? `${base}?host=${encodeURIComponent(host)}` : base;
     }
 
     function resolveSubagentAddress(branchMeta, fallbackParentId) {
@@ -10874,7 +10876,25 @@
         if (!raw) return;
         const base = raw.split(/[\\/]/).pop() || raw;
         const right = typeof getSidebarRight === 'function' ? getSidebarRight() : undefined;
-        const addr = resolveFileAddress(sessionId, payload.workspace, raw);
+        let hostId = '';
+        try {
+          const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
+          const sessionsSvc = readHostSvc(hostCtx, 'sessions');
+          const binding =
+            sessionsSvc && sessionId && typeof sessionsSvc.binding === 'function'
+              ? sessionsSvc.binding(sessionId)
+              : undefined;
+          const hostFace =
+            binding &&
+            binding.session &&
+            binding.session.projections &&
+            typeof binding.session.projections.faceOf === 'function'
+              ? binding.session.projections.faceOf('workingDirectoryHost')
+              : undefined;
+          const hostSnap = hostFace && typeof hostFace.getSnapshot === 'function' ? hostFace.getSnapshot() : null;
+          if (hostSnap && typeof hostSnap.id === 'string' && hostSnap.id.trim()) hostId = hostSnap.id.trim();
+        } catch {}
+        const addr = resolveFileAddress(sessionId, payload.workspace, raw, hostId);
         if (right && typeof right.openResource === 'function' && addr) {
           try {
             right.openResource(addr);
@@ -10884,7 +10904,7 @@
         }
         copyTextFallback(raw);
         showNotice(i18n.copiedFile);
-      }, [sessionId, payload.workspace, getSidebarRight, showNotice, i18n]);
+      }, [sessionId, payload.workspace, getSidebarRight, getHostCtx, showNotice, i18n]);
 
       const openSubagentInDsh = useCallback((branchMeta) => {
         if (!branchMeta) return;
@@ -12063,6 +12083,13 @@
         const clean = String(targetSid || '').trim();
         if (!clean) return;
         const hostCtx = typeof getHostCtx === 'function' ? getHostCtx() : null;
+        const uiWorkspace = readHostSvc(hostCtx, 'uiWorkspace');
+        try {
+          if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
+            uiWorkspace.openSession(clean);
+            return;
+          }
+        } catch {}
         const sessionsSvc = readHostSvc(hostCtx, 'sessions');
         try {
           if (sessionsSvc && typeof sessionsSvc.select === 'function') {

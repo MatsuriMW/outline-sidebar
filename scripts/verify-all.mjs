@@ -2183,6 +2183,327 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(dshDm.expandNodeFromRulerState(pNodes[4], s2, i2), dm.expandNodeFromRulerState(pNodes[4], s1, i1));
   assert.equal(dshDm.applyDoubleClickElevate(pNodes[1], s2, i2), dm.applyDoubleClickElevate(pNodes[1], s1, i1));
 }
+
+// PR 1 (DSH 0.4.x compat & routing): engines range, webServer-only mount, refine parentCwd/parentEvents,
+// uiWorkspace.openSession, resolveFileAddress ?host=, and origin === 'side' filtering.
+{
+  assert.equal(pkg.engines.dsh, '>=0.1.5 <0.5.0', 'engines.dsh allows DSH 0.4.x GA while capping <0.5.0');
+  const parseSemver = (v) => {
+    const m = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(v);
+    assert(m, `Invalid semver fixture: ${v}`);
+    return [Number(m[1]), Number(m[2]), Number(m[3])];
+  };
+  const cmpVer = (a, b) => {
+    for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+  };
+  const matchDshRange = (range, ver) => {
+    const v = parseSemver(ver);
+    return range.trim().split(/\s+/).every((part) => {
+      if (part.startsWith('>=')) return cmpVer(v, parseSemver(part.slice(2))) >= 0;
+      if (part.startsWith('<')) return cmpVer(v, parseSemver(part.slice(1))) < 0;
+      return false;
+    });
+  };
+  for (const okVer of ['0.3.0', '0.3.9', '0.4.0-rc.2', '0.4.0', '0.4.99']) {
+    assert.equal(matchDshRange(pkg.engines.dsh, okVer), true, `engines.dsh must accept ${okVer}`);
+  }
+  for (const badVer of ['0.1.4', '0.5.0', '1.0.0']) {
+    assert.equal(matchDshRange(pkg.engines.dsh, badVer), false, `engines.dsh must reject ${badVer}`);
+  }
+
+  // Mount with webServer ONLY (no sessions, no llm)
+  const wsOnlyRoutes = new Map();
+  const wsOnlyCtx = {
+    on: () => () => {},
+    effect: (fn) => fn(),
+    tools: { register: () => () => {} },
+    get: () => undefined,
+    inject: (keys, cb) => {
+      if (keys.length === 1 && keys[0] === 'webServer') {
+        cb({
+          effect: (fn) => fn(),
+          webServer: { register: (spec) => { wsOnlyRoutes.set(spec.path, spec.handler); return () => {}; } }
+        });
+      }
+    }
+  };
+  hostMod.apply(wsOnlyCtx);
+  const wsOnlyHandler = wsOnlyRoutes.get('/api/dsh-outline-sidebar');
+  assert(wsOnlyHandler, 'DSH HTTP routes mount with webServer alone without requiring sessions or llm');
+  const callWsOnly = (method, subUrl, body = null) => new Promise((resolve) => {
+    const req = {
+      method,
+      url: subUrl,
+      on: (ev, cb) => {
+        if (ev === 'data' && body !== null) cb(Buffer.from(JSON.stringify(body)));
+        if (ev === 'end') cb();
+      }
+    };
+    const res = {
+      status: 200,
+      writeHead(s) { this.status = s; },
+      end(c) { resolve({ status: this.status, json: JSON.parse(c || '{}') }); }
+    };
+    void wsOnlyHandler(req, res);
+  });
+  assert.equal((await callWsOnly('GET', '/api/dsh-outline-sidebar/health')).status, 200, 'webServer-only /health returns 200');
+  assert.equal((await callWsOnly('GET', '/api/dsh-outline-sidebar/outline?sessionId=sess-dsh-bc')).status, 200, 'webServer-only read-only /outline returns 200');
+  assert.equal((await callWsOnly('GET', '/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today')).status, 200, 'webServer-only /global-outline returns 200');
+  assert.equal((await callWsOnly('POST', '/api/dsh-outline-sidebar/action', { action: 'refine', sessionId: 'sess-dsh-bc' })).status, 400, 'webServer-only refine returns 400');
+  assert.equal((await callWsOnly('POST', '/api/dsh-outline-sidebar/global-action', { action: 'synthesize', sessionId: 'sess-dsh-bc', scope: 'all' })).status, 400, 'webServer-only synthesize returns 400');
+
+  // refine & refineOutline preserve cross-workspace branchMeta.workspace and wakeupAt from parentEvents
+  const refSid = 'sess-dsh-refine-meta';
+  const refChildSess = {
+    id: 'child-meta-1',
+    header: { parentSession: refSid, cwd: '/ws-worktree/feature-x', origin: 'subagent', label: 'meta-worker' },
+    deriveMessages: () => [
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Check meta' }] },
+      { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Meta done.' }] }
+    ],
+    snapshotEvents: () => []
+  };
+  const refParentSess = {
+    id: refSid,
+    header: { cwd: '/ws' },
+    seq: 5,
+    requestContext: () => ({ provider: 'deepseek-official', model: 'deepseek-v4-pro' }),
+    deriveMessages: () => [
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Run cross-workspace subagent' }] },
+      { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Done.' }] }
+    ],
+    snapshotEvents: () => [{ type: 'subagent-settled', time: 1700001234000, data: { sessionId: 'child-meta-1' } }]
+  };
+  const refSessionsSvc = {
+    get: (id) => (id === refSid ? refParentSess : id === 'child-meta-1' ? refChildSess : undefined),
+    list: () => [refParentSess, refChildSess, {
+      id: 'sess-dsh-side-live',
+      header: { cwd: '/ws', origin: 'side', title: 'Side chat' },
+      updatedAt: Date.now(),
+      deriveMessages: () => [
+        { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Quick side question' }] },
+        { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Side answer' }] }
+      ]
+    }]
+  };
+  const refRoutes = new Map();
+  hostMod.apply({
+    on: () => () => {},
+    effect: (fn) => fn(),
+    tools: { register: () => () => {} },
+    subagents: {
+      async listDescendants(id) {
+        return id === refSid
+          ? [{ id: 'child-meta-1', kind: 'child', label: 'meta-worker', activity: 'idle', mode: 'continuable' }]
+          : [];
+      }
+    },
+    workingDirectory: { get: (s) => (s && s.header && s.header.cwd) || '/ws' },
+    llm: {
+      async prepareCall(cfg) {
+        return {
+          config: cfg,
+          async *stream() {
+            yield { type: 'text-delta', index: 0, text: JSON.stringify({ topics: [{ title: 'Meta Topic', children: [{ title: 'Cross-ws branch', sourceTurns: [1], status: 'DONE' }] }] }) };
+            yield { type: 'finish', reason: { kind: 'stop' } };
+          }
+        };
+      }
+    },
+    get: (k) => {
+      if (k === 'sessions') return refSessionsSvc;
+      if (k === 'subagents') return { async listDescendants(id) { return id === refSid ? [{ id: 'child-meta-1', kind: 'child', label: 'meta-worker', activity: 'idle', mode: 'continuable' }] : []; } };
+      if (k === 'workingDirectory') return { get: (s) => (s && s.header && s.header.cwd) || '/ws' };
+      if (k === 'llm') return {
+        async prepareCall(cfg) {
+          return {
+            config: cfg,
+            async *stream() {
+              yield { type: 'text-delta', index: 0, text: JSON.stringify({ topics: [{ title: 'Meta Topic', children: [{ title: 'Cross-ws branch', sourceTurns: [1], status: 'DONE' }] }] }) };
+              yield { type: 'finish', reason: { kind: 'stop' } };
+            }
+          };
+        }
+      };
+      return undefined;
+    },
+    inject: (keys, cb) => {
+      if (keys.length === 1 && keys[0] === 'webServer') {
+        cb({
+          effect: (fn) => fn(),
+          webServer: { register: (spec) => { refRoutes.set(spec.path, spec.handler); return () => {}; } }
+        });
+      }
+    }
+  });
+  const refHandler = refRoutes.get('/api/dsh-outline-sidebar');
+  const callRef = (method, subUrl, body = null) => new Promise((resolve) => {
+    const req = {
+      method,
+      url: subUrl,
+      on: (ev, cb) => {
+        if (ev === 'data' && body !== null) cb(Buffer.from(JSON.stringify(body)));
+        if (ev === 'end') cb();
+      }
+    };
+    const res = {
+      status: 200,
+      writeHead(s) { this.status = s; },
+      end(c) { resolve({ status: this.status, json: JSON.parse(c || '{}') }); }
+    };
+    void refHandler(req, res);
+  });
+  const refActionRes = await callRef('POST', '/api/dsh-outline-sidebar/action', { action: 'refine', sessionId: refSid });
+  assert.equal(refActionRes.status, 200);
+  const refSubBranch = refActionRes.json.value.nodes.find((n) => n.kind === 'subagent');
+  assert(refSubBranch, 'DSH refine keeps subagent branch');
+  assert.equal(refSubBranch.branchMeta.workspace, 'feature-x', 'DSH refine forwards parentCwd so branch preserves cross-workspace name');
+  assert.equal(refSubBranch.wakeupAt, 1700001234000, 'DSH refine forwards parentEvents so branch preserves settledAt/wakeupAt');
+
+  const refApplyActionRes = await callRef('POST', '/api/dsh-outline-sidebar/action', {
+    action: 'refine_apply',
+    sessionId: refSid,
+    topics: [{ title: 'Applied Meta', children: [{ title: 'Applied child', sourceTurns: [1], status: 'DONE' }] }]
+  });
+  assert.equal(refApplyActionRes.status, 200);
+  const refApplySubBranch = refApplyActionRes.json.value.nodes.find((n) => n.kind === 'subagent');
+  assert(refApplySubBranch, 'DSH refine_apply keeps subagent branch');
+  assert.equal(refApplySubBranch.wakeupAt, 1700001234000, 'DSH refine_apply forwards parentEvents so branch preserves settledAt/wakeupAt');
+
+  const dshStoreDirect = await importRel('dsh/dsh-store.mjs');
+  const directRefPayload = dshStoreDirect.refineOutline(
+    refSid,
+    [{ title: 'Direct Meta', children: [{ title: 'Direct child', sourceTurns: [1], status: 'DONE' }] }],
+    {
+      cwd: '/ws',
+      transcriptTurns: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Run', touchedFiles: [], commands: [], subagents: [], openItems: [] }],
+      descendants: [{ id: 'child-meta-1', kind: 'child', label: 'meta-worker', activity: 'idle', mode: 'continuable' }],
+      sessionsService: refSessionsSvc,
+      parentEvents: [{ type: 'subagent-settled', time: 1700009999000, data: { sessionId: 'child-meta-1' } }]
+    }
+  );
+  const directSubBranch = directRefPayload.nodes.find((n) => n.kind === 'subagent');
+  assert.equal(directSubBranch.branchMeta.workspace, 'feature-x', 'refineOutline forwards parentCwd to mergeDshBranchesIntoCuratedNodes');
+  assert.equal(directSubBranch.wakeupAt, 1700009999000, 'refineOutline forwards parentEvents to mergeDshBranchesIntoCuratedNodes');
+
+  // origin === 'side' filtered in live (/global-outline) and persisted (createDshGlobalDiscovery) paths
+  const sideGlobalRes = await callRef('GET', '/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+  assert.equal(sideGlobalRes.status, 200);
+  const sideGlobalIds = sideGlobalRes.json.value.board.blocks.map((b) => b.sourceSessionId);
+  assert(!sideGlobalIds.includes('sess-dsh-side-live'), 'origin === side live session excluded by normalizeLiveSessionEntry');
+  {
+    const gDiscPr1 = await importRel('lib/global-discovery.mjs');
+    const sideStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-side-filter-'));
+    try {
+      fs.mkdirSync(path.join(sideStore, 'sessions'), { recursive: true });
+      fs.writeFileSync(path.join(sideStore, 'sessions', 'main-p.json'), JSON.stringify({ sessionId: 'main-p', title: 'Main P', workspace: '/ws', updatedAt: Date.now(), nodes: [{ id: 'n1', turn: 1, title: 'T' }] }));
+      fs.writeFileSync(path.join(sideStore, 'sessions', 'side-p.json'), JSON.stringify({ sessionId: 'side-p', origin: 'side', title: 'Side P', workspace: '/ws', updatedAt: Date.now(), nodes: [{ id: 'n1', turn: 1, title: 'T' }] }));
+      const syncedLiveIds = [];
+      const disc = gDiscPr1.createDshGlobalDiscovery({
+        storeDir: sideStore,
+        loadSession: (id) => JSON.parse(fs.readFileSync(path.join(sideStore, 'sessions', `${id}.json`), 'utf8')),
+        syncSession: (id) => {
+          syncedLiveIds.push(id);
+          return { sessionId: id, title: id, workspace: '/ws', updatedAt: Date.now(), nodes: [{ id: 'n1', turn: 1, title: 'T' }] };
+        }
+      });
+      const res = disc({
+        liveSessions: [
+          { id: 'side-live', dshSession: { header: { origin: 'side', cwd: '/ws', title: 'Side L' }, updatedAt: Date.now(), deriveMessages: () => [] } },
+          { id: 'main-live', dshSession: { header: { cwd: '/ws', title: 'Main L' }, updatedAt: Date.now(), deriveMessages: () => [] } }
+        ]
+      });
+      const foundIds = res.sessions.map((s) => s.id);
+      assert(foundIds.includes('main-p'), 'Non-side persisted session retained');
+      assert(!foundIds.includes('side-p'), 'origin === side persisted session filtered');
+      assert(syncedLiveIds.includes('main-live') && foundIds.includes('main-live'), 'Non-side live session synced and retained');
+      assert(!syncedLiveIds.includes('side-live') && !foundIds.includes('side-live'), 'origin === side live session filtered in createDshGlobalDiscovery');
+    } finally {
+      fs.rmSync(sideStore, { recursive: true, force: true });
+    }
+  }
+
+  // dsh-client.js resolveFileAddress (?host=), openFileInDsh (workingDirectoryHost), and openSessionInDsh (uiWorkspace.openSession)
+  {
+    const extractFn = (marker, endMarker) => {
+      const s = clientCode.indexOf(marker);
+      assert(s >= 0, `Found ${marker} in dsh-client.js`);
+      const e = clientCode.indexOf(endMarker, s);
+      assert(e > s, `Found end of ${marker} in dsh-client.js`);
+      return clientCode.slice(s, e);
+    };
+    const fileAddrSrc = extractFn('function encodeResourcePath(', 'function resolveSubagentAddress(');
+    const addrBox = {};
+    vm.runInNewContext(`${fileAddrSrc}\nthis.resolveFileAddress = resolveFileAddress;`, addrBox);
+    assert.equal(
+      addrBox.resolveFileAddress('s/1', '/ws/app', '/ws/app/src/a b.js'),
+      'dsh-resource://file/session/s%2F1/src/a%20b.js',
+      'resolveFileAddress omits ?host= when hostId absent'
+    );
+    assert.equal(
+      addrBox.resolveFileAddress('s/1', '/ws/app', 'src/a.js', '   '),
+      'dsh-resource://file/session/s%2F1/src/a.js',
+      'resolveFileAddress omits ?host= when hostId blank'
+    );
+    assert.equal(
+      addrBox.resolveFileAddress('s/1', '/ws/app', '/ws/app/src/a.js', 'ssh:prod/01'),
+      'dsh-resource://file/session/s%2F1/src/a.js?host=ssh%3Aprod%2F01',
+      'resolveFileAddress encodes ?host= when hostId provided'
+    );
+
+    const openFileSrc = extractFn('const openFileInDsh = useCallback(', 'const openSubagentInDsh = useCallback(');
+    const openedResources = [];
+    const fileBox = {
+      useCallback: (fn) => fn,
+      sessionId: 'sess-rmt',
+      payload: { workspace: '/repo' },
+      getSidebarRight: () => ({ openResource: (addr) => openedResources.push(addr) }),
+      getHostCtx: () => ({
+        get: (k) => k === 'sessions'
+          ? { binding: (id) => id === 'sess-rmt' ? { session: { projections: { faceOf: (key) => key === 'workingDirectoryHost' ? { getSnapshot: () => ({ id: 'host-eu-1' }) } : undefined } } } : undefined }
+          : undefined
+      }),
+      readHostSvc: (ctx, k) => ctx && ctx.get ? ctx.get(k) : undefined,
+      resolveFileAddress: addrBox.resolveFileAddress,
+      copyTextFallback: () => {},
+      showNotice: () => {},
+      i18n: { openedFile: (b) => b, copiedFile: 'copied' }
+    };
+    vm.runInNewContext(`${openFileSrc}\nthis.openFileInDsh = openFileInDsh;`, fileBox);
+    fileBox.openFileInDsh('/repo/lib/core.mjs');
+    assert.deepEqual(openedResources, ['dsh-resource://file/session/sess-rmt/lib/core.mjs?host=host-eu-1'], 'openFileInDsh passes workingDirectoryHost id to openResource');
+
+    const openSessSrc = extractFn('const openSessionInDsh = useCallback(', 'const globalCacheRef = useRef(');
+    const calls = [];
+    const makeOpenRunner = (svcMap) => {
+      const box = {
+        useCallback: (fn) => fn,
+        getHostCtx: () => ({ get: (k) => svcMap[k] }),
+        readHostSvc: (ctx, k) => ctx && ctx.get ? ctx.get(k) : undefined,
+        copyTextFallback: (v) => calls.push(['copy', v]),
+        showNotice: (m) => calls.push(['notice', m]),
+        i18n: { copiedConvId: 'copied-id' }
+      };
+      vm.runInNewContext(`${openSessSrc}\nthis.openSessionInDsh = openSessionInDsh;`, box);
+      return box.openSessionInDsh;
+    };
+    makeOpenRunner({
+      uiWorkspace: { openSession: (id) => calls.push(['uiWorkspace.openSession', id]) },
+      sessions: { select: (id) => calls.push(['sessions.select', id]) }
+    })('  target-1  ');
+    assert.deepEqual(calls, [['uiWorkspace.openSession', 'target-1']], 'openSessionInDsh prefers uiWorkspace.openSession');
+    calls.length = 0;
+    makeOpenRunner({
+      uiWorkspace: { openSession: () => { throw new Error('boom'); } },
+      sessions: { select: (id) => calls.push(['sessions.select', id]) }
+    })('target-2');
+    assert.deepEqual(calls, [['sessions.select', 'target-2']], 'openSessionInDsh falls back to sessions.select if uiWorkspace throws');
+    calls.length = 0;
+    makeOpenRunner({})('target-3');
+    assert.deepEqual(calls, [['copy', 'target-3'], ['notice', 'copied-id']], 'openSessionInDsh copies ID when no host opener exists');
+  }
+}
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');
