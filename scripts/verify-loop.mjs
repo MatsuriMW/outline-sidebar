@@ -380,6 +380,12 @@ function makeCatalogSteps(agyValidateCmd = ["agy", "plugin", "validate", "."]) {
       cmd: [process.execPath, "--test", "scripts/lint-arch.test.mjs"],
       stripGitEnv: true,
     },
+    "test-sync-dsh-mirrors": {
+      id: "test-sync-dsh-mirrors",
+      label: "node --test scripts/sync-dsh-mirrors.test.mjs",
+      cmd: [process.execPath, "--test", "scripts/sync-dsh-mirrors.test.mjs"],
+      stripGitEnv: true,
+    },
     "test-verify-loop": {
       id: "test-verify-loop",
       label: "node --test scripts/verify-loop.test.mjs",
@@ -526,7 +532,7 @@ export function planVerification({
   }
 
   if (mode === "full") {
-    const ids = ["lint-arch", "test-lint-arch", "test-verify-loop", "fuzz-core", "verify-all"];
+    const ids = ["lint-arch", "test-lint-arch", "test-sync-dsh-mirrors", "test-verify-loop", "fuzz-core", "verify-all"];
     if (includeE2e) ids.push("e2e-smoke");
     if (hasAgyCli) ids.push("agy-plugin-validate");
     ids.push("git-diff-check");
@@ -545,6 +551,14 @@ export function planVerification({
   let sawAnyMatched = false;
 
   for (const rel of normalized) {
+    if (
+      rel === "scripts/sync-dsh-mirrors.mjs"
+      || rel === "scripts/sync-dsh-mirrors.test.mjs"
+      || rel === "dsh/dsh-client.js"
+      || rel.startsWith("lib/browser/")
+    ) {
+      wanted.add("test-sync-dsh-mirrors");
+    }
     if (isCoreSurfaceFile(rel)) {
       wanted.add("fuzz-core");
       wanted.add("verify-all");
@@ -592,6 +606,7 @@ export function planVerification({
   const order = [
     "lint-arch",
     "test-lint-arch",
+    "test-sync-dsh-mirrors",
     "test-verify-loop",
     "fuzz-core",
     "verify-all",

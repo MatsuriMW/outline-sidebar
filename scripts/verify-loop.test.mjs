@@ -61,7 +61,7 @@ test("extractTopErrors strips ANSI, skips npm wrappers, and prioritizes high-sig
 
 test("planVerification routes all surfaces accurately in fast and full modes", () => {
   const libPlan = planVerification({ changedFiles: ["lib/browser/i18n-core.mjs"], mode: "fast" });
-  assert.deepEqual(stepIds(libPlan), ["lint-arch", "test-lint-arch", "fuzz-core", "verify-all"]);
+  assert.deepEqual(stepIds(libPlan), ["lint-arch", "test-lint-arch", "test-sync-dsh-mirrors", "fuzz-core", "verify-all"]);
   assert.equal(libPlan.flags.agySyncRecommended, true);
   assert.equal(libPlan.flags.codexSyncRecommended, true);
   assert.equal(libPlan.flags.workbuddySyncRecommended, true);
@@ -84,6 +84,12 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
 
   const verifyAllPlan = planVerification({ changedFiles: ["scripts/verify-all.mjs"], mode: "fast" });
   assert.deepEqual(stepIds(verifyAllPlan), ["lint-arch", "test-lint-arch", "test-verify-loop", "verify-all"]);
+
+  const mirrorSyncPlan = planVerification({ changedFiles: ["scripts/sync-dsh-mirrors.mjs"], mode: "fast" });
+  assert.deepEqual(stepIds(mirrorSyncPlan), ["lint-arch", "test-lint-arch", "test-sync-dsh-mirrors", "test-verify-loop"]);
+
+  const dshClientPlan = planVerification({ changedFiles: ["dsh/dsh-client.js"], mode: "fast" });
+  assert.deepEqual(stepIds(dshClientPlan), ["lint-arch", "test-lint-arch", "test-sync-dsh-mirrors", "verify-all"]);
 
   const sidecarPlan = planVerification({ changedFiles: ["sidecars/outline_pane/ui/outline-pane-controller.js"], mode: "fast" });
   assert.deepEqual(stepIds(sidecarPlan), ["lint-arch", "test-lint-arch", "verify-all"]);
@@ -163,6 +169,7 @@ test("planVerification routes all surfaces accurately in fast and full modes", (
   assert.deepEqual(stepIds(fullPlan), [
     "lint-arch",
     "test-lint-arch",
+    "test-sync-dsh-mirrors",
     "test-verify-loop",
     "fuzz-core",
     "verify-all",
@@ -469,8 +476,10 @@ test("full mode maintains CI parity with .github/workflows/ci.yml", () => {
   if (ciText.includes("npm run lint")) {
     assert.ok(pkg.scripts.lint.includes("lint-arch.mjs"));
     assert.ok(pkg.scripts.lint.includes("lint-arch.test.mjs"));
+    assert.ok(pkg.scripts.lint.includes("sync-dsh-mirrors.test.mjs"));
     assert.ok(ids.has("lint-arch"), "full mode missing lint-arch from ci.yml");
     assert.ok(ids.has("test-lint-arch"), "full mode missing test-lint-arch from ci.yml");
+    assert.ok(ids.has("test-sync-dsh-mirrors"), "full mode missing test-sync-dsh-mirrors from ci.yml");
   }
   if (ciText.includes("npm run verify")) {
     assert.ok(pkg.scripts.verify.includes("verify-all.mjs"));

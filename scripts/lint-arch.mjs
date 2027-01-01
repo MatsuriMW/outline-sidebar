@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { MIRROR_MODULES, renderMirroredBlock } from "./sync-dsh-mirrors.mjs";
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXCLUDED_TOP_DIRS = new Set(["node_modules", ".git", "tests", "tools", "hooks", "bin", "dist", "out"]);
@@ -896,61 +897,16 @@ export function checkPanelAssemblerManifest(rootDir = DEFAULT_ROOT) {
       }
     }
   }
-  const livePanelAbs = path.join(rootDir, "lib/browser/live-panel.mjs");
   const dshClientAbs = path.join(rootDir, "dsh/dsh-client.js");
-  if (fs.existsSync(livePanelAbs) && fs.existsSync(dshClientAbs)) {
-    const liveSrc = fs.readFileSync(livePanelAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
-    const expectedMirror = liveSrc
-      .replace(/^export function /gm, "function ")
-      .split("\n")
-      .map((l) => (l ? `    ${l}` : ""))
-      .join("\n");
+  if (fs.existsSync(dshClientAbs)) {
     const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
-    if (!dshSrc.includes(expectedMirror)) {
-      errs.push("dsh/dsh-client.js: [dsh-live-panel-mirror] must mirror lib/browser/live-panel.mjs verbatim with 4-space indent");
-    }
-  }
-  const boardAutoRefineAbs = path.join(rootDir, "lib/browser/board-auto-refine.mjs");
-  if (fs.existsSync(boardAutoRefineAbs) && fs.existsSync(dshClientAbs)) {
-    const arSrc = fs.readFileSync(boardAutoRefineAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
-    const expectedArMirror = arSrc
-      .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice("export ".length))
-      .split("\n")
-      .map((l) => (l ? `    ${l}` : ""))
-      .join("\n");
-    const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
-    if (!dshSrc.includes(expectedArMirror)) {
-      errs.push("dsh/dsh-client.js: [dsh-board-auto-refine-mirror] must mirror lib/browser/board-auto-refine.mjs verbatim with 4-space indent");
-    }
-  }
-  const hudModelAbs = path.join(rootDir, "lib/browser/board-hud-model.mjs");
-  if (fs.existsSync(hudModelAbs) && fs.existsSync(dshClientAbs)) {
-    const hudSrc = fs.readFileSync(hudModelAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
-    const expectedHudMirror = hudSrc
-      .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice("export ".length))
-      .split("\n")
-      .map((l) => (l ? `    ${l}` : ""))
-      .join("\n");
-    const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
-    if (!dshSrc.includes(expectedHudMirror)) {
-      errs.push("dsh/dsh-client.js: [dsh-board-hud-model-mirror] must mirror lib/browser/board-hud-model.mjs verbatim with 4-space indent");
-    }
-  }
-  for (const [modRel, tag] of [
-    ["lib/browser/board-sound.mjs", "dsh-board-sound-mirror"],
-    ["lib/browser/board-export.mjs", "dsh-board-export-mirror"],
-  ]) {
-    const modAbs = path.join(rootDir, modRel);
-    if (fs.existsSync(modAbs) && fs.existsSync(dshClientAbs)) {
-      const modSrc = fs.readFileSync(modAbs, "utf8").replace(/\r\n/g, "\n").trimEnd();
-      const expectedMirror = modSrc
-        .replace(/^export (?:const|let|var|function) /gm, (m) => m.slice("export ".length))
-        .split("\n")
-        .map((l) => (l ? `    ${l}` : ""))
-        .join("\n");
-      const dshSrc = fs.readFileSync(dshClientAbs, "utf8").replace(/\r\n/g, "\n");
+    for (const name of MIRROR_MODULES) {
+      const modRel = `lib/browser/${name}.mjs`;
+      const modAbs = path.join(rootDir, modRel);
+      if (!fs.existsSync(modAbs)) continue;
+      const expectedMirror = renderMirroredBlock(fs.readFileSync(modAbs, "utf8"));
       if (!dshSrc.includes(expectedMirror)) {
-        errs.push(`dsh/dsh-client.js: [${tag}] must mirror ${modRel} verbatim with 4-space indent`);
+        errs.push(`dsh/dsh-client.js: [dsh-${name}-mirror] must mirror ${modRel} verbatim with 4-space indent`);
       }
     }
   }

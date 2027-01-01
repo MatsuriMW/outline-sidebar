@@ -34,7 +34,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "lint": "node ./scripts/lint-arch.mjs && node --test ./scripts/lint-arch.test.mjs",
+    "lint": "node ./scripts/lint-arch.mjs && node --test ./scripts/lint-arch.test.mjs && node --test ./scripts/sync-dsh-mirrors.test.mjs",
     "verify": "node ./scripts/verify-all.mjs",
     "test:fuzz": "node --test ./scripts/outline-core-fuzz.test.mjs",
     "verify:fast": "node ./scripts/verify-loop.mjs --mode fast",
@@ -42,7 +42,8 @@
     "verify:e2e": "node ./scripts/e2e-smoke.mjs",
     "sync:agy": "node ./agy/sync-agy.mjs",
     "sync:codex": "node ./codex/sync-codex.mjs",
-    "sync:workbuddy": "node ./workbuddy/sync-workbuddy.mjs"
+    "sync:workbuddy": "node ./workbuddy/sync-workbuddy.mjs",
+    "sync:dsh": "node ./scripts/sync-dsh-mirrors.mjs"
   },
   "dsh": {
     "bundle": {
