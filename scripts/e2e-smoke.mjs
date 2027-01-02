@@ -264,13 +264,18 @@ try {
     window.__DSH_ERROR__ = 'SafeOutlineTab export missing';
   } else {
     let HeaderBtn = null;
+    let globalSlot = null;
     if (typeof dshFactory.apply === 'function') {
       const mockCtx = {
         effect: (fn) => fn(),
         sidebarRightTabs: { register: () => () => {} },
         slots: {
           inject: (_name, cb) => cb(),
-          register: (meta, Comp) => { if (meta && meta.name === 'conversation.session.header.utilities') HeaderBtn = Comp; return () => {}; }
+          register: (meta, Comp) => {
+            if (meta?.name === 'conversation.session.header.utilities') HeaderBtn = Comp;
+            if (meta?.name === 'main' && meta.scope === 'root') globalSlot = { meta, Comp };
+            return () => {};
+          }
         }
       };
       try { dshFactory.apply(mockCtx); } catch {}
@@ -282,7 +287,9 @@ try {
       HeaderBtn ? MiniReact.React.createElement(HeaderBtn, { sessionId: props.sessionId, onToggle: noopToggle }) : null,
       MiniReact.React.createElement(dshFactory.SafeOutlineTab, props)
     );
-    MiniReact.mount(TestRoot, { sessionId: '${sid}' }, document.getElementById('root'));
+    const root = document.getElementById('root');
+    if (location.search === '?global') MiniReact.mount(globalSlot.Comp, globalSlot.meta.inject(), root);
+    else MiniReact.mount(TestRoot, { sessionId: '${sid}' }, root);
     window.__DSH_READY__ = true;
   }
 } catch (err) {
@@ -995,6 +1002,11 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
       })()`);
       return Boolean(tip && (tip.left === 'auto' || tip.right.includes('100%')));
     }, "DSH floating rail tooltip flips left near right edge");
+    const esCount = await evalJs(cdp, "window.__DSH_ES__.length");
+    assert.equal(esCount, 1, `DSH shares single EventSource across HeaderBtn and SafeOutlineTab (got ${esCount})`);
+    await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'sync:42' })");
+    await SLEEP(50);
+    assert.equal(await evalJs(cdp, "Boolean(document.querySelectorAll('.dsh-ol-viewbtn')[1].classList.contains('active'))"), true, "DSH sync:42 does not switch active view");
     await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'tree' })");
     await waitFor(() => evalJs(cdp, "Boolean(document.querySelector('.dsh-ol-viewbtn.active') && document.querySelectorAll('.dsh-ol-viewbtn')[0].classList.contains('active'))"), "DSH SSE tree wake");
     await evalJs(cdp, "window.__DSH_ES__[0].onmessage({ data: 'board' })");
@@ -1009,6 +1021,16 @@ export async function runE2eSmoke({ chromeBin = findChromeBin() } = {}) {
     console.log("[PASS] 5. DSH real SafeOutlineTab (420x800): 3-turn=0, 4-turn tree=0 -> board=1, floating rail & SSE /whiteboard");
 
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+    await cdp.send("Page.navigate", { url: `${baseUrl}/dsh?global` });
+    await waitFor(() => evalJs(cdp, "location.search === '?global' && !!document.querySelector('.dsh-ol-board-swthumb')"), "DSH standalone global board renders sessions");
+    const standaloneRequests = await evalJs(cdp, `performance.getEntriesByType('resource')
+      .map(entry => new URL(entry.name)).filter(url => url.pathname.endsWith('/global-outline'))
+      .map(url => Object.fromEntries(url.searchParams))`);
+    assert.equal(standaloneRequests[0]?.scope, "all");
+    assert.ok(standaloneRequests.every(query => !("sessionId" in query)));
+    assert.equal(await evalJs(cdp, "window.__DSH_ES__.length"), 0);
+    console.log("[PASS] DSH standalone global board opens across workspaces without a session stream");
+
     for (const [route, manifest] of [
       ["/", ".antigravity-plugin/plugin.json"],
       ["/codex", "codex/.codex-plugin/plugin.json"],

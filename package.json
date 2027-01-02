@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-outline-sidebar",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "description": "Whiteboard Sidebar for AI coding clients. Follow decisions, tasks and replies in a three-level outline and a read-only whiteboard. · 白板侧边栏提供会话目录与只读白板，追踪决定、任务和回报。",
   "type": "module",
   "main": "./dsh/dsh-host.mjs",

@@ -54,6 +54,7 @@ import {
   mergeDshBranchesIntoCuratedNodes,
   parseDshMessagesWithSignals
 } from './dsh-sync.mjs';
+import { classifyDshToolCall } from './dsh-transcript.mjs';
 
 export {
   MAX_DEPTH,
@@ -157,37 +158,23 @@ export function visibleSessionId() {
 
 /**
  * Passively records DSH `tools/result` event emissions.
- * Supports DSH built-in tools: write, edit, multi_edit, apply_patch, bash, subagent / task.
+ * Reuses `classifyDshToolCall` as single source of truth with `dsh-transcript.mjs`.
  */
 export function observeDshToolResult(exec, result) {
   if (!exec || typeof exec !== 'object') return;
-  const toolName = String(exec.name || '');
-  if (!toolName || toolName.startsWith('outline_')) return;
-
-  const isFileEdit = /^(write|edit|multi_edit|apply_patch|write_file|edit_file)$/i.test(toolName);
-  const isBash = /^(bash|shell|run_command|exec)$/i.test(toolName);
-  const isSubagent = /^(subagent|task|delegate|invoke_subagent|agent_team)$/i.test(toolName);
-  // Early no-op fast exit: ignore read/grep/glob/ls/search without touching disk.
-  if (!isFileEdit && !isBash && !isSubagent) return;
+  const classified = classifyDshToolCall(exec.name, exec.arguments || exec.args);
+  if (classified.kind === 'ignore' || classified.kind === 'ask_user') return;
 
   const sessionId = resolveSessionId(exec.sessionId || exec.conversationId || exec.agentId);
   markActiveSession(sessionId);
   const session = loadSession(sessionId);
 
-  let args = exec.arguments || exec.args || {};
-  if (typeof args === 'string') {
-    try {
-      args = JSON.parse(args);
-    } catch {
-      args = {};
-    }
-  }
   const isOk = !(result && (result.isError || result.error));
+  const args = classified.args;
   let dirty = false;
 
-  if (isFileEdit) {
-    const rawPath = args.file_path || args.filePath || args.path || args.Path || '';
-    const rel = normalizeRelPath(rawPath, exec.cwd || session.workspace || '');
+  if (classified.kind === 'file_edit') {
+    const rel = normalizeRelPath(classified.filePath, exec.cwd || session.workspace || '');
     if (rel) {
       if (!session.pendingEvidence.touchedFiles.includes(rel)) {
         session.pendingEvidence.touchedFiles.push(rel);
@@ -199,12 +186,11 @@ export function observeDshToolResult(exec, result) {
         if (beforeStale !== snapshotStaleState(session.nodes)) dirty = true;
       }
     }
-  } else if (isBash) {
-    const rawCmd = args.command || args.CommandLine || args.cmd || '';
-    if (rawCmd) {
+  } else if (classified.kind === 'shell') {
+    if (classified.command) {
       const entry = upsertCommandEvidence(
         session.pendingEvidence.commands,
-        rawCmd,
+        classified.command,
         isOk
       );
       if (entry) {
@@ -214,7 +200,7 @@ export function observeDshToolResult(exec, result) {
         }
       }
     }
-  } else if (isSubagent) {
+  } else if (classified.kind === 'subagent') {
     const role = String(args.name || args.role || args.preset || args.description || 'subagent').slice(0, 36);
     if (role && !session.pendingEvidence.subagents.includes(role)) {
       session.pendingEvidence.subagents.push(role);

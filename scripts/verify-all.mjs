@@ -46,7 +46,7 @@ assert(fs.existsSync(path.join(ROOT, 'fonts/OutlineSidebarLucide.ttf')), 'Claude
 assert(fs.existsSync(path.join(ROOT, 'tests/outline.test.tsx')), 'Claude tests intact');
 
 // ============================================================================
-// PART B: Verify Google Antigravity Edition (v1.16.0 Sidecar + Scoped MCP)
+// PART B: Verify Google Antigravity Edition (v1.17.0 Sidecar + Scoped MCP)
 // ============================================================================
 const agyManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, '.antigravity-plugin/plugin.json'), 'utf8')
@@ -59,7 +59,7 @@ const allowedAgyKeys = new Set([
 for (const k of Object.keys(agyManifest)) {
   assert(allowedAgyKeys.has(k), `Disallowed key in .antigravity-plugin/plugin.json: ${k}`);
 }
-assert.equal(agyManifest.version, '1.16.0');
+assert.equal(agyManifest.version, '1.17.0');
 assert(fs.existsSync(path.join(ROOT, agyManifest.logo)), 'Antigravity logo exists');
 
 const mcpConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'mcp_config.json'), 'utf8'));
@@ -189,7 +189,7 @@ assert(
   'sidecar icons.js defines inline SVG icons including zipper, plan, and status groups'
 );
 assert(sidecarApp.includes('window.sidecar.conversationId'), 'sidecar app.js reads window.sidecar.conversationId');
-assert(sidecarApp.includes("'1.16.0'"), 'sidecar app.js version constant present');
+assert(sidecarApp.includes("'1.17.0'"), 'sidecar app.js version constant present');
 assert(!sidecarApp.includes('v${CLIENT_BUILD}'), 'sidecar app.js must not display version number in UI');
 assert(sidecarApp.includes('createDensityState(1)'), 'sidecar app.js defaults to detail: 1 via density-model');
 assert(!sidecarHtml.includes('densityBtn') && sidecarHtml.includes('rulerDensitySeg'), 'sidecar removes header densityBtn and keeps bottom-right rulerDensitySeg');
@@ -385,7 +385,7 @@ process.env.OUTLINE_SIDEBAR_DATA_DIR = tmpAgyStore;
 process.env.OUTLINE_SIDEBAR_BRAIN_DIR = tmpAgyBrain;
 process.env.OUTLINE_SIDECAR_NO_LISTEN = '1';
 const sidecarMod = await importRel('sidecars/outline_pane/main.mjs');
-assert.equal(sidecarMod.handleHealth().version, '1.16.0');
+assert.equal(sidecarMod.handleHealth().version, '1.17.0');
 assert.equal(sidecarMod.handleOutlineGet({}).status, 400, 'Sidecar GET requires conversationId');
 assert.equal(sidecarMod.handleOutlineGet({ conversationId: 'auto' }).status, 400);
 assert.equal(sidecarMod.handleOutlineAction({ action: 'backfill' }).status, 400, 'Sidecar POST requires conversationId');
@@ -524,7 +524,7 @@ const mcpReplies = await new Promise((resolve, reject) => {
   for (const r of reqs) proc.stdin.write(JSON.stringify(r) + '\n');
 });
 
-assert.equal(mcpReplies[0].result.serverInfo.version, '1.16.0');
+assert.equal(mcpReplies[0].result.serverInfo.version, '1.17.0');
 const listedTools = mcpReplies[1].result.tools;
 assert.deepEqual(
   listedTools.filter((tool) => tool._meta?.['com.google.antigravity/ui']),
@@ -1264,11 +1264,11 @@ fs.rmSync(tmpAgyStore, { recursive: true, force: true });
 fs.rmSync(tmpAgyBrain, { recursive: true, force: true });
 
 // ============================================================================
-// PART C: Verify DeepSeek Harness (dsh) Edition (v1.18.0)
+// PART C: Verify DeepSeek Harness (dsh) Edition (v1.19.0)
 // ============================================================================
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'dsh-plugin-outline-sidebar');
-assert.equal(pkg.version, '1.18.0');
+assert.equal(pkg.version, '1.19.0');
 assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
 
 const tmpDshStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-outline-verify-'));
@@ -2004,7 +2004,7 @@ assert.equal(teamBranches2[0].status, 'DONE', 'Completed Agent Team task transit
 const clientCode = fs.readFileSync(path.join(ROOT, 'dsh/dsh-client.js'), 'utf8');
 const clientNoSvgNs = clientCode.replaceAll('xmlns="http://www.w3.org/2000/svg"', '');
 assert(!clientNoSvgNs.includes('http://') && !clientNoSvgNs.includes('https://'), 'Zero external URLs in client.js');
-assert(clientCode.includes("CLIENT_BUILD = '1.18.0'"), 'client.js version updated to 1.18.0');
+assert(clientCode.includes("CLIENT_BUILD = '1.19.0'"), 'client.js version updated to 1.19.0');
 assert(!clientCode.includes('v${CLIENT_BUILD}'), 'client.js must not display version number in UI');
 assert(!clientCode.includes("padStart(2, '0')"), 'client.js does not zero-pad turn numbers');
 assert(!clientCode.includes('bottom: 40px'), 'client.js uses inline actionbar instead of bottom: 40px overlay');
@@ -2504,6 +2504,642 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
     assert.deepEqual(calls, [['copy', 'target-3'], ['notice', 'copied-id']], 'openSessionInDsh copies ID when no host opener exists');
   }
 }
+
+{
+  const dshTr = await importRel('dsh/dsh-transcript.mjs');
+  const dshSt = await importRel('dsh/dsh-store.mjs');
+  const ocMod = await importRel('lib/outline-core.mjs');
+
+  assert.equal(dshTr.classifyDshToolCall('outline_record_turn', {}).kind, 'ignore');
+  assert.equal(dshTr.classifyDshToolCall('str_replace_editor', JSON.stringify({ command: 'view', path: '/ws/a.js' })).kind, 'ignore');
+  assert.deepEqual(
+    (() => { const c = dshTr.classifyDshToolCall('str_replace_editor', { command: 'str_replace', path: '/ws/a.js', file_path: '/ws/wrong.js' }); return { kind: c.kind, filePath: c.filePath }; })(),
+    { kind: 'file_edit', filePath: '/ws/a.js' },
+    'str_replace_editor reads args.path only'
+  );
+  assert.equal(dshTr.classifyDshToolCall('str_replace_editor', { command: 'create', file_path: '/ws/wrong.js' }).filePath, '');
+  assert.equal(dshTr.classifyDshToolCall('pwsh', JSON.stringify({ command: 'npm test' })).kind, 'shell');
+  assert.equal(dshTr.classifyDshToolCall('pwsh', { command: 'npm test' }).command, 'npm test');
+  assert.equal(dshTr.classifyDshToolCall('write', { file_path: '/ws/b.js' }).filePath, '/ws/b.js');
+  assert.equal(dshTr.classifyDshToolCall('subagent', { name: 'auditor' }).kind, 'subagent');
+  assert.equal(dshTr.classifyDshToolCall('ask_user_question', { questions: [] }).kind, 'ask_user');
+  const origJsonParse = JSON.parse;
+  let parseCalls = 0;
+  try {
+    JSON.parse = (...a) => {
+      parseCalls += 1;
+      return origJsonParse(...a);
+    };
+    for (const ignored of ['read', 'grep', 'glob', 'search', 'outline_record_turn']) {
+      assert.equal(dshTr.classifyDshToolCall(ignored, '{"path":"/ws/a.js"}').kind, 'ignore');
+    }
+    assert.equal(parseCalls, 0, 'ignored tools skip JSON.parse for serialized rawArgs');
+    assert.equal(dshTr.classifyDshToolCall('pwsh', '{"command":"echo ok"}').kind, 'shell');
+    assert.equal(parseCalls, 1, 'matched tool parses serialized rawArgs once');
+  } finally {
+    JSON.parse = origJsonParse;
+  }
+  const dshStoreSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-store.mjs'), 'utf8');
+  assert(
+    dshStoreSrc.includes("import { classifyDshToolCall } from './dsh-transcript.mjs';") &&
+    !dshStoreSrc.includes('isStrReplaceEditor') &&
+    !dshStoreSrc.includes('isFileEdit'),
+    'dsh-store.mjs reuses classifyDshToolCall without duplicating tool regexes'
+  );
+
+  const trRes = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Inspect and edit files' }] },
+    {
+      role: 'assistant',
+      source: { kind: 'model' },
+      content: [
+        { type: 'tool-call', id: 'se-view', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'view', path: '/ws/read-only.js' }) },
+        { type: 'tool-call', id: 'se-create', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'create', path: '/ws/created.js' }) },
+        { type: 'tool-call', id: 'se-rep', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'str_replace', path: '/ws/edited.js' }) },
+        { type: 'tool-call', id: 'se-ins', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'insert', path: '/ws/inserted.js' }) },
+        { type: 'tool-call', id: 'se-fp', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'str_replace', file_path: '/ws/wrong-key.js' }) },
+        { type: 'tool-call', id: 'pw-fail', name: 'pwsh', arguments: JSON.stringify({ command: 'npm test' }) },
+        { type: 'tool-call', id: 'pw-ok', name: 'pwsh', arguments: JSON.stringify({ command: 'npm run verify' }) }
+      ]
+    },
+    { role: 'tool', toolCallId: 'se-view', isError: false, content: [{ type: 'text', text: 'content' }] },
+    { role: 'tool', toolCallId: 'se-create', isError: false, content: [{ type: 'text', text: 'created' }] },
+    { role: 'tool', toolCallId: 'se-rep', isError: false, content: [{ type: 'text', text: 'replaced' }] },
+    { role: 'tool', toolCallId: 'se-ins', isError: false, content: [{ type: 'text', text: 'inserted' }] },
+    { role: 'tool', toolCallId: 'se-fp', isError: false, content: [{ type: 'text', text: 'ok' }] },
+    { role: 'tool', toolCallId: 'pw-fail', isError: true, content: [{ type: 'text', text: 'exit with code 1' }] },
+    { role: 'tool', toolCallId: 'pw-ok', isError: false, content: [{ type: 'text', text: 'PASS' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'All edits verified.' }] }
+  ], ['/ws'], [
+    { type: 'user/message', seq: 42, time: 1000, data: { id: 'u1' } }
+  ]);
+  const trNodes = buildNodesFromMessages(trRes.messages, ['/ws']);
+  assert.equal(trNodes.length, 1);
+  assert.equal(trNodes[0].turnSeq, 42, 'turnSeq propagates from user/message event to built node');
+  assert.deepEqual(
+    trNodes[0].touchedFiles.sort(),
+    ['created.js', 'edited.js', 'inserted.js'],
+    'str_replace_editor ignores view & wrong file_path key while recording create/str_replace/insert via args.path'
+  );
+  assert.equal(trNodes[0].commands.length, 2, 'pwsh records failing and passing commands');
+  assert.equal(trNodes[0].commands[0].isOk, false);
+  assert.equal(trNodes[0].commands[1].isOk, true);
+  assert.equal(trNodes[0].verifiedByCommand, true);
+
+  const obsSid = 'sess-dsh-native-obs';
+  dshSt.backfillOutline(obsSid, [
+    { id: 'ou1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Seed verified file' }] },
+    {
+      role: 'assistant',
+      source: { kind: 'model' },
+      content: [
+        { type: 'tool-call', id: 'ob-1', name: 'str_replace_editor', arguments: JSON.stringify({ command: 'create', path: '/ws/src/app.js' }) },
+        { type: 'tool-call', id: 'ob-2', name: 'pwsh', arguments: JSON.stringify({ command: 'npm test' }) }
+      ]
+    },
+    { role: 'tool', toolCallId: 'ob-1', isError: false, content: [{ type: 'text', text: 'ok' }] },
+    { role: 'tool', toolCallId: 'ob-2', isError: false, content: [{ type: 'text', text: 'PASS' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Verified.' }] }
+  ], { cwd: '/ws' });
+  const viewObs = dshSt.loadSessionReadOnly(obsSid);
+  assert(viewObs.nodes[0].verifiedByCommand, 'seeded node is verified by pwsh');
+  const viewBeforeCount = (viewObs.pendingEvidence && viewObs.pendingEvidence.touchedFiles || []).length;
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'str_replace_editor', arguments: { command: 'view', path: '/ws/src/app.js' } },
+    { isError: false }
+  );
+  const afterView = dshSt.loadSessionReadOnly(obsSid);
+  assert.equal((afterView.pendingEvidence && afterView.pendingEvidence.touchedFiles || []).length, viewBeforeCount, 'observeDshToolResult ignores str_replace_editor view');
+  assert(!afterView.nodes.some((n) => n.isStale), 'str_replace_editor view does not trigger stale');
+
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'str_replace_editor', arguments: { command: 'str_replace', path: '/ws/src/app.js' } },
+    { isError: false }
+  );
+  const afterEdit = dshSt.loadSessionReadOnly(obsSid);
+  assert(afterEdit.pendingEvidence.touchedFiles.includes('src/app.js'), 'observeDshToolResult records str_replace args.path');
+  assert(afterEdit.nodes.some((n) => n.isStale), 'observeDshToolResult triggers stale on str_replace');
+
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'pwsh', arguments: { command: 'npm test' } },
+    { isError: true }
+  );
+  assert(dshSt.loadSessionReadOnly(obsSid).nodes.some((n) => n.isStale), 'failing pwsh keeps stale');
+  dshSt.observeDshToolResult(
+    { sessionId: obsSid, cwd: '/ws', name: 'pwsh', arguments: { command: 'npm test' } },
+    { isError: false }
+  );
+  assert(!dshSt.loadSessionReadOnly(obsSid).nodes.some((n) => n.isStale), 'passing pwsh clears stale');
+
+  const askQs = [
+    {
+      id: 'q1',
+      question: 'Choose backend?',
+      options: [{ label: 'SQLite (Recommended)' }, { label: 'Postgres' }],
+      multi_select: false
+    },
+    {
+      id: 'q2',
+      question: 'Optional tags?',
+      options: [{ label: 'alpha' }, { label: 'beta' }],
+      multi_select: true
+    }
+  ];
+
+  const s1Res = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 10, data: { id: 'u1' } }]);
+  const s1Nodes = buildNodesFromMessages(s1Res.messages, ['/ws']);
+  assert.equal(s1Nodes[0].status, 'NEEDOK', 'unanswered ask_user_question emits NEEDOK');
+  assert.equal(s1Nodes[0].gateReason, 'Choose backend?');
+  assert.equal(s1Res.pendingGateReason, 'Choose backend?');
+
+  const s2aRes = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-t', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
+    { role: 'tool', toolCallId: 'aq-t', isError: false, content: [{ type: 'text', text: JSON.stringify({ pending: true, message: 'No answer batch arrived before the timeout. This is pending, not a skipped answer. The user can still answer; their reply will be a user message identified as answer_to_pending_question.' }) }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Continuing independent work while waiting.' }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 20, data: { id: 'u1' } }]);
+  const s2aNodes = buildNodesFromMessages(s2aRes.messages, ['/ws']);
+  assert.equal(s2aNodes[0].status, 'NEEDOK', 'timed pendingNotice keeps NEEDOK despite follow-up assistant prose');
+  assert.equal(s2aNodes[0].gateReason, 'Choose backend?');
+
+  const s2bRes = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-t', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
+    { role: 'tool', toolCallId: 'aq-t', isError: false, content: [{ type: 'text', text: JSON.stringify({ pending: true, pendingNotice: 'timed out' }) }] },
+    {
+      id: 'u-reply',
+      role: 'user',
+      source: { kind: 'user-question-reply', callId: 'aq-t', outcome: 'answered' },
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          kind: 'answer_to_pending_question',
+          tool: 'ask_user_question',
+          callId: 'aq-t',
+          questions: askQs,
+          answers: [
+            { id: 'q1', selected: ['SQLite (Recommended)'], custom: 'with WAL' },
+            { id: 'q2', selected: ['alpha', 'beta'] }
+          ]
+        })
+      }]
+    },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Proceeding with SQLite.' }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 21, data: { id: 'u1' } }]);
+  const s2bNodes = buildNodesFromMessages(s2bRes.messages, ['/ws']);
+  assert.equal(s2bNodes.length, 1, 'answer_to_pending_question reply does not spawn a bogus extra turn');
+  assert.notEqual(s2bNodes[0].status, 'NEEDOK', 'matching answer_to_pending_question clears NEEDOK');
+  assert.equal(s2bNodes[0].decisionChoices.length, 2, 'timed reply populates decisionChoices for both questions');
+  assert(s2bNodes[0].decisionChoices[0].chosen.includes('SQLite'));
+  assert(s2bNodes[0].decisionChoices[0].chosen.includes('with WAL'));
+  assert.deepEqual(s2bNodes[0].decisionChoices[0].rejected, ['Postgres']);
+
+  const s3Res = dshTr.parseDshMessagesWithSignals([
+    { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-3', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
+    { role: 'tool', toolCallId: 'aq-3', isError: false, content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['Postgres'] }, { id: 'q2', selected: [] }] }) }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Using Postgres.' }] }
+  ], ['/ws'], [{ type: 'user/message', seq: 30, data: { id: 'u1' } }]);
+  const s3Nodes = buildNodesFromMessages(s3Res.messages, ['/ws']);
+  assert.notEqual(s3Nodes[0].status, 'NEEDOK', 'answered ask_user_question clears NEEDOK');
+  assert.equal(s3Nodes[0].decisionChoices.length, 1, 'skipped empty selected+custom entry is ignored');
+  assert.equal(s3Nodes[0].decisionChoices[0].chosen, 'Postgres');
+
+  const refSess = { sessionId: 'sess-turnseq', nodes: [], nextSeq: 1, refined: false };
+  const refinedNodes = ocMod.buildNodesFromTopics([
+    { title: 'DB Setup', children: [{ title: 'Select SQLite', sourceTurns: [1], status: 'DONE' }] }
+  ]);
+  ocMod.applyGeneratedOutline(refSess, refinedNodes, true, { transcriptTurns: trNodes });
+  const leafWithSeq = refSess.nodes.find((n) => !n.isTopicGroup);
+  assert.equal(leafWithSeq.turnSeq, 42, 'applyGeneratedOutline preserves turnSeq from transcriptTurns');
+  {
+    const scrollStart = clientCode.indexOf('async function scrollDshChatToNode(');
+    const scrollEnd = clientCode.indexOf('    function detectSystemLang(', scrollStart);
+    assert(scrollStart > 0 && scrollEnd > scrollStart, 'Found scrollDshChatToNode in dsh-client.js');
+    const scrollSrc = clientCode.slice(scrollStart, scrollEnd);
+    const loadedSeqs = [];
+    let mountedAfterLoad = false;
+    const fakeEl = { scrollIntoView() {}, classList: { add() {}, remove() {} } };
+    const scrollBox = {
+      document: { body: {}, querySelector: () => null },
+      extractChatNeedles: () => [{ raw: 'Select SQLite', norm: 'select sqlite' }],
+      readHostSvc: (ctx, k) => ctx && ctx.get ? ctx.get(k) : undefined,
+      findChatTurnEl: () => (mountedAfterLoad ? fakeEl : null),
+      disengageChatScrollFollow: () => {},
+      waitForChatTurnEl: async () => (mountedAfterLoad ? fakeEl : null),
+      flashAndScrollChatEl: () => {},
+      normalizeSearchText: (s) => String(s || '').toLowerCase(),
+      CHAT_EXCLUDED_TAGS: new Set()
+    };
+    vm.runInNewContext(`${scrollSrc}\nthis.scrollDshChatToNode = scrollDshChatToNode;`, scrollBox);
+    const scrollResult = await scrollBox.scrollDshChatToNode(
+      { turn: 1, turnSeq: 42, title: 'Select SQLite' },
+      null,
+      'sess-turnseq',
+      () => ({
+        get: (k) => k === 'sessions' ? {
+          binding: () => ({
+            session: {
+              loadThrough: async (seq) => {
+                loadedSeqs.push(seq);
+                mountedAfterLoad = true;
+              },
+              projections: { faceOf: () => ({ getSnapshot: () => [] }) }
+            }
+          })
+        } : undefined
+      })
+    );
+    assert.deepEqual(loadedSeqs, [42], 'scrollDshChatToNode calls sess.loadThrough(target.turnSeq) even with empty turnOutline');
+    assert.equal(scrollResult.found, true);
+
+    const fallbackSeqs = [];
+    mountedAfterLoad = false;
+    const fallbackResult = await scrollBox.scrollDshChatToNode(
+      { turn: 1, turnSeq: 42, title: 'Select SQLite' },
+      null,
+      'sess-turnseq',
+      () => ({
+        get: (k) => k === 'sessions' ? {
+          binding: () => ({
+            session: {
+              loadThrough: async (seq) => {
+                fallbackSeqs.push(seq);
+                if (seq === 42) throw new Error('stale seq');
+                mountedAfterLoad = true;
+              },
+              projections: {
+                faceOf: () => ({ getSnapshot: () => [{ turn: 1, seq: 99, prompt: 'Select SQLite' }] })
+              }
+            }
+          })
+        } : undefined
+      })
+    );
+    assert.deepEqual(fallbackSeqs, [42, 99], 'scrollDshChatToNode falls back to turnOutline when loadThrough(target.turnSeq) rejects');
+    assert.equal(fallbackResult.found, true);
+  }
+}
+
+{
+  const sseListeners = new Map();
+  const sseRoutes = new Map();
+  const sseCleanups = [];
+  hostMod.apply({
+    on(ev, fn) {
+      if (!sseListeners.has(ev)) sseListeners.set(ev, []);
+      sseListeners.get(ev).push(fn);
+      return () => {};
+    },
+    effect(fn) {
+      const clean = fn();
+      if (typeof clean === 'function') sseCleanups.push(clean);
+    },
+    tools: { register: () => () => {} },
+    get: () => undefined,
+    inject(keys, cb) {
+      if (keys.length === 1 && keys[0] === 'webServer') {
+        cb({
+          effect: (fn) => {
+            const clean = fn();
+            if (typeof clean === 'function') sseCleanups.push(clean);
+          },
+          webServer: { register: (spec) => { sseRoutes.set(spec.path, spec.handler); return () => {}; } }
+        });
+      }
+    }
+  });
+  const emitSseEv = (ev, ...args) => {
+    for (const fn of sseListeners.get(ev) || []) fn(...args);
+  };
+
+  assert.doesNotThrow(() => {
+    emitSseEv('session/created', {
+      get id() { throw new Error('veto test'); }
+    });
+  }, 'session/created listener swallows errors so publication is never vetoed');
+
+  const sseHandler = sseRoutes.get('/api/dsh-outline-sidebar');
+  const sseFrames = [];
+  let sseEnded = false;
+  const subRes = {
+    writableEnded: false,
+    destroyed: false,
+    writeHead() {},
+    once() {},
+    write(chunk) { sseFrames.push(String(chunk)); },
+    end() { this.writableEnded = true; sseEnded = true; }
+  };
+  void sseHandler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=sse-live-1', on: () => {} }, subRes);
+  for (let i = 1; i <= 10; i += 1) {
+    emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 100 + i });
+  }
+  emitSseEv('session/event', { id: 'sse-unsub-2' }, { seq: 999 });
+  await new Promise((r) => setTimeout(r, 340));
+  assert.deepEqual(sseFrames, [': connected\n\n', 'data: sync:110\n\n'], '10 rapid session/event calls debounce into a single sync:<lastSeq> frame');
+
+  const beforeFallbackTs = Date.now();
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: '' });
+  await new Promise((r) => setTimeout(r, 340));
+  const emptySeqFrame = sseFrames[sseFrames.length - 1] || '';
+  assert.match(emptySeqFrame, /^data: sync:\d+\n\n$/);
+  const emptySeqNum = Number(emptySeqFrame.slice('data: sync:'.length).trim());
+  assert(emptySeqNum >= beforeFallbackTs, `empty string seq must fall back to Date.now(), got ${emptySeqFrame}`);
+
+  const beforeFalseTs = Date.now();
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: false });
+  await new Promise((r) => setTimeout(r, 340));
+  const falseSeqFrame = sseFrames[sseFrames.length - 1] || '';
+  assert.match(falseSeqFrame, /^data: sync:\d+\n\n$/);
+  const falseSeqNum = Number(falseSeqFrame.slice('data: sync:'.length).trim());
+  assert(falseSeqNum >= beforeFalseTs, `boolean false seq must fall back to Date.now(), got ${falseSeqFrame}`);
+
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 0 });
+  await new Promise((r) => setTimeout(r, 340));
+  assert.equal(sseFrames[sseFrames.length - 1], 'data: sync:0\n\n', 'finite numeric 0 stays sync:0');
+
+  const baseFramesLen = sseFrames.length;
+
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 200 });
+  emitSseEv('session/disposed', { id: 'sse-live-1' });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(sseEnded, true, 'session/disposed closes SSE response');
+  assert.equal(sseFrames.length, baseFramesLen, 'session/disposed cancels pending debounced sync frame');
+
+  const hubStart = clientCode.indexOf('const commandStreamHub = new Map();');
+  const hubEnd = clientCode.indexOf('    function OutlineHeaderButton(', hubStart);
+  assert(hubStart > 0 && hubEnd > hubStart, 'Found commandStreamHub in dsh-client.js');
+  const hubSrc = clientCode.slice(hubStart, hubEnd);
+  const createdEs = [];
+  class FakeEventSource {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.closed = false;
+      this.onopen = null;
+      this.onmessage = null;
+      this.onerror = null;
+      createdEs.push(this);
+    }
+    close() { this.closed = true; this.readyState = 2; }
+  }
+  let scheduledRetries = 0;
+  const hubBox = {
+    EventSource: FakeEventSource,
+    apiUrl: (p) => `/api/dsh-outline-sidebar${p}`,
+    setTimeout: (fn, ms) => { scheduledRetries += 1; return setTimeout(fn, ms); },
+    clearTimeout
+  };
+  vm.runInNewContext(`${hubSrc}\nthis.subscribeCommandStream = subscribeCommandStream;`, hubBox);
+  const gotA = [];
+  const gotB = [];
+  const healthB = [];
+  const unsubA = hubBox.subscribeCommandStream('s-hub', (d) => gotA.push(d));
+  const unsubB = hubBox.subscribeCommandStream('s-hub', (d) => gotB.push(d), (h) => healthB.push(h));
+  assert.equal(createdEs.length, 1, 'commandStreamHub reuses single EventSource for same sessionId');
+  createdEs[0].onopen();
+  createdEs[0].onmessage({ data: 'sync:7' });
+  createdEs[0].onmessage({ data: 'board' });
+  createdEs[0].onerror();
+  assert.deepEqual(gotA, ['sync:7', 'board']);
+  assert.deepEqual(gotB, ['sync:7', 'board']);
+  assert.deepEqual(healthB, [false, true, false]);
+  unsubA();
+  assert.equal(createdEs[0].closed, false, 'EventSource stays open while a subscriber remains');
+  unsubB();
+  assert.equal(createdEs[0].closed, true, 'EventSource closes when last subscriber unsubscribes');
+
+  const staleEs = createdEs[0];
+  const gotC = [];
+  const healthC = [];
+  const unsubC = hubBox.subscribeCommandStream('s-hub', (d) => gotC.push(d), (h) => healthC.push(h));
+  assert.equal(createdEs.length, 2, 'resubscribing after last unsubscribe creates a new EventSource');
+  const retriesBeforeStale = scheduledRetries;
+  staleEs.onopen();
+  staleEs.onmessage({ data: 'stale' });
+  staleEs.onerror();
+  assert.deepEqual(gotC, [], 'stale EventSource onmessage ignored after resubscribe');
+  assert.deepEqual(healthC, [false], 'stale EventSource onopen/onerror ignored after resubscribe');
+  assert.equal(scheduledRetries, retriesBeforeStale, 'stale EventSource onerror must not schedule retry');
+  unsubB();
+  createdEs[1].onmessage({ data: 'sync:42' });
+  assert.deepEqual(gotC, ['sync:42'], 'repeated cleanup of an old subscription preserves the replacement stream');
+  unsubC();
+  for (const fn of sseCleanups) fn();
+}
+
+{
+  const globalSlots = [];
+  const injectedGlobalSlots = [];
+  clientExports.apply({
+    effect: (fn) => fn(),
+    locale: { getSnapshot: () => ({ active: 'zh' }), subscribe: () => () => {} },
+    sidebarRightTabs: { register: () => () => {} },
+    slots: {
+      register(spec, Comp) {
+        globalSlots.push({ spec, Comp });
+        return () => {};
+      },
+      inject: (name, cb) => { injectedGlobalSlots.push(name); return cb(); }
+    }
+  });
+  const panelListSlot = globalSlots.find((x) => x.spec.name === 'sidebar.panellist');
+  const mainSlot = globalSlots.find((x) => x.spec.name === 'main');
+  assert(panelListSlot, 'Registers sidebar.panellist slot');
+  assert.equal(panelListSlot.spec.id, 'outline-sidebar-global');
+  assert.equal(panelListSlot.spec.order, 90);
+  assert.equal('keepMounted' in panelListSlot.spec, false, 'sidebar.panellist must NOT receive keepMounted');
+  assert.equal(panelListSlot.Comp({ size: 18 }).props.width, 18, 'sidebar.panellist icon accepts { size }');
+  assert(mainSlot, 'Registers main fullscreen slot');
+  assert.equal(mainSlot.spec.key, 'outline-sidebar-global');
+  assert.equal(mainSlot.spec.scope, 'root');
+  const mainInjected = mainSlot.spec.inject();
+  assert.equal(mainInjected.sessionId, '');
+  assert.equal(mainInjected.standaloneGlobal, true);
+  assert(injectedGlobalSlots.includes('sidebar.panellist') && injectedGlobalSlots.includes('main'));
+  const mainEl = mainSlot.Comp(mainInjected);
+  assert.equal(mainEl.props.key, 'standalone-global');
+  assert.equal(mainEl.kids[0].props.standaloneGlobal, true);
+
+  assert(
+    clientCode.includes("const [viewMode, setViewMode] = useState(() => (standaloneGlobal ? 'global' : (detectDshFullscreen() ? 'board' : 'tree')));") &&
+    clientCode.includes("const [globalScope, setGlobalScope] = useState(() => (standaloneGlobal ? 'all' : 'workspace'));") &&
+    clientCode.includes('const userChoseGlobalScopeRef = useRef(standaloneGlobal);') &&
+    clientCode.includes('if (!sidNorm && !standaloneGlobal) return;') &&
+    clientCode.includes("if (sidNorm) qs.set('sessionId', sidNorm);"),
+    'standaloneGlobal initializes viewMode=global, globalScope=all, userChoseGlobalScopeRef=true, and omits empty sessionId'
+  );
+  assert(
+    !clientCode.includes('dsh-resource://subagentchat/session/${encodeURIComponent(clean)}') &&
+    clientCode.includes('onOpenConversation: openSessionInDsh'),
+    'Global board opens top-level sessions via uiWorkspace.openSession instead of subagentchat URI'
+  );
+  assert(
+    clientCode.includes('if (sidNorm) {\n                  prefillDshComposer(text, sidNorm, getHostCtx, {\n                    title: gc.title ||') &&
+    clientCode.includes('if (sidNorm) {\n                  prefillDshComposer(text, sidNorm, getHostCtx, {\n                    title: dn.title ||') &&
+    clientCode.includes('if (!sidNorm) {\n            copyTextFallback(anchor);\n            showNotice(i18n.quotedMsg);\n            return;\n          }'),
+    'Quote handlers skip prefillDshComposer and fall back to clipboard when sessionId is empty'
+  );
+
+  const coldStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-cold-disc-'));
+  const prevColdEnv = process.env.DSH_OUTLINE_DATA_DIR;
+  process.env.DSH_OUTLINE_DATA_DIR = coldStore;
+  try {
+    fs.mkdirSync(path.join(coldStore, 'sessions'), { recursive: true });
+    const nowBase = Date.now();
+
+    fs.writeFileSync(
+      path.join(coldStore, 'sessions', 'cold-01.json'),
+      JSON.stringify({
+        sessionId: 'cold-01',
+        title: 'Cached Real Session',
+        workspace: '/repo/cached-proj',
+        updatedAt: nowBase - 1000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Persisted real node', status: 'DONE' }]
+      })
+    );
+    const liveSess = {
+      id: 'live-dup',
+      header: { id: 'live-dup', cwd: '/repo/live', createdAt: nowBase },
+      updatedAt: nowBase,
+      deriveMessages: () => [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Live prompt' }] }]
+    };
+    const unorderedColdEntries = [];
+
+    unorderedColdEntries.push({ header: { id: 'bad-mig', cwd: '/repo/m', createdAt: nowBase + 9000 }, formatStatus: 'migration-required' });
+    unorderedColdEntries.push({ header: { id: 'bad-sub', cwd: '/repo/s', origin: 'subagent', createdAt: nowBase + 8000 } });
+    unorderedColdEntries.push({ header: { id: 'bad-side', cwd: '/repo/sd', origin: 'side', createdAt: nowBase + 7000 } });
+    unorderedColdEntries.push({ header: { id: 'live-dup', cwd: '/repo/live', createdAt: nowBase + 6000 } });
+
+    for (let i = 1; i <= 20; i += 1) {
+      const idx = ((i * 7) % 20) + 1;
+      const padded = String(idx).padStart(2, '0');
+      unorderedColdEntries.push({
+        header: {
+          id: `cold-${padded}`,
+          cwd: `/repo/proj-${padded}`,
+          createdAt: nowBase - idx * 60_000
+        }
+      });
+    }
+    let persistMode = 'ok';
+    const coldRoutes = new Map();
+    const coldSessionsSvc = { get: (id) => (id === 'live-dup' ? liveSess : undefined), list: () => [liveSess] };
+    hostMod.apply({
+      on: () => () => {},
+      effect: () => {},
+      tools: { register: () => () => {} },
+      get: (k) => {
+        if (k === 'sessions') return coldSessionsSvc;
+        if (k === 'sessionPersistence') {
+          return {
+            async list() {
+              if (persistMode === 'throw') throw new Error('lock busy');
+              return unorderedColdEntries;
+            }
+          };
+        }
+        return undefined;
+      },
+      inject: (keys, cb) => {
+        if (keys.length === 1 && keys[0] === 'webServer') {
+          cb({
+            effect: (fn) => fn(),
+            webServer: { register: (spec) => { coldRoutes.set(spec.path, spec.handler); return () => {}; } }
+          });
+        }
+      }
+    });
+    const coldHandler = coldRoutes.get('/api/dsh-outline-sidebar');
+    const callCold = (subUrl) => new Promise((resolve) => {
+      const req = { method: 'GET', url: subUrl, on: (ev, cb) => { if (ev === 'end') cb(); } };
+      const res = { status: 200, writeHead(s) { this.status = s; }, end(c) { resolve({ status: this.status, json: JSON.parse(c || '{}') }); } };
+      void coldHandler(req, res);
+    });
+
+    const coldNormal = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+    assert.equal(coldNormal.status, 200, 'Empty sessionId global-outline returns 200');
+    const blockIds = coldNormal.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(!blockIds.includes('bad-mig'), 'Filters migration-required cold entries');
+    assert(!blockIds.includes('bad-sub'), 'Filters subagent cold entries');
+    assert(!blockIds.includes('bad-side'), 'Filters side cold entries');
+    assert(blockIds.includes('live-dup'), 'Keeps live session');
+    assert(blockIds.includes('cold-01'), 'Keeps cached persisted session');
+    const cachedBlock = coldNormal.json.value.board.blocks.find((b) => b.sourceSessionId === 'cold-01');
+    assert.equal(cachedBlock.title, 'Cached Real Session', 'Reuses cached persisted session instead of placeholder');
+    for (let i = 2; i <= 8; i += 1) {
+      const id = `cold-${String(i).padStart(2, '0')}`;
+      assert(blockIds.includes(id), `Uncached newest cold session ${id} survives projectSessionMilestones via placeholder node`);
+    }
+    assert(!blockIds.includes('cold-09'), 'Normal cold discovery caps at 8 entries after filtering and sorting');
+    assert(!blockIds.includes('cold-20'), 'Oldest cold session excluded by cap');
+
+    const coldForce = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    const forceIds = coldForce.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert.equal(forceIds.length, 16, 'forceSync fills global board up to MAX_GLOBAL_SESSIONS (16)');
+    assert(forceIds.includes('live-dup') && forceIds.includes('cold-15'), 'forceSync includes live-dup plus cold-01..cold-15');
+    assert(!forceIds.includes('cold-17'), 'forceSync caps cold discovery at 16');
+
+    coldSessionsSvc.list = () => [];
+    const liveDupPath = path.join(coldStore, 'sessions', 'live-dup.json');
+    if (fs.existsSync(liveDupPath)) fs.unlinkSync(liveDupPath);
+    const savedColdEntries = unorderedColdEntries.slice();
+    unorderedColdEntries.length = 0;
+    unorderedColdEntries.push(...savedColdEntries.filter((e) => !e.header || e.header.id !== 'live-dup'));
+    const coldForceNoLive = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    const forceNoLiveIds = coldForceNoLive.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(forceNoLiveIds.includes('cold-16'), 'forceSync expands cold discovery cap to 16');
+    assert(!forceNoLiveIds.includes('cold-17'), 'forceSync caps cold discovery at 16 (excludes cold-17)');
+    coldSessionsSvc.list = () => [liveSess];
+
+    persistMode = 'throw';
+    const coldErr = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    assert.equal(coldErr.status, 200, 'sessionPersistence.list() throwing degrades gracefully to 200');
+
+    fs.writeFileSync(
+      path.join(coldStore, 'sessions', 'cold_alias_01.json'),
+      JSON.stringify({
+        sessionId: 'cold_alias_01',
+        title: 'Sanitized Cached Session',
+        workspace: '/repo/alias-cached',
+        updatedAt: nowBase + 5000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Sanitized real node', status: 'DONE' }]
+      })
+    );
+    fs.writeFileSync(
+      path.join(coldStore, 'outside-secret.json'),
+      JSON.stringify({
+        sessionId: 'outside-secret',
+        title: 'Outside Decoy',
+        workspace: '/repo/outside',
+        updatedAt: nowBase + 4000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Outside decoy', status: 'DONE' }]
+      })
+    );
+    persistMode = 'ok';
+    unorderedColdEntries.length = 0;
+    unorderedColdEntries.push(
+      { header: { id: 'cold/alias:01', cwd: '/repo/alias', createdAt: nowBase + 5000 } },
+      { header: { id: '../outside-secret', cwd: '/repo/trav', createdAt: nowBase + 4000 } }
+    );
+    coldSessionsSvc.list = () => [];
+    const coldSanitized = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+    assert.equal(coldSanitized.status, 200, 'Sanitized cold ID global-outline returns 200');
+    const sanitizedIds = coldSanitized.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(sanitizedIds.includes('cold_alias_01'), 'Keeps persisted sanitized session');
+    assert(!sanitizedIds.includes('cold/alias:01'), 'Skips duplicate cold placeholder when sanitized persisted file exists');
+    const sanitizedBlock = coldSanitized.json.value.board.blocks.find((b) => b.sourceSessionId === 'cold_alias_01');
+    assert.equal(sanitizedBlock.title, 'Sanitized Cached Session', 'Uses cached persisted session for sanitized id');
+    assert(sanitizedIds.includes('../outside-secret'), 'Traversal-like cold id stays inside sessions/ and does not match parent outside-secret.json');
+  } finally {
+    if (prevColdEnv === undefined) delete process.env.DSH_OUTLINE_DATA_DIR;
+    else process.env.DSH_OUTLINE_DATA_DIR = prevColdEnv;
+    fs.rmSync(coldStore, { recursive: true, force: true });
+  }
+}
 assert.equal(tabType.keepMounted, true);
 assert.equal(tabType.guide[0].id, 'outline');
 assert.equal(tabType.guide[0].commandId, 'outline.toggle');
@@ -2608,13 +3244,13 @@ fs.rmSync(tmpDshStore, { recursive: true, force: true });
 
 
 // ============================================================================
-// PART D: Verify OpenAI Codex Desktop Edition (v1.12.0 MCP Apps + SQLite)
+// PART D: Verify OpenAI Codex Desktop Edition (v1.12.1 MCP Apps + SQLite)
 // ============================================================================
 const codexManifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'codex/.codex-plugin/plugin.json'), 'utf8')
 );
 assert.equal(codexManifest.name, 'outline-sidebar');
-assert.equal(codexManifest.version, '1.12.0');
+assert.equal(codexManifest.version, '1.12.1');
 assert.equal(codexManifest.interface.displayName, 'Whiteboard');
 assert.equal(codexManifest.skills, './skills/');
 assert.equal(codexManifest.mcpServers, './.mcp.json');
@@ -2675,7 +3311,7 @@ for (const token of [
     Map, Promise, setTimeout: () => 0, clearTimeout() {}
   });
   await Promise.resolve();
-  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.12.0'), 'Codex shim sends ui/initialize with v1.12.0');
+  assert(posted.some((m) => m.method === 'ui/initialize' && m.params?.appInfo?.version === '1.12.1'), 'Codex shim sends ui/initialize with v1.12.1');
   assert.equal(mockWin.sidecar.outlinePluginVersion, codexManifest.version);
   msgHandler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { view: 'global', scope: 'all' } } } });
   assert(dispatched.some((e) => e?.type === 'outline-host-bind' && e.detail?.view === 'global' && e.detail?.scope === 'all'), 'mcp-app-bridge forwards view/scope on tool-input');
@@ -2690,7 +3326,7 @@ for (const token of [
 // Parser unit checks: parseCodexThreadItems + parseCodexRolloutJsonl
 {
   const readSkill = 'cat /plugins/cache/outline-sidebar-local/outline-sidebar/1.6.2/skills/outline/SKILL.md';
-  const readWbSkill = 'cat /plugins/cache/outline-sidebar-local/outline-sidebar/1.12.0/skills/whiteboard/SKILL.md';
+  const readWbSkill = 'cat /plugins/cache/outline-sidebar-local/outline-sidebar/1.12.1/skills/whiteboard/SKILL.md';
   for (const [command, expected] of [[readSkill, 0], [readSkill + ' && npm run verify', 1], [readWbSkill, 0], [readWbSkill + ' && npm run verify', 1], ['cat /repo/notes.md', 1]]) {
     const rows = [
       { type: 'userMessage', content: [{ type: 'text', text: '/outline global' }] },
@@ -3175,7 +3811,7 @@ const codexMcpRes = await new Promise((resolve, reject) => {
 
 assert.equal(codexMcpRes.stderr.trim(), '', `Codex MCP server emitted unexpected stderr: ${codexMcpRes.stderr}`);
 const cReplies = codexMcpRes.out;
-assert.equal(cReplies[0].result.serverInfo.version, '1.12.0');
+assert.equal(cReplies[0].result.serverInfo.version, '1.12.1');
 const codexTools = cReplies[1].result.tools;
 assert.equal(codexTools.length, 13, 'Codex MCP server exposes 13 tools');
 assert(codexTools.some((t) => t.name === 'outline_panel_global_get'), 'Codex MCP server exposes outline_panel_global_get');
@@ -4721,7 +5357,7 @@ for (const rel of [
 console.log('CODEX_DESKTOP_VERIFY_PASSED');
 
 // ============================================================================
-// PART H: WorkBuddy Desktop (`workbuddy` v1.11.0) Adapter & MCP App Verification
+// PART H: WorkBuddy Desktop (`workbuddy` v1.11.1) Adapter & MCP App Verification
 // ============================================================================
 {
   const tmpWbHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ol-wb-home-'));
@@ -4743,7 +5379,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     const wbHooksCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbuddy/hooks/hooks.json'), 'utf8'));
     const wbSkill = fs.readFileSync(path.join(ROOT, 'workbuddy/skills/outline/SKILL.md'), 'utf8');
     assert.equal(wbManifest.name, 'outline-sidebar');
-    assert.equal(wbManifest.version, '1.11.0');
+    assert.equal(wbManifest.version, '1.11.1');
     assert.equal(wbManifest.displayName, 'Whiteboard');
     assert(wbMcpCfg.mcpServers['outline-sidebar'].args.some((a) => a.includes('${CODEBUDDY_PLUGIN_ROOT}')), 'WorkBuddy .mcp.json uses CODEBUDDY_PLUGIN_ROOT');
     assert(Array.isArray(wbHooksCfg.hooks.SessionStart) && Array.isArray(wbHooksCfg.hooks.PostToolUse), 'WorkBuddy hooks.json defines SessionStart and PostToolUse');
@@ -5016,7 +5652,7 @@ console.log('CODEX_DESKTOP_VERIFY_PASSED');
     // 5. MCP server contract & assembled HTML
     const wbServer = await importRel('workbuddy/mcp-server.mjs');
     const wbInit = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-01-26' } });
-    assert.equal(wbInit.result.serverInfo.version, '1.11.0');
+    assert.equal(wbInit.result.serverInfo.version, '1.11.1');
     const wbResList = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' });
     assert.equal(wbResList.result.resources[0].mimeType, 'text/html;profile=mcp-app');
     const wbResRead = await wbServer.handleRpcRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: wbServer.PANEL_RESOURCE_URI } });

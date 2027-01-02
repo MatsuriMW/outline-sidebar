@@ -12,7 +12,7 @@ In **Codex** and **Antigravity**, expand **Agents** to see who is working, who n
 
 Look for **Whiteboard** in your client. The plugin ID `outline-sidebar`, saved sessions, and `/outline` commands stay the same. Some screenshots show the previous name.
 
-Available for **Google Antigravity (`v1.16.0`)**, **OpenAI Codex Desktop (`v1.12.0`)**, **WorkBuddy Desktop (`v1.11.0`)**, and **DeepSeek Harness (`v1.18.0`)**.
+Available for **Google Antigravity (`v1.17.0`)**, **OpenAI Codex Desktop (`v1.12.1`)**, **WorkBuddy Desktop (`v1.11.1`)**, and **DeepSeek Harness (`v1.19.0`)**.
 
 ## Contents
 
@@ -38,9 +38,9 @@ Available for **Google Antigravity (`v1.16.0`)**, **OpenAI Codex Desktop (`v1.12
 
 ## What's New
 
-- **Antigravity split-view whiteboard**: Added a dedicated split-view whiteboard for Antigravity in-app splits—running `/whiteboard` or opening the left-sidebar `/board` defaults to aggregating the current split in pane order, tracks pane additions/removals, focus changes, and pending empty-pane placeholders in real time (returning to the split board if a drilled member leaves), and supports `/whiteboard single`, `split`, `outline`, and `global`.
-- **`/whiteboard` command routing across all four hosts**: Codex, WorkBuddy, and DeepSeek Harness now support `/whiteboard` for board, global, outline, export, and clear while keeping `/outline` compatible (split view remains Antigravity-only).
-- **Movable, collapsible, and independently foldable Chains floating rail (all four hosts)**: Drag the header to reposition (freeing left canvas space and flipping hover tooltips left near the right edge), click `−` to collapse into a draggable pulse launcher, and toggle individual session/stage previews without altering the canvas.
+- **Fullscreen board in DeepSeek Harness.** Open the left sidebar to see sessions across workspaces. When the host provides a history list, recent sessions that have yet to load appear as placeholder cards.
+- **Live updates and precise jumps.** The outline and header share one event stream per session. Double-click an entry to load the original message by sequence number when available.
+- **Tools and questions.** DSH 0.4.x is supported. The outline tracks PowerShell commands and edits, excludes read-only file views, and keeps timed-out questions pending until a reply arrives.
 
 ## Supported Clients
 
@@ -48,10 +48,10 @@ All four active clients share the same 3-level cognitive outline, read-only Thou
 
 | Client | Version | Host-Specific Capabilities | Jump |
 |---|---|---|---|
-| **Google Antigravity** | `v1.16.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`, Current split when available, otherwise Today) with drill-in/return, Global Refine & Judgment evolution card, global-board double-click direct chat jump | [Install](#google-antigravity) |
-| **OpenAI Codex Desktop** | `v1.12.0` | MCP Apps sidebar, manual or optional hook-based automatic session binding, active session discovery & Global Refine, right-pane drill-in/return, subagent branch tree & choice-decision extraction | [Install](#openai-codex-desktop) |
-| **WorkBuddy Desktop** | `v1.11.0` | Native right-panel tab, automatic active-session binding, active session discovery & Global Refine, right-pane drill-in/return, native composer quote pills & choice-decision extraction | [Install](#workbuddy-desktop) |
-| **DeepSeek Harness** | `v1.18.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, live session global discovery & Global Refine, right-pane drill-in/return, double-click scroll & highlight in chat | [Install](#deepseek-harness) |
+| **Google Antigravity** | `v1.17.0` | Per-conversation official Sidecar, left-sidebar fullscreen Board (`/board`, Current split when available, otherwise Today) with drill-in/return, Global Refine & Judgment evolution card, global-board double-click direct chat jump | [Install](#google-antigravity) |
+| **OpenAI Codex Desktop** | `v1.12.1` | MCP Apps sidebar, manual or optional hook-based automatic session binding, active session discovery & Global Refine, right-pane drill-in/return, subagent branch tree & choice-decision extraction | [Install](#openai-codex-desktop) |
+| **WorkBuddy Desktop** | `v1.11.1` | Native right-panel tab, automatic active-session binding, active session discovery & Global Refine, right-pane drill-in/return, native composer quote pills & choice-decision extraction | [Install](#workbuddy-desktop) |
+| **DeepSeek Harness** | `v1.19.0` | Native right-sidebar tab, auto-expands right sidebar into Board view when fullscreen, fullscreen global board in the left sidebar, live and historical session discovery & Global Refine, right-pane drill-in/return, double-click scroll & highlight in chat | [Install](#deepseek-harness) |
 
 The legacy **Claude Code** edition (`v0.15.0`) is archived in a collapsed section at the bottom of this page.
 
@@ -216,19 +216,19 @@ Follow these steps:
 
 **Manual downloads:**
 
-- **Google Antigravity (`v1.16.0`)**: [`outline-sidebar-antigravity-v1.16.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.16.0.zip)
-- **OpenAI Codex Desktop (`v1.12.0`)**: [`outline-sidebar-codex-v1.12.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.12.0.zip)
-- **WorkBuddy Desktop (`v1.11.0`)**: [`outline-sidebar-workbuddy-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.11.0.zip)
-- **DeepSeek Harness (`v1.18.0`)**: [`dsh-plugin-outline-sidebar-1.18.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.18.0.tgz)
-- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.16.0)
+- **Google Antigravity (`v1.17.0`)**: [`outline-sidebar-antigravity-v1.17.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.17.0.zip)
+- **OpenAI Codex Desktop (`v1.12.1`)**: [`outline-sidebar-codex-v1.12.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.12.1.zip)
+- **WorkBuddy Desktop (`v1.11.1`)**: [`outline-sidebar-workbuddy-v1.11.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.11.1.zip)
+- **DeepSeek Harness (`v1.19.0`)**: [`dsh-plugin-outline-sidebar-1.19.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.19.0.tgz)
+- [All releases and checksums (SHA-256)](https://github.com/MatsuriMW/whiteboard-sidebar/releases/tag/v1.17.0)
 
 ### Google Antigravity
 
 Requires **Node.js 18+** and the `agy` CLI. [How to open →](#open-antigravity)
 
 ```bash
-curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.16.0.zip
-unzip -o outline-sidebar-antigravity-v1.16.0.zip
+curl -fLO https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-antigravity-v1.17.0.zip
+unzip -o outline-sidebar-antigravity-v1.17.0.zip
 agy plugin validate --strict ./outline-sidebar && agy plugin install ./outline-sidebar
 ```
 
@@ -256,7 +256,7 @@ Restart **Codex Desktop** once if it was already open.
 <details>
 <summary>Optional: standalone ZIP and automatic session binding</summary>
 
-- Standalone ZIP: [`outline-sidebar-codex-v1.12.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.12.0.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-codex-v1.12.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-codex-v1.12.1.zip) (extract to `~/.codex/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - Enable the optional helper hook so `/outline` auto-binds the active session (approve once under Codex Settings → Hooks):
 
 ```bash
@@ -286,7 +286,7 @@ Please install the WorkBuddy edition of Whiteboard Sidebar (https://github.com/M
 3. Report the installed version, remind me to restart WorkBuddy Desktop once, and explain how to open the panel.
 ```
 
-- Standalone ZIP: [`outline-sidebar-workbuddy-v1.11.0.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.11.0.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
+- Standalone ZIP: [`outline-sidebar-workbuddy-v1.11.1.zip`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/outline-sidebar-workbuddy-v1.11.1.zip) (extract to `~/.workbuddy/local-marketplaces/outline-sidebar/plugins/outline-sidebar`).
 - International edition (WorkBuddy AI): `npm run sync:workbuddy -- --target workbuddy-ai`
 - Both editions at once: `npm run sync:workbuddy -- --target all`
 - Direct registration: `npm run sync:workbuddy -- --mcp-direct`
@@ -295,7 +295,7 @@ Please install the WorkBuddy edition of Whiteboard Sidebar (https://github.com/M
 
 ### DeepSeek Harness
 
-- **Desktop**: download [`dsh-plugin-outline-sidebar-1.18.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.18.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.18.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
+- **Desktop**: download [`dsh-plugin-outline-sidebar-1.19.0.tgz`](https://github.com/MatsuriMW/whiteboard-sidebar/releases/latest/download/dsh-plugin-outline-sidebar-1.19.0.tgz), go to **Plugins → Add plugin**, enter `file:/absolute/path/to/dsh-plugin-outline-sidebar-1.19.0.tgz`, enable it, and restart Desktop. [How to open →](#open-dsh)
 
 <details>
 <summary>Web edition install</summary>
@@ -348,6 +348,7 @@ dsh web
 <a id="open-dsh"></a>
 #### DeepSeek Harness
 
+- Click the global board icon in the left sidebar to open a fullscreen view without entering a session first.
 - Click the Whiteboard toggle button in the chat header, switch to the **Whiteboard** tab in the right sidebar, or run `/outline` (also prints Markdown).
 - Fullscreen sessions auto-expand the right sidebar directly into Board view.
 
@@ -408,12 +409,12 @@ If the pane stays closed in Antigravity split view, click **Whiteboard** in the 
 
 | Feature | Google Antigravity | OpenAI Codex Desktop | WorkBuddy Desktop | DeepSeek Harness |
 |---|---|---|---|---|
-| **How to open** | First-reply link / `/whiteboard` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Header toggle / right sidebar / `/outline` |
+| **How to open** | First-reply link / `/whiteboard` / left-sidebar `Whiteboard` (`/board`) | New Tab grid / `/outline` | In-chat card / New Tab / `/outline` | Left-sidebar global board / header toggle / right sidebar / `/outline` |
 | **Session binding** | Automatic | Manual picker or optional hook | Automatic (click title to switch) | Automatic |
 | **Double-click jump** | Expand details + copy snippet for find | Expand details + copy snippet for find | Expand details + copy snippet for find | Scroll chat directly to message with highlight |
 | **Quote behavior** | Clipboard or context, no auto-send | Clipboard or context, no auto-send | Native composer quote pill, no auto-send | Composer draft & clipboard, no auto-send |
 | **Refine backend** | Background streaming (progress bar + live preview) | Background streaming (progress bar + live preview) | Background streaming when CLI is signed in; auto-refine never falls back to chat, manual Refine offers in-chat fallback | Current session model streaming (progress bar + live preview) |
-| **Global board** | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return, chat jump & fullscreen `/board`) | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) | Full (live session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) |
+| **Global board** | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return, chat jump & fullscreen `/board`) | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) | Full (active parallel session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) | Full (live and historical session discovery, `Chores` toggle, explicit & 3-min cooldown **Refine global**, goal strips & **Judgment evolution** card, right-pane drill-in/return) |
 
 ## Privacy and Safety
 
