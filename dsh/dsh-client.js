@@ -3631,8 +3631,10 @@
           if (!seqTurnEl && typeof sess.loadThrough === 'function') {
             const preFlow = typeof document.querySelector === 'function' ? document.querySelector('[data-chat-flow]') : null;
             disengageChatScrollFollow(preFlow && preFlow.parentElement);
-            await sess.loadThrough(target.turnSeq);
-            seqTurnEl = await waitForChatTurnEl(target.turn, rootEl, 600);
+            try {
+              await sess.loadThrough(target.turnSeq);
+              seqTurnEl = await waitForChatTurnEl(target.turn, rootEl, 600);
+            } catch {}
           }
           if (seqTurnEl) {
             flashAndScrollChatEl(seqTurnEl);

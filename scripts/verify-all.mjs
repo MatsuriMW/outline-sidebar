@@ -2755,6 +2755,32 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
     );
     assert.deepEqual(loadedSeqs, [42], 'scrollDshChatToNode calls sess.loadThrough(target.turnSeq) even with empty turnOutline');
     assert.equal(scrollResult.found, true);
+
+    const fallbackSeqs = [];
+    mountedAfterLoad = false;
+    const fallbackResult = await scrollBox.scrollDshChatToNode(
+      { turn: 1, turnSeq: 42, title: 'Select SQLite' },
+      null,
+      'sess-turnseq',
+      () => ({
+        get: (k) => k === 'sessions' ? {
+          binding: () => ({
+            session: {
+              loadThrough: async (seq) => {
+                fallbackSeqs.push(seq);
+                if (seq === 42) throw new Error('stale seq');
+                mountedAfterLoad = true;
+              },
+              projections: {
+                faceOf: () => ({ getSnapshot: () => [{ turn: 1, seq: 99, prompt: 'Select SQLite' }] })
+              }
+            }
+          })
+        } : undefined
+      })
+    );
+    assert.deepEqual(fallbackSeqs, [42, 99], 'scrollDshChatToNode falls back to turnOutline when loadThrough(target.turnSeq) rejects');
+    assert.equal(fallbackResult.found, true);
   }
 }
 
