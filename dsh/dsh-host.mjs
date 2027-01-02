@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   applyDshActivityToTail,
@@ -27,7 +28,7 @@ import { createDshGlobalDiscovery } from '../lib/global-discovery.mjs';
 import { createGlobalBoardService, writeGlobalBoardTitle } from '../lib/global-board-service.mjs';
 import { synthesizeGlobalSessions } from '../lib/global-synthesis.mjs';
 import { handleBoardExportAction } from '../lib/board-export-io.mjs';
-import { MODEL_STATUSES, buildNodesFromMessages } from '../lib/outline-core.mjs';
+import { MODEL_STATUSES, buildNodesFromMessages, sanitizeId } from '../lib/outline-core.mjs';
 import {
   BRANCH_ROLE_LABELS,
   PHASE_LABELS,
@@ -302,19 +303,109 @@ async function refineWithLlm(llm, dshSession, { systemPrompt, userBody }, hooks 
 }
 
 export function apply(ctx) {
-  // 1. Track active session creation
+  const commandListeners = new Map();
+  const syncTimers = new Map();
+
+  const clearSyncTimer = (rawId) => {
+    const entry = syncTimers.get(rawId);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    syncTimers.delete(rawId);
+  };
+
+  const closeCommandSession = (rawId) => {
+    clearSyncTimer(rawId);
+    const listeners = commandListeners.get(rawId);
+    if (!listeners) return;
+    for (const client of [...listeners]) {
+      try { client.end(); } catch {}
+    }
+    commandListeners.delete(rawId);
+  };
+
+  const pushCommandView = (rawId, view) => {
+    const listeners = commandListeners.get(rawId);
+    if (!listeners) return;
+    for (const client of [...listeners]) {
+      if (client.writableEnded || client.destroyed) {
+        listeners.delete(client);
+        continue;
+      }
+      try {
+        client.write('data: ' + view + '\n\n');
+      } catch {
+        listeners.delete(client);
+      }
+    }
+    if (!listeners.size) {
+      commandListeners.delete(rawId);
+      clearSyncTimer(rawId);
+    }
+  };
+
+  const scheduleSyncPush = (rawId, seqVal) => {
+    const sid = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!sid || !commandListeners.has(sid)) return;
+    const nextSeq = Number.isFinite(seqVal) ? seqVal : Date.now();
+    const prev = syncTimers.get(sid);
+    if (prev && prev.timer) clearTimeout(prev.timer);
+    const entry = { timer: null, seq: nextSeq };
+    entry.timer = setTimeout(() => {
+      const cur = syncTimers.get(sid);
+      if (cur === entry) syncTimers.delete(sid);
+      pushCommandView(sid, `sync:${entry.seq}`);
+    }, 250);
+    if (entry.timer && typeof entry.timer.unref === 'function') entry.timer.unref();
+    syncTimers.set(sid, entry);
+  };
+
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      for (const entry of syncTimers.values()) {
+        clearTimeout(entry.timer);
+      }
+      syncTimers.clear();
+      for (const set of commandListeners.values()) {
+        for (const client of set) {
+          try { client.end(); } catch {}
+        }
+      }
+      commandListeners.clear();
+    });
+  }
+
+  // 1. Track active session creation (must never throw/veto session publication)
   ctx.on('session/created', (session) => {
-    const sid = (session && (session.id || session.sessionId)) || 'default';
-    markActiveSession(sid);
+    try {
+      const sid = (session && (session.id || session.sessionId)) || 'default';
+      markActiveSession(sid);
+    } catch {}
   });
 
   // 2. Zero-token passive evidence & file-change staleness tracking via `tools/result`
   ctx.on('tools/result', (exec, result) => {
     try {
       observeDshToolResult(exec, result);
+      const rawSid = exec && (exec.sessionId || exec.conversationId || exec.agentId);
+      scheduleSyncPush(rawSid, Date.now());
     } catch {
       // Never disrupt host tool execution pipeline
     }
+  });
+
+  ctx.on('session/event', (session, event) => {
+    try {
+      const sid = session && (session.id || session.sessionId);
+      const seq = (event && event.seq) ?? (session && session.seq) ?? Date.now();
+      scheduleSyncPush(sid, seq);
+    } catch {}
+  });
+
+  ctx.on('session/disposed', (session) => {
+    try {
+      const sid = session && (session.id || session.sessionId);
+      if (sid) closeCommandSession(String(sid).trim());
+    } catch {}
   });
 
   // 3. Register model-callable outline directory tools (6 tools, full parity with AGY)
@@ -535,33 +626,6 @@ export function apply(ctx) {
 
   // 4. Optional Direct Human Slash Command (`/outline [export|qa|conclusions|open|clear]`)
   // Runs directly in DSH Web/Desktop/TUI without creating a model message or spending tokens.
-  const commandListeners = new Map();
-  if (typeof ctx.effect === 'function') {
-    ctx.effect(() => () => {
-      for (const set of commandListeners.values()) {
-        for (const client of set) {
-          try { client.end(); } catch {}
-        }
-      }
-      commandListeners.clear();
-    });
-  }
-  const pushCommandView = (rawId, view) => {
-    const listeners = commandListeners.get(rawId);
-    if (!listeners) return;
-    for (const client of [...listeners]) {
-      if (client.writableEnded || client.destroyed) {
-        listeners.delete(client);
-        continue;
-      }
-      try {
-        client.write('data: ' + view + '\n\n');
-      } catch {
-        listeners.delete(client);
-      }
-    }
-    if (!listeners.size) commandListeners.delete(rawId);
-  };
   const mountCommands = (cmdService) => {
     if (!cmdService || typeof cmdService.register !== 'function') return;
     const resolveLens = (word) => (word === 'qa' || word === 'conclusions' || word === 'open' ? word : 'all');
@@ -793,6 +857,71 @@ export function apply(ctx) {
     return extrasById;
   };
 
+  const discoverColdDshSessions = async (storeDir, liveSessions, { forceSync = false } = {}) => {
+    const persistenceSvc = getOptionalSvc(ctx, 'sessionPersistence');
+    if (!persistenceSvc || typeof persistenceSvc.list !== 'function') return [];
+    let rawList;
+    try {
+      rawList = await persistenceSvc.list();
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+    const liveIds = new Set((Array.isArray(liveSessions) ? liveSessions : []).map((s) => s && s.id).filter(Boolean));
+    const filtered = [];
+    for (const entry of rawList) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (entry.formatStatus === 'migration-required') continue;
+      const header = entry.header && typeof entry.header === 'object' ? entry.header : null;
+      const id = header && header.id ? String(header.id).trim() : '';
+      if (!id || liveIds.has(id)) continue;
+      if (header.origin === 'subagent' || header.origin === 'side') continue;
+      filtered.push({
+        id,
+        cwd: typeof header.cwd === 'string' ? header.cwd : '',
+        createdAt: Number(header.createdAt) || 0
+      });
+    }
+    filtered.sort((a, b) => b.createdAt - a.createdAt);
+    const cap = forceSync ? 16 : 8;
+    const limited = filtered.slice(0, cap);
+    const out = [];
+    for (const item of limited) {
+      const persistedPath = storeDir ? path.join(storeDir, 'sessions', `${sanitizeId(item.id)}.json`) : '';
+      if (persistedPath && existsSync(persistedPath)) continue;
+      const cwdClean = item.cwd ? item.cwd.replace(/\\/g, '/').replace(/\/+$/, '') : '';
+      const title = (cwdClean ? path.basename(cwdClean) : '') || item.id.slice(0, 12);
+      out.push({
+        id: item.id,
+        updatedAt: item.createdAt,
+        coldSession: {
+          sessionId: item.id,
+          title,
+          workspace: item.cwd,
+          updatedAt: item.createdAt,
+          source: 'cold',
+          nodes: [
+            {
+              id: `cold:${item.id}`,
+              turn: 1,
+              parentId: null,
+              kind: 'turn',
+              title,
+              createdAt: item.createdAt,
+              source: 'cold',
+              status: 'DONE',
+              touchedFiles: [],
+              commands: [],
+              subagents: [],
+              openItems: []
+            }
+          ]
+        }
+      });
+    }
+    return out;
+  };
+
   const getDshGlobalDiscover = (storeDir) => {
     if (!cachedDshGlobalDiscover || cachedDshGlobalStoreDir !== storeDir) {
       cachedDshGlobalStoreDir = storeDir;
@@ -801,6 +930,7 @@ export function apply(ctx) {
         storeDir,
         loadSession: loadSessionReadOnly,
         syncSession(id, dshSession, runtimeOpts = {}) {
+          if (dshSession && dshSession.source === 'cold') return dshSession;
           const extrasById = runtimeOpts && runtimeOpts.extrasById instanceof Map ? runtimeOpts.extrasById : null;
           const sessionsService = runtimeOpts && runtimeOpts.sessionsSvc ? runtimeOpts.sessionsSvc : null;
           const extra = extrasById ? extrasById.get(id) : null;
@@ -829,6 +959,7 @@ export function apply(ctx) {
     const storeDir = getStoreDir();
     const liveSessions = listLiveDshSessions(sessionsSvc);
     const forceSync = queryObj.forceSync === true || queryObj.forceSync === '1' || queryObj.forceSync === 'true';
+    const coldSessions = await discoverColdDshSessions(storeDir, liveSessions, { forceSync });
     const extrasById = await prepareLiveDshGlobalExtras(sessionsSvc, liveSessions, {
       priorityIds: curSid ? [curSid] : [],
       forceSync
@@ -839,7 +970,11 @@ export function apply(ctx) {
       currentSessionId: curSid,
       workspace: curWs,
       query: queryObj,
-      discoverRuntimeOpts: { liveSessions, sessionsSvc, extrasById }
+      discoverRuntimeOpts: {
+        liveSessions: coldSessions.length > 0 ? [...liveSessions, ...coldSessions] : liveSessions,
+        sessionsSvc,
+        extrasById
+      }
     });
   };
 
@@ -862,7 +997,10 @@ export function apply(ctx) {
           listeners.add(res);
           res.once('close', () => {
             listeners.delete(res);
-            if (!listeners.size) commandListeners.delete(id);
+            if (!listeners.size) {
+              commandListeners.delete(id);
+              clearSyncTimer(id);
+            }
           });
           return;
         }

@@ -2505,13 +2505,48 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   }
 }
 
-// PR 2 (DSH native tools): str_replace_editor (ignore view), pwsh, ask_user_question 3-state, turnSeq end-to-end
 {
   const dshTr = await importRel('dsh/dsh-transcript.mjs');
   const dshSt = await importRel('dsh/dsh-store.mjs');
   const ocMod = await importRel('lib/outline-core.mjs');
 
-  // 1) str_replace_editor + pwsh in parseDshMessagesWithSignals
+  assert.equal(dshTr.classifyDshToolCall('outline_record_turn', {}).kind, 'ignore');
+  assert.equal(dshTr.classifyDshToolCall('str_replace_editor', JSON.stringify({ command: 'view', path: '/ws/a.js' })).kind, 'ignore');
+  assert.deepEqual(
+    (() => { const c = dshTr.classifyDshToolCall('str_replace_editor', { command: 'str_replace', path: '/ws/a.js', file_path: '/ws/wrong.js' }); return { kind: c.kind, filePath: c.filePath }; })(),
+    { kind: 'file_edit', filePath: '/ws/a.js' },
+    'str_replace_editor reads args.path only'
+  );
+  assert.equal(dshTr.classifyDshToolCall('str_replace_editor', { command: 'create', file_path: '/ws/wrong.js' }).filePath, '');
+  assert.equal(dshTr.classifyDshToolCall('pwsh', JSON.stringify({ command: 'npm test' })).kind, 'shell');
+  assert.equal(dshTr.classifyDshToolCall('pwsh', { command: 'npm test' }).command, 'npm test');
+  assert.equal(dshTr.classifyDshToolCall('write', { file_path: '/ws/b.js' }).filePath, '/ws/b.js');
+  assert.equal(dshTr.classifyDshToolCall('subagent', { name: 'auditor' }).kind, 'subagent');
+  assert.equal(dshTr.classifyDshToolCall('ask_user_question', { questions: [] }).kind, 'ask_user');
+  const origJsonParse = JSON.parse;
+  let parseCalls = 0;
+  try {
+    JSON.parse = (...a) => {
+      parseCalls += 1;
+      return origJsonParse(...a);
+    };
+    for (const ignored of ['read', 'grep', 'glob', 'search', 'outline_record_turn']) {
+      assert.equal(dshTr.classifyDshToolCall(ignored, '{"path":"/ws/a.js"}').kind, 'ignore');
+    }
+    assert.equal(parseCalls, 0, 'ignored tools skip JSON.parse for serialized rawArgs');
+    assert.equal(dshTr.classifyDshToolCall('pwsh', '{"command":"echo ok"}').kind, 'shell');
+    assert.equal(parseCalls, 1, 'matched tool parses serialized rawArgs once');
+  } finally {
+    JSON.parse = origJsonParse;
+  }
+  const dshStoreSrc = fs.readFileSync(path.join(ROOT, 'dsh/dsh-store.mjs'), 'utf8');
+  assert(
+    dshStoreSrc.includes("import { classifyDshToolCall } from './dsh-transcript.mjs';") &&
+    !dshStoreSrc.includes('isStrReplaceEditor') &&
+    !dshStoreSrc.includes('isFileEdit'),
+    'dsh-store.mjs reuses classifyDshToolCall without duplicating tool regexes'
+  );
+
   const trRes = dshTr.parseDshMessagesWithSignals([
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Inspect and edit files' }] },
     {
@@ -2551,7 +2586,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(trNodes[0].commands[1].isOk, true);
   assert.equal(trNodes[0].verifiedByCommand, true);
 
-  // 2) str_replace_editor + pwsh in observeDshToolResult
   const obsSid = 'sess-dsh-native-obs';
   dshSt.backfillOutline(obsSid, [
     { id: 'ou1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Seed verified file' }] },
@@ -2597,7 +2631,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   );
   assert(!dshSt.loadSessionReadOnly(obsSid).nodes.some((n) => n.isStale), 'passing pwsh clears stale');
 
-  // 3) ask_user_question 3-state matrix
   const askQs = [
     {
       id: 'q1',
@@ -2612,7 +2645,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
       multi_select: true
     }
   ];
-  // State 1: unanswered -> NEEDOK
+
   const s1Res = dshTr.parseDshMessagesWithSignals([
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
     { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] }
@@ -2622,7 +2655,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(s1Nodes[0].gateReason, 'Choose backend?');
   assert.equal(s1Res.pendingGateReason, 'Choose backend?');
 
-  // State 2a: timed pendingNotice without reply -> stays NEEDOK even with follow-up assistant text
   const s2aRes = dshTr.parseDshMessagesWithSignals([
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
     { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-t', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
@@ -2633,7 +2665,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(s2aNodes[0].status, 'NEEDOK', 'timed pendingNotice keeps NEEDOK despite follow-up assistant prose');
   assert.equal(s2aNodes[0].gateReason, 'Choose backend?');
 
-  // State 2b: timed pendingNotice + matching answer_to_pending_question user reply -> clears NEEDOK & populates decisionChoices
   const s2bRes = dshTr.parseDshMessagesWithSignals([
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
     { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-t', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
@@ -2666,7 +2697,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert(s2bNodes[0].decisionChoices[0].chosen.includes('with WAL'));
   assert.deepEqual(s2bNodes[0].decisionChoices[0].rejected, ['Postgres']);
 
-  // State 3: normal answered batch (skipped question ignored)
   const s3Res = dshTr.parseDshMessagesWithSignals([
     { id: 'u1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Plan DB' }] },
     { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'tool-call', id: 'aq-3', name: 'ask_user_question', arguments: JSON.stringify({ questions: askQs }) }] },
@@ -2678,7 +2708,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
   assert.equal(s3Nodes[0].decisionChoices.length, 1, 'skipped empty selected+custom entry is ignored');
   assert.equal(s3Nodes[0].decisionChoices[0].chosen, 'Postgres');
 
-  // 4) turnSeq end-to-end: applyGeneratedOutline preserves turnSeq & scrollDshChatToNode uses loadThrough(target.turnSeq)
   const refSess = { sessionId: 'sess-turnseq', nodes: [], nextSeq: 1, refined: false };
   const refinedNodes = ocMod.buildNodesFromTopics([
     { title: 'DB Setup', children: [{ title: 'Select SQLite', sourceTurns: [1], status: 'DONE' }] }
@@ -2726,6 +2755,363 @@ assert.deepEqual(JSON.parse(JSON.stringify(clientExports.COPY_STRINGS.en)), locE
     );
     assert.deepEqual(loadedSeqs, [42], 'scrollDshChatToNode calls sess.loadThrough(target.turnSeq) even with empty turnOutline');
     assert.equal(scrollResult.found, true);
+  }
+}
+
+{
+  const sseListeners = new Map();
+  const sseRoutes = new Map();
+  const sseCleanups = [];
+  hostMod.apply({
+    on(ev, fn) {
+      if (!sseListeners.has(ev)) sseListeners.set(ev, []);
+      sseListeners.get(ev).push(fn);
+      return () => {};
+    },
+    effect(fn) {
+      const clean = fn();
+      if (typeof clean === 'function') sseCleanups.push(clean);
+    },
+    tools: { register: () => () => {} },
+    get: () => undefined,
+    inject(keys, cb) {
+      if (keys.length === 1 && keys[0] === 'webServer') {
+        cb({
+          effect: (fn) => {
+            const clean = fn();
+            if (typeof clean === 'function') sseCleanups.push(clean);
+          },
+          webServer: { register: (spec) => { sseRoutes.set(spec.path, spec.handler); return () => {}; } }
+        });
+      }
+    }
+  });
+  const emitSseEv = (ev, ...args) => {
+    for (const fn of sseListeners.get(ev) || []) fn(...args);
+  };
+
+  assert.doesNotThrow(() => {
+    emitSseEv('session/created', {
+      get id() { throw new Error('veto test'); }
+    });
+  }, 'session/created listener swallows errors so publication is never vetoed');
+
+  const sseHandler = sseRoutes.get('/api/dsh-outline-sidebar');
+  const sseFrames = [];
+  let sseEnded = false;
+  const subRes = {
+    writableEnded: false,
+    destroyed: false,
+    writeHead() {},
+    once() {},
+    write(chunk) { sseFrames.push(String(chunk)); },
+    end() { this.writableEnded = true; sseEnded = true; }
+  };
+  void sseHandler({ method: 'GET', url: '/api/dsh-outline-sidebar/commands?sessionId=sse-live-1', on: () => {} }, subRes);
+  for (let i = 1; i <= 10; i += 1) {
+    emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 100 + i });
+  }
+  emitSseEv('session/event', { id: 'sse-unsub-2' }, { seq: 999 });
+  await new Promise((r) => setTimeout(r, 340));
+  assert.deepEqual(sseFrames, [': connected\n\n', 'data: sync:110\n\n'], '10 rapid session/event calls debounce into a single sync:<lastSeq> frame');
+
+  const beforeFallbackTs = Date.now();
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: '' });
+  await new Promise((r) => setTimeout(r, 340));
+  const emptySeqFrame = sseFrames[sseFrames.length - 1] || '';
+  assert.match(emptySeqFrame, /^data: sync:\d+\n\n$/);
+  const emptySeqNum = Number(emptySeqFrame.slice('data: sync:'.length).trim());
+  assert(emptySeqNum >= beforeFallbackTs, `empty string seq must fall back to Date.now(), got ${emptySeqFrame}`);
+
+  const beforeFalseTs = Date.now();
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: false });
+  await new Promise((r) => setTimeout(r, 340));
+  const falseSeqFrame = sseFrames[sseFrames.length - 1] || '';
+  assert.match(falseSeqFrame, /^data: sync:\d+\n\n$/);
+  const falseSeqNum = Number(falseSeqFrame.slice('data: sync:'.length).trim());
+  assert(falseSeqNum >= beforeFalseTs, `boolean false seq must fall back to Date.now(), got ${falseSeqFrame}`);
+
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 0 });
+  await new Promise((r) => setTimeout(r, 340));
+  assert.equal(sseFrames[sseFrames.length - 1], 'data: sync:0\n\n', 'finite numeric 0 stays sync:0');
+
+  const baseFramesLen = sseFrames.length;
+
+  emitSseEv('session/event', { id: 'sse-live-1' }, { seq: 200 });
+  emitSseEv('session/disposed', { id: 'sse-live-1' });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(sseEnded, true, 'session/disposed closes SSE response');
+  assert.equal(sseFrames.length, baseFramesLen, 'session/disposed cancels pending debounced sync frame');
+
+  const hubStart = clientCode.indexOf('const commandStreamHub = new Map();');
+  const hubEnd = clientCode.indexOf('    function OutlineHeaderButton(', hubStart);
+  assert(hubStart > 0 && hubEnd > hubStart, 'Found commandStreamHub in dsh-client.js');
+  const hubSrc = clientCode.slice(hubStart, hubEnd);
+  const createdEs = [];
+  class FakeEventSource {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.closed = false;
+      this.onopen = null;
+      this.onmessage = null;
+      this.onerror = null;
+      createdEs.push(this);
+    }
+    close() { this.closed = true; this.readyState = 2; }
+  }
+  let scheduledRetries = 0;
+  const hubBox = {
+    EventSource: FakeEventSource,
+    apiUrl: (p) => `/api/dsh-outline-sidebar${p}`,
+    setTimeout: (fn, ms) => { scheduledRetries += 1; return setTimeout(fn, ms); },
+    clearTimeout
+  };
+  vm.runInNewContext(`${hubSrc}\nthis.subscribeCommandStream = subscribeCommandStream;`, hubBox);
+  const gotA = [];
+  const gotB = [];
+  const healthB = [];
+  const unsubA = hubBox.subscribeCommandStream('s-hub', (d) => gotA.push(d));
+  const unsubB = hubBox.subscribeCommandStream('s-hub', (d) => gotB.push(d), (h) => healthB.push(h));
+  assert.equal(createdEs.length, 1, 'commandStreamHub reuses single EventSource for same sessionId');
+  createdEs[0].onopen();
+  createdEs[0].onmessage({ data: 'sync:7' });
+  createdEs[0].onmessage({ data: 'board' });
+  createdEs[0].onerror();
+  assert.deepEqual(gotA, ['sync:7', 'board']);
+  assert.deepEqual(gotB, ['sync:7', 'board']);
+  assert.deepEqual(healthB, [false, true, false]);
+  unsubA();
+  assert.equal(createdEs[0].closed, false, 'EventSource stays open while a subscriber remains');
+  unsubB();
+  assert.equal(createdEs[0].closed, true, 'EventSource closes when last subscriber unsubscribes');
+
+  const staleEs = createdEs[0];
+  const gotC = [];
+  const healthC = [];
+  const unsubC = hubBox.subscribeCommandStream('s-hub', (d) => gotC.push(d), (h) => healthC.push(h));
+  assert.equal(createdEs.length, 2, 'resubscribing after last unsubscribe creates a new EventSource');
+  const retriesBeforeStale = scheduledRetries;
+  staleEs.onopen();
+  staleEs.onmessage({ data: 'stale' });
+  staleEs.onerror();
+  assert.deepEqual(gotC, [], 'stale EventSource onmessage ignored after resubscribe');
+  assert.deepEqual(healthC, [false], 'stale EventSource onopen/onerror ignored after resubscribe');
+  assert.equal(scheduledRetries, retriesBeforeStale, 'stale EventSource onerror must not schedule retry');
+  unsubB();
+  createdEs[1].onmessage({ data: 'sync:42' });
+  assert.deepEqual(gotC, ['sync:42'], 'repeated cleanup of an old subscription preserves the replacement stream');
+  unsubC();
+  for (const fn of sseCleanups) fn();
+}
+
+{
+  const globalSlots = [];
+  const injectedGlobalSlots = [];
+  clientExports.apply({
+    effect: (fn) => fn(),
+    locale: { getSnapshot: () => ({ active: 'zh' }), subscribe: () => () => {} },
+    sidebarRightTabs: { register: () => () => {} },
+    slots: {
+      register(spec, Comp) {
+        globalSlots.push({ spec, Comp });
+        return () => {};
+      },
+      inject: (name, cb) => { injectedGlobalSlots.push(name); return cb(); }
+    }
+  });
+  const panelListSlot = globalSlots.find((x) => x.spec.name === 'sidebar.panellist');
+  const mainSlot = globalSlots.find((x) => x.spec.name === 'main');
+  assert(panelListSlot, 'Registers sidebar.panellist slot');
+  assert.equal(panelListSlot.spec.id, 'outline-sidebar-global');
+  assert.equal(panelListSlot.spec.order, 90);
+  assert.equal('keepMounted' in panelListSlot.spec, false, 'sidebar.panellist must NOT receive keepMounted');
+  assert.equal(panelListSlot.Comp({ size: 18 }).props.width, 18, 'sidebar.panellist icon accepts { size }');
+  assert(mainSlot, 'Registers main fullscreen slot');
+  assert.equal(mainSlot.spec.key, 'outline-sidebar-global');
+  assert.equal(mainSlot.spec.scope, 'root');
+  const mainInjected = mainSlot.spec.inject();
+  assert.equal(mainInjected.sessionId, '');
+  assert.equal(mainInjected.standaloneGlobal, true);
+  assert(injectedGlobalSlots.includes('sidebar.panellist') && injectedGlobalSlots.includes('main'));
+  const mainEl = mainSlot.Comp(mainInjected);
+  assert.equal(mainEl.props.key, 'standalone-global');
+  assert.equal(mainEl.kids[0].props.standaloneGlobal, true);
+
+  assert(
+    clientCode.includes("const [viewMode, setViewMode] = useState(() => (standaloneGlobal ? 'global' : (detectDshFullscreen() ? 'board' : 'tree')));") &&
+    clientCode.includes("const [globalScope, setGlobalScope] = useState(() => (standaloneGlobal ? 'all' : 'workspace'));") &&
+    clientCode.includes('const userChoseGlobalScopeRef = useRef(standaloneGlobal);') &&
+    clientCode.includes('if (!sidNorm && !standaloneGlobal) return;') &&
+    clientCode.includes("if (sidNorm) qs.set('sessionId', sidNorm);"),
+    'standaloneGlobal initializes viewMode=global, globalScope=all, userChoseGlobalScopeRef=true, and omits empty sessionId'
+  );
+  assert(
+    !clientCode.includes('dsh-resource://subagentchat/session/${encodeURIComponent(clean)}') &&
+    clientCode.includes('onOpenConversation: openSessionInDsh'),
+    'Global board opens top-level sessions via uiWorkspace.openSession instead of subagentchat URI'
+  );
+  assert(
+    clientCode.includes('if (sidNorm) {\n                  prefillDshComposer(text, sidNorm, getHostCtx, {\n                    title: gc.title ||') &&
+    clientCode.includes('if (sidNorm) {\n                  prefillDshComposer(text, sidNorm, getHostCtx, {\n                    title: dn.title ||') &&
+    clientCode.includes('if (!sidNorm) {\n            copyTextFallback(anchor);\n            showNotice(i18n.quotedMsg);\n            return;\n          }'),
+    'Quote handlers skip prefillDshComposer and fall back to clipboard when sessionId is empty'
+  );
+
+  const coldStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-cold-disc-'));
+  const prevColdEnv = process.env.DSH_OUTLINE_DATA_DIR;
+  process.env.DSH_OUTLINE_DATA_DIR = coldStore;
+  try {
+    fs.mkdirSync(path.join(coldStore, 'sessions'), { recursive: true });
+    const nowBase = Date.now();
+
+    fs.writeFileSync(
+      path.join(coldStore, 'sessions', 'cold-01.json'),
+      JSON.stringify({
+        sessionId: 'cold-01',
+        title: 'Cached Real Session',
+        workspace: '/repo/cached-proj',
+        updatedAt: nowBase - 1000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Persisted real node', status: 'DONE' }]
+      })
+    );
+    const liveSess = {
+      id: 'live-dup',
+      header: { id: 'live-dup', cwd: '/repo/live', createdAt: nowBase },
+      updatedAt: nowBase,
+      deriveMessages: () => [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Live prompt' }] }]
+    };
+    const unorderedColdEntries = [];
+
+    unorderedColdEntries.push({ header: { id: 'bad-mig', cwd: '/repo/m', createdAt: nowBase + 9000 }, formatStatus: 'migration-required' });
+    unorderedColdEntries.push({ header: { id: 'bad-sub', cwd: '/repo/s', origin: 'subagent', createdAt: nowBase + 8000 } });
+    unorderedColdEntries.push({ header: { id: 'bad-side', cwd: '/repo/sd', origin: 'side', createdAt: nowBase + 7000 } });
+    unorderedColdEntries.push({ header: { id: 'live-dup', cwd: '/repo/live', createdAt: nowBase + 6000 } });
+
+    for (let i = 1; i <= 20; i += 1) {
+      const idx = ((i * 7) % 20) + 1;
+      const padded = String(idx).padStart(2, '0');
+      unorderedColdEntries.push({
+        header: {
+          id: `cold-${padded}`,
+          cwd: `/repo/proj-${padded}`,
+          createdAt: nowBase - idx * 60_000
+        }
+      });
+    }
+    let persistMode = 'ok';
+    const coldRoutes = new Map();
+    const coldSessionsSvc = { get: (id) => (id === 'live-dup' ? liveSess : undefined), list: () => [liveSess] };
+    hostMod.apply({
+      on: () => () => {},
+      effect: () => {},
+      tools: { register: () => () => {} },
+      get: (k) => {
+        if (k === 'sessions') return coldSessionsSvc;
+        if (k === 'sessionPersistence') {
+          return {
+            async list() {
+              if (persistMode === 'throw') throw new Error('lock busy');
+              return unorderedColdEntries;
+            }
+          };
+        }
+        return undefined;
+      },
+      inject: (keys, cb) => {
+        if (keys.length === 1 && keys[0] === 'webServer') {
+          cb({
+            effect: (fn) => fn(),
+            webServer: { register: (spec) => { coldRoutes.set(spec.path, spec.handler); return () => {}; } }
+          });
+        }
+      }
+    });
+    const coldHandler = coldRoutes.get('/api/dsh-outline-sidebar');
+    const callCold = (subUrl) => new Promise((resolve) => {
+      const req = { method: 'GET', url: subUrl, on: (ev, cb) => { if (ev === 'end') cb(); } };
+      const res = { status: 200, writeHead(s) { this.status = s; }, end(c) { resolve({ status: this.status, json: JSON.parse(c || '{}') }); } };
+      void coldHandler(req, res);
+    });
+
+    const coldNormal = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+    assert.equal(coldNormal.status, 200, 'Empty sessionId global-outline returns 200');
+    const blockIds = coldNormal.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(!blockIds.includes('bad-mig'), 'Filters migration-required cold entries');
+    assert(!blockIds.includes('bad-sub'), 'Filters subagent cold entries');
+    assert(!blockIds.includes('bad-side'), 'Filters side cold entries');
+    assert(blockIds.includes('live-dup'), 'Keeps live session');
+    assert(blockIds.includes('cold-01'), 'Keeps cached persisted session');
+    const cachedBlock = coldNormal.json.value.board.blocks.find((b) => b.sourceSessionId === 'cold-01');
+    assert.equal(cachedBlock.title, 'Cached Real Session', 'Reuses cached persisted session instead of placeholder');
+    for (let i = 2; i <= 8; i += 1) {
+      const id = `cold-${String(i).padStart(2, '0')}`;
+      assert(blockIds.includes(id), `Uncached newest cold session ${id} survives projectSessionMilestones via placeholder node`);
+    }
+    assert(!blockIds.includes('cold-09'), 'Normal cold discovery caps at 8 entries after filtering and sorting');
+    assert(!blockIds.includes('cold-20'), 'Oldest cold session excluded by cap');
+
+    const coldForce = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    const forceIds = coldForce.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert.equal(forceIds.length, 16, 'forceSync fills global board up to MAX_GLOBAL_SESSIONS (16)');
+    assert(forceIds.includes('live-dup') && forceIds.includes('cold-15'), 'forceSync includes live-dup plus cold-01..cold-15');
+    assert(!forceIds.includes('cold-17'), 'forceSync caps cold discovery at 16');
+
+    coldSessionsSvc.list = () => [];
+    const liveDupPath = path.join(coldStore, 'sessions', 'live-dup.json');
+    if (fs.existsSync(liveDupPath)) fs.unlinkSync(liveDupPath);
+    const savedColdEntries = unorderedColdEntries.slice();
+    unorderedColdEntries.length = 0;
+    unorderedColdEntries.push(...savedColdEntries.filter((e) => !e.header || e.header.id !== 'live-dup'));
+    const coldForceNoLive = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    const forceNoLiveIds = coldForceNoLive.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(forceNoLiveIds.includes('cold-16'), 'forceSync expands cold discovery cap to 16');
+    assert(!forceNoLiveIds.includes('cold-17'), 'forceSync caps cold discovery at 16 (excludes cold-17)');
+    coldSessionsSvc.list = () => [liveSess];
+
+    persistMode = 'throw';
+    const coldErr = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&forceSync=1&lang=en');
+    assert.equal(coldErr.status, 200, 'sessionPersistence.list() throwing degrades gracefully to 200');
+
+    fs.writeFileSync(
+      path.join(coldStore, 'sessions', 'cold_alias_01.json'),
+      JSON.stringify({
+        sessionId: 'cold_alias_01',
+        title: 'Sanitized Cached Session',
+        workspace: '/repo/alias-cached',
+        updatedAt: nowBase + 5000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Sanitized real node', status: 'DONE' }]
+      })
+    );
+    fs.writeFileSync(
+      path.join(coldStore, 'outside-secret.json'),
+      JSON.stringify({
+        sessionId: 'outside-secret',
+        title: 'Outside Decoy',
+        workspace: '/repo/outside',
+        updatedAt: nowBase + 4000,
+        nodes: [{ id: 't1', turn: 1, parentId: null, kind: 'turn', title: 'Outside decoy', status: 'DONE' }]
+      })
+    );
+    persistMode = 'ok';
+    unorderedColdEntries.length = 0;
+    unorderedColdEntries.push(
+      { header: { id: 'cold/alias:01', cwd: '/repo/alias', createdAt: nowBase + 5000 } },
+      { header: { id: '../outside-secret', cwd: '/repo/trav', createdAt: nowBase + 4000 } }
+    );
+    coldSessionsSvc.list = () => [];
+    const coldSanitized = await callCold('/api/dsh-outline-sidebar/global-outline?scope=all&timeWindow=today&filter=all&includeChores=1&lang=en');
+    assert.equal(coldSanitized.status, 200, 'Sanitized cold ID global-outline returns 200');
+    const sanitizedIds = coldSanitized.json.value.board.blocks.map((b) => b.sourceSessionId);
+    assert(sanitizedIds.includes('cold_alias_01'), 'Keeps persisted sanitized session');
+    assert(!sanitizedIds.includes('cold/alias:01'), 'Skips duplicate cold placeholder when sanitized persisted file exists');
+    const sanitizedBlock = coldSanitized.json.value.board.blocks.find((b) => b.sourceSessionId === 'cold_alias_01');
+    assert.equal(sanitizedBlock.title, 'Sanitized Cached Session', 'Uses cached persisted session for sanitized id');
+    assert(sanitizedIds.includes('../outside-secret'), 'Traversal-like cold id stays inside sessions/ and does not match parent outside-secret.json');
+  } finally {
+    if (prevColdEnv === undefined) delete process.env.DSH_OUTLINE_DATA_DIR;
+    else process.env.DSH_OUTLINE_DATA_DIR = prevColdEnv;
+    fs.rmSync(coldStore, { recursive: true, force: true });
   }
 }
 assert.equal(tabType.keepMounted, true);

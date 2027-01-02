@@ -1030,6 +1030,178 @@ export function checkUiTypographyDiscipline(rootDir = DEFAULT_ROOT) {
   return errs;
 }
 
+function skipJsToken(src, i) {
+  const ch = src[i];
+  if (ch === "/" && src[i + 1] === "/") {
+    const nl = src.indexOf("\n", i + 2);
+    return { next: nl < 0 ? src.length : nl, isComment: true };
+  }
+  if (ch === "/" && src[i + 1] === "*") {
+    const end = src.indexOf("*/", i + 2);
+    return { next: end < 0 ? src.length : end + 2, isComment: true };
+  }
+  if (ch === "'" || ch === '"') {
+    let j = i + 1;
+    while (j < src.length) {
+      if (src[j] === "\\") j += 2;
+      else if (src[j] === ch) return { next: j + 1, isComment: false };
+      else j += 1;
+    }
+    return { next: src.length, isComment: false };
+  }
+  return null;
+}
+
+function scanTemplateChunk(src, startIdx) {
+  let i = startIdx;
+  while (i < src.length) {
+    if (src[i] === "\\") {
+      i += 2;
+    } else if (src[i] === "`") {
+      return { next: i + 1, opensExpr: false };
+    } else if (src[i] === "$" && src[i + 1] === "{") {
+      return { next: i + 2, opensExpr: true };
+    } else {
+      i += 1;
+    }
+  }
+  return { next: src.length, opensExpr: false };
+}
+
+function findMatchingBrace(src, openIdx) {
+  if (openIdx < 0 || src[openIdx] !== "{") return -1;
+  let depth = 1;
+  const tplStack = [];
+  for (let i = openIdx + 1; i < src.length; ) {
+    const skipped = skipJsToken(src, i);
+    if (skipped) {
+      i = skipped.next;
+      continue;
+    }
+    const ch = src[i];
+    if (ch === "`") {
+      const res = scanTemplateChunk(src, i + 1);
+      if (res.opensExpr) {
+        tplStack.push(depth);
+        depth += 1;
+      }
+      i = res.next;
+      continue;
+    }
+    if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return i;
+      if (tplStack.length > 0 && depth === tplStack[tplStack.length - 1]) {
+        tplStack.pop();
+        const res = scanTemplateChunk(src, i + 1);
+        if (res.opensExpr) {
+          tplStack.push(depth);
+          depth += 1;
+        }
+        i = res.next;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  return -1;
+}
+
+function stripJsComments(src) {
+  let out = "";
+  const tplStack = [];
+  let depth = 0;
+  for (let i = 0; i < src.length; ) {
+    const skipped = skipJsToken(src, i);
+    if (skipped) {
+      out += skipped.isComment ? " " : src.slice(i, skipped.next);
+      i = skipped.next;
+      continue;
+    }
+    const ch = src[i];
+    if (ch === "`") {
+      const res = scanTemplateChunk(src, i + 1);
+      out += src.slice(i, res.next);
+      if (res.opensExpr) {
+        tplStack.push(depth);
+        depth += 1;
+      }
+      i = res.next;
+      continue;
+    }
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (tplStack.length > 0 && depth === tplStack[tplStack.length - 1]) {
+        tplStack.pop();
+        const res = scanTemplateChunk(src, i + 1);
+        out += src.slice(i, res.next);
+        if (res.opensExpr) {
+          tplStack.push(depth);
+          depth += 1;
+        }
+        i = res.next;
+        continue;
+      }
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+export function checkDshSessionCreatedNoThrow(rootDir = DEFAULT_ROOT) {
+  const errs = [];
+  const hostPath = path.join(rootDir, "dsh/dsh-host.mjs");
+  if (!fs.existsSync(hostPath)) return errs;
+  const code = stripJsComments(fs.readFileSync(hostPath, "utf8"));
+  const re = /ctx\.on\(\s*['"]session\/created['"]\s*,\s*(?:(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>|(?:async\s+)?function(?:\s+[A-Za-z_$][\w$]*)?\s*\([^)]*\))\s*\{/g;
+  let m;
+  let found = 0;
+  while ((m = re.exec(code)) !== null) {
+    found += 1;
+    const openIdx = m.index + m[0].length - 1;
+    const closeIdx = findMatchingBrace(code, openIdx);
+    if (closeIdx < 0) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] unclosed session/created listener");
+      continue;
+    }
+    const body = code.slice(openIdx + 1, closeIdx).trim();
+    if (!body.startsWith("try") || !/^try\s*\{/.test(body)) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] session/created callback must wrap entire body in try { ... } catch");
+      continue;
+    }
+    const tryOpen = body.indexOf("{");
+    const tryClose = findMatchingBrace(body, tryOpen);
+    const afterTry = tryClose >= 0 ? body.slice(tryClose + 1).trim() : "";
+    const catchMatch = /^catch\s*(?:\([^)]*\))?\s*\{/.exec(afterTry);
+    if (!catchMatch) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] session/created try block must have catch clause");
+      continue;
+    }
+    const cOpen = afterTry.indexOf("{");
+    const cClose = findMatchingBrace(afterTry, cOpen);
+    let trailing = "unclosed";
+    if (cClose >= 0) {
+      let rest = afterTry.slice(cClose + 1).trim();
+      const finallyMatch = /^finally\s*\{/.exec(rest);
+      if (finallyMatch) {
+        const fOpen = finallyMatch[0].length - 1;
+        const fClose = findMatchingBrace(rest, fOpen);
+        rest = fClose >= 0 ? rest.slice(fClose + 1).trim() : "unclosed";
+      }
+      trailing = rest;
+    }
+    if (trailing) {
+      errs.push("dsh/dsh-host.mjs: [dsh-session-created-no-throw] statements outside try/catch in session/created callback");
+    }
+  }
+  if (found === 0) return errs;
+  return errs;
+}
+
 export function runArchLint(rootDir = DEFAULT_ROOT, { skipSyntaxCheck = false } = {}) {
   const files = discoverActiveJsFiles(rootDir);
   const errs = [];
@@ -1063,6 +1235,7 @@ export function runArchLint(rootDir = DEFAULT_ROOT, { skipSyntaxCheck = false } 
   errs.push(...checkI18nArchitecture(rootDir));
   errs.push(...checkUiTypographyDiscipline(rootDir));
   errs.push(...checkGenericFilenameRatchet(files));
+  errs.push(...checkDshSessionCreatedNoThrow(rootDir));
   return { ok: errs.length === 0, fileCount: files.length, errors: errs };
 }
 

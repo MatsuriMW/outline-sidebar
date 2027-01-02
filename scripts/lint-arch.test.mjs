@@ -11,6 +11,7 @@ import {
   checkCoreLayerIsolation,
   checkDirectiveComments,
   checkDocsConsistency,
+  checkDshSessionCreatedNoThrow,
   checkGenericFilenameRatchet,
   checkI18nArchitecture,
   checkNoPersonalPaths,
@@ -589,4 +590,80 @@ test("checkGenericFilenameRatchet enforces two-tier naming rules, bypass normali
   );
   assert.equal(staleErrs.length, 2, JSON.stringify(staleErrs));
   assert.ok(staleErrs.every((e) => e.includes("stale LEGACY_GENERIC_FILES")));
+});
+
+test("checkDshSessionCreatedNoThrow enforces full try/catch wrapper on session/created", () => {
+  assert.deepEqual(checkDshSessionCreatedNoThrow(ROOT_DIR), []);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "osb-dsh-sc-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "dsh"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', (session) => { markActiveSession(session.id); });\n",
+    );
+    assert.ok(checkDshSessionCreatedNoThrow(tmp).some((e) => e.includes("dsh-session-created-no-throw")));
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', (session) => { try { a(); } catch {} b(); });\n",
+    );
+    assert.ok(checkDshSessionCreatedNoThrow(tmp).some((e) => e.includes("outside try/catch")));
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', (session) => { try { markActiveSession(session.id); } catch {} });\n",
+    );
+    assert.deepEqual(checkDshSessionCreatedNoThrow(tmp), []);
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      [
+        "ctx.on('session/created', (session) => {",
+        "  try {",
+        "    // brace } in line comment",
+        "    /* braces { } in block comment */",
+        "    const s = 'https://example.com } {';",
+        "    const t = `tpl ${ { a: '}' } } }`;",
+        "    markActiveSession(session.id || s || t);",
+        "  } catch {",
+        "    const msg = '}';",
+        "    void msg;",
+        "  }",
+        "});",
+      ].join("\n"),
+    );
+    assert.deepEqual(checkDshSessionCreatedNoThrow(tmp), []);
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', (session) => { try { /* } */ a(); } catch {} b(); });\n",
+    );
+    assert.ok(checkDshSessionCreatedNoThrow(tmp).some((e) => e.includes("outside try/catch")));
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', function (session) { markActiveSession(session.id); });\n",
+    );
+    assert.ok(checkDshSessionCreatedNoThrow(tmp).some((e) => e.includes("dsh-session-created-no-throw")));
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', async function onCreated(session) { try { markActiveSession(session.id); } catch {} });\n",
+    );
+    assert.deepEqual(checkDshSessionCreatedNoThrow(tmp), []);
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "ctx.on('session/created', (session) => { try { a(); } catch {} finally { const s = '}'; void s; } b(); });\n",
+    );
+    assert.ok(checkDshSessionCreatedNoThrow(tmp).some((e) => e.includes("outside try/catch")));
+
+    fs.writeFileSync(
+      path.join(tmp, "dsh/dsh-host.mjs"),
+      "// ctx.on('session/created', (session) => { unsafe(); });\n",
+    );
+    assert.deepEqual(checkDshSessionCreatedNoThrow(tmp), []);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
